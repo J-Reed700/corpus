@@ -6,10 +6,10 @@ use sourcework_learning::practice::assistance_policy::{
 use sourcework_learning::practice::session::kind::Kinds;
 
 pub(super) fn practice_repo(
-    container: &Container,
+    state: &LearningState,
 ) -> crate::features::learning::practice_repository::LearningPracticeRepository {
     crate::features::learning::practice_repository::LearningPracticeRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
 }
 
@@ -32,9 +32,9 @@ pub(super) fn practice_request_hash<T: serde::Serialize>(
 #[specta::specta]
 pub async fn get_learning_practice_workspace(
     id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticeWorkspaceDto, ApiError> {
-    practice_repo(&container)
+    practice_repo(&state)
         .workspace(&id)
         .await
         .map_err(ApiError::from)
@@ -44,9 +44,9 @@ pub async fn get_learning_practice_workspace(
 #[specta::specta]
 pub async fn get_learning_practice_session(
     id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticeSessionDto, ApiError> {
-    practice_repo(&container)
+    practice_repo(&state)
         .get_session(&id)
         .await
         .map_err(ApiError::from)
@@ -56,10 +56,10 @@ pub async fn get_learning_practice_session(
 #[specta::specta]
 pub async fn start_learning_practice_session(
     request: StartLearningPracticeSessionRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticeWorkspaceDto, ApiError> {
     let hash = practice_request_hash(&request).map_err(ApiError::from)?;
-    practice_repo(&container)
+    practice_repo(&state)
         .start(&request, &hash)
         .await
         .map_err(ApiError::from)
@@ -69,10 +69,10 @@ pub async fn start_learning_practice_session(
 #[specta::specta]
 pub async fn save_learning_practice_artifact(
     request: SaveLearningPracticeArtifactRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticeWorkspaceDto, ApiError> {
     let hash = practice_request_hash(&request).map_err(ApiError::from)?;
-    practice_repo(&container)
+    practice_repo(&state)
         .save_artifact(&request, &hash)
         .await
         .map_err(ApiError::from)
@@ -82,10 +82,10 @@ pub async fn save_learning_practice_artifact(
 #[specta::specta]
 pub async fn change_learning_practice_mode(
     request: ChangeLearningPracticeModeRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticeWorkspaceDto, ApiError> {
     let hash = practice_request_hash(&request).map_err(ApiError::from)?;
-    practice_repo(&container)
+    practice_repo(&state)
         .change_mode(&request, &hash)
         .await
         .map_err(ApiError::from)
@@ -95,10 +95,10 @@ pub async fn change_learning_practice_mode(
 #[specta::specta]
 pub async fn open_learning_practice_source(
     request: OpenLearningPracticeSourceRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticeWorkspaceDto, ApiError> {
     let hash = practice_request_hash(&request).map_err(ApiError::from)?;
-    practice_repo(&container)
+    practice_repo(&state)
         .open_source(&request, &hash)
         .await
         .map_err(ApiError::from)
@@ -108,9 +108,9 @@ pub async fn open_learning_practice_source(
 #[specta::specta]
 pub async fn request_learning_tutor_response(
     request: RequestLearningTutorResponseRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticeWorkspaceDto, ApiError> {
-    let repo = practice_repo(&container);
+    let repo = practice_repo(&state);
     let payload_hash = practice_request_hash(&request).map_err(ApiError::from)?;
     if repo
         .preflight_replay(
@@ -177,7 +177,7 @@ pub async fn request_learning_tutor_response(
         .await
         .map_err(ApiError::from)?;
     let pin = learning_model(
-        &container,
+        &state,
         model_requirements::practice(),
         "Practice tutoring",
     )
@@ -230,9 +230,9 @@ pub async fn request_learning_tutor_response(
 #[specta::specta]
 pub async fn reveal_learning_practice_solution(
     request: RevealLearningPracticeSolutionRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticeWorkspaceDto, ApiError> {
-    let repo = practice_repo(&container);
+    let repo = practice_repo(&state);
     let payload_hash = practice_request_hash(&request).map_err(ApiError::from)?;
     if repo
         .preflight_replay(
@@ -271,7 +271,7 @@ pub async fn reveal_learning_practice_solution(
         .await
         .map_err(ApiError::from)?;
     let pin = learning_model(
-        &container,
+        &state,
         model_requirements::practice(),
         "Writing a worked solution",
     )
@@ -295,9 +295,9 @@ pub async fn reveal_learning_practice_solution(
 #[specta::specta]
 pub async fn submit_learning_practice_attempt(
     request: SubmitLearningPracticeAttemptRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticeWorkspaceDto, ApiError> {
-    let repo = practice_repo(&container);
+    let repo = practice_repo(&state);
     let payload_hash = practice_request_hash(&request).map_err(ApiError::from)?;
     if repo
         .preflight_replay(
@@ -325,7 +325,7 @@ pub async fn submit_learning_practice_attempt(
         .await
         .map_err(ApiError::from)?;
     let pin = learning_model(
-        &container,
+        &state,
         model_requirements::practice(),
         "Grading this practice",
     )
@@ -403,10 +403,10 @@ pub async fn submit_learning_practice_attempt(
 #[specta::specta]
 pub async fn accept_learning_practice_proposal(
     request: DecideLearningPracticeProposalRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticeWorkspaceDto, ApiError> {
     let hash = practice_request_hash(&request).map_err(ApiError::from)?;
-    practice_repo(&container)
+    practice_repo(&state)
         .decide_proposal(&request, true, &hash)
         .await
         .map_err(ApiError::from)
@@ -416,10 +416,10 @@ pub async fn accept_learning_practice_proposal(
 #[specta::specta]
 pub async fn reject_learning_practice_proposal(
     request: DecideLearningPracticeProposalRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticeWorkspaceDto, ApiError> {
     let hash = practice_request_hash(&request).map_err(ApiError::from)?;
-    practice_repo(&container)
+    practice_repo(&state)
         .decide_proposal(&request, false, &hash)
         .await
         .map_err(ApiError::from)
@@ -429,9 +429,9 @@ pub async fn reject_learning_practice_proposal(
 #[specta::specta]
 pub async fn get_learning_practice_profile(
     request: GetLearningPracticeProfileRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticeProfileDto, ApiError> {
-    practice_repo(&container)
+    practice_repo(&state)
         .get_profile(&request.program_id)
         .await
         .map_err(ApiError::from)
@@ -441,9 +441,9 @@ pub async fn get_learning_practice_profile(
 #[specta::specta]
 pub async fn save_learning_practice_profile(
     request: SaveLearningPracticeProfileRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPracticeProfileDto, ApiError> {
-    practice_repo(&container)
+    practice_repo(&state)
         .save_profile(&request)
         .await
         .map_err(ApiError::from)
@@ -453,11 +453,11 @@ pub async fn save_learning_practice_profile(
 #[specta::specta]
 pub async fn get_practice_fit(
     request: PracticeFitRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
     kinds: State<'_, Kinds>,
 ) -> Result<PracticeFitDto, ApiError> {
     crate::features::learning::practice_fit::practice_fit(
-        &practice_repo(&container),
+        &practice_repo(&state),
         &kinds,
         &request.program_id,
     )
@@ -469,10 +469,10 @@ pub async fn get_practice_fit(
 #[specta::specta]
 pub async fn check_practice_fit(
     request: PracticeFitRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
     kinds: State<'_, Kinds>,
 ) -> Result<PracticeFitDto, ApiError> {
-    let repo = practice_repo(&container);
+    let repo = practice_repo(&state);
     let known =
         crate::features::learning::practice_fit::practice_fit(&repo, &kinds, &request.program_id)
             .await
@@ -485,7 +485,7 @@ pub async fn check_practice_fit(
         return Ok(known);
     }
     let pin = learning_model(
-        &container,
+        &state,
         model_requirements::practice(),
         "Checking which kinds of practice the course has",
     )

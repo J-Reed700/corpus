@@ -1,6 +1,6 @@
-//! Ports that cross features, bound on the composition root: each one is
-//! owned by one feature and satisfied from another, and this is the one place
-//! allowed to name both.
+//! Ports that cross features, bound on narrow dedicated adapter structs:
+//! each adapter holds only the 1–6 concrete/port handles its port actually
+//! uses, rather than implementing cross-feature traits on the whole `Container`.
 
 use super::Container;
 use crate::features::embedding::runtime::ActiveEmbedding;
@@ -8,7 +8,9 @@ use sourcework_core::application::ports::{
     EmbeddingModelLoadPort, EmbeddingPort, UnavailableEmbedding,
 };
 use sourcework_core::shared::error::Result;
+use sourcework_core::shared::persistence::Database;
 use std::sync::{Arc, OnceLock};
+use tracing::warn;
 
 /// Embedding's load port, bound once the modules its loader reads from exist:
 /// the services that embed are built along with those modules, so they are
@@ -36,10 +38,7 @@ impl EmbeddingModelLoadPort for DeferredEmbeddingLoad {
 /// The note-index sink's readiness gate, implemented over the embedding
 /// runtime and its loader: the same single-flight load with retry cooldown
 /// that `get_or_load_embedding` gives every other caller, then the shared
-/// readiness check the `index_file` command applies. Cross-feature — the
-/// port is indexing's, the runtime is embedding's — so it is bound here,
-/// where both may be named. They come from two other crates, so the binding
-/// is a type of this one.
+/// readiness check the `index_file` command applies.
 pub(super) struct ActiveModelReadiness(pub(super) ActiveEmbedding);
 
 #[async_trait::async_trait]
@@ -51,9 +50,7 @@ impl crate::features::indexing::note_index_sink::EmbeddingReadiness for ActiveMo
 }
 
 /// The note-index sink's chunk-size preference, implemented over the
-/// settings use case. The impl sits at the composition root because it
-/// crosses two features — indexing's port, satisfied from settings — and
-/// the root is the one place allowed to name both.
+/// settings use case.
 #[async_trait::async_trait]
 impl crate::features::indexing::note_index_sink::ChunkSizePreference
     for crate::features::settings::use_cases::GetSettingsUseCase
@@ -65,20 +62,78 @@ impl crate::features::indexing::note_index_sink::ChunkSizePreference
     }
 }
 
-/// The journal synthesis's entry reads, implemented over the references and
-/// daily-notes repositories. The impl sits at the composition root for the
-/// same reason as its siblings: conversation's port, satisfied from two
-/// other features, bound where all three may be named.
+/// Narrow SQLite adapter for [`crate::features::daily_notes::ports::LinkedConversationArchive`].
+///
+/// Holds only the [`Database`] handle needed to read archived conversation
+/// web source snapshots.
+#[derive(Clone)]
+pub(crate) struct SqliteLinkedConversationArchive {
+    database: Database,
+}
+
+impl SqliteLinkedConversationArchive {
+    pub(crate) fn new(database: Database) -> Self {
+        Self { database }
+    }
+}
+
 #[async_trait::async_trait]
-impl crate::features::conversation::chat::ports::SynthesisEntries for Container {
+impl crate::features::daily_notes::ports::LinkedConversationArchive
+    for SqliteLinkedConversationArchive
+{
+    async fn archived_web_page(
+        &self,
+        conversation_id: &str,
+        url: &str,
+    ) -> Result<Option<crate::features::daily_notes::ports::ArchivedWebPage>> {
+        let snapshot = crate::features::conversation::repository::ConversationRepository::new(
+            self.database.clone(),
+        )
+        .conversation_web_source_snapshot(conversation_id.to_string(), url.to_string())
+        .await?;
+        // Field for field, so a field added to the archive fails to compile here.
+        Ok(snapshot.map(|snapshot| {
+            let crate::features::conversation::workspace_dto::ConversationWebSourceSnapshotDto {
+                title,
+                content,
+                fetched_at,
+                truncated,
+            } = snapshot;
+            crate::features::daily_notes::ports::ArchivedWebPage {
+                title,
+                content,
+                fetched_at,
+                truncated,
+            }
+        }))
+    }
+}
+
+/// Narrow SQLite adapter for [`crate::features::conversation::chat::ports::SynthesisEntries`].
+///
+/// Holds only the [`Database`] handle needed to read passage references and
+/// workspace notes (and hydrate archived web citations via
+/// [`SqliteLinkedConversationArchive`]).
+#[derive(Clone)]
+pub(crate) struct SqliteSynthesisEntries {
+    database: Database,
+}
+
+impl SqliteSynthesisEntries {
+    pub(crate) fn new(database: Database) -> Self {
+        Self { database }
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::features::conversation::chat::ports::SynthesisEntries for SqliteSynthesisEntries {
     async fn references_created_since(
         &self,
         cutoff: &str,
-    ) -> sourcework_core::shared::error::Result<
-        Vec<sourcework_core::application::contracts::references::PassageReferenceRecord>,
-    > {
+    ) -> Result<Vec<sourcework_core::application::contracts::references::PassageReferenceRecord>>
+    {
         crate::features::references::repository::PassageReferenceRepository::new(
-            self.database().clone(),
+            self.database.clone(),
         )
         .list_created_since(cutoff)
         .await
@@ -88,11 +143,9 @@ impl crate::features::conversation::chat::ports::SynthesisEntries for Container 
         &self,
         start_date: &str,
         end_date: &str,
-    ) -> sourcework_core::shared::error::Result<
-        Vec<crate::features::conversation::chat::ports::StoredJournalPage>,
-    > {
+    ) -> Result<Vec<crate::features::conversation::chat::ports::StoredJournalPage>> {
         let rows = crate::infrastructure::persistence::repositories::workspace_notes::DailyNotesRepository::new(
-            self.database().clone(),
+            self.database.clone(),
         )
         .list_in_date_range(start_date, end_date)
         .await?;
@@ -137,9 +190,7 @@ impl crate::features::conversation::chat::ports::SynthesisEntries for Container 
     async fn hydrate_note(
         &self,
         page: crate::features::conversation::chat::ports::StoredJournalPage,
-    ) -> sourcework_core::shared::error::Result<
-        sourcework_core::application::contracts::notes::WorkspaceNoteDto,
-    > {
+    ) -> Result<sourcework_core::application::contracts::notes::WorkspaceNoteDto> {
         let crate::features::conversation::chat::ports::StoredJournalPage {
             revision,
             id,
@@ -170,89 +221,199 @@ impl crate::features::conversation::chat::ports::SynthesisEntries for Container 
             created_at,
             updated_at,
         };
+        let archive = SqliteLinkedConversationArchive::new(self.database.clone());
         crate::features::daily_notes::commands::hydrate_workspace_note(
             &crate::infrastructure::persistence::repositories::workspace_notes::DailyNotesRepository::new(
-                self.database().clone(),
+                self.database.clone(),
             ),
-            self,
+            &archive,
             row,
         )
         .await
     }
 }
 
-/// The conversation archive a journal page recovers its web citations from,
-/// read through the conversation repository. Daily notes is the record and
-/// conversations are built on it, so the port is daily notes' and is bound
-/// here, where both may be named.
-#[async_trait::async_trait]
-impl crate::features::daily_notes::ports::LinkedConversationArchive for Container {
-    async fn archived_web_page(
-        &self,
-        conversation_id: &str,
-        url: &str,
-    ) -> Result<Option<crate::features::daily_notes::ports::ArchivedWebPage>> {
-        let snapshot = crate::features::conversation::repository::ConversationRepository::new(
-            self.database().clone(),
-        )
-        .conversation_web_source_snapshot(conversation_id.to_string(), url.to_string())
-        .await?;
-        // Field for field, so a field added to the archive fails to compile here.
-        Ok(snapshot.map(|snapshot| {
-            let crate::features::conversation::workspace_dto::ConversationWebSourceSnapshotDto {
-                title,
-                content,
-                fetched_at,
-                truncated,
-            } = snapshot;
-            crate::features::daily_notes::ports::ArchivedWebPage {
-                title,
-                content,
-                fetched_at,
-                truncated,
-            }
-        }))
+/// Narrow adapter for [`crate::features::daily_notes::ports::NoteProjection`],
+/// holding only the [`crate::features::vault::writeback::VaultWriterHandle`].
+#[derive(Clone)]
+pub(crate) struct VaultNoteProjection {
+    vault_writer: crate::features::vault::writeback::VaultWriterHandle,
+}
+
+impl VaultNoteProjection {
+    pub(crate) fn new(vault_writer: crate::features::vault::writeback::VaultWriterHandle) -> Self {
+        Self { vault_writer }
     }
 }
 
-/// The vault's markdown mirror as daily notes' projection. The vault is a
-/// projection of the journal onto files, so it serves daily notes' port
-/// rather than daily notes calling into the vault; the binding sits here
-/// because the container owns the writer.
-impl crate::features::daily_notes::ports::NoteProjection for Container {
+impl crate::features::daily_notes::ports::NoteProjection for VaultNoteProjection {
     fn note_saved(&self) {
-        crate::features::vault::writeback::spawn_sync_workspace_note(self.vault_writer());
+        crate::features::vault::writeback::spawn_sync_workspace_note(&self.vault_writer);
     }
 
     fn note_deleted(&self) {
-        crate::features::vault::writeback::spawn_delete_workspace_note(self.vault_writer());
+        crate::features::vault::writeback::spawn_delete_workspace_note(&self.vault_writer);
     }
 }
 
-/// Explorer's folder threads, deleted through the chat's conversation delete.
-/// Conversations are built on Explorer, so the port is Explorer's and is bound
-/// here, where both may be named.
-#[async_trait::async_trait]
-impl crate::features::explorer::folders::FolderThreads for Container {
-    async fn delete_thread(&self, conversation_id: &str) -> Result<()> {
-        crate::features::conversation::chat::ports::ChatPolicy::delete_conversation(
-            self,
+/// Narrow conversation-deletion adapter shared by [`ChatPolicy`](crate::features::conversation::chat::ports::ChatPolicy),
+/// [`FolderThreads`](crate::features::explorer::folders::FolderThreads), and
+/// [`ReviewThreads`](crate::features::git_review::service::ReviewThreads).
+///
+/// Holds only the concrete/port handles needed to cancel an in-flight turn,
+/// delete attached documents, release chat pictures, delete the conversation
+/// row, and sweep orphaned web snapshots.
+#[derive(Clone)]
+pub(crate) struct ChatThreadDeleter {
+    turn_cancellation:
+        Arc<crate::features::conversation::chat::cancellation::TurnCancellationRegistry>,
+    document_scope: Arc<dyn sourcework_core::application::ports::document_scope::DocumentScopePort>,
+    delete_document: Arc<crate::features::indexing::use_cases::DeleteDocumentUseCase>,
+    chat_images: Arc<dyn sourcework_core::application::ports::ChatImagesPort>,
+    conversation_service: Arc<dyn crate::features::conversation::ConversationServiceTrait>,
+    web_page_snapshots: Arc<crate::features::web::snapshots::WebPageSnapshotService>,
+}
+
+impl ChatThreadDeleter {
+    pub(crate) fn new(
+        turn_cancellation: Arc<
+            crate::features::conversation::chat::cancellation::TurnCancellationRegistry,
+        >,
+        document_scope: Arc<
+            dyn sourcework_core::application::ports::document_scope::DocumentScopePort,
+        >,
+        delete_document: Arc<crate::features::indexing::use_cases::DeleteDocumentUseCase>,
+        chat_images: Arc<dyn sourcework_core::application::ports::ChatImagesPort>,
+        conversation_service: Arc<dyn crate::features::conversation::ConversationServiceTrait>,
+        web_page_snapshots: Arc<crate::features::web::snapshots::WebPageSnapshotService>,
+    ) -> Self {
+        Self {
+            turn_cancellation,
+            document_scope,
+            delete_document,
+            chat_images,
+            conversation_service,
+            web_page_snapshots,
+        }
+    }
+
+    /// Delete a conversation and every owned artifact (in-flight turn,
+    /// attachments, inline pictures, messages, and orphaned page snapshots).
+    pub(crate) async fn delete_conversation(&self, conversation_id: &str) -> Result<()> {
+        // A turn already generating for this conversation should not continue
+        // producing work after the user deletes it. Vector indexing is a
+        // separate detached task; its final write checks the source rows
+        // atomically.
+        self.turn_cancellation.request_cancel(conversation_id, None);
+
+        // A file attached to a chat exists only for that chat: deleting through
+        // the document use case is what also drops its vectors and releases
+        // its library blob. A failure is logged and does not block the delete
+        // the user asked for: the startup sweep collects whatever is left.
+        self.delete_attachments(conversation_id).await;
+        // The pictures' files before the rows that name them go with the
+        // conversation. A failure is logged and the delete goes ahead; the
+        // delete records the files left, and the startup sweep removes them.
+        if let Err(error) = self
+            .chat_images
+            .release_conversation(conversation_id)
+            .await
+        {
+            warn!(%error, "Could not release a deleted conversation's pictures");
+        }
+
+        self.conversation_service
+            .delete_conversation(conversation_id)
+            .await?;
+        // Its snapshot rows went with it (cascade), recorded as let go of;
+        // their files go now.
+        self.web_page_snapshots
+            .sweep_in_background("conversation deleted");
+
+        Ok(())
+    }
+
+    /// Delete every document this conversation owns.
+    ///
+    /// Never fails the caller: a document that resists deletion is worth a log
+    /// line, not a conversation the user cannot remove.
+    async fn delete_attachments(&self, conversation_id: &str) {
+        let attachments = match self
+            .document_scope
+            .documents_owned_by_conversation(conversation_id)
+            .await
+        {
+            Ok(ids) => ids,
+            Err(error) => {
+                warn!(%error, conversation_id, "Could not list this conversation's attachments");
+                return;
+            }
+        };
+        if attachments.is_empty() {
+            return;
+        }
+
+        let mut deleted = 0usize;
+        for document_id in &attachments {
+            match self.delete_document.execute(document_id.clone()).await {
+                Ok(_) => deleted += 1,
+                Err(error) => {
+                    warn!(%error, conversation_id, document_id, "Could not delete an attachment")
+                }
+            }
+        }
+        tracing::info!(
             conversation_id,
-        )
-        .await
+            owned = attachments.len(),
+            deleted,
+            "Deleted the conversation's attachments"
+        );
     }
 }
 
-/// Review's conversations, deleted through the chat's conversation delete.
-/// Conversations are built on Review's folder rather than under it, so the
-/// port is Review's and is bound here, where both may be named.
 #[async_trait::async_trait]
-impl crate::features::git_review::service::ReviewThreads for Container {
+impl crate::features::explorer::folders::FolderThreads for ChatThreadDeleter {
     async fn delete_thread(&self, conversation_id: &str) -> Result<()> {
-        crate::features::conversation::chat::ports::ChatPolicy::delete_conversation(
-            self,
-            conversation_id,
+        self.delete_conversation(conversation_id).await
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::features::git_review::service::ReviewThreads for ChatThreadDeleter {
+    async fn delete_thread(&self, conversation_id: &str) -> Result<()> {
+        self.delete_conversation(conversation_id).await
+    }
+}
+
+impl Container {
+    /// Narrow [`SynthesisEntries`](crate::features::conversation::chat::ports::SynthesisEntries)
+    /// adapter backed solely by the database handle.
+    pub(crate) fn synthesis_entries(&self) -> SqliteSynthesisEntries {
+        SqliteSynthesisEntries::new(self.database().clone())
+    }
+
+    /// Narrow [`LinkedConversationArchive`](crate::features::daily_notes::ports::LinkedConversationArchive)
+    /// adapter backed solely by the database handle.
+    pub(crate) fn linked_conversation_archive(&self) -> SqliteLinkedConversationArchive {
+        SqliteLinkedConversationArchive::new(self.database().clone())
+    }
+
+    /// Narrow [`NoteProjection`](crate::features::daily_notes::ports::NoteProjection)
+    /// adapter backed solely by the vault writer handle.
+    pub(crate) fn note_projection(&self) -> VaultNoteProjection {
+        VaultNoteProjection::new(self.vault_writer().clone())
+    }
+
+    /// Narrow conversation-deletion adapter implementing [`FolderThreads`](crate::features::explorer::folders::FolderThreads)
+    /// and [`ReviewThreads`](crate::features::git_review::service::ReviewThreads).
+    pub(crate) fn thread_deleter(&self) -> ChatThreadDeleter {
+        ChatThreadDeleter::new(
+            Arc::clone(&self.runtime().turn_cancellation),
+            self.document_scope(),
+            self.delete_document_use_case(),
+            self.chat_images(),
+            self.conversation_service(),
+            self.web_page_snapshots(),
         )
-        .await
     }
 }

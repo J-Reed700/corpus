@@ -3,7 +3,7 @@ use super::{
     model_requirements, plan_dto::*, portability_dto::*, practical_dto::*,
     repository::LearningRepository, service,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::LearningState;
 use sourcework_core::application::ports::WebServiceTrait;
 use sourcework_core::shared::ipc::ApiError;
 use sourcework_core::shared::runtime::jobs::JobKindRegistration;
@@ -19,26 +19,26 @@ use super::source_identity::validate_source_ids;
 /// refused before any work when its window is below what `work` needs.
 /// Never a chat's model or the chat default.
 async fn learning_model(
-    container: &Container,
+    state: &LearningState,
     requirements: sourcework_core::application::ports::llm_port::ModelRequirements,
     work: &str,
 ) -> Result<sourcework_core::application::ports::llm_port::PinnedModel, ApiError> {
-    let pin = container.learning_llm(requirements.clone()).await?;
+    let pin = state.learning_llm(requirements.clone()).await?;
     model_requirements::ensure_window(pin.llm.as_ref(), &requirements, work)?;
     Ok(pin)
 }
 
-fn source_library(container: &Container) -> super::source_library::LearningSourceLibraryRepository {
-    super::source_library::LearningSourceLibraryRepository::new(container.database().clone())
+fn source_library(state: &LearningState) -> super::source_library::LearningSourceLibraryRepository {
+    super::source_library::LearningSourceLibraryRepository::new(state.database().clone())
 }
 
 /// Source-acquisition dependencies, assembled once at the command layer so
-/// the acquisition code never sees the container.
-fn source_deps(container: &Container) -> crate::features::learning::sources::SourceDeps {
+/// the acquisition code never sees the state.
+fn source_deps(state: &LearningState) -> crate::features::learning::sources::SourceDeps {
     crate::features::learning::sources::SourceDeps {
-        library: container.library_passages(),
-        web: container.web_service(),
-        database: container.database().clone(),
+        library: state.library_passages(),
+        web: state.web_service(),
+        database: state.database().clone(),
     }
 }
 
@@ -100,35 +100,31 @@ fn bundled_python<R: Runtime>(
 
 /// The Learning model, pinned for each run of a drill job. Drills ask for nothing of its window: each call sizes its
 /// answer to fit.
-fn drill_model(container: &Container) -> super::quiz_bank_jobs::ModelLoader {
-    let model_container = container.clone();
+fn drill_model(state: &LearningState) -> super::quiz_bank_jobs::ModelLoader {
+    let model_state = state.clone();
     std::sync::Arc::new(move || {
-        let container = model_container.clone();
-        Box::pin(async move { container.learning_llm(model_requirements::drills()).await })
+        let state = model_state.clone();
+        Box::pin(async move { state.learning_llm(model_requirements::drills()).await })
     })
 }
 
 /// The Learning model, pinned for each run of a course-plan job.
-fn course_plan_model(container: &Container) -> super::quiz_bank_jobs::ModelLoader {
-    let model_container = container.clone();
+fn course_plan_model(state: &LearningState) -> super::quiz_bank_jobs::ModelLoader {
+    let model_state = state.clone();
     std::sync::Arc::new(move || {
-        let container = model_container.clone();
-        Box::pin(async move {
-            container
-                .learning_llm(model_requirements::course_plan())
-                .await
-        })
+        let state = model_state.clone();
+        Box::pin(async move { state.learning_llm(model_requirements::course_plan()).await })
     })
 }
 
 /// The worker that builds drills, on the Learning model and the built-in runtimes.
 fn drill_worker(
-    container: &Container,
+    state: &LearningState,
     runtimes: BuiltinRuntimes,
 ) -> super::drills::jobs::DrillBuildWorker {
     super::drills::jobs::DrillBuildWorker {
-        database: container.database().clone(),
-        load_llm: drill_model(container),
+        database: state.database().clone(),
+        load_llm: drill_model(state),
         runtimes,
         grader: super::drills::jobs::judge_grader,
     }
@@ -136,24 +132,24 @@ fn drill_worker(
 
 /// The worker that grades submitted attempts, on the Learning model and the built-in runtimes.
 fn drill_grading_worker(
-    container: &Container,
+    state: &LearningState,
     runtimes: BuiltinRuntimes,
 ) -> super::drills::jobs::DrillGradingWorker {
     super::drills::jobs::DrillGradingWorker {
-        database: container.database().clone(),
-        load_llm: drill_model(container),
+        database: state.database().clone(),
+        load_llm: drill_model(state),
         runtimes,
         grader: super::drills::jobs::judge_grader,
     }
 }
 
 fn practice_worker(
-    container: &Container,
+    state: &LearningState,
     kinds: sourcework_learning::practice::session::kind::Kinds,
     runtimes: BuiltinRuntimes,
 ) -> super::coding::jobs::PracticeBuildWorker {
     let builds = std::sync::Arc::new(super::coding::builds::CodingBuilds {
-        database: container.database().clone(),
+        database: state.database().clone(),
         tools: std::sync::Arc::new(
             sourcework_learning::practice::kinds::program::toolchain::BuiltinToolchains::new(
                 runtimes,
@@ -161,8 +157,8 @@ fn practice_worker(
         ),
     });
     super::coding::jobs::PracticeBuildWorker {
-        database: container.database().clone(),
-        load_llm: drill_model(container),
+        database: state.database().clone(),
+        load_llm: drill_model(state),
         kinds,
         nothing: builds.clone(),
         exercises: builds,
@@ -172,7 +168,7 @@ fn practice_worker(
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("learning")
         .setup(|app, _api| {
-            let container = app.state::<Container>().inner().clone();
+            let state = app.state::<LearningState>().inner().clone();
             // One set of built-in runtimes for every lab this app runs: the
             // practical commands and lesson verification share its guest slots.
             let runtimes = BuiltinRuntimes::new(bundled_python(app));
@@ -183,14 +179,14 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             // Registration settles the jobs the last process left running,
             // then starts delivering saved work. A kind that fails to register
             // is retried in the background and never fails setup.
-            let (bank_worker, grading_worker) = quiz_workers(&container);
+            let (bank_worker, grading_worker) = quiz_workers(&state);
             // One lock per course for every planner of it.
             let course_setups = super::course_setup::CourseSetups::default();
             let mut kinds = vec![
                 JobKindRegistration {
                     kind: super::curriculum_repository::LESSON_PREPARATION.into(),
                     handler: std::sync::Arc::new(generation_worker(
-                        &container,
+                        &state,
                         runtimes.clone(),
                         course_setups.clone(),
                     )),
@@ -211,8 +207,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 JobKindRegistration {
                     kind: super::course_plan::COURSE_PLAN.into(),
                     handler: std::sync::Arc::new(super::course_plan::CoursePlanWorker {
-                        database: container.database().clone(),
-                        load_llm: course_plan_model(&container),
+                        database: state.database().clone(),
+                        load_llm: course_plan_model(&state),
                         course_setups,
                     }),
                     config: super::course_plan::course_plan_job_config(),
@@ -222,35 +218,28 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 // submitted.
                 JobKindRegistration {
                     kind: super::drills::jobs::DRILL_BUILD.into(),
-                    handler: std::sync::Arc::new(drill_worker(&container, runtimes.clone())),
+                    handler: std::sync::Arc::new(drill_worker(&state, runtimes.clone())),
                     config: super::drills::jobs::drill_job_config(),
                 },
                 JobKindRegistration {
                     kind: super::drills::jobs::DRILL_GRADING.into(),
-                    handler: std::sync::Arc::new(drill_grading_worker(
-                        &container,
-                        runtimes.clone(),
-                    )),
+                    handler: std::sync::Arc::new(drill_grading_worker(&state, runtimes.clone())),
                     config: super::drills::jobs::grading_job_config(),
                 },
                 JobKindRegistration {
                     kind: super::coding::jobs::PRACTICE_BUILD.into(),
-                    handler: std::sync::Arc::new(practice_worker(
-                        &container,
-                        practice_kinds,
-                        runtimes,
-                    )),
+                    handler: std::sync::Arc::new(practice_worker(&state, practice_kinds, runtimes)),
                     config: super::coding::jobs::practice_job_config(),
                 },
             ];
             // Course index builds the last process left running resume.
-            let courses = container.course_indexes().cloned();
+            let courses = state.course_indexes().cloned();
             kinds.extend(courses.iter().map(|courses| courses.job_kind()));
-            tauri::async_runtime::block_on(container.jobs().register_all(kinds));
+            tauri::async_runtime::block_on(state.jobs().register_all(kinds));
             // The indexes of courses deleted meanwhile are removed, and courses
             // whose index is not current are queued.
             if let Some(courses) = courses {
-                let background = std::sync::Arc::clone(container.core.background());
+                let background = std::sync::Arc::clone(state.background());
                 // Spawned from inside the runtime, so the sweep runs on after
                 // setup returns.
                 tauri::async_runtime::block_on(async move {
@@ -267,7 +256,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 });
             }
             let practical = super::practical_repository::LearningPracticalRepository::new(
-                container.database().clone(),
+                state.database().clone(),
             );
             tauri::async_runtime::block_on(super::practical_runs::recover_at_startup(&practical))?;
             Ok(())

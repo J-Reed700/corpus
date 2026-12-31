@@ -18,7 +18,7 @@ use crate::features::initialization::use_cases::first_run_setup::CheckFirstRunSt
 use crate::features::llm::dto::{DownloadModelRequestDto, DownloadModelResponseDto};
 use crate::features::llm::llama_cpp::LlamaCppLlm;
 use crate::features::settings::plugin::TestOllamaConnectionResponse;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::ModelSetupState;
 use sourcework_core::domain::download::DownloadOperationState;
 use sourcework_core::domain::models::embedding_defaults::default_embedding_model;
 use sourcework_core::shared::error::AppError;
@@ -39,14 +39,15 @@ struct DownloadDefaultModelResponse {
 /// Returns recommendation for default model if no models are found.
 /// Called by gateway - async dispatch.
 pub async fn check_first_run_status_impl(
-    container: &Container,
+    state: &ModelSetupState,
 ) -> std::result::Result<String, AppError> {
     tracing::info!("Command: check_first_run_status - ENTRY");
 
-    let repository = container.downloaded_models();
+    let repository = std::sync::Arc::clone(&state.downloaded_models);
     // The chat recommendation is the recommender's first pick for this computer's accelerators,
     // not a tier by RAM.
-    let use_case = CheckFirstRunStatusUseCase::new(repository, container.machine_profile_probe());
+    let use_case =
+        CheckFirstRunStatusUseCase::new(repository, std::sync::Arc::clone(&state.machine_profile_probe));
     let response = use_case
         .execute()
         .await
@@ -62,7 +63,7 @@ pub async fn check_first_run_status_impl(
 /// Progress can be monitored via download events.
 /// Called by gateway - async dispatch.
 pub async fn download_default_embedding_model_impl(
-    container: &Container,
+    state: &ModelSetupState,
 ) -> std::result::Result<String, AppError> {
     tracing::info!("Command: download_default_embedding_model - ENTRY");
 
@@ -70,8 +71,8 @@ pub async fn download_default_embedding_model_impl(
     let model_id = default.curated_id.to_string();
     let model_name = default.display_name.to_string();
 
-    let response = container
-        .download_model_use_case()
+    let response = state
+        .download_model_use_case
         .execute(DownloadModelRequestDto {
             model_id: model_id.clone(),
         })
@@ -101,7 +102,7 @@ pub async fn download_default_embedding_model_impl(
         model_name: model_name.clone(),
         file_path: response
             .path
-            .unwrap_or_else(|| container.models_path().to_string_lossy().to_string()),
+            .unwrap_or_else(|| state.models_path.to_string_lossy().to_string()),
         file_size_bytes,
     };
 
@@ -154,18 +155,21 @@ pub async fn download_default_embedding_model_impl(
 /// is saved, allowing resumption on retry (if supported by download source).
 pub async fn download_model_impl(
     model_id: String,
-    container: &Container,
+    state: &ModelSetupState,
 ) -> Result<DownloadModelResponseDto, AppError> {
     tracing::info!(model_id = %model_id, "Command: download_model - ENTRY");
 
-    let use_case = container.download_model_use_case();
     let request = DownloadModelRequestDto {
         model_id: model_id.clone(),
     };
-    let response = use_case.execute(request).await.map_err(|e| {
-        tracing::error!(model_id = %model_id, error = %e, "Command: download_model - ERROR");
-        e
-    })?;
+    let response = state
+        .download_model_use_case
+        .execute(request)
+        .await
+        .map_err(|e| {
+            tracing::error!(model_id = %model_id, error = %e, "Command: download_model - ERROR");
+            e
+        })?;
 
     tracing::info!(model_id = %model_id, "Command: download_model - EXIT");
     Ok(response)
@@ -190,12 +194,12 @@ pub struct TestLlamaCppConnectionRequest {
 #[tauri::command]
 #[specta::specta]
 pub async fn test_llama_cpp_connection(
-    container: tauri::State<'_, Container>,
+    state: tauri::State<'_, ModelSetupState>,
     request: TestLlamaCppConnectionRequest,
 ) -> Result<TestOllamaConnectionResponse, ApiError> {
-    let saved = container.get_settings_use_case().execute().await?;
+    let saved = state.get_settings_use_case.execute().await?;
     let header = sourcework_core::application::services::credentials::remote_auth::header_for_test(
-        container.credentials().as_ref(),
+        state.credentials.as_ref(),
         sourcework_core::application::ports::llm_port::RemoteServer::LlamaCpp,
         &request.url,
         &request.auth_header_name,
@@ -220,7 +224,7 @@ pub async fn test_llama_cpp_connection(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::interfaces::di::Container;
+    use crate::interfaces::di::states::ModelSetupState;
     use tempfile::TempDir;
 
     /// Helper to create a test container with temp database

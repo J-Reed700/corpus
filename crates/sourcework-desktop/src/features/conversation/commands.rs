@@ -1,7 +1,8 @@
 //! Thin commands for managing conversations: input validation here, business
 //! logic in `ConversationService`.
 
-use crate::interfaces::di::container::Container;
+use crate::infrastructure::security::SecurityContext;
+use crate::interfaces::di::states::ConversationState;
 use sourcework_core::domain::Conversation;
 use sourcework_core::shared::error::{AppError, Result};
 use tauri::State;
@@ -19,9 +20,8 @@ pub use space::create_conversation_space_impl;
 
 /// `title` as a conversation's title is saved, whether it names a new
 /// conversation or renames one, or why it cannot be one.
-pub fn conversation_title(container: &Container, title: &str) -> Result<String> {
-    container
-        .security_context()
+pub fn conversation_title(security: &SecurityContext, title: &str) -> Result<String> {
+    security
         .input_validator()
         .validate_conversation_title(title)
         .map_err(|e| AppError::Other(format!("Invalid title: {}", e)))
@@ -34,13 +34,13 @@ pub fn conversation_title(container: &Container, title: &str) -> Result<String> 
 /// * `AppError::InvalidInput` - Title validation failed
 /// * `AppError::Other` - Database error or service unavailable
 pub async fn create_conversation_impl(
-    container: &Container,
+    state: &ConversationState,
     title: String,
     system_prompt: Option<String>,
 ) -> Result<Conversation> {
-    let sanitized_title = conversation_title(container, &title)?;
-    let service = container.conversation_service();
-    let conversation = service
+    let sanitized_title = conversation_title(&state.security_context, &title)?;
+    let conversation = state
+        .conversation_service
         .create_conversation(sanitized_title, system_prompt)
         .await?;
 
@@ -48,13 +48,13 @@ pub async fn create_conversation_impl(
 }
 
 /// Tauri command wrapper
-#[tracing::instrument(skip(container), fields(title = %title))]
+#[tracing::instrument(skip(state), fields(title = %title))]
 pub async fn create_conversation(
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
     title: String,
     system_prompt: Option<String>,
 ) -> Result<Conversation> {
-    create_conversation_impl(container.inner(), title, system_prompt).await
+    create_conversation_impl(state.inner(), title, system_prompt).await
 }
 
 /// Lists conversations, most recently updated first, without their messages.
@@ -67,20 +67,20 @@ pub async fn create_conversation(
 pub use sourcework_chat::conversation::queries::{get_conversation_impl, list_conversations_impl};
 
 /// Tauri command wrapper
-#[tracing::instrument(skip(container))]
+#[tracing::instrument(skip(state))]
 pub async fn list_conversations(
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
     limit: Option<i64>,
     offset: Option<i64>,
 ) -> Result<Vec<Conversation>> {
-    list_conversations_impl(container.inner(), limit, offset).await
+    list_conversations_impl(state.chat_runtime(), limit, offset).await
 }
 
 /// Tauri command wrapper
-#[tracing::instrument(skip(container), fields(conversation_id = %conversation_id))]
+#[tracing::instrument(skip(state), fields(conversation_id = %conversation_id))]
 pub async fn get_conversation(
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
     conversation_id: String,
 ) -> Result<Option<Conversation>> {
-    get_conversation_impl(container.inner(), conversation_id).await
+    get_conversation_impl(state.chat_runtime(), conversation_id).await
 }

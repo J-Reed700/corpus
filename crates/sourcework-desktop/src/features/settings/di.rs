@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use crate::features::settings::repository::SettingsRepository;
 use crate::features::settings::use_cases::{
-    ExportSettingsUseCase, GetSettingsUseCase, ImportSettingsUseCase, ResetSettingsUseCase,
-    UpdateSettingsUseCase, ValidateSettingsUseCase,
+    ExportSettingsUseCase, GetSettingsUseCase, ResetSettingsUseCase, UpdateSettingsUseCase,
+    ValidateSettingsUseCase,
 };
 use crate::interfaces::di::Container;
 use sourcework_core::application::ports::{CredentialsPort, SettingsRepositoryPort};
@@ -71,15 +71,6 @@ impl Container {
 
     pub fn export_settings_use_case(&self) -> Arc<ExportSettingsUseCase> {
         Arc::clone(self.system.export_settings_use_case())
-    }
-
-    /// Settings import use case, wired with the side-effects port so imported
-    /// settings trigger the same invalidation and reconfiguration hooks.
-    pub fn import_settings_use_case(&self) -> Arc<ImportSettingsUseCase> {
-        Arc::new(ImportSettingsUseCase::with_side_effects(
-            self.system.settings_repo().clone(),
-            self.services().settings_side_effects.clone(),
-        ))
     }
 
     pub fn validate_settings_use_case(&self) -> Arc<ValidateSettingsUseCase> {

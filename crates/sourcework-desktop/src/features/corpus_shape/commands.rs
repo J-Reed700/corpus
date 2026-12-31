@@ -13,16 +13,48 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use crate::features::corpus_shape::entity::{Cluster, ClusterRun};
-use crate::features::corpus_shape::labeling::RepresentativeDoc;
-use crate::features::corpus_shape::repository::SqliteClusterRepository;
-use crate::features::corpus_shape::use_cases::{
-    run_clustering::DocumentContentPreviewPort, ProgressSink, RunClusteringUseCase,
+use sourcework_core::application::ports::llm_port::OptionalLlmLoader;
+use sourcework_core::application::ports::{
+    ChunkRepositoryPort, DocumentRepository, DocumentRepositoryPort, EmbeddingRepositoryPort,
+    LLMPort,
 };
-use crate::interfaces::di::Container;
-use sourcework_core::application::ports::{ChunkRepositoryPort, LLMPort};
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::ipc::ApiError;
+use sourcework_core::shared::persistence::Database;
+use sourcework_index::corpus_shape::entity::{Cluster, ClusterRun};
+use sourcework_index::corpus_shape::labeling::RepresentativeDoc;
+use sourcework_index::corpus_shape::repository::SqliteClusterRepository;
+use sourcework_index::corpus_shape::use_cases::{
+    run_clustering::DocumentContentPreviewPort, ProgressSink, RunClusteringUseCase,
+};
+
+/// Narrow Tauri state for corpus-shape commands.
+#[derive(Clone)]
+pub struct CorpusShapeState {
+    pub database: Database,
+    pub document_repository: Arc<dyn DocumentRepository>,
+    pub chunk_repository: Arc<dyn ChunkRepositoryPort>,
+    pub embedding_repository: Arc<dyn EmbeddingRepositoryPort>,
+    pub utility_llm_loader: OptionalLlmLoader,
+}
+
+impl CorpusShapeState {
+    pub fn new(
+        database: Database,
+        document_repository: Arc<dyn DocumentRepository>,
+        chunk_repository: Arc<dyn ChunkRepositoryPort>,
+        embedding_repository: Arc<dyn EmbeddingRepositoryPort>,
+        utility_llm_loader: OptionalLlmLoader,
+    ) -> Self {
+        Self {
+            database,
+            document_repository,
+            chunk_repository,
+            embedding_repository,
+            utility_llm_loader,
+        }
+    }
+}
 
 /// Summary of a cluster run for UI consumption.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -57,7 +89,7 @@ pub struct ClusterDto {
 #[tauri::command]
 #[specta::specta]
 pub async fn cluster_vault_run<R: tauri::Runtime>(
-    container: State<'_, Container>,
+    state: State<'_, CorpusShapeState>,
     window: tauri::Window<R>,
 ) -> std::result::Result<ClusterRunDto, ApiError> {
     use tauri::Emitter;
@@ -66,7 +98,7 @@ pub async fn cluster_vault_run<R: tauri::Runtime>(
         // Progress is decoration; a dropped event never fails a run.
         let _ = window.emit("corpus-shape://progress", &progress);
     });
-    let use_case = build_use_case(&container).await?.with_progress(sink);
+    let use_case = build_use_case(&state).await?.with_progress(sink);
     let outcome = use_case.execute().await?;
     Ok(run_to_dto(&outcome.run))
 }
@@ -74,23 +106,25 @@ pub async fn cluster_vault_run<R: tauri::Runtime>(
 #[tauri::command]
 #[specta::specta]
 pub async fn list_clusters(
-    container: State<'_, Container>,
+    state: State<'_, CorpusShapeState>,
 ) -> std::result::Result<Vec<ClusterDto>, ApiError> {
-    let database = container.database().clone();
-    let repo = SqliteClusterRepository::new(database);
+    let repo = SqliteClusterRepository::new(state.database.clone());
     let run = repo.get_latest_run().await?;
     let Some(run) = run else {
         return Ok(Vec::new());
     };
     let clusters = repo.get_clusters_for_run(&run.id).await?;
 
-    let document_repo = container.document_repository();
     let sample_ids: HashSet<_> = clusters
         .iter()
         .flat_map(|cluster| cluster.member_doc_ids.iter().take(5).cloned())
         .collect();
     let sample_ids: Vec<_> = sample_ids.into_iter().collect();
-    let documents = match document_repo.find_metadata_by_ids(&sample_ids).await {
+    let documents = match state
+        .document_repository
+        .find_metadata_by_ids(&sample_ids)
+        .await
+    {
         Ok(documents) => documents,
         Err(error) => {
             tracing::warn!(%error, "Could not load cluster sample titles");
@@ -115,20 +149,19 @@ pub async fn list_clusters(
     Ok(dtos)
 }
 
-async fn build_use_case(container: &Container) -> Result<RunClusteringUseCase> {
-    let database = container.database().clone();
-    let cluster_repo = Arc::new(SqliteClusterRepository::new(database));
+async fn build_use_case(state: &CorpusShapeState) -> Result<RunClusteringUseCase> {
+    let cluster_repo = Arc::new(SqliteClusterRepository::new(state.database.clone()));
 
     let content_preview: Arc<dyn DocumentContentPreviewPort> =
         Arc::new(ChunkBackedContentPreview::new(
-            container.chunk_repository(),
-            container.document_repository(),
+            Arc::clone(&state.chunk_repository),
+            Arc::clone(&state.document_repository),
         ));
 
     // LLM is best-effort — if loading fails (e.g. no utility model set),
     // the pipeline still runs with fallback labels.
-    let llm: Option<Arc<dyn LLMPort>> = match container.get_or_load_utility_llm().await {
-        // `get_or_load_utility_llm` already returns `Option` — no utility model
+    let llm: Option<Arc<dyn LLMPort>> = match (state.utility_llm_loader)().await {
+        // `utility_llm_loader` already returns `Option` — no utility model
         // configured is a normal state, not an error.
         Ok(llm) => llm,
         Err(err) => {
@@ -140,15 +173,14 @@ async fn build_use_case(container: &Container) -> Result<RunClusteringUseCase> {
         }
     };
 
-    let embedding_repo = container.embedding_repository();
+    let embedding_repo = Arc::clone(&state.embedding_repository);
 
-    // Container exposes the trait-object form as `Arc<dyn DocumentRepository>`
+    // State holds the trait-object form as `Arc<dyn DocumentRepository>`
     // (= RepositoryPort<Document> + DocumentRepositoryPort). Trait upcasting
-    // (stable since 1.76) narrows it to the supertrait the use case wants —
+    // narrows it to the supertrait the use case wants —
     // `DocumentRepositoryPort`, for `find_all_paginated`.
-    let document_repo_generic: Arc<
-        dyn sourcework_core::application::ports::DocumentRepositoryPort,
-    > = container.document_repository();
+    let document_repo_generic: Arc<dyn DocumentRepositoryPort> =
+        Arc::clone(&state.document_repository);
 
     Ok(RunClusteringUseCase::new(
         document_repo_generic,

@@ -4,7 +4,7 @@
 //! returned: the renderer can set it, delete it and ask whether it is set.
 
 use crate::features::huggingface::commands::{self as hf_settings, HfTokenStatus};
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::HuggingFaceState;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
     plugin::{Builder, TauriPlugin},
@@ -14,10 +14,10 @@ use tauri::{
 #[tauri::command]
 #[specta::specta]
 pub async fn set_huggingface_token(
-    container: State<'_, Container>,
+    state: State<'_, HuggingFaceState>,
     token: String,
 ) -> Result<(), ApiError> {
-    hf_settings::set_huggingface_token(container.credentials().as_ref(), token)
+    hf_settings::set_huggingface_token(state.credentials.as_ref(), token)
         .await
         .map_err(ApiError::from)
 }
@@ -25,17 +25,17 @@ pub async fn set_huggingface_token(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_huggingface_token_status(
-    container: State<'_, Container>,
+    state: State<'_, HuggingFaceState>,
 ) -> Result<HfTokenStatus, ApiError> {
-    hf_settings::get_huggingface_token_status(container.credentials().as_ref())
+    hf_settings::get_huggingface_token_status(state.credentials.as_ref())
         .await
         .map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn delete_huggingface_token(container: State<'_, Container>) -> Result<(), ApiError> {
-    hf_settings::delete_huggingface_token(container.credentials().as_ref())
+pub async fn delete_huggingface_token(state: State<'_, HuggingFaceState>) -> Result<(), ApiError> {
+    hf_settings::delete_huggingface_token(state.credentials.as_ref())
         .await
         .map_err(ApiError::from)
 }

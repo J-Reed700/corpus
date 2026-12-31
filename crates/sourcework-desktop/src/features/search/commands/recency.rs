@@ -1,7 +1,7 @@
 //! Recency-weighted search and the boost it applies to results.
 
 use crate::features::search::engine::recency::{RecencyConfig, RecencyScorer};
-use crate::interfaces::di::container::Container;
+use crate::interfaces::di::states::SearchState;
 use sourcework_core::application::contracts::search::{
     RecencySearchOptions, SearchRequestDto, SearchResultDto,
 };
@@ -59,13 +59,13 @@ fn parse_sqlite_datetime(value: &str) -> Option<chrono::DateTime<chrono::Utc>> {
 }
 
 /// Search with recency implementation for gateway pattern
-#[tracing::instrument(skip(container), fields(query = %options.query))]
+#[tracing::instrument(skip(state), fields(query = %options.query))]
 pub async fn search_with_recency_impl(
-    container: &Container,
+    state: &SearchState,
     options: RecencySearchOptions,
 ) -> Result<Vec<SearchResultDto>, AppError> {
-    container
-        .security_context()
+    state
+        .security_context
         .input_validator()
         .validate_search_query(&options.query)?;
 
@@ -85,15 +85,18 @@ pub async fn search_with_recency_impl(
         ));
     }
 
-    container.get_or_load_embedding().await?;
+    state.get_or_load_embedding().await?;
 
-    let response = container
-        .hybrid_search_use_case()
+    let response = state
+        .hybrid_search_use_case
         .execute(SearchRequestDto::hybrid(options.query.clone(), limit))
         .await?;
 
-    let enrichment_service = container.search_enrichment_service();
-    let mut search_results = enrich_hybrid_results(response.results, enrichment_service).await?;
+    let mut search_results = enrich_hybrid_results(
+        response.results,
+        std::sync::Arc::clone(&state.search_enrichment_service),
+    )
+    .await?;
     boost_recent(&mut search_results, recency_weight, max_age_days);
 
     Ok(search_results)

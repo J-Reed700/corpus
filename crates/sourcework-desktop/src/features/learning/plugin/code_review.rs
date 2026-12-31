@@ -22,18 +22,18 @@ pub async fn start_course_drill(
     mode: AttemptMode,
     lines: u32,
     issues: u32,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<StartedCodeReviewDto, ApiError> {
     let asked = CourseDrill {
         program_id,
         lesson_id,
         material: material.into(),
     };
-    let started = review::start(container.database(), &asked, mode, lines, issues)
+    let started = review::start(state.database(), &asked, mode, lines, issues)
         .await
         .map_err(ApiError::from)?;
     for job in &started.jobs {
-        container.jobs().submitted(job).await;
+        state.jobs().submitted(job).await;
     }
     Ok(started.dto)
 }
@@ -47,10 +47,10 @@ pub async fn submit_code_review(
     findings: Vec<CodeReviewFindingDto>,
     fix_files: Option<Vec<CodeReviewFileDto>>,
     time_spent_ms: u64,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<CodeReviewResultDto, ApiError> {
     let acted = review::submit(
-        container.database(),
+        state.database(),
         &attempt_id,
         findings,
         fix_files,
@@ -59,7 +59,7 @@ pub async fn submit_code_review(
     .await
     .map_err(ApiError::from)?;
     if let Some(job) = &acted.job {
-        container.jobs().submitted(job).await;
+        state.jobs().submitted(job).await;
     }
     Ok(acted.dto)
 }
@@ -69,9 +69,9 @@ pub async fn submit_code_review(
 #[specta::specta]
 pub async fn code_review_result(
     attempt_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<CodeReviewResultDto, ApiError> {
-    review::result(container.database(), &attempt_id)
+    review::result(state.database(), &attempt_id)
         .await
         .map_err(ApiError::from)
 }
@@ -81,13 +81,13 @@ pub async fn code_review_result(
 #[specta::specta]
 pub async fn regrade_code_review(
     attempt_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<CodeReviewResultDto, ApiError> {
-    let acted = review::regrade(container.database(), &attempt_id)
+    let acted = review::regrade(state.database(), &attempt_id)
         .await
         .map_err(ApiError::from)?;
     if let Some(job) = &acted.job {
-        container.jobs().submitted(job).await;
+        state.jobs().submitted(job).await;
     }
     Ok(acted.dto)
 }
@@ -107,9 +107,9 @@ pub fn code_review_languages() -> Vec<String> {
 pub async fn course_drills(
     program_id: String,
     language: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<CourseDrillsDto, ApiError> {
-    review::course_drills(container.database(), &program_id, language.as_deref())
+    review::course_drills(state.database(), &program_id, language.as_deref())
         .await
         .map_err(ApiError::from)
 }

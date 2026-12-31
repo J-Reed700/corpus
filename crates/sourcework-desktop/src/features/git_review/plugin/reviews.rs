@@ -3,7 +3,7 @@
 //! delete it.
 
 use super::args;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::GitReviewState;
 use sourcework_core::application::contracts::git_review::{
     CommitSummaryDto, ComparisonSpecDto, GitRepositoryDto, GitReviewDto, GitReviewSummaryDto,
     RefSummaryDto, RefreshOutcomeDto, ReviewLensDto, ReviewStateDto,
@@ -69,44 +69,40 @@ async fn canonicalize_safe_folder(raw: &str, data_dir: PathBuf) -> Result<PathBu
 }
 
 async fn is_known_explorer_folder(
-    container: &Container,
+    state: &GitReviewState,
     canonical: &Path,
 ) -> Result<bool, ApiError> {
     let key = CanonicalRoot::from_canonical_path(canonical).into_string();
-    container
+    state
         .is_known_explorer_folder(&key)
         .await
         .map_err(ApiError::from)
 }
 
 async fn require_authorized_review_folder(
-    container: &Container,
+    state: &GitReviewState,
     raw: &str,
 ) -> Result<PathBuf, ApiError> {
-    let canonical =
-        match canonicalize_safe_folder(raw, container.core.data_dir().to_path_buf()).await {
-            Ok(canonical) => canonical,
-            Err(err) if err.code == sourcework_core::shared::ipc::ErrorCode::SecurityViolation => {
-                return Err(err);
-            }
-            Err(_) => {
-                return Err(ApiError::from(AppError::PermissionDenied(
-                    "Choose this folder through the folder picker before reviewing it.".to_string(),
-                )));
-            }
-        };
+    let canonical = match canonicalize_safe_folder(raw, state.data_dir.clone()).await {
+        Ok(canonical) => canonical,
+        Err(err) if err.code == sourcework_core::shared::ipc::ErrorCode::SecurityViolation => {
+            return Err(err);
+        }
+        Err(_) => {
+            return Err(ApiError::from(AppError::PermissionDenied(
+                "Choose this folder through the folder picker before reviewing it.".to_string(),
+            )));
+        }
+    };
     let key = CanonicalRoot::from_canonical_path(&canonical).into_string();
-    let authorized = container.git_review().is_picked_folder(&canonical)
-        || is_known_explorer_folder(container, &canonical).await?
-        || container
-            .git_review()
+    let authorized = state.git_review.is_picked_folder(&canonical)
+        || is_known_explorer_folder(state, &canonical).await?
+        || state
+            .git_review
             .has_review_for_root(&key)
             .await
             .map_err(ApiError::from)?
-        || container
-            .file_access_config()
-            .validate_path(&canonical)
-            .is_ok();
+        || state.file_access_config.validate_path(&canonical).is_ok();
     if !authorized {
         return Err(ApiError::from(AppError::PermissionDenied(
             "Choose this folder through the folder picker before reviewing it.".to_string(),
@@ -116,11 +112,10 @@ async fn require_authorized_review_folder(
 }
 
 async fn require_authorized_review_file(
-    container: &Container,
+    state: &GitReviewState,
     raw: &str,
 ) -> Result<PathBuf, ApiError> {
-    let canonical = match canonicalize_safe_file(raw, container.core.data_dir().to_path_buf()).await
-    {
+    let canonical = match canonicalize_safe_file(raw, state.data_dir.clone()).await {
         Ok(canonical) => canonical,
         Err(err) if err.code == sourcework_core::shared::ipc::ErrorCode::SecurityViolation => {
             return Err(err);
@@ -131,12 +126,9 @@ async fn require_authorized_review_file(
             )));
         }
     };
-    let authorized = container.git_review().is_picked_file(&canonical)
-        || container.git_review().is_picked_folder(&canonical)
-        || container
-            .file_access_config()
-            .validate_path(&canonical)
-            .is_ok();
+    let authorized = state.git_review.is_picked_file(&canonical)
+        || state.git_review.is_picked_folder(&canonical)
+        || state.file_access_config.validate_path(&canonical).is_ok();
     if !authorized {
         return Err(ApiError::from(AppError::PermissionDenied(
             "Choose this file through the file picker before reviewing it.".to_string(),
@@ -146,32 +138,32 @@ async fn require_authorized_review_file(
 }
 
 async fn require_authorized_comparison(
-    container: &Container,
+    state: &GitReviewState,
     comparison: &ComparisonSpec,
 ) -> Result<(), ApiError> {
     match comparison {
         ComparisonSpec::Document { head } => {
             if let DocumentSource::File { path } = head {
-                let _ = require_authorized_review_file(container, path).await?;
+                let _ = require_authorized_review_file(state, path).await?;
             }
         }
         ComparisonSpec::DocumentComparison { base, head } => {
             if let DocumentSource::File { path } = base {
-                let _ = require_authorized_review_file(container, path).await?;
+                let _ = require_authorized_review_file(state, path).await?;
             }
             if let DocumentSource::File { path } = head {
-                let _ = require_authorized_review_file(container, path).await?;
+                let _ = require_authorized_review_file(state, path).await?;
             }
         }
         ComparisonSpec::FolderBaseline { root } => {
-            let _ = require_authorized_review_folder(container, root).await?;
+            let _ = require_authorized_review_folder(state, root).await?;
         }
         ComparisonSpec::FolderComparison {
             base_root,
             head_root,
         } => {
-            let _ = require_authorized_review_folder(container, base_root).await?;
-            let _ = require_authorized_review_folder(container, head_root).await?;
+            let _ = require_authorized_review_folder(state, base_root).await?;
+            let _ = require_authorized_review_folder(state, head_root).await?;
         }
         _ => {}
     }
@@ -185,7 +177,7 @@ async fn require_authorized_comparison(
 #[specta::specta]
 pub async fn git_review_pick_file<R: Runtime>(
     app: AppHandle<R>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<Option<String>, ApiError> {
     let picked = tokio::task::spawn_blocking(move || {
         app.dialog()
@@ -204,14 +196,9 @@ pub async fn git_review_pick_file<R: Runtime>(
     let Some(picked_path) = picked else {
         return Ok(None);
     };
-    let canonical = canonicalize_safe_file(
-        &picked_path.to_string_lossy(),
-        container.core.data_dir().to_path_buf(),
-    )
-    .await?;
-    container
-        .git_review()
-        .authorize_picked_file(canonical.clone());
+    let canonical =
+        canonicalize_safe_file(&picked_path.to_string_lossy(), state.data_dir.clone()).await?;
+    state.git_review.authorize_picked_file(canonical.clone());
     Ok(Some(canonical.to_string_lossy().into_owned()))
 }
 
@@ -222,7 +209,7 @@ pub async fn git_review_pick_file<R: Runtime>(
 #[specta::specta]
 pub async fn git_review_pick_folder<R: Runtime>(
     app: AppHandle<R>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<Option<String>, ApiError> {
     let picked = tokio::task::spawn_blocking(move || {
         app.dialog()
@@ -241,14 +228,9 @@ pub async fn git_review_pick_folder<R: Runtime>(
     let Some(picked_path) = picked else {
         return Ok(None);
     };
-    let canonical = canonicalize_safe_folder(
-        &picked_path.to_string_lossy(),
-        container.core.data_dir().to_path_buf(),
-    )
-    .await?;
-    container
-        .git_review()
-        .authorize_picked_folder(canonical.clone());
+    let canonical =
+        canonicalize_safe_folder(&picked_path.to_string_lossy(), state.data_dir.clone()).await?;
+    state.git_review.authorize_picked_folder(canonical.clone());
     Ok(Some(canonical.to_string_lossy().into_owned()))
 }
 
@@ -258,11 +240,11 @@ pub async fn git_review_pick_folder<R: Runtime>(
 #[specta::specta]
 pub async fn git_review_open_repository(
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<GitRepositoryDto, ApiError> {
-    let canonical = require_authorized_review_folder(container.inner(), &path).await?;
-    Ok(container
-        .git_review()
+    let canonical = require_authorized_review_folder(state.inner(), &path).await?;
+    Ok(state
+        .git_review
         .open_repository(&canonical.to_string_lossy())
         .await?)
 }
@@ -275,12 +257,9 @@ pub async fn git_review_list_refs(
     root: String,
     query: Option<String>,
     limit: Option<u32>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<Vec<RefSummaryDto>, ApiError> {
-    Ok(container
-        .git_review()
-        .list_refs(&root, query, limit)
-        .await?)
+    Ok(state.git_review.list_refs(&root, query, limit).await?)
 }
 
 /// Commits reachable from `head` and not from `exclude`, newest first; only
@@ -293,13 +272,13 @@ pub async fn git_review_list_commits(
     exclude: Option<String>,
     path: Option<String>,
     limit: Option<u32>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<Vec<CommitSummaryDto>, ApiError> {
     let head = args::rev_spec(&head)?;
     let exclude = args::optional_rev(exclude)?;
     let path = args::optional_path(path)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .list_commits(&root, head, exclude, path, limit)
         .await?)
 }
@@ -314,16 +293,16 @@ pub async fn git_review_create(
     comparison: ComparisonSpecDto,
     title: Option<String>,
     lens: Option<ReviewLensDto>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<GitReviewDto, ApiError> {
     let comparison = ComparisonSpec::try_from(comparison)?;
     let lens = lens.map(ReviewLens::try_from).transpose()?;
     if let Some(root_path) = root.as_deref() {
-        let _ = require_authorized_review_folder(container.inner(), root_path).await?;
+        let _ = require_authorized_review_folder(state.inner(), root_path).await?;
     }
-    require_authorized_comparison(container.inner(), &comparison).await?;
-    Ok(container
-        .git_review()
+    require_authorized_comparison(state.inner(), &comparison).await?;
+    Ok(state
+        .git_review
         .snapshots()
         .create(root.as_deref(), comparison, title, lens)
         .await?)
@@ -335,9 +314,9 @@ pub async fn git_review_create(
 #[specta::specta]
 pub async fn git_review_list(
     root: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<Vec<GitReviewSummaryDto>, ApiError> {
-    Ok(container.git_review().list(root.as_deref()).await?)
+    Ok(state.git_review.list(root.as_deref()).await?)
 }
 
 /// The review with its latest round, and whether the repository has moved on
@@ -346,10 +325,10 @@ pub async fn git_review_list(
 #[specta::specta]
 pub async fn git_review_get(
     review_id: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<GitReviewDto, ApiError> {
     let id = args::review_id(&review_id)?;
-    Ok(container.git_review().get(&id).await?)
+    Ok(state.git_review.get(&id).await?)
 }
 
 /// Changes what the review compares and makes a round of it.
@@ -358,13 +337,13 @@ pub async fn git_review_get(
 pub async fn git_review_set_comparison(
     review_id: String,
     comparison: ComparisonSpecDto,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<RefreshOutcomeDto, ApiError> {
     let id = args::review_id(&review_id)?;
     let comparison = ComparisonSpec::try_from(comparison)?;
-    require_authorized_comparison(container.inner(), &comparison).await?;
-    Ok(container
-        .git_review()
+    require_authorized_comparison(state.inner(), &comparison).await?;
+    Ok(state
+        .git_review
         .snapshots()
         .set_comparison(&id, comparison)
         .await?)
@@ -376,10 +355,10 @@ pub async fn git_review_set_comparison(
 #[specta::specta]
 pub async fn git_review_refresh(
     review_id: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<RefreshOutcomeDto, ApiError> {
     let id = args::review_id(&review_id)?;
-    Ok(container.git_review().snapshots().refresh(&id).await?)
+    Ok(state.git_review.snapshots().refresh(&id).await?)
 }
 
 #[tauri::command]
@@ -387,10 +366,10 @@ pub async fn git_review_refresh(
 pub async fn git_review_rename(
     review_id: String,
     title: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let id = args::review_id(&review_id)?;
-    Ok(container.git_review().rename(&id, &title).await?)
+    Ok(state.git_review.rename(&id, &title).await?)
 }
 
 /// Marks the review done, or open again.
@@ -399,11 +378,11 @@ pub async fn git_review_rename(
 pub async fn git_review_set_state(
     review_id: String,
     state: ReviewStateDto,
-    container: State<'_, Container>,
+    review_state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let id = args::review_id(&review_id)?;
-    Ok(container
-        .git_review()
+    Ok(review_state
+        .git_review
         .set_state(&id, args::review_state(state))
         .await?)
 }
@@ -416,12 +395,12 @@ pub async fn git_review_set_state(
 pub async fn git_review_delete(
     review_id: String,
     with_conversations: bool,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let id = args::review_id(&review_id)?;
-    Ok(container
-        .git_review()
-        .delete(container.inner(), &id, with_conversations)
+    Ok(state
+        .git_review
+        .delete(state.review_threads(), &id, with_conversations)
         .await?)
 }
 
@@ -434,49 +413,47 @@ mod tests {
     #[tokio::test]
     async fn review_authorization_rejects_unpicked_and_sensitive_paths_and_allows_picked() {
         let container = setup_test_container().await.expect("test container");
+        let state = GitReviewState::from_container(&container);
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("draft.md");
         std::fs::write(&file, "# Draft").unwrap();
 
         // Unpicked file and folder must be refused with PermissionDenied.
-        let file_err = require_authorized_review_file(&container, file.to_str().unwrap())
+        let file_err = require_authorized_review_file(&state, file.to_str().unwrap())
             .await
             .unwrap_err();
         assert_eq!(file_err.code, ErrorCode::PermissionDenied);
 
-        let folder_err =
-            require_authorized_review_folder(&container, folder.path().to_str().unwrap())
-                .await
-                .unwrap_err();
+        let folder_err = require_authorized_review_folder(&state, folder.path().to_str().unwrap())
+            .await
+            .unwrap_err();
         assert_eq!(folder_err.code, ErrorCode::PermissionDenied);
 
         // App data dir must be refused with SecurityViolation.
-        let app_err = require_authorized_review_folder(
-            &container,
-            container.core.data_dir().to_str().unwrap(),
-        )
-        .await
-        .unwrap_err();
+        let app_err =
+            require_authorized_review_folder(&state, state.data_dir.to_str().unwrap())
+                .await
+                .unwrap_err();
         assert_eq!(app_err.code, ErrorCode::SecurityViolation);
 
         // Once authorized via Rust-side native picker helpers, both succeed.
         let canonical_file = std::fs::canonicalize(&file).unwrap();
-        container
-            .git_review()
+        state
+            .git_review
             .authorize_picked_file(canonical_file.clone());
         assert_eq!(
-            require_authorized_review_file(&container, file.to_str().unwrap())
+            require_authorized_review_file(&state, file.to_str().unwrap())
                 .await
                 .unwrap(),
             canonical_file
         );
 
         let canonical_folder = std::fs::canonicalize(folder.path()).unwrap();
-        container
-            .git_review()
+        state
+            .git_review
             .authorize_picked_folder(canonical_folder.clone());
         assert_eq!(
-            require_authorized_review_folder(&container, folder.path().to_str().unwrap())
+            require_authorized_review_folder(&state, folder.path().to_str().unwrap())
                 .await
                 .unwrap(),
             canonical_folder

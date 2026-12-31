@@ -8,7 +8,7 @@ use super::dto::{
     CreatePassageReferenceRequestDto, PassageReferenceDto, UpdatePassageReferenceRequestDto,
 };
 use super::repository::PassageReferenceRepository;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::ReferencesState;
 use sourcework_core::application::contracts::references::PassageReferenceRecord;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::persistence::timestamps::now_db_timestamp;
@@ -39,8 +39,8 @@ fn record_to_dto(record: PassageReferenceRecord) -> PassageReferenceDto {
     }
 }
 
-fn repository(container: &Container) -> PassageReferenceRepository {
-    PassageReferenceRepository::new(container.database().clone())
+fn repository(state: &ReferencesState) -> PassageReferenceRepository {
+    PassageReferenceRepository::new(state.database.clone())
 }
 
 /// Validates and trims a create request into a storable record.
@@ -76,41 +76,41 @@ pub(super) fn build_create_record(
 }
 
 pub async fn create_passage_reference_impl(
-    container: &Container,
+    state: &ReferencesState,
     request: CreatePassageReferenceRequestDto,
 ) -> Result<PassageReferenceDto> {
     let record = build_create_record(request)?;
-    repository(container).insert(&record).await?;
+    repository(state).insert(&record).await?;
     Ok(record_to_dto(record))
 }
 
 pub async fn list_passage_references_impl(
-    container: &Container,
+    state: &ReferencesState,
     limit: Option<i64>,
 ) -> Result<Vec<PassageReferenceDto>> {
     let page = Page::new(limit, None)?;
-    let records = repository(container).list(page).await?;
+    let records = repository(state).list(page).await?;
     Ok(records.into_iter().map(record_to_dto).collect())
 }
 
 pub async fn update_passage_reference_impl(
-    container: &Container,
+    state: &ReferencesState,
     request: UpdatePassageReferenceRequestDto,
 ) -> Result<PassageReferenceDto> {
     let id = required_field(&request.id, "id")?;
     let title = trimmed_non_empty(request.title);
     let note = trimmed_non_empty(request.note);
 
-    let repo = repository(container);
+    let repo = repository(state);
     repo.update_annotations(&id, title.as_deref(), note.as_deref())
         .await?;
     let record = repo.get(&id).await?;
     Ok(record_to_dto(record))
 }
 
-pub async fn delete_passage_reference_impl(container: &Container, id: String) -> Result<()> {
+pub async fn delete_passage_reference_impl(state: &ReferencesState, id: String) -> Result<()> {
     let id = required_field(&id, "id")?;
-    let removed = repository(container).delete(&id).await?;
+    let removed = repository(state).delete(&id).await?;
     if !removed {
         return Err(AppError::NotFound(format!(
             "Passage reference not found: {id}"

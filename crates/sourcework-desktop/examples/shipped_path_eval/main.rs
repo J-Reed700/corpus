@@ -495,9 +495,10 @@ async fn run_item(
         });
         let started = Instant::now();
         let mut retries = 0;
+        let runtime = container.chat_runtime();
         let result = loop {
             let attempt = run_headless_turn(
-                container,
+                runtime.as_ref(),
                 conversation_id.clone(),
                 ask.clone(),
                 tool_preferences.clone(),

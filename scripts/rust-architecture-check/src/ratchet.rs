@@ -59,6 +59,7 @@ pub const FEATURE_EDGE: &str = "feature-edge";
 pub const FEATURE_CYCLE: &str = "feature-cycle";
 pub const FEATURE_REEXPORT: &str = "feature-reexport";
 pub const CONTAINER_IMPORT: &str = "container-import";
+pub const STATE_CONTAINER: &str = "state-container";
 pub const RAW_SPAWN: &str = "raw-spawn";
 pub const RAW_PROCESS: &str = "raw-process";
 pub const GLOBAL_STATE: &str = "global-state";
@@ -67,12 +68,13 @@ pub const COMPOSITION_ROOT_IMPORT: &str = "composition-root-import";
 pub const OLD_MODEL_CALL: &str = "old-model-call";
 pub const LEGACY_ITEM_IMPORT: &str = "legacy-item-import";
 pub const ADAPTER_CRATE_IMPORT: &str = "adapter-crate-import";
-const RULES: [&str; 13] = [
+const RULES: [&str; 14] = [
     INFRASTRUCTURE_IMPORTS_FEATURE,
     FEATURE_EDGE,
     FEATURE_CYCLE,
     FEATURE_REEXPORT,
     CONTAINER_IMPORT,
+    STATE_CONTAINER,
     COMPOSITION_ROOT_IMPORT,
     RAW_SPAWN,
     RAW_PROCESS,
@@ -84,8 +86,9 @@ const RULES: [&str; 13] = [
 ];
 /// Rules held at zero. They never appear in the baseline, so any finding
 /// fails, even while the baseline is being written.
-const ZERO_RULES: [&str; 4] = [
+const ZERO_RULES: [&str; 5] = [
     FEATURE_EDGE,
+    STATE_CONTAINER,
     RAW_PROCESS,
     LEGACY_ITEM_IMPORT,
     ADAPTER_CRATE_IMPORT,
@@ -120,6 +123,7 @@ const ADAPTER_NAMED: [&str; 5] = [
 /// Where the app's composition root may name the adapter crates.
 const ADAPTER_COMPOSITION: &str = "interfaces/di";
 const CONTAINER_TARGET: &str = "interfaces::di";
+const STATE_CONTAINER_TARGET: &str = "State<Container>";
 /// The app's composition root module: startup wiring and shutdown.
 const COMPOSITION_ROOT: &str = "bootstrap";
 /// The app's library crate, as its binaries name it.
@@ -201,6 +205,10 @@ const HEADER: &str = "\
 #                                                         callers should import from the source
 #   container-import <file> interfaces::di                the DI Container outside plugin, command,
 #                                                         DI, desktop, bootstrap and interfaces files
+#   state-container <file> State<Container>               `State<'_, Container>` (or qualified/aliased
+#                                                         equivalents) in production code; inject a
+#                                                         narrow feature state slice instead; held at
+#                                                         zero, so never listed here
 #   composition-root-import <file> bootstrap              the composition root named outside itself
 #                                                         and the entry points main.rs, lib.rs, bin/*
 #   raw-spawn <file> <spawn fn>                           detached spawns outside shared/runtime
@@ -336,6 +344,12 @@ impl Walk {
         let directory = path.parent().ok_or("source file has no parent")?;
         let child_directory = if mod_rs {
             directory.to_path_buf()
+        } else if key.rule == STATE_CONTAINER {
+            eprintln!(
+                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
+                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
+                 whole DI Container"
+            );
         } else {
             directory.join(path.file_stem().ok_or("source file has no name")?)
         };
@@ -415,7 +429,13 @@ fn declared_modules(
                 let flat = child_directory.join(format!("{name}.rs"));
                 if flat.exists() {
                     (flat, false)
-                } else {
+                } else if key.rule == STATE_CONTAINER {
+            eprintln!(
+                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
+                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
+                 whole DI Container"
+            );
+        } else {
                     (child_directory.join(&name).join("mod.rs"), true)
                 }
             }
@@ -461,6 +481,12 @@ pub fn findings(roots: &[&Path], libraries: &[&Path]) -> Result<Vec<Finding>, Er
             .map_err(|e| format!("{}: {e}", root.display()))?;
         let prefix = if is_library {
             crate_prefix(&canonical)?
+        } else if key.rule == STATE_CONTAINER {
+            eprintln!(
+                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
+                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
+                 whole DI Container"
+            );
         } else {
             String::new()
         };
@@ -581,6 +607,7 @@ pub fn file_findings(file: &SourceFile, modules: &HashSet<Vec<String>>) -> Vec<F
         processes: Vec::new(),
         adapters: Vec::new(),
         statics: Vec::new(),
+        state_containers: Vec::new(),
     };
     collector.visit_file(&file.ast);
 
@@ -666,6 +693,12 @@ pub fn file_findings(file: &SourceFile, modules: &HashSet<Vec<String>>) -> Vec<F
     for (name, line) in collector.statics {
         found.push(Finding {
             key: Key::new(GLOBAL_STATE, &shown, name),
+            location: at(line),
+        });
+    }
+    for line in collector.state_containers {
+        found.push(Finding {
+            key: Key::new(STATE_CONTAINER, &shown, STATE_CONTAINER_TARGET),
             location: at(line),
         });
     }
@@ -978,6 +1011,8 @@ struct Collector<'a> {
     adapters: Vec<(&'static str, usize)>,
     /// Unmarked statics that hold state, by name, with their lines.
     statics: Vec<(String, usize)>,
+    /// Lines where `State<..., Container>` appears in production code.
+    state_containers: Vec<usize>,
 }
 
 impl Collector<'_> {
@@ -1074,6 +1109,12 @@ impl Collector<'_> {
         }
         let target = if segments.first().is_some_and(|s| s == CORE_LIBRARY) {
             Some(CORE_LIBRARY.to_string())
+        } else if key.rule == STATE_CONTAINER {
+            eprintln!(
+                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
+                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
+                 whole DI Container"
+            );
         } else {
             match self.resolve_with_extracted(segments, leading_colon, true) {
                 Some((path, _)) => match (path.as_slice(), feature_of(&self.module)) {
@@ -1184,6 +1225,69 @@ impl Collector<'_> {
         if let Some(name) = named {
             self.adapters.push((name, line));
         }
+    }
+
+    /// Expands a type path through the file's `use` aliases when unanchored.
+    fn expand_type_path(&self, path: &syn::Path) -> Vec<String> {
+        let segments: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
+        if path.leading_colon.is_none() {
+            if let Some((first, rest)) = segments.split_first() {
+                if let Some(alias) = self.aliases.get(first) {
+                    return [alias.as_slice(), rest].concat();
+                }
+            }
+        }
+        segments
+    }
+
+    /// Whether `ty` names `Container` (directly, via a qualified path, via a
+    /// `use ...::Container as Alias`, or wrapped inside a generic type such as
+    /// `Arc<Container>`).
+    fn is_container_type(&self, ty: &syn::Type) -> bool {
+        match ty {
+            syn::Type::Path(type_path) => {
+                let expanded = self.expand_type_path(&type_path.path);
+                if expanded.last().is_some_and(|name| name == "Container") {
+                    return true;
+                }
+                type_path
+                    .path
+                    .segments
+                    .last()
+                    .is_some_and(|segment| match &segment.arguments {
+                        syn::PathArguments::AngleBracketed(bracketed) => {
+                            bracketed.args.iter().any(|arg| match arg {
+                                syn::GenericArgument::Type(inner) => self.is_container_type(inner),
+                                _ => false,
+                            })
+                        }
+                        _ => false,
+                    })
+            }
+            syn::Type::Paren(inner) => self.is_container_type(&inner.elem),
+            syn::Type::Group(inner) => self.is_container_type(&inner.elem),
+            syn::Type::Reference(inner) => self.is_container_type(&inner.elem),
+            _ => false,
+        }
+    }
+
+    /// Whether `type_path` is `State<..., Container>` (including qualified
+    /// `tauri::State` and aliased `State` / `Container` imports).
+    fn is_state_container_type(&self, type_path: &syn::TypePath) -> bool {
+        let expanded = self.expand_type_path(&type_path.path);
+        if expanded.last().is_none_or(|name| name != "State") {
+            return false;
+        }
+        let Some(last_segment) = type_path.path.segments.last() else {
+            return false;
+        };
+        let syn::PathArguments::AngleBracketed(bracketed) = &last_segment.arguments else {
+            return false;
+        };
+        bracketed.args.iter().any(|arg| match arg {
+            syn::GenericArgument::Type(ty) => self.is_container_type(ty),
+            _ => false,
+        })
     }
 
     /// A static that holds state, unless marked as deliberately global.
@@ -1331,6 +1435,13 @@ impl<'ast> Visit<'ast> for Collector<'_> {
         }
         visit::visit_item_static(self, item);
     }
+    fn visit_type_path(&mut self, type_path: &'ast syn::TypePath) {
+        if self.is_state_container_type(type_path) {
+            self.state_containers
+                .push(type_path.path.span().start().line);
+        }
+        visit::visit_type_path(self, type_path);
+    }
     fn visit_path(&mut self, path: &'ast syn::Path) {
         let segments: Vec<String> = path.segments.iter().map(|s| s.ident.to_string()).collect();
         self.expression_path(
@@ -1403,7 +1514,13 @@ pub(crate) fn token_paths(tokens: TokenStream) -> Vec<(Vec<String>, bool, usize)
                             self.separator = true;
                         } else if punct.spacing() == Spacing::Joint && !self.separator {
                             self.half_separator = true;
-                        } else {
+                        } else if key.rule == STATE_CONTAINER {
+            eprintln!(
+                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
+                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
+                 whole DI Container"
+            );
+        } else {
                             self.flush();
                         }
                     }
@@ -1613,7 +1730,13 @@ fn summary(counts: &Counts) -> String {
                 });
             if *rule == FEATURE_CYCLE {
                 format!("{rule} {entries} edges")
-            } else {
+            } else if key.rule == STATE_CONTAINER {
+            eprintln!(
+                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
+                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
+                 whole DI Container"
+            );
+        } else {
                 format!("{rule} {total} in {entries} entries")
             }
         })
@@ -1707,6 +1830,12 @@ fn check_zero_rules(current: &Counts, found: &[Finding], failures: &mut usize) {
                  and only interfaces/di may name sourcework_git or sourcework_forge. Go through the \
                  core port instead"
             );
+        } else if key.rule == STATE_CONTAINER {
+            eprintln!(
+                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
+                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
+                 whole DI Container"
+            );
         } else {
             eprintln!(
                 "VIOLATION: {key}: {count} reference(s); {} is held at zero. Depend on a core \
@@ -1785,6 +1914,12 @@ pub fn check(
                 eprintln!("    cycle {route}");
             }
             Key::new(FEATURE_EDGE, key.subject.clone(), key.target.clone())
+        } else if key.rule == STATE_CONTAINER {
+            eprintln!(
+                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
+                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
+                 whole DI Container"
+            );
         } else {
             key
         };
@@ -1845,6 +1980,12 @@ pub fn list(
             "allowed by feature-graph.txt".to_string()
         } else if held_at_zero(key) {
             "held at zero".to_string()
+        } else if key.rule == STATE_CONTAINER {
+            eprintln!(
+                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
+                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
+                 whole DI Container"
+            );
         } else {
             baseline
                 .get(*key)
@@ -1861,6 +2002,12 @@ pub fn list(
                 text.push_str(&format!("    cycle {route}\n"));
             }
             Key::new(FEATURE_EDGE, key.subject.clone(), key.target.clone())
+        } else if key.rule == STATE_CONTAINER {
+            eprintln!(
+                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
+                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
+                 whole DI Container"
+            );
         } else {
             (*key).clone()
         };
@@ -2811,6 +2958,7 @@ thread_local! { static SCRATCH: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }
             processes: Vec::new(),
             adapters: Vec::new(),
             statics: Vec::new(),
+            state_containers: Vec::new(),
         };
         collector.visit_file(&file.ast);
         let paths: Vec<_> = collector
@@ -3520,6 +3668,12 @@ allow features::b features::c # b is built on c
         .unwrap();
         let c = if back {
             "pub fn run() { crate::features::a::run(); }"
+        } else if key.rule == STATE_CONTAINER {
+            eprintln!(
+                "VIOLATION: {key}: {count} occurrence(s); `State<'_, Container>` is held at zero. \
+                 Inject a feature-specific state slice (`State<'_, FooState>`) instead of the \
+                 whole DI Container"
+            );
         } else {
             "pub fn run() {}"
         };
@@ -3765,6 +3919,72 @@ feature-cycle: 1 edges.
         assert_eq!(
             found,
             vec![(FILE_LENGTH.to_string(), "examples/demo/main.rs".to_string())]
+        );
+    }
+
+    fn state_containers(relative: &str, text: &str) -> Vec<String> {
+        file_findings(&source(relative, &["features", "x"], text), &HashSet::new())
+            .into_iter()
+            .filter(|finding| finding.key.rule == STATE_CONTAINER)
+            .map(|finding| format!("{} {}", finding.key.target, finding.location))
+            .collect()
+    }
+
+    #[test]
+    fn state_container_catches_direct_qualified_and_aliased_container_states() {
+        let found = state_containers(
+            "features/x/plugin.rs",
+            r#"
+use crate::interfaces::di::Container as DiContainer;
+use tauri::State as TauriState;
+use tauri::State;
+
+/// Doc comments mentioning `State<'_, Container>` are not code.
+fn direct(c: State<'_, Container>) {}
+fn unlifetimed(c: State<Container>) {}
+fn qualified(c: tauri::State<'_, crate::interfaces::di::Container>) {}
+fn aliased_container(c: State<'_, DiContainer>) {}
+fn aliased_both<'a>(c: TauriState<'a, DiContainer>) {}
+fn wrapped(c: State<'_, std::sync::Arc<Container>>) {}
+
+// Allowed: narrow feature states, non-State references, and tests.
+fn allowed_slice(s: State<'_, FooState>) {}
+fn allowed_qualified_slice(s: tauri::State<'_, ChatState>) {}
+fn allowed_ref(c: &Container) {}
+
+#[cfg(test)]
+mod tests {
+    fn in_test(c: State<'_, Container>) {}
+}
+            "#,
+        );
+        assert_eq!(
+            found,
+            vec![
+                "State<Container> features/x/plugin.rs:7",
+                "State<Container> features/x/plugin.rs:8",
+                "State<Container> features/x/plugin.rs:9",
+                "State<Container> features/x/plugin.rs:10",
+                "State<Container> features/x/plugin.rs:11",
+                "State<Container> features/x/plugin.rs:12",
+            ]
+        );
+    }
+
+    #[test]
+    fn state_container_is_held_at_zero() {
+        assert!(ZERO_RULES.contains(&STATE_CONTAINER));
+        assert!(RULES.contains(&STATE_CONTAINER));
+        let err = parse_baseline("state-container features/x/plugin.rs State<Container> 1")
+            .unwrap_err();
+        assert!(err.contains("held at zero"), "{err}");
+        let rendered = render_baseline(&Counts::from([(
+            Key::new(STATE_CONTAINER, "features/x/plugin.rs", STATE_CONTAINER_TARGET),
+            1,
+        )]));
+        assert!(
+            !rendered.contains("state-container features/x/plugin.rs"),
+            "a rule held at zero is never written to the baseline"
         );
     }
 }

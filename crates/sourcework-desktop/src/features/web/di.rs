@@ -144,40 +144,6 @@ impl Container {
         Arc::clone(&self.services().web_service)
     }
 
-    /// Routed, fused source finding (design 2026-10-18 §3.3): the service
-    /// `search_web` delegates to, with the same finders, breakers and
-    /// provider-page cache, for callers that state a need and a budget.
-    pub fn source_finding(&self) -> Arc<dyn sourcework_core::application::ports::SourceFinding> {
-        self.services().web_service.source_finding()
-    }
-
-    /// Registers the finders from the saved sourcing settings and the keys in
-    /// the keyring (Settings → Search & Indexing → Web Sources, design §3.14),
-    /// in the background on `runtime`.
-    pub fn load_source_finders_at_launch(&self, runtime: &tokio::runtime::Handle) {
-        let (settings, credentials) = self.sourcing_stores();
-        crate::features::web::sources::load_at_launch(
-            self.web_service(),
-            settings,
-            credentials,
-            self.core.background(),
-            runtime,
-        );
-    }
-
-    /// The settings and the keyring the Settings → Search & Indexing → Web Sources commands save to.
-    pub(crate) fn sourcing_stores(
-        &self,
-    ) -> (
-        Arc<dyn sourcework_core::application::ports::SettingsRepositoryPort>,
-        Arc<dyn sourcework_core::application::ports::CredentialsPort>,
-    ) {
-        (
-            Arc::clone(self.system.settings_repo()),
-            Arc::clone(self.core.credentials()),
-        )
-    }
-
     /// Frozen copies of cited pages: rows, files, capture jobs, the scheme.
     pub fn web_page_snapshots(
         &self,

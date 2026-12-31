@@ -1,6 +1,6 @@
 //! Start/stop the scheduled auto-backup job.
 
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::BackupState;
 use sourcework_core::shared::error::AppError;
 use tauri::State;
 
@@ -15,13 +15,9 @@ use tauri::State;
 /// * `AppError::Other` - Failed to start scheduler or persist settings
 pub async fn start_auto_backup(
     schedule: String,
-    container: State<'_, Container>,
+    state: State<'_, BackupState>,
 ) -> Result<(), AppError> {
-    container
-        .system
-        .start_auto_backup_use_case()
-        .execute(schedule)
-        .await?;
+    state.start_auto_backup_use_case.execute(schedule).await?;
     Ok(())
 }
 
@@ -50,11 +46,7 @@ pub async fn start_auto_backup(
 /// 1. Stop scheduler via `StopAutoBackupUseCase`
 /// 2. Update backup settings
 /// 3. Return success
-pub async fn stop_auto_backup(container: State<'_, Container>) -> Result<(), AppError> {
-    container
-        .system
-        .stop_auto_backup_use_case()
-        .execute()
-        .await?;
+pub async fn stop_auto_backup(state: State<'_, BackupState>) -> Result<(), AppError> {
+    state.stop_auto_backup_use_case.execute().await?;
     Ok(())
 }

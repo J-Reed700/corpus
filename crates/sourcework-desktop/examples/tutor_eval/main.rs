@@ -551,9 +551,10 @@ async fn run_turn(
     });
     let started = Instant::now();
     let mut retries = 0;
+    let runtime = bench.container.chat_runtime();
     let result = loop {
         let attempt = run_headless_turn(
-            bench.container,
+            runtime.as_ref(),
             Some(conversation_id.to_owned()),
             ask.to_owned(),
             bench.tool_preferences.clone(),

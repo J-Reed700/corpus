@@ -3,7 +3,7 @@
 //! Exposes function-calling commands through the plugin IPC surface.
 
 use crate::features::function_calling::commands as function_calling_commands;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::FunctionCallingState;
 use sourcework_core::application::contracts::tools::{RegistryStats, ToolDefinition};
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
@@ -14,9 +14,9 @@ use tauri::{
 #[tauri::command]
 #[specta::specta]
 pub async fn list_available_functions(
-    container: State<'_, Container>,
+    state: State<'_, FunctionCallingState>,
 ) -> Result<Vec<ToolDefinition>, ApiError> {
-    function_calling_commands::list_available_functions(container)
+    function_calling_commands::list_available_functions(state)
         .await
         .map_err(ApiError::from)
 }
@@ -24,9 +24,9 @@ pub async fn list_available_functions(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_function_stats(
-    container: State<'_, Container>,
+    state: State<'_, FunctionCallingState>,
 ) -> Result<RegistryStats, ApiError> {
-    function_calling_commands::get_function_stats(container)
+    function_calling_commands::get_function_stats(state)
         .await
         .map_err(ApiError::from)
 }

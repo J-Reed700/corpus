@@ -91,7 +91,6 @@ chrono = { workspace = true }
 # `esaxx_fast` is a SentencePiece training optimization we don't use — we only
 # run pretrained tokenizers for inference.
 tokenizers = { version = "0.15", default-features = false, features = ["progressbar", "onig"] }
-ndarray = "0.16.1"
 anyhow = { workspace = true }
 thiserror = { workspace = true }
 lru = "0.18.2"
@@ -125,9 +124,6 @@ parking_lot = { workspace = true }
 sysinfo = { version = "0.40", default-features = false, features = ["disk", "system"] }
 url = { workspace = true }
 
-# HDBSCAN over per-document embeddings for `features/corpus_shape`.
-petal-clustering = "0.12"
-petal-neighbors = "0.13"
 zeroize = "1.9"
 base64 = "0.23"
 

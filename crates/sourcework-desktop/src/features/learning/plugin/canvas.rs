@@ -4,10 +4,10 @@ use super::*;
 #[specta::specta]
 pub async fn get_learning_canvas_workspace(
     id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningCanvasWorkspaceDto, ApiError> {
     crate::features::learning::canvas_repository::LearningCanvasRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
     .workspace(&id)
     .await
@@ -18,12 +18,12 @@ pub async fn get_learning_canvas_workspace(
 #[specta::specta]
 pub async fn create_learning_canvas(
     request: CreateLearningCanvasRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningCanvasWorkspaceDto, ApiError> {
     let scene = crate::features::learning::canvas_repository::validate_scene(&request.scene_json)
         .map_err(ApiError::from)?;
     let repo = crate::features::learning::canvas_repository::LearningCanvasRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     );
     repo.create(&request, &scene)
         .await
@@ -37,12 +37,12 @@ pub async fn create_learning_canvas(
 #[specta::specta]
 pub async fn save_learning_canvas(
     request: SaveLearningCanvasRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningCanvasWorkspaceDto, ApiError> {
     let scene = crate::features::learning::canvas_repository::validate_scene(&request.scene_json)
         .map_err(ApiError::from)?;
     let repo = crate::features::learning::canvas_repository::LearningCanvasRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     );
     repo.save(&request, &scene).await.map_err(ApiError::from)?;
     repo.workspace(&request.program_id)
@@ -54,10 +54,10 @@ pub async fn save_learning_canvas(
 #[specta::specta]
 pub async fn create_learning_canvas_snapshot(
     request: CreateLearningCanvasSnapshotRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningCanvasWorkspaceDto, ApiError> {
     let repo = crate::features::learning::canvas_repository::LearningCanvasRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     );
     repo.create_snapshot(&request)
         .await
@@ -71,10 +71,10 @@ pub async fn create_learning_canvas_snapshot(
 #[specta::specta]
 pub async fn restore_learning_canvas_snapshot(
     request: RestoreLearningCanvasSnapshotRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningCanvasWorkspaceDto, ApiError> {
     let repo = crate::features::learning::canvas_repository::LearningCanvasRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     );
     repo.restore(&request).await.map_err(ApiError::from)?;
     repo.workspace(&request.program_id)

@@ -70,7 +70,7 @@ impl IndexingModule {
             Arc::clone(&shared.query_cache),
             web_archive,
         )?;
-        let ocr = crate::features::ocr::di::build(
+        let ocr = sourcework_indexing::ocr::di::build(
             Arc::clone(core.downloaded_models())
                 as Arc<dyn sourcework_core::application::ports::ModelStoragePort>,
             crate::features::llm::engine::sidecar_manager::SidecarBinary::installed_paths(),

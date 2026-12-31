@@ -2,7 +2,7 @@
 
 use crate::features::health::dto::HealthCheckResponseDto;
 pub use crate::features::health::plugin::types::HealthStatus;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::HealthState;
 use sourcework_core::application::contracts::system_stats::SystemStatsDto;
 
 /// Returns application version string from Cargo.toml
@@ -16,15 +16,15 @@ pub fn get_version() -> String {
 ///
 /// This async function is called directly by the gateway.
 pub async fn health_check_impl(
-    container: &Container,
+    state: &HealthState,
 ) -> std::result::Result<HealthCheckResponseDto, String> {
-    let use_case = container.health_check_use_case();
-    let llm_ready = container
+    let llm_ready = state
         .loaded_models()
         .iter()
         .any(|model| model.degraded.is_none());
 
-    use_case
+    state
+        .health_check_use_case
         .execute(llm_ready)
         .await
         .map_err(|e| format!("Health check failed: {}", e))
@@ -34,11 +34,10 @@ pub async fn health_check_impl(
 ///
 /// This async function is called directly by the gateway.
 pub async fn get_system_stats_impl(
-    container: &Container,
+    state: &HealthState,
 ) -> std::result::Result<SystemStatsDto, String> {
-    let use_case = container.get_system_stats_use_case();
-
-    use_case
+    state
+        .get_system_stats_use_case
         .execute()
         .await
         .map_err(|e| format!("Stats collection failed: {}", e))

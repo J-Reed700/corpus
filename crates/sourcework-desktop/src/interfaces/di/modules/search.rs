@@ -1,163 +1,68 @@
-//! The search module: embeddings, the vector index and the search services.
+//! Search DI composition: resolves the active embedding vector space and
+//! builds [`crate::features::search::di::SearchDi`] directly without a
+//! pass-through module wrapper.
 
 use super::CoreModule;
 use sourcework_core::shared::persistence::Database;
 use std::sync::Arc;
-
-// Application Use Cases - Search
-use crate::features::search::use_cases::{HybridSearchUseCase, SemanticSearchUseCase};
-
-// Application Ports
-use sourcework_core::application::ports::{
-    DocumentMetadataMutationPort, DocumentRepository, VectorSearchPort,
-};
-
-// Service Traits
-use crate::features::search::trait_def::SearchEnrichmentServiceTrait;
-use sourcework_core::application::ports::{BM25SearchTrait, SearchServiceTrait};
 
 // The active embedding model, which names the index's vector space
 use crate::features::embedding::llama_cpp::{
     resolve_prefixes, space_identity, EmbeddingModelFacts, EmbeddingServerStarter,
     LlamaEmbeddingService,
 };
-use crate::features::search::di::{BackfillModelLoader, VectorSpace};
+use crate::features::search::di::{BackfillModelLoader, SearchDi, VectorSpace};
 use sourcework_core::application::ports::active_models::ActiveModels;
 use sourcework_core::application::ports::{EmbeddingPort, SettingsRepositoryPort};
 use sourcework_core::domain::models::downloaded::{DownloadedModel, ModelLocation};
 
-/// Search module for semantic, hybrid, and BM25 search.
-///
-/// Wraps `SearchDi` (semantic and hybrid search use cases, search/BM25/enrichment
-/// services, vector search and runtime USearch index, reranker, and document
-/// repository).
-#[derive(Clone)]
-pub struct SearchModule {
-    search: crate::features::search::di::SearchDi,
-}
-
-impl SearchModule {
-    /// Build SearchModule by composing the search feature builder.
-    ///
-    /// Reads the active embedding model's GGUF header before opening the
-    /// USearch index, so the dimension sidecar can wipe a stale index *once*,
-    /// ahead of the container's model load — avoiding a startup loop where
-    /// each restart wipes-then-fails.
-    pub async fn new(
-        database: Database,
-        core: Arc<CoreModule>,
-        settings_repo: Arc<dyn SettingsRepositoryPort>,
-        embedding: Arc<dyn EmbeddingPort>,
-        embedding_starter: Arc<dyn EmbeddingServerStarter>,
-        rerank_starter: Arc<
-            dyn crate::features::search::engine::llama_reranker::RerankServerStarter,
-        >,
-    ) -> sourcework_core::shared::error::Result<Self> {
-        let usearch_index_path = core.data_dir().join("usearch_index.usearch");
-        let models_path = core.data_dir().join("models");
-        let active = core
-            .downloaded_models()
-            .get_active_embedding_model()
-            .await?;
-        let facts = match active.as_ref() {
-            Some(model) => active_facts(model, embedding_starter.as_ref()).await,
-            None => None,
-        };
-        let active_dim = facts.as_ref().map(|facts| facts.dimension);
-        let active_model_id = active.as_ref().map(|model| model.model_id().to_owned());
-        let search_settings = read_search_settings(settings_repo.as_ref()).await;
-        let compression =
-            crate::features::search::engine::vector_search::runtime_index::resolve_vector_compression(
-                active_model_id.as_deref(),
-                &search_settings,
-                active_dim,
-            );
-        let search = crate::features::search::di::build_with_compression(
-            database,
-            usearch_index_path,
-            models_path,
-            embedding,
-            active_model_id,
-            active_dim,
-            compression,
-            settings_repo,
-            vector_space(active.as_ref(), facts.as_ref(), &embedding_starter),
-            rerank_starter,
-            Arc::clone(core.background()),
-        )
+/// Build [`SearchDi`] directly by resolving the active embedding model's GGUF
+/// header before opening the USearch index, so the dimension sidecar can wipe
+/// a stale index *once*, ahead of the container's model load — avoiding a
+/// startup loop where each restart wipes-then-fails.
+pub(crate) async fn build_search_di(
+    database: Database,
+    core: Arc<CoreModule>,
+    settings_repo: Arc<dyn SettingsRepositoryPort>,
+    embedding: Arc<dyn EmbeddingPort>,
+    embedding_starter: Arc<dyn EmbeddingServerStarter>,
+    rerank_starter: Arc<
+        dyn crate::features::search::engine::llama_reranker::RerankServerStarter,
+    >,
+) -> sourcework_core::shared::error::Result<SearchDi> {
+    let usearch_index_path = core.data_dir().join("usearch_index.usearch");
+    let models_path = core.data_dir().join("models");
+    let active = core
+        .downloaded_models()
+        .get_active_embedding_model()
         .await?;
-        Ok(Self { search })
-    }
-
-    pub(crate) fn runtime_index(
-        &self,
-    ) -> Arc<crate::features::search::engine::vector_search::runtime_index::RuntimeVectorIndex>
-    {
-        self.search.runtime_index.clone()
-    }
-
-    pub fn embedding_identity(&self) -> Option<String> {
-        self.search.runtime_index.identity()
-    }
-
-    pub fn semantic_search_use_case(&self) -> &Arc<SemanticSearchUseCase> {
-        &self.search.semantic_search_use_case
-    }
-
-    pub fn hybrid_search_use_case(&self) -> &Arc<HybridSearchUseCase> {
-        &self.search.hybrid_search_use_case
-    }
-
-    /// Factory constructing the library's hybrid search orchestrator over
-    /// caller-supplied scoped stores without exposing `features::search`.
-    pub fn hybrid_search_factory(
-        &self,
-    ) -> Arc<dyn sourcework_core::application::ports::hybrid_search::HybridSearchFactory> {
-        Arc::new(crate::features::search::trait_def::HybridSearchUseCaseFactory)
-    }
-
-    /// The reranker the hybrid search orders its shortlist with.
-    pub fn reranker(&self) -> &Arc<crate::features::search::engine::llama_reranker::LlamaReranker> {
-        &self.search.reranker
-    }
-
-    pub fn search_service(&self) -> &Arc<dyn SearchServiceTrait> {
-        &self.search.search_service
-    }
-
-    pub fn bm25_search_service(&self) -> &Arc<dyn BM25SearchTrait> {
-        &self.search.bm25_search
-    }
-
-    pub fn search_enrichment_service(&self) -> &Arc<dyn SearchEnrichmentServiceTrait> {
-        &self.search.search_enrichment_service
-    }
-
-    pub fn vector_search(&self) -> &Arc<dyn VectorSearchPort> {
-        &self.search.vector_search
-    }
-
-    /// Writes the vector index and its manifest. `None` before a model is
-    /// active. Shutdown uses it so the coalesced saves are not lost.
-    pub fn index_persistence(
-        &self,
-    ) -> Option<Arc<crate::features::search::engine::vector_search::IndexPersistence>> {
-        self.search.runtime_index.persistence()
-    }
-
-    /// Wait for the startup vector index to finish loading, or return why it
-    /// could not load.
-    pub async fn wait_for_vector_index(&self) -> sourcework_core::shared::error::Result<()> {
-        self.search.runtime_index.wait_until_ready().await
-    }
-
-    pub fn document_repo(&self) -> &Arc<dyn DocumentRepository> {
-        &self.search.document_repo
-    }
-
-    pub fn document_metadata_mutator(&self) -> &Arc<dyn DocumentMetadataMutationPort> {
-        &self.search.document_metadata_mutator
-    }
+    let facts = match active.as_ref() {
+        Some(model) => active_facts(model, embedding_starter.as_ref()).await,
+        None => None,
+    };
+    let active_dim = facts.as_ref().map(|facts| facts.dimension);
+    let active_model_id = active.as_ref().map(|model| model.model_id().to_owned());
+    let search_settings = read_search_settings(settings_repo.as_ref()).await;
+    let compression =
+        crate::features::search::engine::vector_search::runtime_index::resolve_vector_compression(
+            active_model_id.as_deref(),
+            &search_settings,
+            active_dim,
+        );
+    crate::features::search::di::build_with_compression(
+        database,
+        usearch_index_path,
+        models_path,
+        embedding,
+        active_model_id,
+        active_dim,
+        compression,
+        settings_repo,
+        vector_space(active.as_ref(), facts.as_ref(), &embedding_starter),
+        rerank_starter,
+        Arc::clone(core.background()),
+    )
+    .await
 }
 
 /// Read the stored search settings, or fall back to the defaults.

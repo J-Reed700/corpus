@@ -1,6 +1,6 @@
 //! Jobs plugin: what is pending or running, for any job kinds.
 
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::JobsState;
 use sourcework_core::shared::{ipc::ApiError, runtime::jobs::JobDto};
 use tauri::{
     plugin::{Builder, TauriPlugin},
@@ -13,13 +13,13 @@ use tauri::{
 #[specta::specta]
 pub async fn list_jobs(
     kinds: Vec<String>,
-    container: State<'_, Container>,
+    state: State<'_, JobsState>,
 ) -> Result<Vec<JobDto>, ApiError> {
     let mut jobs = Vec::new();
     for kind in &kinds {
         jobs.extend(
-            container
-                .jobs()
+            state
+                .jobs
                 .store()
                 .live(kind)
                 .await?

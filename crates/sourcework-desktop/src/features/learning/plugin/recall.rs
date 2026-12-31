@@ -4,10 +4,10 @@ use super::*;
 #[specta::specta]
 pub async fn get_learning_recall_workspace(
     program_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningRecallWorkspaceDto, ApiError> {
     crate::features::learning::recall_repository::LearningRecallRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
     .workspace(&program_id)
     .await
@@ -18,10 +18,10 @@ pub async fn get_learning_recall_workspace(
 #[specta::specta]
 pub async fn save_learning_recall_card(
     request: SaveLearningRecallCardRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningRecallWorkspaceDto, ApiError> {
     crate::features::learning::recall_repository::LearningRecallRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
     .save_card(&request)
     .await
@@ -32,10 +32,10 @@ pub async fn save_learning_recall_card(
 #[specta::specta]
 pub async fn decide_learning_recall_duplicate(
     request: DecideLearningRecallDuplicateRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningRecallWorkspaceDto, ApiError> {
     crate::features::learning::recall_repository::LearningRecallRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
     .decide_duplicate(&request)
     .await
@@ -46,10 +46,10 @@ pub async fn decide_learning_recall_duplicate(
 #[specta::specta]
 pub async fn review_learning_recall_card(
     request: ReviewLearningRecallCardRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningRecallWorkspaceDto, ApiError> {
     crate::features::learning::recall_repository::LearningRecallRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
     .review_card(&request)
     .await

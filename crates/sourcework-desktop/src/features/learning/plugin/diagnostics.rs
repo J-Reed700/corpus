@@ -4,10 +4,10 @@ use super::*;
 #[specta::specta]
 pub async fn start_learning_diagnostic(
     request: StartLearningDiagnosticRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningDiagnosticAttemptDto, ApiError> {
     let repo = crate::features::learning::curriculum_repository::LearningCurriculumRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     );
     if let Some(replay) = repo
         .diagnostic_replay(
@@ -21,7 +21,7 @@ pub async fn start_learning_diagnostic(
     {
         return Ok(replay);
     }
-    let program = LearningRepository::new(container.database().clone())
+    let program = LearningRepository::new(state.database().clone())
         .get(&request.program_id)
         .await
         .map_err(ApiError::from)?;
@@ -37,19 +37,19 @@ pub async fn start_learning_diagnostic(
     repo.plan(&request.program_id)
         .await
         .map_err(ApiError::from)?;
-    let outcomes = assessment_repo(&container)
+    let outcomes = assessment_repo(&state)
         .module_outcomes(&request.program_id)
         .await
         .map_err(ApiError::from)?;
     let pin = learning_model(
-        &container,
+        &state,
         model_requirements::diagnostics(),
         "Writing the starting-point check",
     )
     .await?;
     let llm = &pin.llm;
     // Whole captured texts, not the program's stored previews.
-    let sources = LearningRepository::new(container.database().clone())
+    let sources = LearningRepository::new(state.database().clone())
         .verification_sources(&request.program_id)
         .await
         .map_err(ApiError::from)?;
@@ -70,10 +70,10 @@ pub async fn start_learning_diagnostic(
 #[specta::specta]
 pub async fn submit_learning_diagnostic(
     request: SubmitLearningDiagnosticRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningDiagnosticAttemptDto, ApiError> {
     let repo = crate::features::learning::curriculum_repository::LearningCurriculumRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     );
     if let Some(replay) = repo
         .diagnostic_replay(
@@ -101,7 +101,7 @@ pub async fn submit_learning_diagnostic(
             .await
             .map_err(ApiError::from);
     }
-    let program = LearningRepository::new(container.database().clone())
+    let program = LearningRepository::new(state.database().clone())
         .get(&request.program_id)
         .await
         .map_err(ApiError::from)?;
@@ -113,7 +113,7 @@ pub async fn submit_learning_diagnostic(
         return Err(ApiError::from(sourcework_core::shared::error::AppError::Conflict("Your course or answers changed. Reload before submitting the starting-point check.".into())));
     }
     let pin = learning_model(
-        &container,
+        &state,
         model_requirements::diagnostics(),
         "Scoring the starting-point check",
     )
@@ -136,10 +136,10 @@ pub async fn submit_learning_diagnostic(
 #[specta::specta]
 pub async fn skip_learning_diagnostic(
     request: SkipLearningDiagnosticRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningDiagnosticAttemptDto, ApiError> {
     crate::features::learning::curriculum_repository::LearningCurriculumRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
     .skip_diagnostic(&request)
     .await

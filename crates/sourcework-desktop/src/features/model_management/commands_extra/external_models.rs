@@ -186,11 +186,11 @@ fn is_external_directory_model(model: &DownloadedModel) -> bool {
 }
 
 pub(super) async fn sync_external_model_directories(
-    container: &Container,
+    state: &ModelManagementState,
     repository: &dyn DownloadedModelRepository,
 ) -> Result<(), AppError> {
-    let settings = container
-        .get_settings_use_case()
+    let settings = state
+        .get_settings_use_case
         .execute()
         .await
         .map_err(|e| {

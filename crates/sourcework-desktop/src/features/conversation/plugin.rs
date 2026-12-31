@@ -35,14 +35,13 @@ use crate::features::conversation::tangent_dto::{
     CodeTangentSummaryDto, ConversationTangentDto, CreateCodeTangentRequestDto,
     CreateTangentRequestDto, ListCodeTangentSummariesRequestDto, ListCodeTangentsRequestDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::ConversationState;
 use sourcework_chat::conversation::starters_dto::ChatStartersDto;
 use sourcework_core::domain::conversation::ChatModelChoice;
 use sourcework_core::domain::models::model_ref::ModelRef;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::State;
 
-use crate::features::conversation::chat::ports::ChatRuntime;
 pub use crate::features::conversation::plugin_impl::{
     ConversationLinkedDocumentDto, ConversationWebSourceDto, DocumentSpaceMembershipDto,
     JournalSynthesisDto, SpaceDocumentDto, StartJournalSynthesisRequestDto,
@@ -57,9 +56,9 @@ pub use registration::init;
 #[specta::specta]
 pub async fn create_conversation(
     request: CreateConversationRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<CreateConversationResponseDto, ApiError> {
-    conversation_impl::create_conversation_impl(request, container.inner()).await
+    conversation_impl::create_conversation_impl(request, state.inner()).await
 }
 
 /// Choose the model this chat is answered by, or `Default` to follow the
@@ -70,65 +69,61 @@ pub async fn create_conversation(
 pub async fn set_conversation_model_choice(
     conversation_id: String,
     choice: ChatModelChoice,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<ConversationDto, ApiError> {
-    conversation_impl::set_conversation_model_choice_impl(
-        conversation_id,
-        choice,
-        container.inner(),
-    )
-    .await
+    conversation_impl::set_conversation_model_choice_impl(conversation_id, choice, state.inner())
+        .await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn get_conversation(
     request: GetConversationRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<GetConversationResponseDto, ApiError> {
-    conversation_impl::get_conversation_impl(request, container.inner()).await
+    conversation_impl::get_conversation_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn list_conversations(
     query: ListConversationsQuery,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<ListConversationsResponseDto, ApiError> {
-    conversation_impl::list_conversations_impl(query, container.inner()).await
+    conversation_impl::list_conversations_impl(query, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_conversation(
     request: DeleteConversationRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<DeleteConversationResponseDto, ApiError> {
-    conversation_impl::delete_conversation_impl(request, container.inner()).await
+    conversation_impl::delete_conversation_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn get_conversation_messages(
     request: GetConversationMessagesRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<GetConversationMessagesResponseDto, ApiError> {
-    conversation_impl::get_conversation_messages_impl(request, container.inner()).await
+    conversation_impl::get_conversation_messages_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn rename_conversation(
     request: RenameConversationRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::rename_conversation_impl(request, container.inner()).await
+    conversation_impl::rename_conversation_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn chat_with_conversation(
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
     conversation_id: Option<String>,
     message: String,
     tool_preferences: Option<ToolPreferences>,
@@ -140,7 +135,7 @@ pub async fn chat_with_conversation(
     window: tauri::Window,
 ) -> Result<ChatResponse, ApiError> {
     conversation_impl::chat_with_conversation_impl(
-        container.inner(),
+        state.inner(),
         conversation_id,
         message,
         tool_preferences,
@@ -158,133 +153,133 @@ pub async fn chat_with_conversation(
 #[specta::specta]
 pub async fn create_conversation_space(
     request: CreateConversationSpaceRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<ConversationSpaceDto, ApiError> {
-    conversation_impl::create_conversation_space(request, container.inner()).await
+    conversation_impl::create_conversation_space(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn list_conversation_spaces(
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<Vec<ConversationSpaceDto>, ApiError> {
-    conversation_impl::list_conversation_spaces_impl(container.inner()).await
+    conversation_impl::list_conversation_spaces_impl(state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn create_journal(
     request: CreateConversationJournalRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<ConversationJournalDto, ApiError> {
-    conversation_impl::create_journal_impl(request, container.inner()).await
+    conversation_impl::create_journal_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn list_journals(
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<Vec<ConversationJournalDto>, ApiError> {
-    conversation_impl::list_journals_impl(container.inner()).await
+    conversation_impl::list_journals_impl(state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn update_journal(
     request: UpdateConversationJournalRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<ConversationJournalDto, ApiError> {
-    conversation_impl::update_journal_impl(request, container.inner()).await
+    conversation_impl::update_journal_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn archive_journal(
     request: ArchiveConversationJournalRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::archive_journal_impl(request, container.inner()).await
+    conversation_impl::archive_journal_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_journal(
     request: DeleteConversationJournalRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::delete_journal_impl(request, container.inner()).await
+    conversation_impl::delete_journal_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn list_conversation_space_members(
     space_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<Vec<ConversationSpaceMemberDto>, ApiError> {
-    conversation_impl::list_conversation_space_members_impl(space_id, container.inner()).await
+    conversation_impl::list_conversation_space_members_impl(space_id, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn upsert_conversation_space_member(
     request: UpsertConversationSpaceMemberRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<ConversationSpaceMemberDto, ApiError> {
-    conversation_impl::upsert_conversation_space_member_impl(request, container.inner()).await
+    conversation_impl::upsert_conversation_space_member_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn remove_conversation_space_member(
     request: RemoveConversationSpaceMemberRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::remove_conversation_space_member_impl(request, container.inner()).await
+    conversation_impl::remove_conversation_space_member_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn update_conversation_space(
     request: UpdateConversationSpaceRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<ConversationSpaceDto, ApiError> {
-    conversation_impl::update_conversation_space_impl(request, container.inner()).await
+    conversation_impl::update_conversation_space_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn archive_conversation_space(
     request: ArchiveConversationSpaceRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::archive_conversation_space_impl(request, container.inner()).await
+    conversation_impl::archive_conversation_space_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn move_conversation_to_space(
     request: MoveConversationToSpaceRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::move_conversation_to_space_impl(request, container.inner()).await
+    conversation_impl::move_conversation_to_space_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn add_conversation_to_journal(
     request: AddConversationToJournalRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::add_conversation_to_journal_impl(request, container.inner()).await
+    conversation_impl::add_conversation_to_journal_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn remove_conversation_from_journal(
     request: RemoveConversationFromJournalRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::remove_conversation_from_journal_impl(request, container.inner()).await
+    conversation_impl::remove_conversation_from_journal_impl(request, state.inner()).await
 }
 
 /// The documents a chat in `space_id` is allowed to read, newest first.
@@ -299,14 +294,14 @@ pub async fn list_space_documents(
     conversation_id: Option<String>,
     query: Option<String>,
     limit: Option<u32>,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<Vec<SpaceDocumentDto>, ApiError> {
     conversation_impl::list_space_documents_impl(
         space_id,
         conversation_id,
         query,
         limit,
-        container.inner(),
+        state.inner(),
     )
     .await
 }
@@ -315,10 +310,9 @@ pub async fn list_space_documents(
 #[specta::specta]
 pub async fn list_conversation_linked_documents(
     conversation_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<Vec<ConversationLinkedDocumentDto>, ApiError> {
-    conversation_impl::list_conversation_linked_documents_impl(conversation_id, container.inner())
-        .await
+    conversation_impl::list_conversation_linked_documents_impl(conversation_id, state.inner()).await
 }
 
 #[tauri::command]
@@ -326,12 +320,12 @@ pub async fn list_conversation_linked_documents(
 pub async fn remove_conversation_linked_document(
     conversation_id: String,
     document_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
     conversation_impl::remove_conversation_linked_document_impl(
         conversation_id,
         document_id,
-        container.inner(),
+        state.inner(),
     )
     .await
 }
@@ -344,7 +338,7 @@ pub async fn add_conversation_web_source(
     title: Option<String>,
     excerpt: Option<String>,
     relevance_score: Option<f32>,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
     conversation_impl::add_conversation_web_source_impl(
         conversation_id,
@@ -352,7 +346,7 @@ pub async fn add_conversation_web_source(
         title,
         excerpt,
         relevance_score,
-        container.inner(),
+        state.inner(),
     )
     .await
 }
@@ -361,9 +355,9 @@ pub async fn add_conversation_web_source(
 #[specta::specta]
 pub async fn list_conversation_web_sources(
     conversation_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<Vec<ConversationWebSourceDto>, ApiError> {
-    conversation_impl::list_conversation_web_sources_impl(conversation_id, container.inner()).await
+    conversation_impl::list_conversation_web_sources_impl(conversation_id, state.inner()).await
 }
 
 #[tauri::command]
@@ -371,12 +365,12 @@ pub async fn list_conversation_web_sources(
 pub async fn remove_conversation_web_source(
     conversation_id: String,
     source_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
     conversation_impl::remove_conversation_web_source_impl(
         conversation_id,
         source_id,
-        container.inner(),
+        state.inner(),
     )
     .await
 }
@@ -385,9 +379,9 @@ pub async fn remove_conversation_web_source(
 #[specta::specta]
 pub async fn list_document_space_memberships(
     document_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<Vec<DocumentSpaceMembershipDto>, ApiError> {
-    conversation_impl::list_document_space_memberships_impl(document_id, container.inner()).await
+    conversation_impl::list_document_space_memberships_impl(document_id, state.inner()).await
 }
 
 #[tauri::command]
@@ -396,13 +390,13 @@ pub async fn set_document_space_membership(
     document_id: String,
     space_id: String,
     assigned: bool,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
     conversation_impl::set_document_space_membership_impl(
         document_id,
         space_id,
         assigned,
-        container.inner(),
+        state.inner(),
     )
     .await
 }
@@ -413,13 +407,13 @@ pub async fn set_documents_space_membership(
     document_ids: Vec<String>,
     space_id: String,
     assigned: bool,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
     conversation_impl::set_documents_space_membership_impl(
         document_ids,
         space_id,
         assigned,
-        container.inner(),
+        state.inner(),
     )
     .await
 }
@@ -429,90 +423,90 @@ pub async fn set_documents_space_membership(
 #[specta::specta]
 pub async fn add_documents_to_library(
     document_ids: Vec<String>,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::add_documents_to_library_impl(document_ids, container.inner()).await
+    conversation_impl::add_documents_to_library_impl(document_ids, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn set_conversation_saved(
     request: SetConversationStateRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::set_conversation_saved_impl(request, container.inner()).await
+    conversation_impl::set_conversation_saved_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn set_conversation_bookmarked(
     request: SetConversationStateRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::set_conversation_bookmarked_impl(request, container.inner()).await
+    conversation_impl::set_conversation_bookmarked_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn set_conversation_pinned(
     request: SetConversationStateRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::set_conversation_pinned_impl(request, container.inner()).await
+    conversation_impl::set_conversation_pinned_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn set_conversation_archived(
     request: SetConversationStateRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::set_conversation_archived_impl(request, container.inner()).await
+    conversation_impl::set_conversation_archived_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn bookmark_conversation_message(
     request: BookmarkConversationMessageRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::bookmark_conversation_message_impl(request, container.inner()).await
+    conversation_impl::bookmark_conversation_message_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn unbookmark_conversation_message(
     request: UnbookmarkConversationMessageRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::unbookmark_conversation_message_impl(request, container.inner()).await
+    conversation_impl::unbookmark_conversation_message_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_conversation_message(
     request: DeleteConversationMessageRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    conversation_impl::delete_conversation_message_impl(request, container.inner()).await
+    conversation_impl::delete_conversation_message_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn list_message_bookmarks(
     query: ListMessageBookmarksQueryDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<ListMessageBookmarksResponseDto, ApiError> {
-    conversation_impl::list_message_bookmarks_impl(query, container.inner()).await
+    conversation_impl::list_message_bookmarks_impl(query, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn list_conversations_explorer(
     query: ListConversationsExplorerQueryDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<ListConversationsResponseDto, ApiError> {
-    conversation_impl::list_conversations_explorer_impl(query, container.inner()).await
+    conversation_impl::list_conversations_explorer_impl(query, state.inner()).await
 }
 
 /// Pins or unpins an entry in one journal.
@@ -520,9 +514,9 @@ pub async fn list_conversations_explorer(
 #[specta::specta]
 pub async fn set_journal_entry_pinned(
     request: SetJournalEntryPinnedRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<(), ApiError> {
-    conversation_impl::set_journal_entry_pinned_impl(request, container.inner()).await
+    conversation_impl::set_journal_entry_pinned_impl(request, state.inner()).await
 }
 
 /// The conversations pinned in a journal, the most recently pinned first.
@@ -530,18 +524,18 @@ pub async fn set_journal_entry_pinned(
 #[specta::specta]
 pub async fn list_journal_entry_pins(
     journal_space_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<Vec<String>, ApiError> {
-    conversation_impl::list_journal_entry_pins_impl(journal_space_id, container.inner()).await
+    conversation_impl::list_journal_entry_pins_impl(journal_space_id, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn list_journal_conversations(
     query: ListJournalConversationsQueryDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<ListConversationsResponseDto, ApiError> {
-    conversation_impl::list_journal_conversations_impl(query, container.inner()).await
+    conversation_impl::list_journal_conversations_impl(query, state.inner()).await
 }
 
 /// Starts a journal synthesis as a job. Its progress arrives on
@@ -551,9 +545,9 @@ pub async fn list_journal_conversations(
 #[specta::specta]
 pub async fn synthesize_journal_entries(
     request: StartJournalSynthesisRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<JournalSynthesisDto, ApiError> {
-    Ok(conversation_impl::synthesize_journal_entries_impl(request, container.jobs()).await?)
+    Ok(conversation_impl::synthesize_journal_entries_impl(request, &state.jobs).await?)
 }
 
 /// Every synthesis not yet saved or dismissed: running, finished, or ended
@@ -561,18 +555,18 @@ pub async fn synthesize_journal_entries(
 #[tauri::command]
 #[specta::specta]
 pub async fn list_journal_syntheses(
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<Vec<JournalSynthesisDto>, ApiError> {
-    Ok(conversation_impl::list_journal_syntheses_impl(container.jobs()).await?)
+    Ok(conversation_impl::list_journal_syntheses_impl(&state.jobs).await?)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn get_journal_synthesis_result(
     job_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<SynthesizeJournalEntriesResponseDto, ApiError> {
-    Ok(conversation_impl::get_journal_synthesis_result_impl(&job_id, container.jobs()).await?)
+    Ok(conversation_impl::get_journal_synthesis_result_impl(&job_id, &state.jobs).await?)
 }
 
 /// Records that a finished synthesis was saved to its destination. False when
@@ -581,27 +575,27 @@ pub async fn get_journal_synthesis_result(
 #[specta::specta]
 pub async fn mark_journal_synthesis_applied(
     job_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<bool, ApiError> {
-    Ok(conversation_impl::mark_journal_synthesis_applied_impl(&job_id, container.jobs()).await?)
+    Ok(conversation_impl::mark_journal_synthesis_applied_impl(&job_id, &state.jobs).await?)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn dismiss_journal_synthesis(
     job_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<(), ApiError> {
-    Ok(conversation_impl::dismiss_journal_synthesis_impl(&job_id, container.jobs()).await?)
+    Ok(conversation_impl::dismiss_journal_synthesis_impl(&job_id, &state.jobs).await?)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn retry_journal_synthesis(
     job_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<JournalSynthesisDto, ApiError> {
-    Ok(conversation_impl::retry_journal_synthesis_impl(&job_id, container.jobs()).await?)
+    Ok(conversation_impl::retry_journal_synthesis_impl(&job_id, &state.jobs).await?)
 }
 
 /// Delete every message after `message_id` (and it too when `inclusive`),
@@ -610,28 +604,31 @@ pub async fn retry_journal_synthesis(
 #[specta::specta]
 pub async fn truncate_conversation_after(
     request: TruncateConversationAfterRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<TruncateConversationAfterResponseDto, ApiError> {
-    conversation_impl::truncate_conversation_after_impl(request, container.inner()).await
+    conversation_impl::truncate_conversation_after_impl(request, state.chat_runtime()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn create_conversation_tangent(
     request: CreateTangentRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<ConversationTangentDto, ApiError> {
-    conversation_impl::create_conversation_tangent_impl(request, container.inner()).await
+    conversation_impl::create_conversation_tangent_impl(request, state.chat_runtime()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn list_conversation_tangents(
     request: GetConversationRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<Vec<ConversationTangentDto>, ApiError> {
-    conversation_impl::list_conversation_tangents_impl(request.conversation_id, container.inner())
-        .await
+    conversation_impl::list_conversation_tangents_impl(
+        request.conversation_id,
+        state.chat_runtime(),
+    )
+    .await
 }
 
 /// Opens a tangent on a range of code, from the thread it was asked in.
@@ -639,9 +636,9 @@ pub async fn list_conversation_tangents(
 #[specta::specta]
 pub async fn create_code_tangent(
     request: CreateCodeTangentRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<ConversationTangentDto, ApiError> {
-    conversation_impl::create_conversation_code_tangent_impl(request, container.inner()).await
+    conversation_impl::create_conversation_code_tangent_impl(request, state.chat_runtime()).await
 }
 
 /// The tangents on one file of a repository, for the marks in its gutter.
@@ -649,9 +646,9 @@ pub async fn create_code_tangent(
 #[specta::specta]
 pub async fn list_code_tangents(
     request: ListCodeTangentsRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<Vec<ConversationTangentDto>, ApiError> {
-    conversation_impl::list_code_tangents_impl(request, container.inner()).await
+    conversation_impl::list_code_tangents_impl(request, state.chat_runtime()).await
 }
 
 /// How many tangents each file of a repository has, for the counts in its file lists.
@@ -659,19 +656,22 @@ pub async fn list_code_tangents(
 #[specta::specta]
 pub async fn list_code_tangent_summaries(
     request: ListCodeTangentSummariesRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<Vec<CodeTangentSummaryDto>, ApiError> {
-    conversation_impl::list_code_tangent_summaries_impl(request, container.inner()).await
+    conversation_impl::list_code_tangent_summaries_impl(request, state.chat_runtime()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn promote_conversation_tangent(
     request: GetConversationRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<crate::features::conversation::dto::ConversationDto, ApiError> {
-    conversation_impl::promote_conversation_tangent_impl(request.conversation_id, container.inner())
-        .await
+    conversation_impl::promote_conversation_tangent_impl(
+        request.conversation_id,
+        state.chat_runtime(),
+    )
+    .await
 }
 
 /// Create a sibling conversation carrying the messages up to a chosen turn.
@@ -679,9 +679,9 @@ pub async fn promote_conversation_tangent(
 #[specta::specta]
 pub async fn fork_conversation(
     request: ForkConversationRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<ForkConversationResponseDto, ApiError> {
-    conversation_impl::fork_conversation_impl(request, container.inner()).await
+    conversation_impl::fork_conversation_impl(request, state.chat_runtime()).await
 }
 
 /// Summarize a conversation and open a new one in the same space that starts
@@ -691,9 +691,9 @@ pub async fn fork_conversation(
 #[specta::specta]
 pub async fn continue_in_new_conversation(
     request: ContinueInNewConversationRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<ContinueInNewConversationResponseDto, ApiError> {
-    conversation_impl::continue_in_new_conversation_impl(request, container.inner()).await
+    conversation_impl::continue_in_new_conversation_impl(request, state.chat_runtime()).await
 }
 
 /// Re-run the last user message, streaming over `llm-stream` exactly like a
@@ -707,7 +707,7 @@ pub async fn continue_in_new_conversation(
 #[tauri::command]
 #[specta::specta]
 pub async fn regenerate_response(
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
     conversation_id: String,
     tool_preferences: Option<ToolPreferences>,
     request_id: Option<String>,
@@ -715,7 +715,7 @@ pub async fn regenerate_response(
     window: tauri::Window,
 ) -> Result<ChatResponse, ApiError> {
     conversation_impl::regenerate_response_impl(
-        container.inner(),
+        state.chat_runtime(),
         conversation_id,
         tool_preferences,
         request_id,
@@ -735,36 +735,36 @@ pub async fn regenerate_response(
 #[specta::specta]
 pub async fn manage_knowledge(
     request: crate::features::conversation::knowledge_dto::KnowledgeRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<crate::features::conversation::knowledge_dto::KnowledgeResponseDto, ApiError> {
-    conversation_impl::manage_knowledge_impl(request, container.inner()).await
+    conversation_impl::manage_knowledge_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn get_conversation_memory(
     request: crate::features::conversation::memory_dto::GetConversationMemoryRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<crate::features::conversation::memory_dto::ConversationMemoryDetailsDto, ApiError> {
-    conversation_impl::get_conversation_memory_impl(request, container.inner()).await
+    conversation_impl::get_conversation_memory_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn compact_conversation(
     request: CompactConversationRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<CompactConversationResponseDto, ApiError> {
-    conversation_impl::compact_conversation_impl(request, container.inner()).await
+    conversation_impl::compact_conversation_impl(request, state.inner()).await
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn cancel_conversation_compaction(
     conversation_id: String,
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
 ) -> Result<bool, ApiError> {
-    conversation_impl::cancel_conversation_compaction_impl(conversation_id, container.inner()).await
+    conversation_impl::cancel_conversation_compaction_impl(conversation_id, state.inner()).await
 }
 
 /// Corpus-derived opening questions for the Chat empty state, drawn from the
@@ -772,11 +772,11 @@ pub async fn cancel_conversation_compaction(
 #[tauri::command]
 #[specta::specta]
 pub async fn generate_chat_starters(
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
     space_id: Option<String>,
 ) -> Result<ChatStartersDto, ApiError> {
     sourcework_chat::conversation::starters::generate_chat_starters_impl(
-        container.inner(),
+        state.chat_runtime(),
         space_id,
     )
     .await

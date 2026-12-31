@@ -45,6 +45,9 @@ use sourcework::features::search::engine::bm25::BM25Search;
 use sourcework::features::settings::repository::SettingsRepository;
 use sourcework::infrastructure::llama_server::RunningLlamaServer;
 use sourcework::infrastructure::setup::database::setup_database;
+use sourcework::interfaces::di::states::{
+    ConversationState, DailyNotesState, ModelManagementState,
+};
 use sourcework::Container;
 use sourcework_core::application::contracts::settings::SettingsDto;
 use sourcework_core::application::ports::settings_port::MockSettingsRepository;
@@ -301,7 +304,8 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
         .downloaded_models()
         .save(&embed_model)
         .await?;
-    set_active_embedding_model_impl(&source_container, EMBED_MODEL_ID).await?;
+    let source_model_state = ModelManagementState::from_container(&source_container);
+    set_active_embedding_model_impl(&source_model_state, EMBED_MODEL_ID).await?;
     let _ = source_container.get_or_load_embedding().await?;
 
     // Index 2 real documents into SQLite (documents, text_chunks, FTS5) + library blobs.
@@ -346,12 +350,13 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
         .ok_or("missing checksum for doc2")?;
 
     // Create a real conversation with user + assistant messages and document references.
+    let source_conv_state = ConversationState::from_container(&source_container);
     let conv_created = create_conversation_impl(
         CreateConversationRequestDto {
             title: "Expedition Telemetry & Flora".to_owned(),
             system_prompt: Some("Cite expedition logs precisely.".to_owned()),
         },
-        &source_container,
+        &source_conv_state,
     )
     .await
     .map_err(api_error)?;
@@ -392,8 +397,9 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
         Confirmed **Zephry-7** periapsis parameters and **Epidendrum montanum** specimens.\n\n\
         - [x] Verify encrypted archive checksums\n\
         - [ ] Re-verify barometric ridge logs";
+    let source_notes_state = DailyNotesState::from_container(&source_container);
     let mut note = create_workspace_note_impl(
-        &source_container,
+        &source_notes_state,
         CreateWorkspaceNoteRequestDto {
             title: Some(note_title.to_owned()),
             journal_id: None,
@@ -403,7 +409,7 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
     note.content = note_markdown.to_owned();
     note.linked_document_ids = vec![doc1_id.clone(), doc2_id.clone()];
     note.linked_conversation_ids = vec![conv_id.clone()];
-    let saved_note = update_workspace_note_impl(&source_container, note).await?;
+    let saved_note = update_workspace_note_impl(&source_notes_state, note).await?;
     let note_id = saved_note.id.clone();
 
     // --- 2. Create a real encrypted backup archive with a passphrase ---
@@ -508,12 +514,13 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
         Arc::default(),
     )
     .await?;
+    let sentinel_conv_state = ConversationState::from_container(&sentinel_container);
     let sentinel_conv = create_conversation_impl(
         CreateConversationRequestDto {
             title: "Pre-Restore Sentinel".to_owned(),
             system_prompt: None,
         },
-        &sentinel_container,
+        &sentinel_conv_state,
     )
     .await
     .map_err(api_error)?;
@@ -555,7 +562,7 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
             GetConversationRequestDto {
                 conversation_id: sentinel_id.clone(),
             },
-            &sentinel_container,
+            &sentinel_conv_state,
         )
         .await
         .map_err(api_error)?
@@ -612,7 +619,7 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
             GetConversationRequestDto {
                 conversation_id: sentinel_id.clone(),
             },
-            &sentinel_container,
+            &sentinel_conv_state,
         )
         .await
         .map_err(api_error)?
@@ -627,6 +634,7 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
 
     // Drop sentinel_container and remove any default settings.json before simulating
     // a clean-install restore so restore_settings_file copies archived settings.json.
+    drop(sentinel_conv_state);
     drop(sentinel_container);
     if target_settings_path.exists() {
         std::fs::remove_file(&target_settings_path)?;
@@ -722,7 +730,8 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
     );
 
     // 5c. Journal / daily note fidelity.
-    let restored_notes = list_workspace_notes_impl(&restored_container, None).await?;
+    let restored_notes_state = DailyNotesState::from_container(&restored_container);
+    let restored_notes = list_workspace_notes_impl(&restored_notes_state, None).await?;
     assert_eq!(restored_notes.len(), 1);
     let restored_note = restored_container.workspace_note(&note_id).await?;
     assert_eq!(restored_note.title, note_title);
@@ -734,11 +743,12 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
     assert_eq!(restored_note.linked_conversation_ids, vec![conv_id.clone()]);
 
     // 5d. Conversation & messages fidelity (and sentinel replacement).
+    let restored_conv_state = ConversationState::from_container(&restored_container);
     let restored_sentinel = get_conversation_impl(
         GetConversationRequestDto {
             conversation_id: sentinel_id,
         },
-        &restored_container,
+        &restored_conv_state,
     )
     .await
     .map_err(api_error)?;
@@ -751,7 +761,7 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
         GetConversationRequestDto {
             conversation_id: conv_id.clone(),
         },
-        &restored_container,
+        &restored_conv_state,
     )
     .await
     .map_err(api_error)?
@@ -767,7 +777,7 @@ async fn encrypted_backup_rejects_tampering_and_restores_full_cross_feature_stat
         GetConversationMessagesRequestDto {
             conversation_id: conv_id,
         },
-        &restored_container,
+        &restored_conv_state,
     )
     .await
     .map_err(api_error)?;

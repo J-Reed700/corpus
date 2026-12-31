@@ -13,6 +13,7 @@ use sourcework::features::model_management::commands_extra::{
 use sourcework::features::settings::repository::SettingsRepository;
 use sourcework::infrastructure::setup::database::setup_database;
 use sourcework::interfaces::di::modules::standalone::StandaloneServers;
+use sourcework::interfaces::di::states::ModelManagementState;
 use sourcework::Container;
 use sourcework_core::application::contracts::settings::SettingsDto;
 use sourcework_core::application::ports::SettingsRepositoryPort;
@@ -84,7 +85,8 @@ pub async fn activate_embedding(container: &Container, gguf: &Path, model_id: &s
         None,
     )?;
     container.downloaded_models().save(&model).await?;
-    set_active_embedding_model_impl(container, model_id).await?;
+    let model_state = ModelManagementState::from_container(container);
+    set_active_embedding_model_impl(&model_state, model_id).await?;
     let embedding = container.get_or_load_embedding().await?;
     Ok(json!({
         "model_id": model_id,
@@ -108,7 +110,8 @@ pub async fn assign_utility(container: &Container, model_id: &str, served_as: &s
         None,
     )?;
     container.downloaded_models().save(&model).await?;
-    set_active_utility_model_impl(container, model_id).await?;
+    let model_state = ModelManagementState::from_container(container);
+    set_active_utility_model_impl(&model_state, model_id).await?;
     let loaded = container.get_or_load_utility_llm().await?;
     let name = loaded.as_ref().map(|llm| llm.model_name().to_owned());
     if name.as_deref() != Some(served_as) {

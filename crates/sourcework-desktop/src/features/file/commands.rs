@@ -3,7 +3,7 @@ use crate::features::file::dto::{
     OpenFileRequestDto, OpenFileResponseDto, ReadFileBytesRequestDto, ReadFileContentRequestDto,
     ShowInFolderRequestDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::FileState;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::State;
@@ -21,12 +21,11 @@ use sourcework_core::application::contracts::file_library::{IndexedFolder, Index
 /// - **Path Validation (CWE-22)**: Validates path to prevent directory traversal attacks
 /// - **Command Injection Prevention (CWE-78)**: Uses `opener` crate with platform-specific APIs that don't invoke shell
 pub async fn open_file_impl(
-    container: &Container,
+    state: &FileState,
     path: String,
 ) -> Result<OpenFileResponseDto, AppError> {
-    let use_case = container.open_file_use_case();
     let request = OpenFileRequestDto { path };
-    use_case.execute(request).await
+    state.open_file_use_case.execute(request).await
 }
 
 /// Legacy Tauri shim - Opens a file in the system's default application or returns internal rendering info
@@ -38,11 +37,9 @@ pub async fn open_file_impl(
 #[specta::specta]
 pub async fn open_file(
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, FileState>,
 ) -> Result<OpenFileResponseDto, ApiError> {
-    open_file_impl(&container, path)
-        .await
-        .map_err(ApiError::from)
+    open_file_impl(&state, path).await.map_err(ApiError::from)
 }
 
 /// Core implementation - Opens a file by database ID in the system's default application or returns internal rendering info
@@ -55,14 +52,13 @@ pub async fn open_file(
 /// - **Path Validation (CWE-22)**: Resolves and validates full path before opening
 /// - **Command Injection Prevention (CWE-78)**: Uses `opener` crate with safe platform APIs
 pub async fn open_file_by_id_impl(
-    container: &Container,
+    state: &FileState,
     file_id: String,
 ) -> Result<OpenFileResponseDto, AppError> {
-    let use_case = container.open_file_by_id_use_case();
     let request = OpenFileByIdRequestDto {
         document_id: file_id,
     };
-    use_case.execute(request).await
+    state.open_file_by_id_use_case.execute(request).await
 }
 
 /// Legacy Tauri shim - Opens a file by database ID in the system's default application or returns internal rendering info
@@ -70,9 +66,9 @@ pub async fn open_file_by_id_impl(
 #[specta::specta]
 pub async fn open_file_by_id(
     file_id: String,
-    container: State<'_, Container>,
+    state: State<'_, FileState>,
 ) -> Result<OpenFileResponseDto, ApiError> {
-    open_file_by_id_impl(&container, file_id)
+    open_file_by_id_impl(&state, file_id)
         .await
         .map_err(ApiError::from)
 }
@@ -93,13 +89,12 @@ pub async fn open_file_by_id(
 /// - **TOCTOU Prevention**: Validates file exists on disk before returning path
 pub async fn get_file_path_by_id(
     file_id: String,
-    container: State<'_, Container>,
+    state: State<'_, FileState>,
 ) -> Result<String, AppError> {
-    let use_case = container.get_file_path_by_id_use_case();
     let request = GetFilePathByIdRequestDto {
         document_id: file_id,
     };
-    let response = use_case.execute(request).await?;
+    let response = state.get_file_path_by_id_use_case.execute(request).await?;
 
     if response.exists {
         Ok(response.path)
@@ -113,17 +108,17 @@ pub async fn get_file_path_by_id(
 
 /// The watched folders, each with how many documents its files became.
 pub async fn get_indexed_folders(
-    container: State<'_, Container>,
+    state: State<'_, FileState>,
 ) -> Result<Vec<IndexedFolder>, AppError> {
-    container.file_library().indexed_folders().await
+    state.file_library.indexed_folders().await
 }
 
 /// The ids of the documents that files in the watched folder `path` became.
 pub async fn get_folder_documents(
-    container: State<'_, Container>,
+    state: State<'_, FileState>,
     path: String,
 ) -> Result<Vec<String>, AppError> {
-    container.file_library().folder_documents(&path).await
+    state.file_library.folder_documents(&path).await
 }
 
 /// Retrieves recent indexing activities with configurable limit
@@ -140,10 +135,10 @@ pub async fn get_folder_documents(
 /// - **Limit**: At most `limit` activities, which must be at least 1
 /// - **SQL Injection Prevention**: Uses parameterized queries with bind
 pub async fn get_indexing_activities(
-    container: State<'_, Container>,
+    state: State<'_, FileState>,
     limit: usize,
 ) -> Result<Vec<IndexingActivity>, AppError> {
-    container.file_library().indexing_activities(limit).await
+    state.file_library.indexing_activities(limit).await
 }
 
 /// Core implementation - Reads the content of a file for preview purposes
@@ -152,12 +147,11 @@ pub async fn get_indexing_activities(
 /// - Path validation prevents directory traversal (CWE-22)
 /// - Admitted against measured available system memory to prevent WebView/IPC OOM (CWE-770)
 pub async fn read_file_content_impl(
-    container: &Container,
+    state: &FileState,
     path: String,
 ) -> Result<String, AppError> {
-    let use_case = container.read_file_content_use_case();
     let request = ReadFileContentRequestDto { path };
-    Ok(use_case.execute(request).await?.content)
+    Ok(state.read_file_content_use_case.execute(request).await?.content)
 }
 
 /// Core implementation - Reads the content of a file as bytes for preview purposes
@@ -166,12 +160,11 @@ pub async fn read_file_content_impl(
 /// - Path validation prevents directory traversal (CWE-22)
 /// - Admitted against measured available system memory to prevent WebView/IPC OOM (CWE-770)
 pub async fn read_file_bytes_impl(
-    container: &Container,
+    state: &FileState,
     path: String,
 ) -> Result<Vec<u8>, AppError> {
-    let use_case = container.read_file_bytes_use_case();
     let request = ReadFileBytesRequestDto { path };
-    use_case.execute(request).await
+    state.read_file_bytes_use_case.execute(request).await
 }
 
 /// Legacy Tauri shim - Reads the content of a file for preview purposes
@@ -179,9 +172,9 @@ pub async fn read_file_bytes_impl(
 #[specta::specta]
 pub async fn read_file_content(
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, FileState>,
 ) -> Result<String, ApiError> {
-    read_file_content_impl(&container, path)
+    read_file_content_impl(&state, path)
         .await
         .map_err(ApiError::from)
 }
@@ -213,9 +206,9 @@ impl specta::Type for BinaryIpcResponse {
 #[specta::specta]
 pub async fn read_file_bytes(
     path: String,
-    container: State<'_, Container>,
+    state: State<'_, FileState>,
 ) -> Result<BinaryIpcResponse, ApiError> {
-    let bytes = read_file_bytes_impl(&container, path)
+    let bytes = read_file_bytes_impl(&state, path)
         .await
         .map_err(ApiError::from)?;
     Ok(BinaryIpcResponse::new(bytes))
@@ -227,14 +220,11 @@ pub async fn read_file_bytes(
 ///
 /// - **Path Validation (CWE-22)**: Validates path to prevent directory traversal attacks
 pub async fn get_file_metadata_impl(
-    container: &Container,
+    state: &FileState,
     path: String,
 ) -> Result<FileMetadataDto, AppError> {
-    let use_case = container.get_file_metadata_use_case();
     let request = GetFileMetadataRequestDto { path };
-    let response = use_case.execute(request).await?;
-
-    Ok(response)
+    state.get_file_metadata_use_case.execute(request).await
 }
 
 /// Core implementation - Reveals a file in the system file explorer
@@ -243,18 +233,17 @@ pub async fn get_file_metadata_impl(
 ///
 /// - **Path Validation (CWE-22)**: Validates path to prevent directory traversal attacks
 /// - **Command Injection Prevention (CWE-78)**: Uses defense-in-depth approach with platform-specific safety
-pub async fn show_in_folder_impl(container: &Container, path: String) -> Result<(), AppError> {
-    let use_case = container.show_in_folder_use_case();
+pub async fn show_in_folder_impl(state: &FileState, path: String) -> Result<(), AppError> {
     let request = ShowInFolderRequestDto { path };
-    use_case.execute(request).await?;
+    state.show_in_folder_use_case.execute(request).await?;
     Ok(())
 }
 
 /// Legacy Tauri shim - Reveals a file in the system file explorer
 #[tauri::command]
 #[specta::specta]
-pub async fn show_in_folder(path: String, container: State<'_, Container>) -> Result<(), ApiError> {
-    show_in_folder_impl(&container, path)
+pub async fn show_in_folder(path: String, state: State<'_, FileState>) -> Result<(), ApiError> {
+    show_in_folder_impl(&state, path)
         .await
         .map_err(ApiError::from)
 }

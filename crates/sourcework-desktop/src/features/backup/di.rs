@@ -13,7 +13,6 @@ use crate::features::backup::use_cases::{
     CreateBackupUseCase, RestoreBackupUseCase, StartAutoBackupUseCase, StartupAutoBackupUseCase,
     StopAutoBackupUseCase,
 };
-use crate::interfaces::di::Container;
 use sourcework_core::application::ports::{
     BackupPort, BackupSchedulerPort, SettingsRepositoryPort,
 };
@@ -106,39 +105,5 @@ pub fn build(
         backup_scheduler,
         archive_service,
         backup,
-    }
-}
-
-/// Backup's registrar surface on `Container`.
-impl Container {
-    // Backup (from SystemModule)
-    pub fn create_backup_use_case(&self) -> Arc<CreateBackupUseCase> {
-        Arc::clone(self.system.create_backup_use_case())
-    }
-
-    pub fn restore_backup_use_case(&self) -> Arc<RestoreBackupUseCase> {
-        Arc::clone(self.system.restore_backup_use_case())
-    }
-
-    /// The backup port. `plugin_list_backups` reads through this.
-    pub fn backup_port(&self) -> Arc<dyn BackupPort> {
-        Arc::clone(self.system.backup_port())
-    }
-
-    pub fn start_auto_backup_use_case(&self) -> Arc<StartAutoBackupUseCase> {
-        Arc::clone(self.system.start_auto_backup_use_case())
-    }
-
-    pub fn stop_auto_backup_use_case(&self) -> Arc<StopAutoBackupUseCase> {
-        Arc::clone(self.system.stop_auto_backup_use_case())
-    }
-
-    pub fn startup_auto_backup_use_case(&self) -> Arc<StartupAutoBackupUseCase> {
-        Arc::clone(self.system.startup_auto_backup_use_case())
-    }
-
-    /// Encrypted off-device archive orchestration.
-    pub fn archive_service(&self) -> Arc<ArchiveService> {
-        Arc::clone(self.system.archive_service())
     }
 }

@@ -17,7 +17,7 @@ use sourcework_core::shared::ipc::ApiError;
 use tauri::State;
 
 use crate::features::conversation::chat::ports::ChatRuntime;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::ConversationState;
 
 /// Stage the pictures at `paths` for the conversation's next message, in the
 /// order given. All or nothing: a file that cannot be staged releases the
@@ -25,14 +25,18 @@ use crate::interfaces::di::Container;
 #[tauri::command]
 #[specta::specta]
 pub async fn attach_message_images(
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
     conversation_id: String,
     paths: Vec<String>,
 ) -> std::result::Result<Vec<ChatImageDto>, ApiError> {
-    let data_dir = container.core.data_dir().to_path_buf();
-    attach_message_images_with_data_dir(container.inner(), Some(&data_dir), conversation_id, paths)
-        .await
-        .map_err(ApiError::from)
+    attach_message_images_with_data_dir(
+        state.chat_runtime(),
+        Some(&state.data_dir),
+        conversation_id,
+        paths,
+    )
+    .await
+    .map_err(ApiError::from)
 }
 
 /// Release staged pictures the composer discarded. Pictures a sent message
@@ -40,11 +44,11 @@ pub async fn attach_message_images(
 #[tauri::command]
 #[specta::specta]
 pub async fn release_message_images(
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
     conversation_id: String,
     image_ids: Vec<String>,
 ) -> std::result::Result<(), ApiError> {
-    release_message_images_impl(container.inner(), conversation_id, image_ids)
+    release_message_images_impl(state.chat_runtime(), conversation_id, image_ids)
         .await
         .map_err(ApiError::from)
 }
@@ -54,11 +58,11 @@ pub async fn release_message_images(
 #[tauri::command]
 #[specta::specta]
 pub async fn restage_message_image(
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
     conversation_id: String,
     image_id: String,
 ) -> std::result::Result<ChatImageDto, ApiError> {
-    restage_message_image_impl(container.inner(), conversation_id, image_id)
+    restage_message_image_impl(state.chat_runtime(), conversation_id, image_id)
         .await
         .map_err(ApiError::from)
 }

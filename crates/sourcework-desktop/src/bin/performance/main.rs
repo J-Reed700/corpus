@@ -34,6 +34,7 @@ use sourcework::features::model_management::commands_extra::set_active_embedding
 use sourcework::features::search::commands::hybrid_search_impl;
 use sourcework::features::settings::repository::SettingsRepository;
 use sourcework::infrastructure::setup::database::setup_database;
+use sourcework::interfaces::di::states::{IndexingFeatureState, ModelManagementState, SearchState};
 use sourcework::Container;
 use sourcework_core::application::contracts::settings::SettingsDto;
 use sourcework_core::application::ports::SettingsRepositoryPort;
@@ -295,20 +296,25 @@ async fn import(args: &Args, app_data: &Path, endpoint: String) -> Res<Value> {
         None,
     )?;
     container.downloaded_models().save(&model).await?;
-    set_active_embedding_model_impl(&container, MODEL).await?;
+    let model_state = ModelManagementState::from_container(&container);
+    set_active_embedding_model_impl(&model_state, MODEL).await?;
     container.get_or_load_embedding().await?;
 
+    let indexing_state = IndexingFeatureState::from_container(&container);
     let mut took = Vec::new();
     let mut passages = 0;
     let watch = Stopwatch::start();
     for position in 0..args.documents {
         let one = Stopwatch::start();
         let path = note_path(&args.dir, position);
-        let response =
-            index_file_with_settings_impl(&container, path.to_string_lossy().into_owned(), None)
-                .await
-                .into_result()
-                .map_err(refused)?;
+        let response = index_file_with_settings_impl(
+            &indexing_state,
+            path.to_string_lossy().into_owned(),
+            None,
+        )
+        .await
+        .into_result()
+        .map_err(refused)?;
         took.push(one.read());
         passages += response.chunks_created;
         if (position + 1) % 200 == 0 {
@@ -345,9 +351,10 @@ async fn open_and_search(
     let search_ready = started.read();
     let memory_ready = Memory::read()?;
 
+    let search_state = SearchState::from_container(&container);
     let results = SettingsDto::default().search.max_results as usize;
     let first = Stopwatch::start();
-    let found = hybrid_search_impl(&container, corpus::query(0), results, "hybrid".to_owned())
+    let found = hybrid_search_impl(&search_state, corpus::query(0), results, "hybrid".to_owned())
         .await
         .into_result()
         .map_err(refused)?;
@@ -386,7 +393,7 @@ async fn open_and_search(
             let query = corpus::query(next_query);
             next_query += 1;
             let one = Stopwatch::start();
-            hybrid_search_impl(&container, query, results, mode.to_owned())
+            hybrid_search_impl(&search_state, query, results, mode.to_owned())
                 .await
                 .into_result()
                 .map_err(refused)?;
@@ -398,7 +405,8 @@ async fn open_and_search(
     report.memory("search_ready", &memory_ready);
     report.memory("after_searches", &Memory::read()?);
     chat::choose_model(container.settings_repository().as_ref(), &endpoint).await?;
-    chat::measure(&container, &endpoint, args.turns, &mut report).await?;
+    let runtime = container.chat_runtime();
+    chat::measure(runtime.as_ref(), &endpoint, args.turns, &mut report).await?;
     report.memory("after_chat", &Memory::read()?);
     let one = Stopwatch::start();
     close(&container).await?;

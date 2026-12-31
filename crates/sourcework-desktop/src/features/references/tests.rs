@@ -230,9 +230,10 @@ async fn container_with_references(count: usize) -> crate::tests::common::TestCo
     let container = crate::tests::common::setup_test_container()
         .await
         .expect("container");
+    let state = crate::interfaces::di::states::ReferencesState::from_container(&container);
     for index in 0..count {
         super::commands::create_passage_reference_impl(
-            &container,
+            &state,
             create_request(&format!("Saved passage {index}")),
         )
         .await
@@ -244,12 +245,13 @@ async fn container_with_references(count: usize) -> crate::tests::common::TestCo
 #[tokio::test]
 async fn listing_without_a_limit_returns_every_reference() {
     let container = container_with_references(201).await;
+    let state = crate::interfaces::di::states::ReferencesState::from_container(&container);
 
-    let all = super::commands::list_passage_references_impl(&container, None)
+    let all = super::commands::list_passage_references_impl(&state, None)
         .await
         .unwrap();
     assert_eq!(all.len(), 201);
-    let two = super::commands::list_passage_references_impl(&container, Some(2))
+    let two = super::commands::list_passage_references_impl(&state, Some(2))
         .await
         .unwrap();
     assert_eq!(two.len(), 2);
@@ -258,9 +260,10 @@ async fn listing_without_a_limit_returns_every_reference() {
 #[tokio::test]
 async fn listing_rejects_a_limit_below_one() {
     let container = container_with_references(1).await;
+    let state = crate::interfaces::di::states::ReferencesState::from_container(&container);
 
     assert!(matches!(
-        super::commands::list_passage_references_impl(&container, Some(0)).await,
+        super::commands::list_passage_references_impl(&state, Some(0)).await,
         Err(AppError::InvalidInput(_))
     ));
 }

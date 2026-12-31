@@ -1,6 +1,7 @@
 //! Daily notes feature dependency injection.
 
 use crate::infrastructure::persistence::repositories::workspace_notes::DailyNotesRepository;
+use crate::interfaces::di::states::DailyNotesState;
 use crate::interfaces::di::Container;
 use sourcework_core::application::contracts::notes::WorkspaceNoteDto;
 use sourcework_core::shared::error::Result;
@@ -11,7 +12,8 @@ impl Container {
     /// conversations archived. A feature that keeps notes in the journal reads
     /// them back through this.
     pub async fn workspace_note(&self, note_id: &str) -> Result<WorkspaceNoteDto> {
-        let repository = DailyNotesRepository::new(self.database().clone());
-        super::commands::get_note_by_id(self, &repository, note_id).await
+        let state = DailyNotesState::from_container(self);
+        let repository = DailyNotesRepository::new(state.database.clone());
+        super::commands::get_note_by_id(&state, &repository, note_id).await
     }
 }

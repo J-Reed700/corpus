@@ -5,8 +5,10 @@ use std::sync::Arc;
 
 pub(crate) mod allowed_roots;
 mod chat_runtime;
+pub use chat_runtime::DesktopChatRuntime;
 pub mod container;
 pub use container::Container;
+pub mod states;
 
 #[cfg(test)]
 mod allowed_roots_tests;
@@ -21,7 +23,7 @@ mod tag_service_tests;
 #[cfg(test)]
 mod turn_source_tests;
 pub use modules::{
-    AIModule, CoreModule, FileOpsModule, IndexingModule, LibraryModule, SearchModule, SystemModule,
+    AIModule, CoreModule, FileOpsModule, IndexingModule, LibraryModule, SystemModule,
 };
 
 #[cfg(test)]

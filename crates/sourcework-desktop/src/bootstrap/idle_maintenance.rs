@@ -30,7 +30,7 @@ use tokio::time::{Instant, MissedTickBehavior};
 use tokio_util::sync::CancellationToken;
 
 use crate::features::backup::archive::sweep_configured_archive_parts;
-use crate::features::corpus_shape::repository::prune_superseded_runs_batch;
+use sourcework_index::corpus_shape::repository::prune_superseded_runs_batch;
 use crate::features::embedding::llama_cpp::EmbeddingServerStarter;
 use crate::features::hub::blob_staging::{sweep_expired_staged_blobs, BlobStagingConfig};
 use crate::features::hub::pull_sync::HUB_PULL_SYNC_JOB_KIND;

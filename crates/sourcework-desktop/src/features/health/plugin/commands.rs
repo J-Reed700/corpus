@@ -2,7 +2,7 @@
 
 use crate::features::health::backend_logs;
 use crate::features::health::commands as health_commands;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::HealthState;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::State;
@@ -11,8 +11,8 @@ pub use super::types::*;
 
 #[tauri::command]
 #[specta::specta]
-pub async fn health_check(container: State<'_, Container>) -> Result<HealthStatus, ApiError> {
-    let response = health_commands::health_check_impl(container.inner())
+pub async fn health_check(state: State<'_, HealthState>) -> Result<HealthStatus, ApiError> {
+    let response = health_commands::health_check_impl(state.inner())
         .await
         .map_err(|e| ApiError::from(AppError::internal(&e)))?;
 
@@ -27,8 +27,8 @@ pub async fn health_check(container: State<'_, Container>) -> Result<HealthStatu
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_system_stats(container: State<'_, Container>) -> Result<SystemStats, ApiError> {
-    let stats = health_commands::get_system_stats_impl(container.inner())
+pub async fn get_system_stats(state: State<'_, HealthState>) -> Result<SystemStats, ApiError> {
+    let stats = health_commands::get_system_stats_impl(state.inner())
         .await
         .map_err(|e| ApiError::from(AppError::internal(&e)))?;
 
@@ -48,9 +48,9 @@ pub fn get_version() -> Result<String, ApiError> {
 
 #[tauri::command]
 #[specta::specta]
-pub async fn initialize_database(container: State<'_, Container>) -> Result<String, ApiError> {
-    let response = container
-        .initialize_database_use_case()
+pub async fn initialize_database(state: State<'_, HealthState>) -> Result<String, ApiError> {
+    let response = state
+        .initialize_database_use_case
         .execute()
         .await
         .map_err(ApiError::from)?;

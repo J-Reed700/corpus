@@ -4,17 +4,17 @@ use super::*;
 #[specta::specta]
 pub async fn deepen_learning_section(
     request: DeepenLearningSectionRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<DeepenLearningSectionResultDto, ApiError> {
     let pin = learning_model(
-        &container,
+        &state,
         model_requirements::section_deep_dive(),
         "Deepening this section",
     )
     .await?;
-    let web: std::sync::Arc<dyn WebServiceTrait> = container.web_service();
+    let web: std::sync::Arc<dyn WebServiceTrait> = state.web_service();
     crate::features::learning::deepen::deepen_section(
-        container.database(),
+        state.database(),
         pin.llm.as_ref(),
         web,
         &request,
@@ -27,16 +27,16 @@ pub async fn deepen_learning_section(
 #[specta::specta]
 pub async fn critique_lesson_response(
     request: CritiqueLessonResponseRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LessonResponseCritiqueDto, ApiError> {
     let pin = learning_model(
-        &container,
+        &state,
         model_requirements::lesson_critique(),
         "Checking your reasoning",
     )
     .await?;
     crate::features::learning::critique::critique_response(
-        container.database(),
+        state.database(),
         pin.llm.as_ref(),
         &request,
     )

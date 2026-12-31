@@ -1,7 +1,7 @@
 //! Deleting a conversation.
 
 use crate::features::conversation::chat::ports::ChatRuntime;
-use crate::interfaces::di::container::Container;
+use crate::interfaces::di::states::ConversationState;
 use sourcework_core::shared::error::Result;
 use tauri::State;
 
@@ -19,10 +19,10 @@ pub async fn delete_conversation_impl(
 }
 
 /// Tauri command wrapper
-#[tracing::instrument(skip(container), fields(conversation_id = %conversation_id))]
+#[tracing::instrument(skip(state), fields(conversation_id = %conversation_id))]
 pub async fn delete_conversation(
-    container: State<'_, Container>,
+    state: State<'_, ConversationState>,
     conversation_id: String,
 ) -> Result<()> {
-    delete_conversation_impl(container.inner(), conversation_id).await
+    delete_conversation_impl(state.chat_runtime(), conversation_id).await
 }

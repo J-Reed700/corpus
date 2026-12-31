@@ -1,4 +1,5 @@
 use super::*;
+use crate::interfaces::di::Container;
 use crate::tests::common::{setup_test_container, TestContainer};
 use sourcework_core::application::contracts::settings::SettingsCategory;
 use std::collections::HashMap;
@@ -58,8 +59,9 @@ async fn a_chat_model_that_fails_to_warm_up_stays_selected_and_settings_are_unto
     let dir = tempfile::tempdir().unwrap();
     let (container, model_id) = container_with_a_chat_model_that_cannot_load(&dir).await;
     let before = settings_of(&container).await;
+    let state = ModelManagementState::from_container(&container);
 
-    let failed = warm_up_active_chat_model_impl(&container).await;
+    let failed = warm_up_active_chat_model_impl(&state).await;
 
     assert!(matches!(failed, Err(AppError::ModelLoadFailed(message))
         if message.contains("Ornith-1.5-9B did not start: ")));
@@ -71,7 +73,8 @@ async fn a_chat_model_that_fails_to_warm_up_stays_selected_and_settings_are_unto
 async fn a_learning_model_that_fails_to_warm_up_changes_no_setting() {
     let dir = tempfile::tempdir().unwrap();
     let (container, model_id) = container_with_a_chat_model_that_cannot_load(&dir).await;
-    let unset = warm_up_learning_model_impl(&container).await;
+    let state = ModelManagementState::from_container(&container);
+    let unset = warm_up_learning_model_impl(&state).await;
     assert!(matches!(unset, Err(AppError::LearningModelNotSet(message))
         if message == "No Learning model is set. Choose one in Settings → Models & AI → Models & Roles."));
 
@@ -89,7 +92,7 @@ async fn a_learning_model_that_fails_to_warm_up_changes_no_setting() {
             .unwrap();
         let before = settings_of(&container).await;
 
-        assert!(warm_up_learning_model_impl(&container).await.is_err());
+        assert!(warm_up_learning_model_impl(&state).await.is_err());
 
         assert_eq!(settings_of(&container).await, before);
         assert!(still_active_for_chat(&container, &model_id).await);

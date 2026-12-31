@@ -15,12 +15,12 @@ use tauri::{
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("file")
         .setup(|app, _api| {
-            let container = app.state::<crate::interfaces::di::Container>();
-            let indexing_state = container.indexing.indexing_state().clone();
+            let state = app.state::<crate::interfaces::di::states::FileState>();
+            let indexing_state = state.indexing_state.clone();
             let shutdown_token = app
                 .try_state::<tokio_util::sync::CancellationToken>()
                 .map(|token| token.inner().clone())
-                .unwrap_or_else(|| container.core.background().token());
+                .unwrap_or_else(|| state.background.token());
             let app_handle = app.clone();
             let mut rx = indexing_state.subscribe();
 

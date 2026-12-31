@@ -4,9 +4,9 @@ use super::*;
 #[specta::specta]
 pub async fn create_learning_tangent(
     request: CreateLearningTangentRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningTangentDto, ApiError> {
-    LearningRepository::new(container.database().clone())
+    LearningRepository::new(state.database().clone())
         .create_tangent(&request)
         .await
         .map_err(ApiError::from)
@@ -16,9 +16,9 @@ pub async fn create_learning_tangent(
 #[specta::specta]
 pub async fn list_learning_tangents(
     request: ListLearningTangentsRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<Vec<LearningTangentDto>, ApiError> {
-    LearningRepository::new(container.database().clone())
+    LearningRepository::new(state.database().clone())
         .list_tangents(request.program_id.as_deref())
         .await
         .map_err(ApiError::from)

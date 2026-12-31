@@ -119,6 +119,7 @@ async fn initialize_app_async(app_handle: AppHandle) -> Result<(), StartupFailur
     start_idle_maintenance(&container, &background);
 
     let embedding_state = EmbeddingState::new(container.embedding_runtime().clone());
+    crate::interfaces::di::states::manage_feature_states(&app_handle, &container);
     app_handle.manage(container);
     app_handle.manage(embedding_state);
     app_handle.manage(DownloadCommandState::new(download_manager));
@@ -241,8 +242,11 @@ async fn start_from_managed_container(app_handle: &AppHandle) {
         return;
     };
     container.prewarm_embedding_model(app_handle.clone());
-    if let Some(controller) = app_handle.try_state::<HubHostController>() {
-        maybe_auto_start_in_app_host(&container, &controller).await;
+    if let (Some(hub_state), Some(controller)) = (
+        app_handle.try_state::<crate::interfaces::di::states::HubState>(),
+        app_handle.try_state::<HubHostController>(),
+    ) {
+        maybe_auto_start_in_app_host(&hub_state, &controller).await;
     }
 }
 

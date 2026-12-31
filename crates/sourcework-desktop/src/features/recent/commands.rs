@@ -2,7 +2,7 @@
 //!
 //! Retains full access history without count eviction; queries bound volume via `limit`.
 
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::RecentState;
 use serde::{Deserialize, Serialize};
 use sourcework_core::application::contracts::recent_documents::RecentDocument;
 use sourcework_core::application::ports::RecentDocumentsRepositoryPort;
@@ -41,9 +41,9 @@ pub enum RecentDocumentResponse {
 /// Enum dispatch pattern delegating to internal implementations
 pub async fn recent_document_operation(
     operation: RecentDocumentOperation,
-    container: State<'_, Container>,
+    state: State<'_, RecentState>,
 ) -> Result<RecentDocumentResponse, AppError> {
-    let repository = container.recent_documents_repository();
+    let repository = &state.recent_documents_repository;
     match operation {
         RecentDocumentOperation::Track { document_id } => {
             track_document_access_internal(&document_id, repository.as_ref()).await?;
@@ -82,10 +82,9 @@ pub async fn recent_document_operation(
 /// Thin controller delegating to `track_document_access_internal`
 pub async fn track_document_access(
     document_id: String,
-    container: State<'_, Container>,
+    state: State<'_, RecentState>,
 ) -> Result<(), AppError> {
-    let repository = container.recent_documents_repository();
-    track_document_access_internal(&document_id, repository.as_ref())
+    track_document_access_internal(&document_id, state.recent_documents_repository.as_ref())
         .await
         .map_err(|e| AppError::Other(format!("Failed to track document access: {}", e)))
 }
@@ -129,9 +128,8 @@ async fn get_recent_documents_internal(
 /// # Architecture
 ///
 /// Thin controller delegating to `clear_recent_documents_internal`
-pub async fn clear_recent_documents(container: State<'_, Container>) -> Result<(), AppError> {
-    let repository = container.recent_documents_repository();
-    clear_recent_documents_internal(repository.as_ref())
+pub async fn clear_recent_documents(state: State<'_, RecentState>) -> Result<(), AppError> {
+    clear_recent_documents_internal(state.recent_documents_repository.as_ref())
         .await
         .map_err(|e| AppError::Other(format!("Failed to clear recent documents: {}", e)))
 }

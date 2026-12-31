@@ -102,7 +102,7 @@ impl Course {
     }
 
     fn branches(&self) -> Arc<dyn ConversationBranches> {
-        self.container.conversation_branches()
+        self.container.chat_runtime().conversation_branches()
     }
 
     /// The course tangent's registration, when the conversation has one.

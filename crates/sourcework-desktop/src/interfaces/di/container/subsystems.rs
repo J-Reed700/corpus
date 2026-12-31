@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use super::super::allowed_roots::AllowedRoots;
 use super::super::modules::{
-    AIModule, CoreModule, FileOpsModule, IndexingModule, LibraryModule, SearchModule, SystemModule,
+    AIModule, CoreModule, FileOpsModule, IndexingModule, LibraryModule, SystemModule,
 };
 use super::port_bindings::{ActiveModelReadiness, DeferredEmbeddingLoad};
 use super::swappable::{
@@ -59,7 +59,7 @@ pub struct FeatureModules {
     pub indexing: Arc<IndexingModule>,
 
     /// Search operations (semantic, hybrid, file, recency)
-    pub search: Arc<SearchModule>,
+    pub search: Arc<crate::features::search::di::SearchDi>,
 }
 
 /// Process-wide AI, embedding, function-calling, search-cache, and summary engines.
@@ -356,10 +356,10 @@ pub(super) fn build_function_executor(
         FunctionExecutorServices {
             registry: function_registry.clone(),
             embedding_service,
-            search_service: modules.search.search_service().clone(),
-            bm25_service: modules.search.bm25_search_service().clone(),
-            hybrid_search: modules.search.hybrid_search_use_case().clone(),
-            document_repository: modules.search.document_repo().clone(),
+            search_service: modules.search.search_service.clone(),
+            bm25_service: modules.search.bm25_search.clone(),
+            hybrid_search: modules.search.hybrid_search_use_case.clone(),
+            document_repository: modules.search.document_repo.clone(),
             chunk_repository: modules.indexing.chunk_repository().clone(),
             tag_service: modules.library.tag_service().clone(),
             favorites_repository: modules.library.favorites_repo().clone(),

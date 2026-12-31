@@ -6,7 +6,7 @@ use crate::features::memory::dto::{
     MemoryCatalogRequestDto, MemoryCommandRequestDto, MemoryCreateRequestDto, MemoryDetailDto,
     MemoryMutationResultDto, MemorySummaryCountsDto, MemoryTargetsDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::MemoryState;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
     plugin::{Builder, TauriPlugin},
@@ -17,9 +17,9 @@ use tauri::{
 #[specta::specta]
 pub async fn memory_list_catalog(
     request: Option<MemoryCatalogRequestDto>,
-    container: State<'_, Container>,
+    state: State<'_, MemoryState>,
 ) -> Result<MemoryCatalogPageDto, ApiError> {
-    commands::memory_list_catalog_impl(container.database(), request)
+    commands::memory_list_catalog_impl(&state.database, request)
         .await
         .map_err(ApiError::from)
 }
@@ -27,9 +27,9 @@ pub async fn memory_list_catalog(
 #[tauri::command]
 #[specta::specta]
 pub async fn memory_get_summary_counts(
-    container: State<'_, Container>,
+    state: State<'_, MemoryState>,
 ) -> Result<MemorySummaryCountsDto, ApiError> {
-    commands::memory_get_summary_counts_impl(container.database())
+    commands::memory_get_summary_counts_impl(&state.database)
         .await
         .map_err(ApiError::from)
 }
@@ -37,9 +37,9 @@ pub async fn memory_get_summary_counts(
 #[tauri::command]
 #[specta::specta]
 pub async fn memory_list_targets(
-    container: State<'_, Container>,
+    state: State<'_, MemoryState>,
 ) -> Result<MemoryTargetsDto, ApiError> {
-    commands::memory_list_targets_impl(container.database())
+    commands::memory_list_targets_impl(&state.database)
         .await
         .map_err(ApiError::from)
 }
@@ -48,9 +48,9 @@ pub async fn memory_list_targets(
 #[specta::specta]
 pub async fn memory_get_detail(
     memory_id: String,
-    container: State<'_, Container>,
+    state: State<'_, MemoryState>,
 ) -> Result<MemoryDetailDto, ApiError> {
-    commands::memory_get_detail_impl(container.database(), memory_id)
+    commands::memory_get_detail_impl(&state.database, memory_id)
         .await
         .map_err(ApiError::from)
 }
@@ -59,16 +59,16 @@ pub async fn memory_get_detail(
 #[specta::specta]
 pub async fn memory_create(
     request: MemoryCreateRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, MemoryState>,
 ) -> Result<MemoryMutationResultDto, ApiError> {
     let saved = commands::memory_create_impl(
-        container.database(),
-        container.hub_spoke_trigger().as_ref(),
+        &state.database,
+        state.hub_spoke_trigger.as_ref(),
         request,
     )
     .await
     .map_err(ApiError::from)?;
-    container.index_saved_memory(&saved.item_id).await;
+    state.index_saved_memory(&saved.item_id).await;
     Ok(saved)
 }
 
@@ -76,18 +76,18 @@ pub async fn memory_create(
 #[specta::specta]
 pub async fn memory_apply_command(
     request: MemoryCommandRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, MemoryState>,
 ) -> Result<MemoryMutationResultDto, ApiError> {
     let writes_text = request.action.trim() == "correct";
     let saved = commands::memory_apply_command_impl(
-        container.database(),
-        container.hub_spoke_trigger().as_ref(),
+        &state.database,
+        state.hub_spoke_trigger.as_ref(),
         request,
     )
     .await
     .map_err(ApiError::from)?;
     if writes_text {
-        container.index_saved_memory(&saved.item_id).await;
+        state.index_saved_memory(&saved.item_id).await;
     }
     Ok(saved)
 }
@@ -96,11 +96,11 @@ pub async fn memory_apply_command(
 #[specta::specta]
 pub async fn memory_bulk_command(
     request: MemoryBulkCommandRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, MemoryState>,
 ) -> Result<MemoryBulkCommandResultDto, ApiError> {
     commands::memory_bulk_command_impl(
-        container.database(),
-        container.hub_spoke_trigger().as_ref(),
+        &state.database,
+        state.hub_spoke_trigger.as_ref(),
         request,
     )
     .await

@@ -1,6 +1,6 @@
-use super::ports::{LinkedConversationArchive, NoteProjection};
+use super::ports::LinkedConversationArchive;
 use crate::infrastructure::persistence::repositories::workspace_notes::DailyNotesRepository;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::DailyNotesState;
 use sourcework_core::application::contracts::notes::WorkspaceNoteRecord;
 use sourcework_core::application::contracts::sources::SourceDto;
 use sourcework_core::shared::error::Result;
@@ -13,18 +13,18 @@ pub use super::dto::*;
 use sourcework_core::application::contracts::notes::WorkspaceNoteDto;
 
 pub(super) async fn get_note_by_id(
-    container: &Container,
+    state: &DailyNotesState,
     repository: &DailyNotesRepository,
     note_id: &str,
 ) -> Result<WorkspaceNoteDto> {
-    hydrate_workspace_note(repository, container, repository.get(note_id).await?).await
+    hydrate_workspace_note(repository, state.archive(), repository.get(note_id).await?).await
 }
 
 pub async fn list_workspace_notes_impl(
-    container: &Container,
+    state: &DailyNotesState,
     journal_id: Option<&str>,
 ) -> Result<Vec<WorkspaceNoteDto>> {
-    let repository = DailyNotesRepository::new(container.database().clone());
+    let repository = DailyNotesRepository::new(state.database.clone());
     let rows = match journal_id.map(str::trim).filter(|id| !id.is_empty()) {
         Some(journal_id) => repository.list_for_journal(journal_id).await?,
         None => repository.list().await?,
@@ -32,13 +32,13 @@ pub async fn list_workspace_notes_impl(
 
     let mut notes = Vec::with_capacity(rows.len());
     for row in rows {
-        notes.push(hydrate_workspace_note(&repository, container, row).await?);
+        notes.push(hydrate_workspace_note(&repository, state.archive(), row).await?);
     }
     Ok(notes)
 }
 
 pub async fn create_workspace_note_impl(
-    container: &Container,
+    state: &DailyNotesState,
     request: CreateWorkspaceNoteRequestDto,
 ) -> Result<WorkspaceNoteDto> {
     let note_id = Uuid::new_v4().to_string();
@@ -48,7 +48,7 @@ pub async fn create_workspace_note_impl(
         .filter(|value| !value.is_empty())
         .unwrap_or_else(|| "Untitled note".to_string());
     let now = now_db_timestamp();
-    let repository = DailyNotesRepository::new(container.database().clone());
+    let repository = DailyNotesRepository::new(state.database.clone());
     repository
         .insert(&WorkspaceNoteRecord {
             id: note_id.clone(),
@@ -70,25 +70,25 @@ pub async fn create_workspace_note_impl(
         })
         .await?;
 
-    let note = get_note_by_id(container, &repository, &note_id).await?;
+    let note = get_note_by_id(state, &repository, &note_id).await?;
     // Vault writeback: fire-and-forget. Failures log but never block
     // the SQL commit; the database is still the canonical write.
-    container.note_saved();
+    state.projection().note_saved();
     Ok(note)
 }
 
 pub async fn update_workspace_note_impl(
-    container: &Container,
+    state: &DailyNotesState,
     mut note: WorkspaceNoteDto,
 ) -> Result<WorkspaceNoteDto> {
     let note_id = note.id.clone();
     enrich_sources_from_linked_conversations(
-        container,
+        state.archive(),
         &note.linked_conversation_ids,
         &mut note.sources,
     )
     .await;
-    let repository = DailyNotesRepository::new(container.database().clone());
+    let repository = DailyNotesRepository::new(state.database.clone());
     let saved = repository
         .update(&WorkspaceNoteRecord {
             id: note_id.clone(),
@@ -110,7 +110,7 @@ pub async fn update_workspace_note_impl(
         .await?;
 
     let updated = row_to_dto(saved)?;
-    container.note_saved();
+    state.projection().note_saved();
     Ok(updated)
 }
 
@@ -216,16 +216,16 @@ pub(crate) async fn hydrate_workspace_note(
 }
 
 pub async fn delete_workspace_note_impl(
-    container: &Container,
+    state: &DailyNotesState,
     request: DeleteWorkspaceNoteRequestDto,
 ) -> Result<()> {
-    let repository = DailyNotesRepository::new(container.database().clone());
+    let repository = DailyNotesRepository::new(state.database.clone());
     repository.delete(&request.note_id).await?;
 
     // Remove the mirrored markdown too. Without this the file outlives its
     // row, and the next vault rescan sees a file with no matching row, treats
     // it as an external addition, and re-imports the note the user deleted.
-    container.note_deleted();
+    state.projection().note_deleted();
 
     Ok(())
 }
@@ -255,15 +255,15 @@ async fn most_recent_workspace_note(
     repository.most_recent().await?.map(row_to_dto).transpose()
 }
 
-pub async fn get_today_note_impl(container: &Container) -> Result<DailyNoteCompatDto> {
-    let repository = DailyNotesRepository::new(container.database().clone());
+pub async fn get_today_note_impl(state: &DailyNotesState) -> Result<DailyNoteCompatDto> {
+    let repository = DailyNotesRepository::new(state.database.clone());
     if let Some(note) = most_recent_workspace_note(&repository).await? {
         return Ok(workspace_note_to_compat(note));
     }
 
     let journal_id = repository.capture_journal_id().await?;
     let created = create_workspace_note_impl(
-        container,
+        state,
         CreateWorkspaceNoteRequestDto {
             title: Some(today_daily_title()),
             journal_id,
@@ -274,37 +274,37 @@ pub async fn get_today_note_impl(container: &Container) -> Result<DailyNoteCompa
 }
 
 pub async fn quick_capture_impl(
-    container: &Container,
+    state: &DailyNotesState,
     content: String,
     sources: Option<Vec<SourceDto>>,
     conversation_ids: Option<Vec<String>>,
 ) -> Result<QuickCaptureResultDto> {
     let result = super::capture_store::quick_capture(
-        container.database(),
+        &state.database,
         &today_daily_title(),
         &content,
         sources.unwrap_or_default(),
         conversation_ids.unwrap_or_default(),
     )
     .await?;
-    container.note_saved();
+    state.projection().note_saved();
     Ok(result)
 }
 
 pub async fn capture_reference_impl(
-    container: &Container,
+    state: &DailyNotesState,
     request: CaptureReferenceRequestDto,
 ) -> Result<CaptureReferenceResultDto> {
-    let result = super::capture_store::capture_reference(container.database(), request).await?;
-    container.note_saved();
+    let result = super::capture_store::capture_reference(&state.database, request).await?;
+    state.projection().note_saved();
     Ok(result)
 }
 
 pub async fn get_daily_notes_range_impl(
-    container: &Container,
+    state: &DailyNotesState,
     request: DailyNotesRangeRequestDto,
 ) -> Result<Vec<DailyNoteCompatDto>> {
-    let repository = DailyNotesRepository::new(container.database().clone());
+    let repository = DailyNotesRepository::new(state.database.clone());
     let rows = repository
         .list_in_date_range(&request.start_date, &request.end_date)
         .await?;
@@ -316,10 +316,10 @@ pub async fn get_daily_notes_range_impl(
 }
 
 pub async fn get_previous_daily_note_impl(
-    container: &Container,
+    state: &DailyNotesState,
     request: DailyNoteCursorRequestDto,
 ) -> Result<Option<DailyNoteCompatDto>> {
-    let repository = DailyNotesRepository::new(container.database().clone());
+    let repository = DailyNotesRepository::new(state.database.clone());
     let row = repository.previous_before(&request.current_date).await?;
 
     row.map(row_to_dto)
@@ -328,10 +328,10 @@ pub async fn get_previous_daily_note_impl(
 }
 
 pub async fn get_next_daily_note_impl(
-    container: &Container,
+    state: &DailyNotesState,
     request: DailyNoteCursorRequestDto,
 ) -> Result<Option<DailyNoteCompatDto>> {
-    let repository = DailyNotesRepository::new(container.database().clone());
+    let repository = DailyNotesRepository::new(state.database.clone());
     let row = repository.next_after(&request.current_date).await?;
 
     row.map(row_to_dto)
@@ -340,11 +340,11 @@ pub async fn get_next_daily_note_impl(
 }
 
 pub async fn update_daily_note_content_impl(
-    container: &Container,
+    state: &DailyNotesState,
     request: UpdateDailyNoteContentRequestDto,
 ) -> Result<()> {
     let note_id = request.note_id.clone();
-    let repository = DailyNotesRepository::new(container.database().clone());
+    let repository = DailyNotesRepository::new(state.database.clone());
     repository
         .update_content(&note_id, &request.content, &now_db_timestamp())
         .await?;
@@ -352,7 +352,7 @@ pub async fn update_daily_note_content_impl(
     // Daily notes share the same `daily_notes_workspace` table as
     // workspace notes — backend-side they're the same entity. Reuse the
     // workspace writeback path so vault export is consistent.
-    container.note_saved();
+    state.projection().note_saved();
     Ok(())
 }
 

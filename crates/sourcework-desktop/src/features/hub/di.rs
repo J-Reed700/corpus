@@ -5,6 +5,7 @@
 //! into long-lived Hub adapters) and coordinates the optional in-app HTTP host
 //! lifecycle with persisted settings.
 
+use crate::interfaces::di::states::HubState;
 use crate::interfaces::di::Container;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::ipc::ApiError;
@@ -46,13 +47,6 @@ pub fn mount_hub(container: &Container, config: HubConfig) -> HubHandle {
         )),
     };
     mount_server_hub(deps, config)
-}
-
-/// Single `Container` accessor for the hub feature (design §12).
-impl Container {
-    pub fn hub(&self, config: HubConfig) -> HubHandle {
-        mount_hub(self, config)
-    }
 }
 
 /// Registers the durable `hub.uplink`, `hub.memory_forward`, and `hub.pull_sync`
@@ -104,17 +98,30 @@ pub fn app_indexer(
     })
 }
 
+pub fn app_indexer_from_state(
+    state: &HubState,
+    controller: &HubHostController,
+) -> Arc<dyn AdoptedDocumentIndexer> {
+    controller.indexer_or_init(|| {
+        Arc::new(QueuedReindexAdapter::new(
+            &state.background,
+            state.background.token().child_token(),
+            state.reindex_runner(),
+        ))
+    })
+}
+
 /// Starts (or restarts) the optional in-app Memory Hub HTTP server from persisted
 /// `hub_host_settings`. A server that is running already goes on as it was if it
 /// cannot move to the saved address.
 pub async fn start_in_app_host(
-    container: &Container,
+    state: &HubState,
     controller: &HubHostController,
 ) -> Result<HubHostStatusDto> {
     let guard = controller.lock_lifecycle().await;
-    match start_with_saved_settings_locked(container, controller, &guard, true).await? {
+    match start_with_saved_settings_locked(state, controller, &guard, true).await? {
         HostStartOutcome::Running(started) => {
-            apply_later_changes_locked(container, controller, &guard, started, true).await
+            apply_later_changes_locked(state, controller, &guard, started, true).await
         }
         HostStartOutcome::Stopped(runtime, settings) => Ok(compose_host_status(runtime, settings)),
     }
@@ -124,13 +131,13 @@ pub async fn start_in_app_host(
 /// resurrecting a server that was concurrently stopped or switched to Spoke
 /// mode. If the new address cannot bind, the previous listener stays up.
 pub async fn move_in_app_host(
-    container: &Container,
+    state: &HubState,
     controller: &HubHostController,
 ) -> Result<HubHostStatusDto> {
     let guard = controller.lock_lifecycle().await;
-    match start_with_saved_settings_locked(container, controller, &guard, false).await? {
+    match start_with_saved_settings_locked(state, controller, &guard, false).await? {
         HostStartOutcome::Running(started) => {
-            apply_later_changes_locked(container, controller, &guard, started, false).await
+            apply_later_changes_locked(state, controller, &guard, started, false).await
         }
         HostStartOutcome::Stopped(runtime, settings) => Ok(compose_host_status(runtime, settings)),
     }
@@ -141,13 +148,13 @@ pub async fn move_in_app_host(
 /// serving by the settings that were just replaced. Respects a concurrent stop
 /// or Spoke-mode switch instead of resurrecting the server.
 pub async fn restart_in_app_host(
-    container: &Container,
+    state: &HubState,
     controller: &HubHostController,
 ) -> Result<HubHostStatusDto> {
     let guard = controller.lock_lifecycle().await;
-    match restart_or_stop_locked(container, controller, &guard).await? {
+    match restart_or_stop_locked(state, controller, &guard).await? {
         HostStartOutcome::Running(restarted) => {
-            apply_later_changes_locked(container, controller, &guard, restarted, false).await
+            apply_later_changes_locked(state, controller, &guard, restarted, false).await
         }
         HostStartOutcome::Stopped(runtime, settings) => Ok(compose_host_status(runtime, settings)),
     }
@@ -157,8 +164,8 @@ pub async fn restart_in_app_host(
 /// this Sourcework is in Hub mode. Does not require `enabled` to have been left on
 /// from the prior session, so manually stopping once does not permanently break
 /// "Start automatically when Sourcework opens".
-pub async fn maybe_auto_start_in_app_host(container: &Container, controller: &HubHostController) {
-    let host_cfg = match control_store::load_host_settings(container.database()).await {
+pub async fn maybe_auto_start_in_app_host(state: &HubState, controller: &HubHostController) {
+    let host_cfg = match control_store::load_host_settings(&state.database).await {
         Ok(cfg) => cfg,
         Err(error) => {
             tracing::warn!(%error, "Could not load Memory Hub host settings for auto-start");
@@ -168,7 +175,7 @@ pub async fn maybe_auto_start_in_app_host(container: &Container, controller: &Hu
     if !host_cfg.auto_start {
         return;
     }
-    match spoke_store::load_spoke_settings(container.database()).await {
+    match spoke_store::load_spoke_settings(&state.database).await {
         Ok(connection) if connection.role == SpokeRole::Spoke => {
             return;
         }
@@ -178,7 +185,7 @@ pub async fn maybe_auto_start_in_app_host(container: &Container, controller: &Hu
         }
         Ok(_) => {}
     }
-    if let Err(error) = start_in_app_host(container, controller).await {
+    if let Err(error) = start_in_app_host(state, controller).await {
         tracing::warn!(%error, "Failed to auto-start in-app Memory Hub host");
     }
 }
@@ -194,7 +201,7 @@ enum HostStartOutcome {
 /// Reconciles settings that changed while the server was starting (e.g., an
 /// unfiled sensitivity change, a stop request, or a switch to Spoke mode).
 async fn apply_later_changes_locked(
-    container: &Container,
+    state: &HubState,
     controller: &HubHostController,
     guard: &MutexGuard<'_, ()>,
     started: StartedHost,
@@ -202,11 +209,11 @@ async fn apply_later_changes_locked(
 ) -> Result<HubHostStatusDto> {
     let (mut runtime, mut serving) = started;
     loop {
-        let connection = spoke_store::load_spoke_settings(container.database()).await;
+        let connection = spoke_store::load_spoke_settings(&state.database).await;
         if connection.is_ok_and(|c| c.role == SpokeRole::Spoke) {
             let stopped = controller.stop_with_guard(guard, UI_DRAIN).await;
-            let _ = control_store::set_host_enabled(container.database(), false).await;
-            let mut settings = control_store::load_host_settings(container.database())
+            let _ = control_store::set_host_enabled(&state.database, false).await;
+            let mut settings = control_store::load_host_settings(&state.database)
                 .await
                 .unwrap_or(serving);
             settings.enabled = false;
@@ -219,7 +226,7 @@ async fn apply_later_changes_locked(
             }
             return Ok(compose_host_status(stopped, settings));
         }
-        let saved = control_store::load_host_settings(container.database()).await;
+        let saved = control_store::load_host_settings(&state.database).await;
         if let Ok(saved) = saved {
             if !saved.enabled {
                 let stopped = controller.stop_with_guard(guard, UI_DRAIN).await;
@@ -229,7 +236,7 @@ async fn apply_later_changes_locked(
                 return Ok(compose_host_status(runtime, serving));
             }
         }
-        match restart_or_stop_locked(container, controller, guard).await? {
+        match restart_or_stop_locked(state, controller, guard).await? {
             HostStartOutcome::Running((next_runtime, next_serving)) => {
                 runtime = next_runtime;
                 serving = next_serving;
@@ -242,11 +249,11 @@ async fn apply_later_changes_locked(
 }
 
 async fn restart_or_stop_locked(
-    container: &Container,
+    state: &HubState,
     controller: &HubHostController,
     guard: &MutexGuard<'_, ()>,
 ) -> Result<HostStartOutcome> {
-    match start_with_saved_settings_locked(container, controller, guard, false).await {
+    match start_with_saved_settings_locked(state, controller, guard, false).await {
         Ok(outcome) => Ok(outcome),
         Err(err) => {
             let reason = ApiError::sanitized_reason(err);
@@ -262,22 +269,22 @@ async fn restart_or_stop_locked(
     }
 }
 
-/// Wires `mount_hub` against the live desktop [`Container`] and serves it while
+/// Wires `mount_hub` against the live desktop [`HubState`] and serves it while
 /// holding `controller.lock_lifecycle()`.
 async fn start_with_saved_settings_locked(
-    container: &Container,
+    state: &HubState,
     controller: &HubHostController,
     guard: &MutexGuard<'_, ()>,
     force_enable: bool,
 ) -> Result<HostStartOutcome> {
-    let connection = spoke_store::load_spoke_settings(container.database()).await?;
-    let mut settings = control_store::load_host_settings(container.database())
+    let connection = spoke_store::load_spoke_settings(&state.database).await?;
+    let mut settings = control_store::load_host_settings(&state.database)
         .await
         .map_err(map_hub_err)?;
     if connection.role == SpokeRole::Spoke {
         let stopped = controller.stop_with_guard(guard, UI_DRAIN).await;
         if settings.enabled {
-            let _ = control_store::set_host_enabled(container.database(), false).await;
+            let _ = control_store::set_host_enabled(&state.database, false).await;
             settings.enabled = false;
         }
         if force_enable {
@@ -299,7 +306,7 @@ async fn start_with_saved_settings_locked(
             settings.bind_addr
         ))
     })?;
-    let data_dir = container.core.data_dir().to_path_buf();
+    let data_dir = state.data_dir.clone();
     let instance_id = tokio::task::spawn_blocking(move || load_or_create_instance_id(&data_dir))
         .await
         .map_err(|err| {
@@ -334,29 +341,26 @@ async fn start_with_saved_settings_locked(
     // Spokes that already synced learn that unfiled documents gained or lost
     // visibility only from this, so a server that cannot record it must not run.
     manifest_repo::sync_default_vault_sensitivity(
-        container.database(),
+        &state.database,
         settings.default_vault_sensitivity,
     )
     .await
     .map_err(map_hub_err)?;
 
-    let handle = mount_hub(
-        container,
-        HubConfig {
-            instance_id,
-            default_vault_sensitivity: settings.default_vault_sensitivity,
-            security,
-            settings: HubSettings::default(),
-            staging: None,
-            indexer: Some(app_indexer(container, controller)),
-        },
-    );
+    let handle = state.mount_hub(HubConfig {
+        instance_id,
+        default_vault_sensitivity: settings.default_vault_sensitivity,
+        security,
+        settings: HubSettings::default(),
+        staging: None,
+        indexer: Some(app_indexer_from_state(state, controller)),
+    });
 
     let runtime = controller
         .start_with_guard(guard, bind_addr, handle)
         .await?;
     if force_enable && !settings.enabled {
-        control_store::set_host_enabled(container.database(), true)
+        control_store::set_host_enabled(&state.database, true)
             .await
             .map_err(map_hub_err)?;
         settings.enabled = true;
@@ -582,7 +586,8 @@ mod tests {
         .await
         .unwrap();
 
-        maybe_auto_start_in_app_host(&container, &controller).await;
+        let hub_state = HubState::from_container(&container);
+        maybe_auto_start_in_app_host(&hub_state, &controller).await;
         assert!(matches!(
             controller.status().await,
             HubHostRuntimeState::Running { .. }
@@ -613,7 +618,7 @@ mod tests {
         )
         .await
         .unwrap();
-        maybe_auto_start_in_app_host(&container, &controller).await;
+        maybe_auto_start_in_app_host(&hub_state, &controller).await;
         assert_eq!(controller.status().await, HubHostRuntimeState::Stopped);
 
         spoke_store::save_spoke_settings(
@@ -640,7 +645,7 @@ mod tests {
         )
         .await
         .unwrap();
-        maybe_auto_start_in_app_host(&container, &controller).await;
+        maybe_auto_start_in_app_host(&hub_state, &controller).await;
         assert_eq!(controller.status().await, HubHostRuntimeState::Stopped);
     }
 
@@ -661,7 +666,8 @@ mod tests {
         .await
         .unwrap();
 
-        let started = start_in_app_host(&container, &controller).await.unwrap();
+        let hub_state = HubState::from_container(&container);
+        let started = start_in_app_host(&hub_state, &controller).await.unwrap();
         assert_eq!(started.state, "running");
         assert!(started.enabled);
 
@@ -673,18 +679,18 @@ mod tests {
         .unwrap();
         assert_eq!(controller.status().await, HubHostRuntimeState::Stopped);
 
-        let after_restart = restart_in_app_host(&container, &controller).await.unwrap();
+        let after_restart = restart_in_app_host(&hub_state, &controller).await.unwrap();
         assert_eq!(after_restart.state, "stopped");
         assert!(!after_restart.enabled);
         assert_eq!(controller.status().await, HubHostRuntimeState::Stopped);
 
-        let after_move = move_in_app_host(&container, &controller).await.unwrap();
+        let after_move = move_in_app_host(&hub_state, &controller).await.unwrap();
         assert_eq!(after_move.state, "stopped");
         assert!(!after_move.enabled);
         assert_eq!(controller.status().await, HubHostRuntimeState::Stopped);
 
         let (start_res, stop_res) = tokio::join!(
-            start_in_app_host(&container, &controller),
+            start_in_app_host(&hub_state, &controller),
             sourcework_hub_server::commands::host_spoke::hub_stop_host_impl(
                 container.database(),
                 &controller,
@@ -723,7 +729,8 @@ mod tests {
         .await
         .unwrap();
 
-        let err = start_in_app_host(&container, &controller)
+        let hub_state = HubState::from_container(&container);
+        let err = start_in_app_host(&hub_state, &controller)
             .await
             .unwrap_err();
         let msg = ApiError::sanitized_reason(err);

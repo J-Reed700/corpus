@@ -31,7 +31,7 @@ pub use pass::*;
 pub use presets::*;
 pub use reviews::*;
 
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::GitReviewState;
 use sourcework_core::application::ports::llm_port::ModelRequirements;
 use sourcework_core::domain::git_review::CommentId;
 use sourcework_core::shared::AppError;
@@ -53,26 +53,26 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
         .setup(|app, _api| {
             // The service is built before the app exists; from here on what
             // changes in a review reaches every window.
-            let container = app.state::<Container>().inner().clone();
-            container
-                .git_review()
+            let state = app.state::<GitReviewState>().inner().clone();
+            state
+                .git_review
                 .set_events(super::events::app_events(app.clone()));
             // A review pass reads with the model its chat runs on. Registration
             // settles a pass the last process left running, then resumes it.
-            let models = container.clone();
+            let models = state.clone();
             let load_llm: super::pass::PassModelLoader =
                 Arc::new(move |conversation_id: String| {
                     let models = models.clone();
                     Box::pin(async move {
                         models
-                            .chat_llm_for(&conversation_id, None, ModelRequirements::default())
+                            .chat_llm_for(&conversation_id, ModelRequirements::default())
                             .await
                     })
                 });
-            let pass = container
-                .git_review()
-                .enable_pass(Arc::clone(container.jobs()), load_llm);
-            tauri::async_runtime::block_on(container.jobs().register_all(vec![pass]));
+            let pass = state
+                .git_review
+                .enable_pass(Arc::clone(&state.jobs), load_llm);
+            tauri::async_runtime::block_on(state.jobs.register_all(vec![pass]));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

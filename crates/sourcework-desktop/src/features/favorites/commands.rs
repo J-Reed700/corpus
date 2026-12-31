@@ -1,6 +1,6 @@
 //! Tauri commands for adding, removing, and querying favorited documents.
 
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::FavoritesState;
 use serde::{Deserialize, Serialize};
 use sourcework_core::application::ports::FavoritesRepositoryPort;
 use sourcework_core::shared::error::{AppError, Result};
@@ -52,9 +52,9 @@ pub enum FavoriteResponse {
 /// Enum dispatch pattern delegating to internal helper functions
 pub async fn favorite_operation(
     operation: FavoriteOperation,
-    container: State<'_, Container>,
+    state: State<'_, FavoritesState>,
 ) -> Result<FavoriteResponse, AppError> {
-    let repository = container.favorites_repository();
+    let repository = &state.favorites_repository;
     match operation {
         FavoriteOperation::Add { document_id } => {
             add_favorite_internal(&document_id, repository.as_ref()).await?;
@@ -103,15 +103,14 @@ pub async fn favorite_operation(
 /// Thin controller delegating to `add_favorite_internal` helper
 pub async fn add_favorite(
     document_id: String,
-    container: State<'_, Container>,
+    state: State<'_, FavoritesState>,
 ) -> Result<(), AppError> {
-    add_favorite_impl(container.inner(), document_id).await
+    add_favorite_impl(state.inner(), document_id).await
 }
 
 /// Implementation layer (Pure Rust - No Tauri)
-pub async fn add_favorite_impl(container: &Container, document_id: String) -> Result<(), AppError> {
-    let repository = container.favorites_repository();
-    let result = add_favorite_internal(&document_id, repository.as_ref()).await;
+pub async fn add_favorite_impl(state: &FavoritesState, document_id: String) -> Result<(), AppError> {
+    let result = add_favorite_internal(&document_id, state.favorites_repository.as_ref()).await;
 
     result.map_err(|e| AppError::Other(format!("Failed to add favorite: {}", e)))
 }
@@ -153,18 +152,17 @@ async fn add_favorite_internal(
 /// Thin controller delegating to `remove_favorite_internal` helper
 pub async fn remove_favorite(
     document_id: String,
-    container: State<'_, Container>,
+    state: State<'_, FavoritesState>,
 ) -> Result<(), AppError> {
-    remove_favorite_impl(container.inner(), document_id).await
+    remove_favorite_impl(state.inner(), document_id).await
 }
 
 /// Implementation layer (Pure Rust - No Tauri)
 pub async fn remove_favorite_impl(
-    container: &Container,
+    state: &FavoritesState,
     document_id: String,
 ) -> Result<(), AppError> {
-    let repository = container.favorites_repository();
-    let result = remove_favorite_internal(&document_id, repository.as_ref()).await;
+    let result = remove_favorite_internal(&document_id, state.favorites_repository.as_ref()).await;
 
     result.map_err(|e| AppError::Other(format!("Failed to remove favorite: {}", e)))
 }
@@ -212,15 +210,14 @@ async fn remove_favorite_internal(
 ///
 /// Thin controller delegating to `get_favorites_internal` helper with JOIN query
 pub async fn get_favorites(
-    container: State<'_, Container>,
+    state: State<'_, FavoritesState>,
 ) -> Result<Vec<FavoriteDocument>, AppError> {
-    get_favorites_impl(container.inner()).await
+    get_favorites_impl(state.inner()).await
 }
 
 /// Implementation layer (Pure Rust - No Tauri)
-pub async fn get_favorites_impl(container: &Container) -> Result<Vec<FavoriteDocument>, AppError> {
-    let repository = container.favorites_repository();
-    get_favorites_internal(repository.as_ref())
+pub async fn get_favorites_impl(state: &FavoritesState) -> Result<Vec<FavoriteDocument>, AppError> {
+    get_favorites_internal(state.favorites_repository.as_ref())
         .await
         .map_err(|e| AppError::Other(format!("Failed to get favorites: {}", e)))
 }
@@ -263,18 +260,17 @@ async fn get_favorites_internal(
 /// Thin controller delegating to `is_favorite_internal` helper with COUNT query
 pub async fn is_favorite(
     document_id: String,
-    container: State<'_, Container>,
+    state: State<'_, FavoritesState>,
 ) -> Result<bool, AppError> {
-    is_favorite_impl(container.inner(), document_id).await
+    is_favorite_impl(state.inner(), document_id).await
 }
 
 /// Implementation layer (Pure Rust - No Tauri)
 pub async fn is_favorite_impl(
-    container: &Container,
+    state: &FavoritesState,
     document_id: String,
 ) -> Result<bool, AppError> {
-    let repository = container.favorites_repository();
-    is_favorite_internal(&document_id, repository.as_ref())
+    is_favorite_internal(&document_id, state.favorites_repository.as_ref())
         .await
         .map_err(|e| AppError::Other(format!("Failed to check favorite status: {}", e)))
 }

@@ -39,7 +39,6 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
-sourcework-chat = { path = "../sourcework-chat", features = ["test-support"] }
 sourcework-core = { path = "../sourcework-core", features = ["test-support"] }
 sourcework-index = { path = "../sourcework-index", features = ["test-support"] }
 hex = { workspace = true }

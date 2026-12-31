@@ -3,11 +3,11 @@
 use crate::features::conversation::space_dto::{
     validate_space_preferences_not_journal, ConversationSpaceDto, CreateConversationSpaceRequestDto,
 };
-use crate::interfaces::di::container::Container;
+use crate::interfaces::di::states::ConversationState;
 use sourcework_core::shared::error::{AppError, Result};
 
 pub async fn create_conversation_space_impl(
-    container: &Container,
+    state: &ConversationState,
     request: CreateConversationSpaceRequestDto,
 ) -> Result<ConversationSpaceDto> {
     if request.name.trim().is_empty() {
@@ -27,7 +27,7 @@ pub async fn create_conversation_space_impl(
     };
 
     sourcework_chat::conversation::space_repository::ConversationSpaceRepository::new(
-        container.database().clone(),
+        state.database.clone(),
     )
     .create(request)
     .await

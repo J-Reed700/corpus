@@ -8,14 +8,14 @@ use std::path::PathBuf;
 use tauri::AppHandle;
 use tauri_plugin_dialog::DialogExt;
 
-/// The pack workspace lives under the app data directory; the container is
+/// The pack workspace lives under the app data directory; the state is
 /// only the construction site, never threaded through the repository.
-fn pack_repository(container: &Container) -> LearningPackRepository {
-    let data_dir = container.core.data_dir();
+fn pack_repository(state: &LearningState) -> LearningPackRepository {
+    let data_dir = state.data_dir();
     LearningPackRepository::new(
-        container.database().clone(),
+        state.database().clone(),
         data_dir.join("learning-packs"),
-        data_dir.clone(),
+        data_dir.to_path_buf(),
     )
 }
 
@@ -66,9 +66,9 @@ impl<R: Runtime> DestinationPicker for NativeDialogs<R> {
 #[specta::specta]
 pub async fn get_learning_portability_workspace(
     program_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPortabilityWorkspaceDto, ApiError> {
-    pack_repository(&container)
+    pack_repository(&state)
         .workspace(&program_id)
         .await
         .map_err(ApiError::from)
@@ -78,9 +78,9 @@ pub async fn get_learning_portability_workspace(
 #[specta::specta]
 pub async fn export_learning_pack(
     request: ExportLearningPackRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPortabilityWorkspaceDto, ApiError> {
-    pack_repository(&container)
+    pack_repository(&state)
         .export(&request)
         .await
         .map_err(ApiError::from)
@@ -90,9 +90,9 @@ pub async fn export_learning_pack(
 #[specta::specta]
 pub async fn preview_learning_pack_import(
     request: PreviewLearningPackImportRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPortabilityWorkspaceDto, ApiError> {
-    let data_dir = container.core.data_dir();
+    let data_dir = state.data_dir();
     let managed_dir = data_dir.join("learning-packs");
     let source = std::path::Path::new(&request.source_path);
     let in_managed =
@@ -101,7 +101,7 @@ pub async fn preview_learning_pack_import(
         sourcework_core::shared::fs::confinement::reject_sensitive_path(source, Some(data_dir))
             .map_err(ApiError::from)?;
     }
-    pack_repository(&container)
+    pack_repository(&state)
         .preview(&request)
         .await
         .map_err(ApiError::from)
@@ -111,9 +111,9 @@ pub async fn preview_learning_pack_import(
 #[specta::specta]
 pub async fn apply_learning_pack_import(
     request: ApplyLearningPackImportRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPortabilityWorkspaceDto, ApiError> {
-    pack_repository(&container)
+    pack_repository(&state)
         .apply(&request)
         .await
         .map_err(ApiError::from)
@@ -123,9 +123,9 @@ pub async fn apply_learning_pack_import(
 #[specta::specta]
 pub async fn cancel_learning_pack_import_preview(
     request: CancelLearningPackImportPreviewRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningPortabilityWorkspaceDto, ApiError> {
-    pack_repository(&container)
+    pack_repository(&state)
         .cancel(&request)
         .await
         .map_err(ApiError::from)
@@ -136,9 +136,9 @@ pub async fn cancel_learning_pack_import_preview(
 pub async fn save_learning_pack_as<R: Runtime>(
     app: AppHandle<R>,
     request: ExportLearningPackRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<SaveLearningPackAsResultDto, ApiError> {
-    pack_repository(&container)
+    pack_repository(&state)
         .save_as(&request, &NativeDialogs { app })
         .await
         .map_err(ApiError::from)
@@ -149,9 +149,9 @@ pub async fn save_learning_pack_as<R: Runtime>(
 pub async fn export_all_learning_packs<R: Runtime>(
     app: AppHandle<R>,
     request: ExportAllLearningPacksRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<ExportAllLearningPacksResultDto, ApiError> {
-    pack_repository(&container)
+    pack_repository(&state)
         .export_all(&request, &NativeDialogs { app })
         .await
         .map_err(ApiError::from)

@@ -16,7 +16,7 @@ use crate::features::hub::dto::{
 use crate::features::hub::repository::spoke_store::SpokeRole;
 use crate::features::hub::runtime_host::HubHostController;
 use crate::features::hub::uplink::EnvOrFileTokenProvider;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::HubState;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
@@ -31,17 +31,17 @@ pub async fn hub_list_proposals(
     state: Option<String>,
     limit: Option<u32>,
     cursor: Option<String>,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<HubProposalPageDto, ApiError> {
-    commands::hub_list_proposals_impl(container.database(), state, limit, cursor)
+    commands::hub_list_proposals_impl(&hub.database, state, limit, cursor)
         .await
         .map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn hub_pending_proposal_count(container: State<'_, Container>) -> Result<u32, ApiError> {
-    commands::hub_pending_proposal_count_impl(container.database())
+pub async fn hub_pending_proposal_count(hub: State<'_, HubState>) -> Result<u32, ApiError> {
+    commands::hub_pending_proposal_count_impl(&hub.database)
         .await
         .map_err(ApiError::from)
 }
@@ -50,14 +50,14 @@ pub async fn hub_pending_proposal_count(container: State<'_, Container>) -> Resu
 #[specta::specta]
 pub async fn hub_accept_proposal(
     proposal_id: String,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<HubProposalDecisionDto, ApiError> {
-    let decision = commands::hub_accept_proposal_impl(container.database(), proposal_id)
+    let decision = commands::hub_accept_proposal_impl(&hub.database, proposal_id)
         .await
         .map_err(ApiError::from)?;
     if !decision.already_decided {
         if let Some(memory_id) = decision.memory_id.as_deref() {
-            container.index_saved_memory(memory_id).await;
+            hub.index_saved_memory(memory_id).await;
         }
     }
     Ok(decision)
@@ -67,9 +67,9 @@ pub async fn hub_accept_proposal(
 #[specta::specta]
 pub async fn hub_reject_proposal(
     proposal_id: String,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<HubProposalDecisionDto, ApiError> {
-    commands::hub_reject_proposal_impl(container.database(), proposal_id)
+    commands::hub_reject_proposal_impl(&hub.database, proposal_id)
         .await
         .map_err(ApiError::from)
 }
@@ -77,24 +77,22 @@ pub async fn hub_reject_proposal(
 #[tauri::command]
 #[specta::specta]
 pub async fn hub_accept_owner_proposals(
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<HubBulkAcceptProposalsDto, ApiError> {
     let (result, accepted_memory_ids) =
-        commands::hub_accept_owner_proposals_with_ids(container.database())
+        commands::hub_accept_owner_proposals_with_ids(&hub.database)
             .await
             .map_err(ApiError::from)?;
     for memory_id in accepted_memory_ids {
-        container.index_saved_memory(&memory_id).await;
+        hub.index_saved_memory(&memory_id).await;
     }
     Ok(result)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn hub_list_clients(
-    container: State<'_, Container>,
-) -> Result<Vec<HubClientDto>, ApiError> {
-    commands::clients::hub_list_clients_impl(container.database())
+pub async fn hub_list_clients(hub: State<'_, HubState>) -> Result<Vec<HubClientDto>, ApiError> {
+    commands::clients::hub_list_clients_impl(&hub.database)
         .await
         .map_err(ApiError::from)
 }
@@ -103,9 +101,9 @@ pub async fn hub_list_clients(
 #[specta::specta]
 pub async fn hub_create_client(
     request: HubCreateClientRequestDto,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<HubClientTokenResultDto, ApiError> {
-    commands::clients::hub_create_client_impl(container.database(), request)
+    commands::clients::hub_create_client_impl(&hub.database, request)
         .await
         .map_err(ApiError::from)
 }
@@ -115,9 +113,9 @@ pub async fn hub_create_client(
 pub async fn hub_update_client_grant(
     client_id: String,
     grant: HubGrantDto,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<(), ApiError> {
-    commands::clients::hub_update_client_grant_impl(container.database(), client_id, grant)
+    commands::clients::hub_update_client_grant_impl(&hub.database, client_id, grant)
         .await
         .map_err(ApiError::from)
 }
@@ -126,9 +124,9 @@ pub async fn hub_update_client_grant(
 #[specta::specta]
 pub async fn hub_rotate_client_token(
     client_id: String,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<HubClientTokenResultDto, ApiError> {
-    commands::clients::hub_rotate_client_token_impl(container.database(), client_id)
+    commands::clients::hub_rotate_client_token_impl(&hub.database, client_id)
         .await
         .map_err(ApiError::from)
 }
@@ -137,9 +135,9 @@ pub async fn hub_rotate_client_token(
 #[specta::specta]
 pub async fn hub_revoke_client(
     client_id: String,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<bool, ApiError> {
-    commands::clients::hub_revoke_client_impl(container.database(), client_id)
+    commands::clients::hub_revoke_client_impl(&hub.database, client_id)
         .await
         .map_err(ApiError::from)
 }
@@ -148,9 +146,9 @@ pub async fn hub_revoke_client(
 #[specta::specta]
 pub async fn hub_preview_client_access(
     grant: HubGrantDto,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<HubAccessMatrixPreviewDto, ApiError> {
-    commands::clients::hub_preview_client_access_impl(container.database(), grant)
+    commands::clients::hub_preview_client_access_impl(&hub.database, grant)
         .await
         .map_err(ApiError::from)
 }
@@ -159,19 +157,17 @@ pub async fn hub_preview_client_access(
 #[specta::specta]
 pub async fn hub_preview_memory_access(
     memory_id: String,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<Vec<HubClientMemoryVisibilityDto>, ApiError> {
-    commands::clients::hub_preview_memory_access_impl(container.database(), memory_id)
+    commands::clients::hub_preview_memory_access_impl(&hub.database, memory_id)
         .await
         .map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn hub_list_vaults(
-    container: State<'_, Container>,
-) -> Result<HubVaultsOverviewDto, ApiError> {
-    commands::vaults::hub_list_vaults_impl(container.database())
+pub async fn hub_list_vaults(hub: State<'_, HubState>) -> Result<HubVaultsOverviewDto, ApiError> {
+    commands::vaults::hub_list_vaults_impl(&hub.database)
         .await
         .map_err(ApiError::from)
 }
@@ -181,10 +177,10 @@ pub async fn hub_list_vaults(
 pub async fn hub_preview_sensitivity_change(
     space_id: String,
     next_sensitivity: String,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<HubSensitivityImpactDto, ApiError> {
     commands::vaults::hub_preview_sensitivity_change_impl(
-        container.database(),
+        &hub.database,
         space_id,
         next_sensitivity,
     )
@@ -196,14 +192,11 @@ pub async fn hub_preview_sensitivity_change(
 #[specta::specta]
 pub async fn hub_preview_default_sensitivity_change(
     next_sensitivity: String,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<HubSensitivityImpactDto, ApiError> {
-    commands::vaults::hub_preview_default_sensitivity_change_impl(
-        container.database(),
-        next_sensitivity,
-    )
-    .await
-    .map_err(ApiError::from)
+    commands::vaults::hub_preview_default_sensitivity_change_impl(&hub.database, next_sensitivity)
+        .await
+        .map_err(ApiError::from)
 }
 
 #[tauri::command]
@@ -212,10 +205,10 @@ pub async fn hub_set_space_sensitivity(
     space_id: String,
     sensitivity: String,
     confirmed_gaining_client_ids: Vec<String>,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<HubSensitivityImpactDto, ApiError> {
     commands::vaults::hub_set_space_sensitivity_impl(
-        container.database(),
+        &hub.database,
         space_id,
         sensitivity,
         confirmed_gaining_client_ids,
@@ -229,11 +222,11 @@ pub async fn hub_set_space_sensitivity(
 pub async fn hub_set_default_vault_sensitivity(
     sensitivity: String,
     confirmed_gaining_client_ids: Vec<String>,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
     controller: State<'_, HubHostController>,
 ) -> Result<HubSensitivityImpactDto, ApiError> {
     let impact = commands::vaults::hub_set_default_vault_sensitivity_impl(
-        container.database(),
+        &hub.database,
         sensitivity,
         confirmed_gaining_client_ids,
     )
@@ -244,7 +237,7 @@ pub async fn hub_set_default_vault_sensitivity(
         controller.status().await,
         crate::features::hub::runtime_host::HubHostRuntimeState::Running { .. }
     ) {
-        di::restart_in_app_host(container.inner(), controller.inner())
+        di::restart_in_app_host(hub.inner(), controller.inner())
             .await
             .map_err(ApiError::from)?;
     }
@@ -256,25 +249,20 @@ pub async fn hub_set_default_vault_sensitivity(
 pub async fn hub_set_uplink_space(
     space_id: String,
     enabled: bool,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<(), ApiError> {
-    commands::vaults::hub_set_uplink_space_impl(
-        container.database(),
-        container.jobs(),
-        space_id,
-        enabled,
-    )
-    .await
-    .map_err(ApiError::from)
+    commands::vaults::hub_set_uplink_space_impl(&hub.database, &hub.jobs, space_id, enabled)
+        .await
+        .map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn hub_get_host_status(
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
     controller: State<'_, HubHostController>,
 ) -> Result<HubHostStatusDto, ApiError> {
-    commands::host_spoke::hub_get_host_status_impl(container.database(), controller.inner())
+    commands::host_spoke::hub_get_host_status_impl(&hub.database, controller.inner())
         .await
         .map_err(ApiError::from)
 }
@@ -283,11 +271,11 @@ pub async fn hub_get_host_status(
 #[specta::specta]
 pub async fn hub_save_host_config(
     request: HubSaveHostConfigRequestDto,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
     controller: State<'_, HubHostController>,
 ) -> Result<HubHostStatusDto, ApiError> {
     let saved = commands::host_spoke::hub_save_host_config_impl(
-        container.database(),
+        &hub.database,
         controller.inner(),
         request,
     )
@@ -295,10 +283,8 @@ pub async fn hub_save_host_config(
     .map_err(ApiError::from)?;
     match saved.restart {
         HostRestart::NotNeeded => Ok(saved.status),
-        HostRestart::ToMove => di::move_in_app_host(container.inner(), controller.inner()).await,
-        HostRestart::ToApplyAccess => {
-            di::restart_in_app_host(container.inner(), controller.inner()).await
-        }
+        HostRestart::ToMove => di::move_in_app_host(hub.inner(), controller.inner()).await,
+        HostRestart::ToApplyAccess => di::restart_in_app_host(hub.inner(), controller.inner()).await,
     }
     .map_err(ApiError::from)
 }
@@ -306,10 +292,10 @@ pub async fn hub_save_host_config(
 #[tauri::command]
 #[specta::specta]
 pub async fn hub_start_host(
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
     controller: State<'_, HubHostController>,
 ) -> Result<HubHostStatusDto, ApiError> {
-    di::start_in_app_host(container.inner(), controller.inner())
+    di::start_in_app_host(hub.inner(), controller.inner())
         .await
         .map_err(ApiError::from)
 }
@@ -317,20 +303,18 @@ pub async fn hub_start_host(
 #[tauri::command]
 #[specta::specta]
 pub async fn hub_stop_host(
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
     controller: State<'_, HubHostController>,
 ) -> Result<HubHostStatusDto, ApiError> {
-    commands::host_spoke::hub_stop_host_impl(container.database(), controller.inner())
+    commands::host_spoke::hub_stop_host_impl(&hub.database, controller.inner())
         .await
         .map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn hub_get_spoke_status(
-    container: State<'_, Container>,
-) -> Result<HubSpokeStatusDto, ApiError> {
-    commands::host_spoke::hub_get_spoke_status_impl(container.database(), &EnvOrFileTokenProvider)
+pub async fn hub_get_spoke_status(hub: State<'_, HubState>) -> Result<HubSpokeStatusDto, ApiError> {
+    commands::host_spoke::hub_get_spoke_status_impl(&hub.database, &EnvOrFileTokenProvider)
         .await
         .map_err(ApiError::from)
 }
@@ -339,21 +323,21 @@ pub async fn hub_get_spoke_status(
 #[specta::specta]
 pub async fn hub_save_spoke_config(
     request: HubSaveSpokeConfigRequestDto,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
     controller: State<'_, HubHostController>,
 ) -> Result<HubSpokeStatusDto, ApiError> {
     let saved = commands::host_spoke::hub_save_spoke_config_impl(
-        container.database(),
-        container.core.data_dir(),
+        &hub.database,
+        &hub.data_dir,
         &EnvOrFileTokenProvider,
-        Some(container.jobs()),
+        Some(&hub.jobs),
         request,
     )
     .await
     .map_err(ApiError::from)?;
     // A Spoke has no page to see or stop a server of its own from.
     if saved.role == SpokeRole::Spoke.as_str() {
-        commands::host_spoke::hub_stop_host_impl(container.database(), controller.inner())
+        commands::host_spoke::hub_stop_host_impl(&hub.database, controller.inner())
             .await
             .map_err(ApiError::from)?;
     }
@@ -365,10 +349,10 @@ pub async fn hub_save_spoke_config(
 pub async fn hub_test_hub_connection(
     hub_url: Option<String>,
     token: Option<String>,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<HubConnectionTestResultDto, ApiError> {
     commands::host_spoke::hub_test_hub_connection_impl(
-        container.database(),
+        &hub.database,
         &EnvOrFileTokenProvider,
         hub_url,
         token,
@@ -382,11 +366,11 @@ pub async fn hub_test_hub_connection(
 pub async fn hub_uplink_document(
     document_id: String,
     target_vault: Option<String>,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<String, ApiError> {
     commands::host_spoke::hub_uplink_document_impl(
-        container.database(),
-        std::sync::Arc::clone(container.jobs()),
+        &hub.database,
+        std::sync::Arc::clone(&hub.jobs),
         document_id,
         target_vault,
     )
@@ -398,11 +382,11 @@ pub async fn hub_uplink_document(
 #[specta::specta]
 pub async fn hub_start_pull_sync(
     disconnect: bool,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<String, ApiError> {
     commands::host_spoke::hub_start_pull_sync_impl(
-        container.database(),
-        std::sync::Arc::clone(container.jobs()),
+        &hub.database,
+        std::sync::Arc::clone(&hub.jobs),
         disconnect,
     )
     .await
@@ -413,9 +397,9 @@ pub async fn hub_start_pull_sync(
 #[specta::specta]
 pub async fn hub_list_audit_entries(
     query: Option<HubAuditQueryDto>,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<HubAuditPageDto, ApiError> {
-    commands::audit::hub_list_audit_entries_impl(container.database(), query)
+    commands::audit::hub_list_audit_entries_impl(&hub.database, query)
         .await
         .map_err(ApiError::from)
 }
@@ -427,7 +411,7 @@ pub async fn hub_list_audit_entries(
 pub async fn hub_export_audit_jsonl<R: Runtime>(
     query: Option<HubAuditQueryDto>,
     app: AppHandle<R>,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<Option<u64>, ApiError> {
     let picked = tokio::task::spawn_blocking(move || {
         app.dialog()
@@ -445,7 +429,7 @@ pub async fn hub_export_audit_jsonl<R: Runtime>(
     let Some(target) = picked else {
         return Ok(None);
     };
-    commands::audit::hub_export_audit_jsonl_impl(container.database(), query, &target)
+    commands::audit::hub_export_audit_jsonl_impl(&hub.database, query, &target)
         .await
         .map(Some)
         .map_err(ApiError::from)
@@ -455,9 +439,9 @@ pub async fn hub_export_audit_jsonl<R: Runtime>(
 #[specta::specta]
 pub async fn hub_get_document_provenance(
     document_id: String,
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<Option<HubDocumentProvenanceDto>, ApiError> {
-    commands::audit::hub_get_document_provenance_impl(container.database(), document_id)
+    commands::audit::hub_get_document_provenance_impl(&hub.database, document_id)
         .await
         .map_err(ApiError::from)
 }
@@ -465,17 +449,17 @@ pub async fn hub_get_document_provenance(
 #[tauri::command]
 #[specta::specta]
 pub async fn hub_get_staging_status(
-    container: State<'_, Container>,
+    hub: State<'_, HubState>,
 ) -> Result<HubStagingStatusDto, ApiError> {
-    commands::audit::hub_get_staging_status_impl(container.database())
+    commands::audit::hub_get_staging_status_impl(&hub.database)
         .await
         .map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn hub_sweep_staged_blobs(container: State<'_, Container>) -> Result<u32, ApiError> {
-    commands::audit::hub_sweep_staged_blobs_impl(container.database(), container.core.data_dir())
+pub async fn hub_sweep_staged_blobs(hub: State<'_, HubState>) -> Result<u32, ApiError> {
+    commands::audit::hub_sweep_staged_blobs_impl(&hub.database, &hub.data_dir)
         .await
         .map_err(ApiError::from)
 }

@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::features::search::query_cache::{CachedSearchResult, QueryCacheKey};
-use crate::interfaces::di::container::Container;
+use crate::interfaces::di::states::SearchState;
 use sourcework_core::application::contracts::search::{
     CacheStatsDto, EnhancedSearchResponse, SearchOptions, SearchRequestDto, SearchResponseDto,
     SearchResultDto,
@@ -206,24 +206,24 @@ where
 /// This function contains the core business logic and returns ApiResult<T>.
 /// The Tauri command handler `search_fast` below turns it into the command's
 /// `Result` with `ApiResult::into_result`.
-#[tracing::instrument(skip(container), fields(query = %query, limit = limit))]
+#[tracing::instrument(skip(state), fields(query = %query, limit = limit))]
 pub(super) async fn search_fast_impl(
-    container: &Container,
+    state: &SearchState,
     query: String,
     limit: usize,
 ) -> sourcework_core::shared::ipc::ApiResult<Vec<(String, f32)>> {
     use sourcework_core::shared::ipc::ApiResult;
 
     // Input validation
-    if let Err(e) = container
-        .security_context()
+    if let Err(e) = state
+        .security_context
         .input_validator()
         .validate_search_query(&query)
     {
         return ApiResult::from_result::<AppError>(Err(e));
     }
 
-    let embedding_service = match container.get_or_load_embedding().await {
+    let embedding_service = match state.get_or_load_embedding().await {
         Ok(service) => service,
         Err(e) => return ApiResult::from_result::<AppError>(Err(e)),
     };
@@ -234,8 +234,7 @@ pub(super) async fn search_fast_impl(
     };
 
     // Perform vector search
-    let search_service = container.search_service();
-    let results = match search_service.search(&query_embedding, limit) {
+    let results = match state.search_service.search(&query_embedding, limit) {
         Ok(results) => results,
         Err(e) => return ApiResult::from_result::<AppError>(Err(e)),
     };
@@ -266,24 +265,23 @@ pub(super) async fn search_fast_impl(
 /// - **vs search_documents**: DDD-aligned, no caching, pure semantic
 /// - **vs search_fast**: Returns enriched results (not just IDs)
 /// - **vs hybrid_search**: Pure vector similarity (no BM25)
-#[tracing::instrument(skip(container), fields(query = %request.query))]
+#[tracing::instrument(skip(state), fields(query = %request.query))]
 pub async fn semantic_search_impl(
-    container: &Container,
+    state: &SearchState,
     request: SearchRequestDto,
 ) -> sourcework_core::shared::ipc::ApiResult<SearchResponseDto> {
     use sourcework_core::shared::ipc::ApiResult;
 
     // Input validation
-    if let Err(e) = container
-        .security_context()
+    if let Err(e) = state
+        .security_context
         .input_validator()
         .validate_search_query(&request.query)
     {
         return ApiResult::from_result::<AppError>(Err(e));
     }
 
-    let use_case = container.semantic_search_use_case();
-    ApiResult::from_result(use_case.execute(request).await)
+    ApiResult::from_result(state.semantic_search_use_case.execute(request).await)
 }
 
 /// Hybrid search combining vector similarity and BM25 keyword matching
@@ -316,7 +314,7 @@ pub async fn semantic_search_impl(
 /// - k = 10, with 0.7 vector / 0.3 keyword weights
 /// - Normalizes final scores to [0, 1]
 pub async fn hybrid_search_impl(
-    container: &Container,
+    state: &SearchState,
     query: String,
     limit: usize,
     search_mode: String,
@@ -324,8 +322,8 @@ pub async fn hybrid_search_impl(
     use sourcework_core::shared::ipc::ApiResult;
 
     // Input validation
-    if let Err(e) = container
-        .security_context()
+    if let Err(e) = state
+        .security_context
         .input_validator()
         .validate_search_query(&query)
     {
@@ -342,13 +340,13 @@ pub async fn hybrid_search_impl(
     };
 
     if mode != LibraryMode::Keyword {
-        if let Err(e) = container.get_or_load_embedding().await {
+        if let Err(e) = state.get_or_load_embedding().await {
             return ApiResult::from_result::<AppError>(Err(e));
         }
     }
 
-    let results = match container
-        .hybrid_search_use_case()
+    let results = match state
+        .hybrid_search_use_case
         .execute(mode.request(&query, limit))
         .await
     {
@@ -357,8 +355,9 @@ pub async fn hybrid_search_impl(
     };
 
     // Enrich results
-    let enrichment_service = container.search_enrichment_service();
-    ApiResult::from_result(enrich_hybrid_results(results, enrichment_service).await)
+    ApiResult::from_result(
+        enrich_hybrid_results(results, Arc::clone(&state.search_enrichment_service)).await,
+    )
 }
 
 // Access tracking helper
@@ -378,20 +377,20 @@ async fn track_document_access(
 ///
 /// This async function is called directly by the gateway.
 /// Async state is stored on heap via Futures.
-#[tracing::instrument(skip(container), fields(query = %options.query, limit = ?options.limit))]
+#[tracing::instrument(skip(state), fields(query = %options.query, limit = ?options.limit))]
 pub async fn search_documents_impl(
-    container: &Container,
+    state: &SearchState,
     options: SearchOptions,
 ) -> Result<EnhancedSearchResponse, AppError> {
     let start_time = std::time::Instant::now();
 
-    container
-        .security_context()
+    state
+        .security_context
         .input_validator()
         .validate_search_query(&options.query)?;
 
     let limit = options.limit.unwrap_or(10);
-    let query_cache = container.query_cache();
+    let query_cache = &state.query_cache;
     let cache_generation = query_cache.generation();
     let search_mode = match options.search_mode.as_deref() {
         Some("semantic") => LibraryMode::Vector,
@@ -413,11 +412,11 @@ pub async fn search_documents_impl(
         limit,
         cache_mode.clone(),
         cache_generation,
-        container.search.embedding_identity(),
+        state.embedding_identity(),
     );
 
     if let Some(cached) = query_cache.get(&cache_key) {
-        container.metrics().record_cache_hit();
+        state.metrics.record_cache_hit();
         let stats = query_cache.stats();
 
         let response = EnhancedSearchResponse {
@@ -434,12 +433,16 @@ pub async fn search_documents_impl(
             }),
         };
 
-        track_document_access(&response.results, container.document_metadata_mutator()).await?;
+        track_document_access(
+            &response.results,
+            Arc::clone(&state.document_metadata_mutator),
+        )
+        .await?;
 
         return Ok(response);
     }
 
-    container.metrics().record_cache_miss();
+    state.metrics.record_cache_miss();
 
     let parsed_filter = ParsedSearchFilter::from_options(options.filter.as_ref());
     let mut allowed_docs: Option<HashSet<String>> = None;
@@ -447,16 +450,15 @@ pub async fn search_documents_impl(
         intersect_allowlist(&mut allowed_docs, HashSet::from([doc_id.clone()]));
     }
     if !parsed_filter.tags.is_empty() {
-        let tag_service = container.library.tag_service();
         for tag in &parsed_filter.tags {
-            let tagged_ids = tag_service.search_documents_by_tag(tag).await?;
+            let tagged_ids = state.tag_service.search_documents_by_tag(tag).await?;
             intersect_allowlist(&mut allowed_docs, tagged_ids.into_iter().collect());
         }
     }
     if search_mode != LibraryMode::Keyword {
         if let Some(ref space_id) = parsed_filter.space_id {
             let space_ids = sourcework_chat::search::repository::document_ids_in_space(
-                container.database(),
+                &state.database,
                 space_id,
             )
             .await?;
@@ -469,10 +471,10 @@ pub async fn search_documents_impl(
             Vec::new()
         } else {
             if search_mode != LibraryMode::Keyword {
-                let _ = container.get_or_load_embedding().await?;
+                let _ = state.get_or_load_embedding().await?;
             }
-            let enrichment_service = container.search_enrichment_service();
-            let hybrid_use_case = container.hybrid_search_use_case();
+            let enrichment_service = Arc::clone(&state.search_enrichment_service);
+            let hybrid_use_case = Arc::clone(&state.hybrid_search_use_case);
             let needs_post_filter = !parsed_filter.metadata.is_empty();
             let space_id = parsed_filter.space_id.as_deref();
             let allowed_ref = allowed_docs.as_ref();
@@ -504,7 +506,7 @@ pub async fn search_documents_impl(
         };
 
     let execution_time_ms = start_time.elapsed().as_millis() as u64;
-    container.metrics().record_search(execution_time_ms);
+    state.metrics.record_search(execution_time_ms);
 
     let cached_result = CachedSearchResult {
         results: search_results.clone(),
@@ -519,7 +521,7 @@ pub async fn search_documents_impl(
         limit,
         cache_mode,
         cache_generation,
-        container.search.embedding_identity(),
+        state.embedding_identity(),
     );
     query_cache.put_if_generation(store_key, cached_result);
 
@@ -538,21 +540,25 @@ pub async fn search_documents_impl(
         }),
     };
 
-    track_document_access(&response.results, container.document_metadata_mutator()).await?;
+    track_document_access(
+        &response.results,
+        Arc::clone(&state.document_metadata_mutator),
+    )
+    .await?;
 
     Ok(response)
 }
 
 /// Find similar implementation for gateway pattern
-#[tracing::instrument(skip(container), fields(chunk_id = %chunk_id))]
+#[tracing::instrument(skip(state), fields(chunk_id = %chunk_id))]
 pub async fn find_similar_impl(
-    container: &Container,
+    state: &SearchState,
     chunk_id: String,
     limit: Option<usize>,
 ) -> Result<Vec<SearchResultDto>, AppError> {
     let limit = limit.unwrap_or(10);
 
-    let enrichment_service = container.search_enrichment_service();
+    let enrichment_service = Arc::clone(&state.search_enrichment_service);
     let enriched = enrichment_service
         .enrich_results(std::slice::from_ref(&chunk_id))
         .await?;
@@ -561,11 +567,10 @@ pub async fn find_similar_impl(
         .get(&chunk_id)
         .ok_or_else(|| AppError::NotFound(format!("Chunk not found: {}", chunk_id)))?;
 
-    let embedding_service = container.get_or_load_embedding().await?;
+    let embedding_service = state.get_or_load_embedding().await?;
     let doc_embedding = embedding_service.embed_single(&doc_content.snippet).await?;
 
-    let search_service = container.search_service();
-    let results = search_service.search(&doc_embedding, limit + 1)?;
+    let results = state.search_service.search(&doc_embedding, limit + 1)?;
 
     let filtered: Vec<_> = results
         .into_iter()

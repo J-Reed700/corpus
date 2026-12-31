@@ -17,27 +17,28 @@ use chrono::Utc;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::features::corpus_shape::clustering::{
+use crate::corpus_shape::clustering::{
     assign_to_nearest_centroids, cluster as hdbscan_cluster, mean_pool, ClusteringInput,
     ClusteringParams, RawCluster, MAX_CLUSTERING_DOCS,
 };
-use crate::features::corpus_shape::entity::{Cluster, ClusterMember, ClusterRun, LabelSource};
-use crate::features::corpus_shape::fingerprint::{
+use crate::corpus_shape::entity::{Cluster, ClusterMember, ClusterRun, LabelSource};
+use crate::corpus_shape::fingerprint::{
     fingerprint, set_overlap_ratio, LABEL_REUSE_OVERLAP_THRESHOLD,
 };
-use crate::features::corpus_shape::labeling::{
-    label_cluster, preview_chars, representatives_that_fit, ClusterLabel, RepresentativeDoc,
+use crate::corpus_shape::labeling::{
+    fallback_label, label_cluster, preview_chars, representatives_that_fit, ClusterLabel,
+    RepresentativeDoc,
 };
-
-/// Members marked as representative in the cluster map: the few nearest the
-/// centroid, for display. Labeling reads as many as its call has room for.
-const MARKED_REPRESENTATIVES: usize = 5;
-use crate::features::corpus_shape::repository::SqliteClusterRepository;
+use crate::corpus_shape::repository::SqliteClusterRepository;
 use sourcework_core::application::ports::{
     DocumentRepositoryPort, EmbeddingRepositoryPort, LLMPort,
 };
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::persistence::Page;
+
+/// Members marked as representative in the cluster map: the few nearest the
+/// centroid, for display. Labeling reads as many as its call has room for.
+const MARKED_REPRESENTATIVES: usize = 5;
 
 /// Port that yields "give me the title + short content preview for doc X."
 /// Kept generic so tests can fake it without dragging the whole chunking
@@ -443,10 +444,7 @@ impl RunClusteringUseCase {
         let Some(llm) = self.llm.as_ref() else {
             let hint = reps.first().map(|r| r.title.clone());
             return Ok(LabelOutcome {
-                label: crate::features::corpus_shape::labeling::fallback_label(
-                    raw.member_doc_ids.len(),
-                    hint,
-                ),
+                label: fallback_label(raw.member_doc_ids.len(), hint),
                 source: LabelSource::Fallback,
                 inherited_from: None,
             });

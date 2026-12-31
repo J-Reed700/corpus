@@ -6,7 +6,7 @@ use crate::features::tags::commands as tag_commands_full;
 use crate::features::tags::dto::{
     ApplyTagsRequestDto, GenerateTagsRequestDto, RemoveTagRequestDto, TagDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::TagsState;
 use sourcework_core::application::contracts::tags::TagWithCountDto;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
@@ -17,9 +17,9 @@ use tauri::{
 #[tauri::command]
 #[specta::specta]
 pub async fn get_all_tags_with_counts(
-    container: State<'_, Container>,
+    state: State<'_, TagsState>,
 ) -> Result<Vec<TagWithCountDto>, ApiError> {
-    tag_commands_full::get_all_tags_with_counts_impl(container.inner())
+    tag_commands_full::get_all_tags_with_counts_impl(state.inner())
         .await
         .map_err(ApiError::from)
 }
@@ -28,9 +28,9 @@ pub async fn get_all_tags_with_counts(
 #[specta::specta]
 pub async fn get_document_tags(
     document_id: String,
-    container: State<'_, Container>,
+    state: State<'_, TagsState>,
 ) -> Result<Vec<TagDto>, ApiError> {
-    tag_commands_full::get_document_tags_impl(container.inner(), document_id)
+    tag_commands_full::get_document_tags_impl(state.inner(), document_id)
         .await
         .map_err(ApiError::from)
 }
@@ -39,9 +39,9 @@ pub async fn get_document_tags(
 #[specta::specta]
 pub async fn apply_tags(
     request: ApplyTagsRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, TagsState>,
 ) -> Result<Vec<TagDto>, ApiError> {
-    tag_commands_full::apply_tags_impl(container.inner(), request)
+    tag_commands_full::apply_tags_impl(state.inner(), request)
         .await
         .map(|response| response.tags)
         .map_err(ApiError::from)
@@ -51,9 +51,9 @@ pub async fn apply_tags(
 #[specta::specta]
 pub async fn remove_tag_from_document(
     request: RemoveTagRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, TagsState>,
 ) -> Result<(), ApiError> {
-    tag_commands_full::remove_tag_from_document_impl(container.inner(), request)
+    tag_commands_full::remove_tag_from_document_impl(state.inner(), request)
         .await
         .map_err(ApiError::from)
 }
@@ -62,9 +62,9 @@ pub async fn remove_tag_from_document(
 #[specta::specta]
 pub async fn generate_tags_for_document(
     request: GenerateTagsRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, TagsState>,
 ) -> Result<Vec<String>, ApiError> {
-    tag_commands_full::generate_tags_impl(container.inner(), request)
+    tag_commands_full::generate_tags_impl(state.inner(), request)
         .await
         .map(|response| response.tags)
         .map_err(ApiError::from)

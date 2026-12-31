@@ -181,7 +181,7 @@ pub async fn register(app: tauri::AppHandle, enabled: bool) -> Result<()> {
     let index = tier
         .shared_index(
             summary_path.clone(),
-            container.search.vector_search().dimension(),
+            container.search.vector_search.dimension(),
         )
         .await?;
     // Reclaim superseded `summaries-*.usearch` files left behind by previous
@@ -269,7 +269,7 @@ async fn summary_retrieval_ready(
 /// Build [`SummarySearch`] by loading the embedder *before* opening the summary
 /// vector index so the opened index always matches the loaded embedder's
 /// identity and dimension (never a stale pre-load identity).
-async fn build_summary_search<F, Fut>(
+pub(crate) async fn build_summary_search<F, Fut>(
     settings_repo: &dyn SettingsRepositoryPort,
     repository: Arc<SqliteSummaryRepository>,
     tier: &SummaryTier,
@@ -310,50 +310,36 @@ where
     Some(Arc::new(SummarySearch::new(index, repository, embedder)))
 }
 
+/// Re-register (or disable/clear) the summary tier from narrow handles.
+pub(crate) async fn refresh_summary_tier_with(
+    settings_repo: &dyn SettingsRepositoryPort,
+    app_handle: Option<tauri::AppHandle>,
+    summary_tier: &SummaryTier,
+    embedding_identity: Option<String>,
+) {
+    let enabled = is_summary_index_enabled(settings_repo).await;
+    if let Some(app) = app_handle {
+        if let Err(error) = register(app, enabled).await {
+            tracing::warn!(%error, enabled, "Failed to refresh summary tier");
+        }
+        return;
+    }
+    // Headless / test container without an AppHandle: still flush and clear
+    // the hook when disabled or when no embedding model is bound.
+    if !enabled || embedding_identity.is_none() {
+        if let Err(error) = summary_tier.flush_all().await {
+            tracing::warn!(%error, "Failed to flush summary indexes while clearing hook");
+        }
+        summary_tier.trigger().clear_post_index_hook();
+    }
+}
+
 /// Summaries' registrar surface on `Container`.
 impl Container {
     /// The summary tier's trigger and open indexes: one per app, shared by
     /// the indexers that report to it and the turns that search it.
     pub fn summary_tier(&self) -> &Arc<SummaryTier> {
         &self.engines().summary_tier
-    }
-
-    /// Re-register (or disable/clear) the summary tier after an active
-    /// embedding model switch/clear or a `search.summary_index_enabled` toggle.
-    pub async fn refresh_summary_tier(&self) {
-        let enabled = is_summary_index_enabled(self.settings_repository().as_ref()).await;
-        if let Some(app) = self.runtime().app_handle.clone() {
-            if let Err(error) = register(app, enabled).await {
-                tracing::warn!(%error, enabled, "Failed to refresh summary tier");
-            }
-            return;
-        }
-        // Headless / test container without an AppHandle: still flush and clear
-        // the hook when disabled or when no embedding model is bound.
-        if !enabled || self.search.embedding_identity().is_none() {
-            if let Err(error) = self.summary_tier().flush_all().await {
-                tracing::warn!(%error, "Failed to flush summary indexes while clearing hook");
-            }
-            self.summary_tier().trigger().clear_post_index_hook();
-        }
-    }
-
-    /// The summary retrieval tier, or `None` when it has nothing to offer.
-    ///
-    /// `None` is the default and the common case: `summary_index_enabled` is
-    /// off, no active embedding model, or no summaries stored under it.
-    pub async fn summary_search(&self) -> Option<Arc<SummarySearch>> {
-        // Fast gate: skip loading the embedder when no embedding model is bound.
-        self.search.embedding_identity()?;
-        let repository = Arc::new(SqliteSummaryRepository::new(self.database().clone()));
-        build_summary_search(
-            self.settings_repository().as_ref(),
-            repository,
-            self.summary_tier(),
-            self.core.data_dir(),
-            || self.get_or_load_embedding(),
-        )
-        .await
     }
 }
 

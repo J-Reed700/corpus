@@ -8,9 +8,9 @@ use crate::features::learning::course_plan::{
 #[specta::specta]
 pub async fn get_learning_course_plan(
     program_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<CoursePlanViewDto, ApiError> {
-    course_plan::view(container.database(), &program_id)
+    course_plan::view(state.database(), &program_id)
         .await
         .map_err(ApiError::from)
 }
@@ -19,15 +19,15 @@ pub async fn get_learning_course_plan(
 #[specta::specta]
 pub async fn plan_learning_course(
     request: PlanLearningCourseRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<CoursePlanViewDto, ApiError> {
-    if let Some(id) = course_plan::queue(container.database(), &request.program_id)
+    if let Some(id) = course_plan::queue(state.database(), &request.program_id)
         .await
         .map_err(ApiError::from)?
     {
-        container.jobs().submitted(&id).await;
+        state.jobs().submitted(&id).await;
     }
-    course_plan::view(container.database(), &request.program_id)
+    course_plan::view(state.database(), &request.program_id)
         .await
         .map_err(ApiError::from)
 }
@@ -36,9 +36,9 @@ pub async fn plan_learning_course(
 #[specta::specta]
 pub async fn edit_learning_course_plan_entry(
     request: EditCoursePlanEntryRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<CoursePlanViewDto, ApiError> {
-    course_plan::edit_entry(container.database(), request)
+    course_plan::edit_entry(state.database(), request)
         .await
         .map_err(ApiError::from)
 }
@@ -47,18 +47,18 @@ pub async fn edit_learning_course_plan_entry(
 #[specta::specta]
 pub async fn change_learning_course_plan_entries(
     request: ChangeCoursePlanEntriesRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<CoursePlanViewDto, ApiError> {
-    course_plan::check_change(container.database(), &request)
+    course_plan::check_change(state.database(), &request)
         .await
         .map_err(ApiError::from)?;
     let pin = learning_model(
-        &container,
+        &state,
         model_requirements::course_plan(),
         "Changing the planned topics",
     )
     .await?;
-    course_plan::change_entries(container.database(), pin.llm.as_ref(), request)
+    course_plan::change_entries(state.database(), pin.llm.as_ref(), request)
         .await
         .map_err(ApiError::from)
 }
@@ -67,9 +67,9 @@ pub async fn change_learning_course_plan_entries(
 #[specta::specta]
 pub async fn undo_learning_course_plan_entry(
     request: UndoCoursePlanEntryRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<CoursePlanViewDto, ApiError> {
-    course_plan::undo_entry(container.database(), request)
+    course_plan::undo_entry(state.database(), request)
         .await
         .map_err(ApiError::from)
 }

@@ -3,7 +3,7 @@
 use tauri::State;
 
 use crate::features::tags::dto::*;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::TagsState;
 use sourcework_core::shared::error::{AppError, Result};
 
 /// Creates a new tag with name, color, and description
@@ -36,7 +36,7 @@ use sourcework_core::shared::error::{AppError, Result};
 /// - **Optional**: Color is not required
 /// - **UI Display**: Used for tag badges and labels
 pub async fn create_tag_ddd(
-    container: State<'_, Container>,
+    state: State<'_, TagsState>,
     request: CreateTagRequestDto,
 ) -> Result<CreateTagResponseDto> {
     // Input validation
@@ -44,10 +44,7 @@ pub async fn create_tag_ddd(
         return Err(AppError::InvalidInput("A tag needs a name".into()));
     }
 
-    let use_case = container.create_tag_use_case();
-    let response = use_case.execute(request).await?;
-
-    Ok(response)
+    state.create_tag_use_case.execute(request).await
 }
 
 /// Updates an existing tag's name, color, or description
@@ -65,13 +62,10 @@ pub async fn create_tag_ddd(
 ///
 /// - **Uniqueness Enforcement**: New names checked for conflicts
 pub async fn update_tag_ddd(
-    container: State<'_, Container>,
+    state: State<'_, TagsState>,
     request: UpdateTagRequestDto,
 ) -> Result<TagDto> {
-    let use_case = container.update_tag_use_case();
-    let response = use_case.execute(request.clone()).await?;
-
-    Ok(response)
+    state.update_tag_use_case.execute(request.clone()).await
 }
 
 /// Permanently deletes a tag and removes it from every document.
@@ -81,11 +75,10 @@ pub async fn update_tag_ddd(
 /// * `AppError::NotFound` - Tag ID does not exist
 /// * `AppError::Other` - Use case execution failed (database error)
 pub async fn delete_tag_ddd(
-    container: State<'_, Container>,
+    state: State<'_, TagsState>,
     request: DeleteTagRequestDto,
 ) -> Result<()> {
-    let use_case = container.delete_tag_use_case();
-    use_case.execute(request.clone()).await?;
+    state.delete_tag_use_case.execute(request.clone()).await?;
 
     Ok(())
 }

@@ -4,7 +4,6 @@
 //! read it belong to this feature and are registered from here, with
 //! [`AppEmbedders`], the embedder every passage index on disk builds with.
 
-use crate::features::embedding::llama_cpp::LlamaEmbeddingService;
 use crate::features::embedding::loading::{EmbeddingLoader, ModelArtifactValidator};
 use crate::features::embedding::runtime::{ActiveEmbedding, EmbeddingRuntime};
 use crate::infrastructure::security::SecurityContext;
@@ -24,8 +23,6 @@ use crate::infrastructure::passage_index::EmbedderSource;
 use crate::interfaces::di::Container;
 use async_trait::async_trait;
 use sourcework_core::application::ports::EmbeddingPort;
-use sourcework_core::domain::models::downloaded::DownloadedModel;
-use sourcework_core::domain::value_objects::ArtifactIdentity;
 use sourcework_core::shared::error::Result;
 
 /// Embedding's registrar surface on `Container`.
@@ -38,27 +35,6 @@ impl Container {
     /// Get a ready cached model or load through the embedding lifecycle.
     pub async fn get_or_load_embedding(&self) -> Result<Arc<dyn EmbeddingPort>> {
         self.active_embedding().get_or_load().await
-    }
-
-    /// Force reload and clear the failure cooldown after active-model changes.
-    pub fn invalidate_embedding_cache(&self) {
-        self.engines().embedding_runtime.invalidate();
-    }
-
-    /// Start a server for `model` under `identity`, so activation can
-    /// prepare the vector store against it before the model becomes active.
-    pub(crate) async fn open_embedding_for_activation(
-        &self,
-        model: &DownloadedModel,
-        identity: ArtifactIdentity,
-    ) -> Result<Box<dyn EmbeddingPort>> {
-        let service = LlamaEmbeddingService::start(
-            Arc::clone(&self.engines().embedding_starter),
-            model,
-            identity,
-        )
-        .await?;
-        Ok(Box::new(service))
     }
 
     /// The shared embedding runtime and the loader it falls back to, as one

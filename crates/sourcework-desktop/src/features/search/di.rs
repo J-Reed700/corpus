@@ -43,6 +43,40 @@ pub struct SearchDi {
     pub document_metadata_mutator: Arc<dyn DocumentMetadataMutationPort>,
 }
 
+impl SearchDi {
+    pub(crate) fn runtime_index(
+        &self,
+    ) -> Arc<super::engine::vector_search::runtime_index::RuntimeVectorIndex> {
+        Arc::clone(&self.runtime_index)
+    }
+
+    pub fn embedding_identity(&self) -> Option<String> {
+        self.runtime_index.identity()
+    }
+
+    /// Factory constructing the library's hybrid search orchestrator over
+    /// caller-supplied scoped stores without exposing `features::search`.
+    pub fn hybrid_search_factory(
+        &self,
+    ) -> Arc<dyn sourcework_core::application::ports::hybrid_search::HybridSearchFactory> {
+        Arc::new(crate::features::search::trait_def::HybridSearchUseCaseFactory)
+    }
+
+    /// Writes the vector index and its manifest. `None` before a model is
+    /// active. Shutdown uses it so the coalesced saves are not lost.
+    pub fn index_persistence(
+        &self,
+    ) -> Option<Arc<crate::features::search::engine::vector_search::IndexPersistence>> {
+        self.runtime_index.persistence()
+    }
+
+    /// Wait for the startup vector index to finish loading, or return why it
+    /// could not load.
+    pub async fn wait_for_vector_index(&self) -> Result<()> {
+        self.runtime_index.wait_until_ready().await
+    }
+}
+
 /// Opens the active embedding model for the backfill. It runs at most once,
 /// and only when the index is missing vectors.
 pub type BackfillModelLoader = Box<
@@ -319,33 +353,33 @@ impl Container {
         &self.engines().query_cache
     }
 
-    // Search (from SearchModule)
+    // Search (from SearchDi)
     pub fn semantic_search_use_case(&self) -> Arc<SemanticSearchUseCase> {
-        Arc::clone(self.search.semantic_search_use_case())
+        Arc::clone(&self.search.semantic_search_use_case)
     }
 
     pub fn hybrid_search_use_case(&self) -> Arc<HybridSearchUseCase> {
-        Arc::clone(self.search.hybrid_search_use_case())
+        Arc::clone(&self.search.hybrid_search_use_case)
     }
 
-    /// Get vector search service (for legacy search commands, from SearchModule)
+    /// Get vector search service (for legacy search commands, from SearchDi)
     pub fn search_service(&self) -> Arc<dyn SearchServiceTrait> {
-        Arc::clone(self.search.search_service())
+        Arc::clone(&self.search.search_service)
     }
 
-    /// Get search enrichment service (for legacy search commands, from SearchModule)
+    /// Get search enrichment service (for legacy search commands, from SearchDi)
     pub fn search_enrichment_service(&self) -> Arc<dyn SearchEnrichmentServiceTrait> {
-        Arc::clone(self.search.search_enrichment_service())
+        Arc::clone(&self.search.search_enrichment_service)
     }
 
-    /// Repository accessor for document queries (from SearchModule)
+    /// Repository accessor for document queries (from SearchDi)
     pub fn document_repository(&self) -> Arc<dyn DocumentRepository> {
-        Arc::clone(self.search.document_repo())
+        Arc::clone(&self.search.document_repo)
     }
 
-    /// Narrow metadata-only document mutator (access tracking, rename) from SearchModule.
+    /// Narrow metadata-only document mutator (access tracking, rename) from SearchDi.
     pub fn document_metadata_mutator(&self) -> Arc<dyn DocumentMetadataMutationPort> {
-        Arc::clone(self.search.document_metadata_mutator())
+        Arc::clone(&self.search.document_metadata_mutator)
     }
 
     /// Library chunks and scoped hybrid search for a feature that keeps its

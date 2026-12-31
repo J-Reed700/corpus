@@ -1,7 +1,7 @@
 //! Ingesting a web page, and filing it under a space or conversation.
 
 use crate::features::web::dto::IngestWebUrlRequestDto;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::WebState;
 use serde::{Deserialize, Serialize};
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::text::trimmed_non_empty;
@@ -29,9 +29,9 @@ pub struct WebIngestResponse {
     pub reading_time_minutes: Option<i64>,
 }
 
-async fn ensure_space_exists(container: &Container, space_id: &str) -> Result<(), AppError> {
-    let exists = container
-        .document_scope()
+async fn ensure_space_exists(state: &WebState, space_id: &str) -> Result<(), AppError> {
+    let exists = state
+        .document_scope
         .space_exists(space_id)
         .await
         .map_err(|e| {
@@ -50,11 +50,11 @@ async fn ensure_space_exists(container: &Container, space_id: &str) -> Result<()
 }
 
 async fn ensure_conversation_exists(
-    container: &Container,
+    state: &WebState,
     conversation_id: &str,
 ) -> Result<(), AppError> {
-    let exists = container
-        .document_scope()
+    let exists = state
+        .document_scope
         .conversation_exists(conversation_id)
         .await
         .map_err(|e| {
@@ -73,12 +73,12 @@ async fn ensure_conversation_exists(
 }
 
 async fn assign_document_to_space(
-    container: &Container,
+    state: &WebState,
     document_id: &str,
     space_id: &str,
 ) -> Result<(), AppError> {
-    container
-        .document_scope()
+    state
+        .document_scope
         .assign_documents(&[document_id.to_string()], space_id)
         .await
         .map_err(|e| {
@@ -91,60 +91,58 @@ async fn assign_document_to_space(
 
 /// Ingests a web page: fetches it, extracts it with Readability, then chunks,
 /// embeds and indexes it for search.
-#[tracing::instrument(skip(container), fields(url = %url))]
+#[tracing::instrument(skip(state), fields(url = %url))]
 pub async fn ingest_web_url(
     url: String,
     space_id: Option<String>,
     conversation_id: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, WebState>,
 ) -> Result<WebIngestResponse, AppError> {
     let requested_space_id = trimmed_non_empty(space_id);
     let requested_conversation_id = trimmed_non_empty(conversation_id);
 
     if let Some(space_id) = requested_space_id.as_deref() {
-        ensure_space_exists(&container, space_id).await?;
+        ensure_space_exists(&state, space_id).await?;
     }
 
     if let Some(conversation_id) = requested_conversation_id.as_deref() {
-        ensure_conversation_exists(&container, conversation_id).await?;
+        ensure_conversation_exists(&state, conversation_id).await?;
     }
 
     // Ensure embedding model is available before starting ingestion, and hold
     // it until the page is indexed: fetching it can outlast the idle window.
     let _model = sourcework_core::application::ports::require_loaded_ready(
-        container.get_or_load_embedding().await,
+        state.get_or_load_embedding().await,
     )
     .await?;
 
-    // 1. Get use case
-    let ingest_use_case = container.ingest_web_url_use_case();
-
-    // 2. Ingest URL via use case
-    let result = match ingest_use_case
+    // 1. Ingest URL via use case
+    let result = match state
+        .ingest_web_url_use_case
         .execute(IngestWebUrlRequestDto { url: url.clone() })
         .await
     {
         Ok(res) => res,
         Err(e) => {
             tracing::error!("Web ingestion failed for URL {}: {:?}", url, e);
-            container.metrics().record_indexing_error();
+            state.metrics.record_indexing_error();
             return Err(e);
         }
     };
 
     // 4. Scope imported document into an explicit space when provided.
     if let Some(space_id) = requested_space_id.as_deref() {
-        assign_document_to_space(&container, &result.document_id, space_id).await?;
-        container
-            .hub_spoke_trigger()
+        assign_document_to_space(&state, &result.document_id, space_id).await?;
+        state
+            .hub_spoke_trigger
             .on_documents_assigned_to_space(space_id, std::slice::from_ref(&result.document_id))
             .await;
     }
 
     // 5. Link imported document to conversation context when provided.
     if let Some(conversation_id) = requested_conversation_id.as_deref() {
-        container
-            .conversation_service()
+        state
+            .conversation_service
             .add_document_reference(conversation_id, result.document_id.clone(), None, None)
             .await
             .map_err(|e| {
@@ -156,7 +154,7 @@ pub async fn ingest_web_url(
     }
 
     // 6. Record metrics after success
-    container.metrics().record_indexing_operation();
+    state.metrics.record_indexing_operation();
 
     // 8. Return response
     Ok(WebIngestResponse {

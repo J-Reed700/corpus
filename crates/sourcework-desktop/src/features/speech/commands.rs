@@ -11,7 +11,7 @@ use crate::features::speech::dto::{
     SpeechAccentDto, SpeechClipDto, SpeechGenderDto, SpeechStatusDto, SpeechVoiceDto,
     SpeechVoicePackDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::SpeechState;
 use sourcework_core::domain::models::curated::{
     find_speech_voice, get_curated_speech_models, CuratedVoice, SpeechAccent, SpeechGender,
     DEFAULT_SPEECH_VOICE, SPEECH_MODEL_ID, SPEECH_VOICES, SPEECH_VOICE_PACK_ID,
@@ -68,8 +68,8 @@ fn speech_status(model_ready: bool, pack_ready: bool) -> Result<SpeechStatusDto>
     })
 }
 
-pub async fn get_speech_status_impl(container: &Container) -> Result<SpeechStatusDto> {
-    let speech = container.speech();
+pub async fn get_speech_status_impl(state: &SpeechState) -> Result<SpeechStatusDto> {
+    let speech = &state.speech;
     speech_status(
         speech.model_dir().await?.is_some(),
         speech.voice_pack_dir().await?.is_some(),
@@ -79,7 +79,7 @@ pub async fn get_speech_status_impl(container: &Container) -> Result<SpeechStatu
 /// Reads `text` aloud; the samples go back as 16-bit PCM, which halves what
 /// crosses IPC and is all a browser audio buffer keeps of them anyway.
 pub async fn synthesize_speech_impl(
-    container: &Container,
+    state: &SpeechState,
     text: String,
     voice: String,
     speed: f32,
@@ -93,7 +93,7 @@ pub async fn synthesize_speech_impl(
             SPEEDS.end()
         )));
     }
-    let clip = container.speech().synthesize(text, voice, speed).await?;
+    let clip = state.speech.synthesize(text, voice, speed).await?;
     let pcm: Vec<u8> = clip
         .samples
         .iter()

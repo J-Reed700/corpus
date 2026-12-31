@@ -4,8 +4,7 @@
 
 use super::*;
 use crate::{folders, repository};
-use sourcework_chat::conversation::repository::ConversationRepository;
-use sourcework_core::domain::conversation::MessageRole;
+use sourcework_core::domain::conversation::memory::compute_digest;
 use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::AppError;
 
@@ -18,16 +17,38 @@ async fn database() -> Database {
 
 /// A conversation with one message, bound to `root` when given.
 async fn thread(db: &Database, root: Option<&Path>, title: &str) -> String {
-    let conversations = ConversationRepository::new(db.clone());
-    let conversation = conversations
-        .create_conversation(title, None)
-        .await
-        .unwrap();
-    let id = conversation.id.to_string();
-    conversations
-        .add_message(&id, MessageRole::User, "Where does it start?", 4, None)
-        .await
-        .unwrap();
+    let id = uuid::Uuid::new_v4().to_string();
+    let message_id = uuid::Uuid::new_v4().to_string();
+    let now = chrono::Utc::now().to_rfc3339();
+    let content = "Where does it start?";
+    let digest = compute_digest(content);
+    let mut tx = db.begin_write().await.unwrap();
+    sqlx::query(
+        "INSERT INTO conversations \
+         (id, title, system_prompt, created_at, updated_at, message_count, total_tokens, next_message_sequence) \
+         VALUES (?, ?, NULL, ?, ?, 1, 4, 1)",
+    )
+    .bind(&id)
+    .bind(title)
+    .bind(&now)
+    .bind(&now)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    sqlx::query(
+        "INSERT INTO conversation_messages \
+         (id, conversation_id, role, content, tokens, created_at, metadata, status, sequence, content_digest) \
+         VALUES (?, ?, 'user', ?, 4, ?, NULL, 'completed', 0, ?)",
+    )
+    .bind(&message_id)
+    .bind(&id)
+    .bind(content)
+    .bind(&now)
+    .bind(&digest)
+    .execute(&mut *tx)
+    .await
+    .unwrap();
+    tx.commit().await.unwrap();
     if let Some(root) = root {
         repository::set_conversation_root(db, &id, Some(&text(root)))
             .await

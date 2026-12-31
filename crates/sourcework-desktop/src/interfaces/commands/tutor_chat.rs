@@ -6,7 +6,7 @@ use crate::features::conversation::commands::conversation_title;
 use crate::features::conversation::dto::ConversationDto;
 use crate::features::conversation::repository::ConversationRepository;
 use crate::features::learning::tutor::{self, CreateTutorChatRequestDto};
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::TutorChatState;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::State;
@@ -21,23 +21,23 @@ mod tests;
 #[specta::specta]
 pub async fn create_tutor_chat(
     request: CreateTutorChatRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, TutorChatState>,
 ) -> Result<ConversationDto, ApiError> {
-    made(request, container.inner()).await
+    made(request, state.inner()).await
 }
 
 /// The tutor chat made from `request`, projected as the conversation lists show it.
 async fn made(
     request: CreateTutorChatRequestDto,
-    container: &Container,
+    state: &TutorChatState,
 ) -> Result<ConversationDto, ApiError> {
-    let title = conversation_title(container, &request.title)?;
+    let title = conversation_title(&state.security_context, &request.title)?;
     let id = tutor::create_tutor_chat(
-        container.database(),
+        &state.database,
         &CreateTutorChatRequestDto { title, ..request },
     )
     .await?;
-    let conversations = ConversationRepository::new(container.database().clone());
+    let conversations = ConversationRepository::new(state.database.clone());
     let chat = conversations
         .find_by_id(&id)
         .await?

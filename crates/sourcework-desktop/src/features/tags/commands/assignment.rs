@@ -3,7 +3,7 @@
 use tauri::State;
 
 use crate::features::tags::dto::*;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::TagsState;
 use sourcework_core::shared::error::{AppError, Result};
 
 /// Applies multiple tags to a document with automatic tag creation
@@ -36,7 +36,7 @@ use sourcework_core::shared::error::{AppError, Result};
 /// - Not be empty or whitespace-only
 /// - Follow same rules as `create_tag_ddd`
 pub async fn apply_tags_impl(
-    container: &Container,
+    state: &TagsState,
     request: ApplyTagsRequestDto,
 ) -> Result<ApplyTagsResponseDto> {
     for name in &request.tag_names {
@@ -45,17 +45,14 @@ pub async fn apply_tags_impl(
         }
     }
 
-    let use_case = container.apply_tags_use_case();
-    let response = use_case.execute(request.clone()).await?;
-
-    Ok(response)
+    state.apply_tags_use_case.execute(request.clone()).await
 }
 
 pub async fn apply_tags_ddd(
-    container: State<'_, Container>,
+    state: State<'_, TagsState>,
     request: ApplyTagsRequestDto,
 ) -> Result<ApplyTagsResponseDto> {
-    apply_tags_impl(container.inner(), request).await
+    apply_tags_impl(state.inner(), request).await
 }
 
 /// Removes a tag assignment from a document
@@ -75,20 +72,22 @@ pub async fn apply_tags_ddd(
 /// - **Tag Preservation**: Tag itself is not deleted, only the assignment
 /// - **Document Preservation**: Document is not affected, only loses tag association
 pub async fn remove_tag_from_document_impl(
-    container: &Container,
+    state: &TagsState,
     request: RemoveTagRequestDto,
 ) -> Result<()> {
-    let use_case = container.remove_tag_from_document_use_case();
-    use_case.execute(request.clone()).await?;
+    state
+        .remove_tag_from_document_use_case
+        .execute(request.clone())
+        .await?;
 
     Ok(())
 }
 
 pub async fn remove_tag_from_document_ddd(
-    container: State<'_, Container>,
+    state: State<'_, TagsState>,
     request: RemoveTagRequestDto,
 ) -> Result<()> {
-    remove_tag_from_document_impl(container.inner(), request).await
+    remove_tag_from_document_impl(state.inner(), request).await
 }
 
 #[cfg(test)]
@@ -98,10 +97,11 @@ mod tests {
     #[tokio::test]
     async fn a_tag_named_at_length_is_not_refused_for_its_length() {
         let container = crate::tests::common::setup_test_container().await.unwrap();
+        let state = TagsState::from_container(&container);
         let name = ["a-tag-named-at-length"; 12].join("-");
 
         let result = apply_tags_impl(
-            &container,
+            &state,
             ApplyTagsRequestDto {
                 document_id: "no-such-document".to_string(),
                 tag_names: vec![name],

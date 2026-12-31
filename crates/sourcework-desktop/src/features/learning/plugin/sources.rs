@@ -9,8 +9,8 @@ use sourcework_core::domain::learning::claim_review::SourceAddedBy;
 
 /// A course's active sources changed: its index is out of date, and a build
 /// is queued (§3.4).
-async fn sources_changed(container: &Container, program_id: &str) {
-    if let Some(courses) = container.course_indexes() {
+async fn sources_changed(state: &LearningState, program_id: &str) {
+    if let Some(courses) = state.course_indexes() {
         courses.refresh(program_id).await;
     }
 }
@@ -20,7 +20,7 @@ async fn sources_changed(container: &Container, program_id: &str) {
 /// workspace carries what was found. A check that cannot run or stops says
 /// why in `stopped`; the source stays saved either way.
 async fn check_waiting_claims(
-    container: &Container,
+    state: &LearningState,
     program_id: &str,
     version_id: &str,
     check_waiting: bool,
@@ -38,7 +38,7 @@ async fn check_waiting_claims(
             ..WaitingClaimsRecheckDto::default()
         };
         workspace.recheck =
-            match recheck_waiting(container, program_id, version_id, on_progress).await {
+            match recheck_waiting(state, program_id, version_id, on_progress).await {
                 Ok(found) => found,
                 Err(error) => Some(stopped(error.message)),
             };
@@ -47,26 +47,26 @@ async fn check_waiting_claims(
 }
 
 async fn recheck_waiting(
-    container: &Container,
+    state: &LearningState,
     program_id: &str,
     version_id: &str,
     on_progress: tauri::ipc::Channel<ClaimAttachProgressDto>,
 ) -> Result<Option<WaitingClaimsRecheckDto>, ApiError> {
-    let database = container.database();
+    let database = state.database();
     let store = ClaimReviewRepository::new(database.clone());
     let lessons = recheck::waiting_lessons(&store, database, program_id).await?;
     if lessons.is_empty() {
         return Ok(None);
     }
     let pin = learning_model(
-        container,
+        state,
         ModelRequirements::default(),
         "Checking the waiting statements against the source you added",
     )
     .await?;
-    let web = container.web_service();
-    let snapshots = container.reference_snapshots();
-    let library = container.library_passages();
+    let web = state.web_service();
+    let snapshots = state.reference_snapshots();
+    let library = state.library_passages();
     let progress = move |stage: ClaimAttachProgressDto| {
         let _ = on_progress.send(stage);
     };
@@ -76,7 +76,7 @@ async fn recheck_waiting(
         web: web.as_ref(),
         snapshots: snapshots.as_ref(),
         documents: library.as_ref(),
-        courses: container.course_indexes(),
+        courses: state.course_indexes(),
         llm: pin.llm.as_ref(),
         job_id: None,
     };
@@ -89,9 +89,9 @@ async fn recheck_waiting(
 #[specta::specta]
 pub async fn get_learning_source_workspace(
     id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceWorkspaceDto, ApiError> {
-    source_library(&container)
+    source_library(&state)
         .workspace(&id)
         .await
         .map_err(ApiError::from)
@@ -101,15 +101,15 @@ pub async fn get_learning_source_workspace(
 #[specta::specta]
 pub async fn get_learning_source_version(
     request: GetLearningSourceVersionRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceVersionDto, ApiError> {
-    let repo = source_library(&container);
+    let repo = source_library(&state);
     let mut version = repo.get_version(&request).await.map_err(ApiError::from)?;
     // A page's frozen copy finishes after its version is saved; the first
     // read that finds it ready records it (claim review §5.4).
     if version.version.snapshot_hash.is_none() {
         if let Some(url) = version.version.resolved_url.clone() {
-            match container.reference_snapshots().status(&url).await {
+            match state.reference_snapshots().status(&url).await {
                 Ok(Some(ReferenceSnapshot::Ready { sha256 })) => {
                     repo.link_snapshot(&request.program_id, &request.version_id, &sha256)
                         .await
@@ -129,9 +129,9 @@ pub async fn get_learning_source_version(
 #[specta::specta]
 pub async fn search_learning_sources(
     request: SearchLearningSourcesRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<Vec<LearningSourceSearchResultDto>, ApiError> {
-    source_library(&container)
+    source_library(&state)
         .search(&request)
         .await
         .map_err(ApiError::from)
@@ -143,21 +143,21 @@ pub async fn add_learning_web_source(
     request: AddLearningWebSourceRequestDto,
     check_waiting: bool,
     on_progress: tauri::ipc::Channel<ClaimAttachProgressDto>,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceWorkspaceDto, ApiError> {
-    let web = container.web_service();
+    let web = state.web_service();
     let program_id = request.program_id.clone();
     let version_id = request.version_id.clone();
     let workspace = crate::features::learning::source_workflows::add_web_source(
-        &source_library(&container),
+        &source_library(&state),
         request,
         move |url| async move { web.fetch_reference_page(&url).await },
     )
     .await
     .map_err(ApiError::from)?;
-    sources_changed(&container, &program_id).await;
+    sources_changed(&state, &program_id).await;
     Ok(check_waiting_claims(
-        &container,
+        &state,
         &program_id,
         &version_id,
         check_waiting,
@@ -173,7 +173,7 @@ pub async fn add_learning_document_source(
     request: AddLearningDocumentSourceRequestDto,
     check_waiting: bool,
     on_progress: tauri::ipc::Channel<ClaimAttachProgressDto>,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceWorkspaceDto, ApiError> {
     validate_source_ids(
         &request.program_id,
@@ -187,7 +187,7 @@ pub async fn add_learning_document_source(
             "Invalid document ID".into(),
         ))
     })?;
-    let repo = source_library(&container);
+    let repo = source_library(&state);
     let hash = source_request_hash(&request).map_err(ApiError::from)?;
     if repo
         .preflight_replay(
@@ -209,7 +209,7 @@ pub async fn add_learning_document_source(
         .await
         .map_err(ApiError::from)?;
     let captured = crate::features::learning::sources::capture_document(
-        container.library_passages().as_ref(),
+        state.library_passages().as_ref(),
         &request.document_id,
     )
     .await
@@ -232,13 +232,13 @@ pub async fn add_learning_document_source(
     )
     .await
     .map_err(ApiError::from)?;
-    sources_changed(&container, &request.program_id).await;
+    sources_changed(&state, &request.program_id).await;
     let workspace = repo
         .workspace(&request.program_id)
         .await
         .map_err(ApiError::from)?;
     Ok(check_waiting_claims(
-        &container,
+        &state,
         &request.program_id,
         &request.version_id,
         check_waiting,
@@ -254,7 +254,7 @@ pub async fn add_learning_text_source(
     request: AddLearningTextSourceRequestDto,
     check_waiting: bool,
     on_progress: tauri::ipc::Channel<ClaimAttachProgressDto>,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceWorkspaceDto, ApiError> {
     validate_source_ids(
         &request.program_id,
@@ -278,7 +278,7 @@ pub async fn add_learning_text_source(
             &request.text,
         ),
     };
-    source_library(&container)
+    source_library(&state)
         .add_by(
             crate::features::learning::source_library::NewLearningSource {
                 operation_id: &request.operation_id,
@@ -297,13 +297,13 @@ pub async fn add_learning_text_source(
         )
         .await
         .map_err(ApiError::from)?;
-    sources_changed(&container, &request.program_id).await;
-    let workspace = source_library(&container)
+    sources_changed(&state, &request.program_id).await;
+    let workspace = source_library(&state)
         .workspace(&request.program_id)
         .await
         .map_err(ApiError::from)?;
     Ok(check_waiting_claims(
-        &container,
+        &state,
         &request.program_id,
         &request.version_id,
         check_waiting,
@@ -317,9 +317,9 @@ pub async fn add_learning_text_source(
 #[specta::specta]
 pub async fn refresh_learning_source(
     request: RefreshLearningSourceRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceWorkspaceDto, ApiError> {
-    let repo = source_library(&container);
+    let repo = source_library(&state);
     let hash = source_request_hash(&request).map_err(ApiError::from)?;
     if repo
         .preflight_replay(
@@ -349,7 +349,7 @@ pub async fn refresh_learning_source(
         ));
     }
     let captured_result = async {
-        let page = container.web_service().fetch_reference_page(&url).await?;
+        let page = state.web_service().fetch_reference_page(&url).await?;
         Ok::<_, sourcework_core::shared::error::AppError>(
             crate::features::learning::references::trust::capture::web_capture(page, &url, None),
         )
@@ -371,11 +371,11 @@ pub async fn refresh_learning_source(
 #[specta::specta]
 pub async fn adopt_learning_source_version(
     request: AdoptLearningSourceVersionRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceWorkspaceDto, ApiError> {
-    let repo = source_library(&container);
+    let repo = source_library(&state);
     repo.adopt(&request).await.map_err(ApiError::from)?;
-    sources_changed(&container, &request.program_id).await;
+    sources_changed(&state, &request.program_id).await;
     repo.workspace(&request.program_id)
         .await
         .map_err(ApiError::from)
@@ -385,9 +385,9 @@ pub async fn adopt_learning_source_version(
 #[specta::specta]
 pub async fn update_learning_source_policy(
     request: UpdateLearningSourcePolicyRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceWorkspaceDto, ApiError> {
-    let repo = source_library(&container);
+    let repo = source_library(&state);
     repo.update_policy(&request).await.map_err(ApiError::from)?;
     repo.workspace(&request.program_id)
         .await
@@ -398,14 +398,14 @@ pub async fn update_learning_source_policy(
 #[specta::specta]
 pub async fn delete_learning_source(
     request: DeleteLearningSourceRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceWorkspaceDto, ApiError> {
-    source_library(&container)
+    source_library(&state)
         .delete_source(&request)
         .await
         .map_err(ApiError::from)?;
-    sources_changed(&container, &request.program_id).await;
-    source_library(&container)
+    sources_changed(&state, &request.program_id).await;
+    source_library(&state)
         .workspace(&request.program_id)
         .await
         .map_err(ApiError::from)
@@ -415,14 +415,14 @@ pub async fn delete_learning_source(
 #[specta::specta]
 pub async fn reimport_learning_source(
     request: ReimportLearningSourceRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceWorkspaceDto, ApiError> {
-    source_library(&container)
+    source_library(&state)
         .reimport_source(&request)
         .await
         .map_err(ApiError::from)?;
-    sources_changed(&container, &request.program_id).await;
-    source_library(&container)
+    sources_changed(&state, &request.program_id).await;
+    source_library(&state)
         .workspace(&request.program_id)
         .await
         .map_err(ApiError::from)
@@ -432,10 +432,10 @@ pub async fn reimport_learning_source(
 #[specta::specta]
 pub async fn create_learning_source_selector(
     request: CreateLearningSourceSelectorRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceSelectorDto, ApiError> {
     crate::features::learning::recall_repository::LearningRecallRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
     .create_selector(&request)
     .await
@@ -447,10 +447,10 @@ pub async fn create_learning_source_selector(
 pub async fn get_learning_source_selector(
     program_id: String,
     selector_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<LearningSourceSelectorDto, ApiError> {
     crate::features::learning::recall_repository::LearningRecallRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
     .get_selector(&program_id, &selector_id)
     .await
@@ -461,10 +461,10 @@ pub async fn get_learning_source_selector(
 #[specta::specta]
 pub async fn match_learning_source_selector(
     request: MatchLearningSourceSelectorRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<crate::features::learning::source_selector::LearningQuoteMatch, ApiError> {
     crate::features::learning::recall_repository::LearningRecallRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
     .match_selector(&request)
     .await
@@ -475,14 +475,14 @@ pub async fn match_learning_source_selector(
 #[specta::specta]
 pub async fn search_learning_sources_semantically(
     request: SearchLearningSourcesSemanticallyRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<Vec<LearningSourceSemanticSearchResultDto>, ApiError> {
     // The course's index searches by meaning once an embedding model is
     // active, and by words otherwise.
     crate::features::learning::recall_repository::LearningRecallRepository::new(
-        container.database().clone(),
+        state.database().clone(),
     )
-    .search_sources(&request, container.course_indexes())
+    .search_sources(&request, state.course_indexes())
     .await
     .map_err(ApiError::from)
 }
@@ -495,10 +495,10 @@ pub async fn search_learning_sources_semantically(
 #[specta::specta]
 pub async fn course_index_status(
     program_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<crate::features::learning::references::course_index::CourseIndexStatusDto, ApiError> {
     use crate::features::learning::references::course_index::CourseIndexStatusDto;
-    let Some(courses) = container.course_indexes() else {
+    let Some(courses) = state.course_indexes() else {
         return Ok(CourseIndexStatusDto::Unavailable {
             reason: "The course index is not available in this window.".into(),
         });
@@ -513,9 +513,9 @@ pub async fn course_index_status(
 #[specta::specta]
 pub async fn course_index_open(
     program_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<(), ApiError> {
-    match container.course_indexes() {
+    match state.course_indexes() {
         Some(courses) => courses.open(&program_id).await.map_err(ApiError::from),
         None => Ok(()),
     }
@@ -527,9 +527,9 @@ pub async fn course_index_open(
 #[specta::specta]
 pub async fn course_index_close(
     program_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LearningState>,
 ) -> Result<(), ApiError> {
-    if let Some(courses) = container.course_indexes() {
+    if let Some(courses) = state.course_indexes() {
         courses.close(&program_id);
     }
     Ok(())

@@ -1,7 +1,7 @@
 //! Thin commands for ingesting, previewing and extracting web content.
 
 use crate::features::web::dto::GetUrlPreviewRequestDto;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::WebState;
 use serde::{Deserialize, Serialize};
 use sourcework_core::application::contracts::web::{CleanArticle, UrlPreview};
 use sourcework_core::shared::error::AppError;
@@ -35,12 +35,12 @@ pub struct WebPageDto {
 /// # Errors
 ///
 /// An invalid or blocked URL, or a failed fetch.
-#[tracing::instrument(skip(container), fields(url = %url))]
+#[tracing::instrument(skip(state), fields(url = %url))]
 pub async fn read_web_page(
     url: String,
-    container: State<'_, Container>,
+    state: State<'_, WebState>,
 ) -> Result<WebPageDto, AppError> {
-    let read = match container.web_service().read_page(&url).await {
+    let read = match state.web_service.read_page(&url).await {
         Ok(read) => read,
         Err(e) => {
             return Err(e);
@@ -59,14 +59,13 @@ pub async fn read_web_page(
 
 /// A URL's metadata preview (OpenGraph, Schema.org and HTML meta tags),
 /// without indexing its content.
-#[tracing::instrument(skip(container), fields(url = %url))]
+#[tracing::instrument(skip(state), fields(url = %url))]
 pub async fn fetch_url_preview(
     url: String,
-    container: State<'_, Container>,
+    state: State<'_, WebState>,
 ) -> Result<UrlPreview, AppError> {
-    let preview_use_case = container.get_url_preview_use_case();
-
-    let preview = match preview_use_case
+    let preview = match state
+        .get_url_preview_use_case
         .execute(GetUrlPreviewRequestDto { url: url.clone() })
         .await
     {
@@ -95,14 +94,16 @@ pub async fn fetch_url_preview(
 }
 
 /// A web page's clean article content, via Mozilla's Readability algorithm.
-#[tracing::instrument(skip(container), fields(url = %url))]
+#[tracing::instrument(skip(state), fields(url = %url))]
 pub async fn extract_article(
     url: String,
-    container: State<'_, Container>,
+    state: State<'_, WebState>,
 ) -> Result<CleanArticle, AppError> {
-    let article_extractor = container.article_extractor_service();
-
-    let article = match article_extractor.extract_article_from_url(&url).await {
+    let article = match state
+        .article_extractor_service
+        .extract_article_from_url(&url)
+        .await
+    {
         Ok(article) => article,
         Err(e) => {
             return Err(e);

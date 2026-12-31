@@ -2,7 +2,7 @@
 //! cancelling it (design §10.9).
 
 use super::args;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::GitReviewState;
 use sourcework_core::application::contracts::git_review::{AiPassDto, FilterDto};
 use sourcework_core::domain::git_review::filter::Filter;
 use sourcework_core::shared::ipc::ApiError;
@@ -21,12 +21,12 @@ pub async fn git_review_start_ai_pass(
     filter: FilterDto,
     conversation_id: String,
     verify: Option<bool>,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<AiPassDto, ApiError> {
     let review = args::review_id(&review_id)?;
     let filter = Filter::try_from(filter)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .pass()
         .start(&review, &filter, &conversation_id, verify.unwrap_or(true))
         .await?)
@@ -37,7 +37,7 @@ pub async fn git_review_start_ai_pass(
 #[specta::specta]
 pub async fn git_review_cancel_ai_pass(
     job_id: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
-    Ok(container.git_review().pass().cancel(&job_id).await?)
+    Ok(state.git_review.pass().cancel(&job_id).await?)
 }

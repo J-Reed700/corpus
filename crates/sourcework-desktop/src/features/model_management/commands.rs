@@ -17,7 +17,7 @@
 
 use crate::features::model_management::cache_adapter::ModelCatalogStats;
 use crate::features::model_management::machine_probe::free_bytes_for_models;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::ModelManagementState;
 use crate::interfaces::dto::{
     FitVerdictDto, ModelFileRefDto, ModelRecommendationDto, ModelSearchResultDto, RecommendationDto,
 };
@@ -71,12 +71,10 @@ impl SystemCapabilitiesResponse {
 #[tauri::command]
 #[specta::specta]
 pub async fn detect_system_capabilities(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> std::result::Result<SystemCapabilitiesResponse, ApiError> {
-    let system_info_port = container.system_info();
-
-    let system_info = system_info_port.get_system_info().await?;
-    let models_dir = container.models_path();
+    let system_info = state.system_info.get_system_info().await?;
+    let models_dir = state.models_path.clone();
     let free_bytes = tokio::task::spawn_blocking(move || free_bytes_for_models(&models_dir))
         .await
         .map_err(|error| {
@@ -103,22 +101,22 @@ pub async fn detect_system_capabilities(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_compatible_models(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
     category: String,
 ) -> std::result::Result<Vec<ModelRecommendationDto>, ApiError> {
     let category = parse_model_category(&category)?;
 
     let listing = if category == ModelCategory::Embedding {
-        fetch_embedding_hf_models(container.inner(), 500).await?
+        fetch_embedding_hf_models(state.inner(), 500).await?
     } else {
-        fetch_hf_models(container.inner(), "gguf", 200).await?
+        fetch_hf_models(state.inner(), "gguf", 200).await?
     };
     let models = catalog_listing(vec![listing], listed_curated_models())
         .into_iter()
         .filter(|entry| entry.model.category == category)
         .collect::<Vec<_>>();
 
-    let context = FitContext::new(container.inner()).await?;
+    let context = FitContext::new(state.inner()).await?;
     let mut rows = context.rows(models).await;
     if category == ModelCategory::LLM {
         let order = context.recommended_order().await;
@@ -132,10 +130,10 @@ pub async fn get_compatible_models(
 #[tauri::command]
 #[specta::specta]
 pub async fn recommend_chat_models(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> std::result::Result<Vec<RecommendationDto>, ApiError> {
-    let settings = container.get_settings_use_case().execute().await?;
-    let probe = container.machine_profile_probe();
+    let settings = state.get_settings_use_case.execute().await?;
+    let probe = state.machine_profile_probe();
     Ok(super::recommend::recommend_chat_models(
         probe.as_ref(),
         &settings.llm.local_model_configs,
@@ -148,12 +146,12 @@ pub async fn recommend_chat_models(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_all_recommended_models(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> std::result::Result<Vec<ModelRecommendationDto>, ApiError> {
     let models = catalog_listing(
         vec![
-            fetch_hf_models(container.inner(), "gguf", 200).await?,
-            fetch_embedding_hf_models(container.inner(), 500).await?,
+            fetch_hf_models(state.inner(), "gguf", 200).await?,
+            fetch_embedding_hf_models(state.inner(), 500).await?,
         ],
         listed_curated_models(),
     );
@@ -162,7 +160,7 @@ pub async fn get_all_recommended_models(
         models.len()
     );
 
-    let context = FitContext::new(container.inner()).await?;
+    let context = FitContext::new(state.inner()).await?;
     Ok(context.rows(models).await)
 }
 
@@ -172,13 +170,13 @@ pub async fn get_all_recommended_models(
 #[tauri::command]
 #[specta::specta]
 pub async fn read_model_fits(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
     files: Vec<ModelFileRefDto>,
 ) -> std::result::Result<Vec<Option<FitVerdictDto>>, ApiError> {
     use futures::stream::{self, StreamExt};
 
-    let profile = container.machine_profile_probe().profile().await;
-    let source = container.gguf_header_source()?;
+    let profile = state.machine_profile_probe().profile().await;
+    let source = state.gguf_header_source()?;
     let (profile, source) = (&profile, source.as_ref());
     Ok(stream::iter(files)
         .map(|file| async move {
@@ -216,12 +214,12 @@ struct FitContext {
 }
 
 impl FitContext {
-    async fn new(container: &Container) -> Result<Self> {
-        let settings = container.get_settings_use_case().execute().await?;
+    async fn new(state: &ModelManagementState) -> Result<Self> {
+        let settings = state.get_settings_use_case.execute().await?;
         Ok(Self {
-            profile: container.machine_profile_probe().profile().await,
+            profile: state.machine_profile_probe().profile().await,
             configs: settings.llm.local_model_configs,
-            headers: super::header_source::CachedHeadersOnly(container.gguf_header_source()?),
+            headers: super::header_source::CachedHeadersOnly(state.gguf_header_source()?),
         })
     }
 
@@ -322,12 +320,12 @@ struct DownloadableHfModel {
 /// sentence-similarity pipelines. The listings are GGUF repositories only; the
 /// gguf filter is in `search_url`.
 async fn fetch_embedding_hf_models(
-    container: &Container,
+    state: &ModelManagementState,
     limit_per_task: usize,
 ) -> Result<Vec<DownloadableHfModel>> {
     let mut models = Vec::new();
     for query in ["filter:feature-extraction", "filter:sentence-similarity"] {
-        let discovered = fetch_hf_models(container, query, limit_per_task).await?;
+        let discovered = fetch_hf_models(state, query, limit_per_task).await?;
         merge_unique_models(&mut models, discovered);
     }
     Ok(models)
@@ -415,7 +413,7 @@ fn sourcework_can_run(model: &ModelMetadata) -> bool {
 }
 
 async fn fetch_hf_models(
-    container: &Container,
+    state: &ModelManagementState,
     query: &str,
     limit: usize,
 ) -> Result<Vec<DownloadableHfModel>> {
@@ -424,7 +422,7 @@ async fn fetch_hf_models(
     } else {
         query
     };
-    let model_catalog = container.model_catalog();
+    let model_catalog = &state.model_catalog;
     let mut external_metadata = model_catalog.search_models(discovery_query, limit).await?;
     let to_catalog_models =
         |metadata: &[sourcework_core::application::ports::ExternalModelMetadata]| {
@@ -456,8 +454,7 @@ async fn fetch_hf_models(
             "Hugging Face query '{}' returned no downloadable models; invalidating catalog cache and retrying once",
             discovery_query
         );
-        let model_catalog_cache = container.model_catalog_cache();
-        if let Err(e) = model_catalog_cache.clear_all().await {
+        if let Err(e) = state.model_catalog_cache.clear_all().await {
             tracing::warn!("Failed to clear model catalog cache for retry: {}", e);
         } else {
             external_metadata = model_catalog.search_models(discovery_query, limit).await?;
@@ -574,7 +571,7 @@ fn default_limit() -> usize {
 #[tauri::command]
 #[specta::specta]
 pub async fn search_model_catalog(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
     request: SearchModelCatalogRequest,
 ) -> std::result::Result<Vec<ModelSearchResultDto>, ApiError> {
     let category = if let Some(cat_str) = request.category {
@@ -593,7 +590,7 @@ pub async fn search_model_catalog(
     let discovered_models = catalog_listing(
         vec![
             fetch_hf_models(
-                container.inner(),
+                state.inner(),
                 &request.query,
                 request.limit.saturating_mul(2).max(20),
             )
@@ -630,7 +627,7 @@ pub async fn search_model_catalog(
 
     let limited_results: Vec<_> = results.into_iter().take(request.limit).collect();
 
-    let context = FitContext::new(container.inner()).await?;
+    let context = FitContext::new(state.inner()).await?;
     let mut dto_results: Vec<ModelSearchResultDto> = Vec::with_capacity(limited_results.len());
     for result in limited_results {
         let popularity_downloads = downloads_by_model_id.get(&result.model.id).copied();
@@ -651,7 +648,7 @@ pub async fn search_model_catalog(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_model_variants(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
     repo_id: String,
 ) -> std::result::Result<Vec<crate::interfaces::dto::ModelMetadataDto>, ApiError> {
     if !is_plain_repo(&repo_id) {
@@ -660,13 +657,9 @@ pub async fn get_model_variants(
         )
         .into());
     }
-    let context = FitContext::new(container.inner()).await?;
+    let context = FitContext::new(state.inner()).await?;
     let mut variants = Vec::new();
-    for metadata in container
-        .model_catalog()
-        .get_model_variants(&repo_id)
-        .await?
-    {
+    for metadata in state.model_catalog.get_model_variants(&repo_id).await? {
         // The catalog's own file keeps its catalog id and figures, so
         // picking it here is the same download first run makes.
         let curated = metadata.preferred_filename.as_deref().and_then(|file| {
@@ -688,10 +681,9 @@ pub async fn get_model_variants(
 #[tauri::command]
 #[specta::specta]
 pub async fn refresh_model_catalog(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> std::result::Result<(), ApiError> {
-    let model_catalog_cache = container.model_catalog_cache();
-    let deleted = model_catalog_cache.clear_all().await?;
+    let deleted = state.model_catalog_cache.clear_all().await?;
     tracing::info!(
         "Model catalog cache refresh requested ({} entries removed)",
         deleted
@@ -705,10 +697,9 @@ pub async fn refresh_model_catalog(
 #[tauri::command]
 #[specta::specta]
 pub async fn clear_model_catalog_cache(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> std::result::Result<u64, ApiError> {
-    let model_catalog_cache = container.model_catalog_cache();
-    let deleted = model_catalog_cache.clear_all().await?;
+    let deleted = state.model_catalog_cache.clear_all().await?;
     tracing::info!(
         "Model catalog cache clear requested ({} entries removed)",
         deleted
@@ -722,10 +713,9 @@ pub async fn clear_model_catalog_cache(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_model_catalog_stats(
-    container: State<'_, Container>,
+    state: State<'_, ModelManagementState>,
 ) -> std::result::Result<ModelCatalogStats, ApiError> {
-    let model_catalog_cache = container.model_catalog_cache();
-    let stats = model_catalog_cache.get_stats().await?;
+    let stats = state.model_catalog_cache.get_stats().await?;
     tracing::info!(
         "Model catalog stats requested (total={}, valid={}, expired={})",
         stats.total_entries,

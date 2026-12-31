@@ -1,7 +1,7 @@
 //! A round's files and diffs, files at other commits, and "viewed" marks.
 
 use super::args;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::GitReviewState;
 use sourcework_core::application::contracts::git_review::{
     DiffOptionsDto, FileChangeListDto, FileDiffDto, FileSideDto, FilterDto,
 };
@@ -17,13 +17,13 @@ pub async fn git_review_files(
     review_id: String,
     snapshot_id: String,
     filter: FilterDto,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<FileChangeListDto, ApiError> {
     let review = args::review_id(&review_id)?;
     let snapshot = args::snapshot_id(&snapshot_id)?;
     let filter = Filter::try_from(filter)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .diffs()
         .files(&review, &snapshot, &filter)
         .await?)
@@ -40,13 +40,13 @@ pub async fn git_review_file_diff(
     path: String,
     options: DiffOptionsDto,
     extended: bool,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<FileDiffDto, ApiError> {
     let review = args::review_id(&review_id)?;
     let snapshot = args::snapshot_id(&snapshot_id)?;
     let path = args::repo_path(&path)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .diffs()
         .file_diff(
             &review,
@@ -66,13 +66,13 @@ pub async fn git_review_file_at(
     review_id: String,
     path: String,
     commit: String,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<FileSideDto, ApiError> {
     let review = args::review_id(&review_id)?;
     let path = args::repo_path(&path)?;
     let commit = args::rev_spec(&commit)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .diffs()
         .file_at(&review, path, commit)
         .await?)
@@ -86,12 +86,12 @@ pub async fn git_review_set_viewed(
     review_id: String,
     path: String,
     viewed: bool,
-    container: State<'_, Container>,
+    state: State<'_, GitReviewState>,
 ) -> Result<(), ApiError> {
     let review = args::review_id(&review_id)?;
     let path = args::repo_path(&path)?;
-    Ok(container
-        .git_review()
+    Ok(state
+        .git_review
         .diffs()
         .set_viewed(&review, &path, viewed)
         .await?)

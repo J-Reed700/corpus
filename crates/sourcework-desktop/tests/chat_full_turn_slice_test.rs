@@ -36,6 +36,7 @@ use sourcework::features::model_management::commands_extra::set_active_embedding
 use sourcework::features::settings::repository::SettingsRepository;
 use sourcework::infrastructure::llama_server::RunningLlamaServer;
 use sourcework::infrastructure::setup::database::setup_database;
+use sourcework::interfaces::di::states::{ConversationState, ModelManagementState};
 use sourcework::Container;
 use sourcework_core::application::contracts::replies::ReplyPieceDto;
 use sourcework_core::application::contracts::settings::{LLMProvider, SettingsDto};
@@ -460,7 +461,8 @@ impl SliceHarness {
             None,
         )?;
         container.downloaded_models().save(&embed_model).await?;
-        set_active_embedding_model_impl(&container, EMBED_MODEL_ID).await?;
+        let model_state = ModelManagementState::from_container(&container);
+        set_active_embedding_model_impl(&model_state, EMBED_MODEL_ID).await?;
         let loaded_embed = container.get_or_load_embedding().await?;
         assert_eq!(loaded_embed.dimension(), EMBED_DIM);
 
@@ -529,12 +531,13 @@ async fn grounded_retrieval_streams_sse_and_persists_resolved_citations() -> Tes
         )
         .await?;
 
+    let conv_state = ConversationState::from_container(&harness.container);
     let created = create_conversation_impl(
         CreateConversationRequestDto {
             title: "Helios Reactor Check".to_owned(),
             system_prompt: None,
         },
-        &harness.container,
+        &conv_state,
     )
     .await
     .map_err(api_error)?;
@@ -549,8 +552,9 @@ async fn grounded_retrieval_streams_sse_and_persists_resolved_citations() -> Tes
         ]));
 
     let (events, sink) = collect_events();
+    let runtime = harness.container.chat_runtime();
     let response = run_headless_turn(
-        &harness.container,
+        runtime.as_ref(),
         Some(conv_id.clone()),
         "What is the continuous output and coolant temperature of the Helios-9 thermal reactor?"
             .to_owned(),
@@ -626,7 +630,7 @@ async fn grounded_retrieval_streams_sse_and_persists_resolved_citations() -> Tes
         GetConversationMessagesRequestDto {
             conversation_id: conv_id.clone(),
         },
-        &harness.container,
+        &conv_state,
     )
     .await
     .map_err(api_error)?;
@@ -720,8 +724,9 @@ async fn tool_call_execution_and_stagnation_guard_terminate_cleanly() -> TestRes
         ]));
 
     let (_events_a, sink_a) = collect_events();
+    let runtime = harness.container.chat_runtime();
     let response_a = run_headless_turn(
-        &harness.container,
+        runtime.as_ref(),
         None,
         "What delta-v did thruster cluster Delta-4 produce on Mission Day 14?".to_owned(),
         kb_preferences(),
@@ -794,7 +799,7 @@ async fn tool_call_execution_and_stagnation_guard_terminate_cleanly() -> TestRes
 
     let (_events_b, sink_b) = collect_events();
     let response_b = run_headless_turn(
-        &harness.container,
+        runtime.as_ref(),
         None,
         "Verify the Delta-4 orbital transfer delta-v again.".to_owned(),
         kb_preferences(),
@@ -861,8 +866,9 @@ async fn tangent_fork_isolation_and_message_deletion_consistency() -> TestResult
                 .to_owned(),
         ]));
     let (_ev1, sink1) = collect_events();
+    let runtime = harness.container.chat_runtime();
     let turn1 = run_headless_turn(
-        &harness.container,
+        runtime.as_ref(),
         None,
         "How often does Meridian rotate block proposers?".to_owned(),
         kb_preferences(),
@@ -879,7 +885,7 @@ async fn tangent_fork_isolation_and_message_deletion_consistency() -> TestResult
         ]));
     let (_ev2, sink2) = collect_events();
     let turn2 = run_headless_turn(
-        &harness.container,
+        runtime.as_ref(),
         Some(parent_id.clone()),
         "What quorum threshold is required for Meridian finality?".to_owned(),
         kb_preferences(),
@@ -907,6 +913,8 @@ async fn tangent_fork_isolation_and_message_deletion_consistency() -> TestResult
         .id
         .clone();
 
+    let conv_state = ConversationState::from_container(&harness.container);
+
     // 1. Open a tangent anchored to parent's first assistant message.
     let tangent = create_conversation_tangent_impl(
         CreateTangentRequestDto {
@@ -914,7 +922,7 @@ async fn tangent_fork_isolation_and_message_deletion_consistency() -> TestResult
             message_id: first_assistant_id.clone(),
             selected_text: "verifiable delay beacons".to_owned(),
         },
-        &harness.container,
+        runtime.as_ref(),
     )
     .await
     .map_err(api_error)?;
@@ -925,7 +933,7 @@ async fn tangent_fork_isolation_and_message_deletion_consistency() -> TestResult
     );
     assert_eq!(tangent.selected_text, "verifiable delay beacons");
 
-    let listed_tangents = list_conversation_tangents_impl(parent_id.clone(), &harness.container)
+    let listed_tangents = list_conversation_tangents_impl(parent_id.clone(), runtime.as_ref())
         .await
         .map_err(api_error)?;
     assert_eq!(listed_tangents.len(), 1);
@@ -942,7 +950,7 @@ async fn tangent_fork_isolation_and_message_deletion_consistency() -> TestResult
         ]));
     let (_ev_t, sink_t) = collect_events();
     let tangent_turn = run_headless_turn(
-        &harness.container,
+        runtime.as_ref(),
         Some(tangent.conversation_id.clone()),
         "Why does Meridian use verifiable delay beacons?".to_owned(),
         kb_preferences(),
@@ -955,7 +963,7 @@ async fn tangent_fork_isolation_and_message_deletion_consistency() -> TestResult
         GetConversationMessagesRequestDto {
             conversation_id: parent_id.clone(),
         },
-        &harness.container,
+        &conv_state,
     )
     .await
     .map_err(api_error)?;
@@ -970,7 +978,7 @@ async fn tangent_fork_isolation_and_message_deletion_consistency() -> TestResult
             conversation_id: parent_id.clone(),
             up_to_message_id: Some(first_assistant_id.clone()),
         },
-        &harness.container,
+        runtime.as_ref(),
     )
     .await
     .map_err(api_error)?;
@@ -990,7 +998,7 @@ async fn tangent_fork_isolation_and_message_deletion_consistency() -> TestResult
             conversation_id: parent_id.clone(),
             message_id: second_assistant_id.clone(),
         },
-        &harness.container,
+        &conv_state,
     )
     .await
     .map_err(api_error)?;
@@ -999,7 +1007,7 @@ async fn tangent_fork_isolation_and_message_deletion_consistency() -> TestResult
         GetConversationMessagesRequestDto {
             conversation_id: parent_id.clone(),
         },
-        &harness.container,
+        &conv_state,
     )
     .await
     .map_err(api_error)?;
@@ -1019,7 +1027,7 @@ async fn tangent_fork_isolation_and_message_deletion_consistency() -> TestResult
             message_id: first_user_id.clone(),
             inclusive: false,
         },
-        &harness.container,
+        runtime.as_ref(),
     )
     .await
     .map_err(api_error)?;
@@ -1035,7 +1043,7 @@ async fn tangent_fork_isolation_and_message_deletion_consistency() -> TestResult
         GetConversationMessagesRequestDto {
             conversation_id: parent_id,
         },
-        &harness.container,
+        &conv_state,
     )
     .await
     .map_err(api_error)?;
@@ -1045,7 +1053,7 @@ async fn tangent_fork_isolation_and_message_deletion_consistency() -> TestResult
         GetConversationMessagesRequestDto {
             conversation_id: forked.conversation.id,
         },
-        &harness.container,
+        &conv_state,
     )
     .await
     .map_err(api_error)?;
@@ -1058,7 +1066,7 @@ async fn tangent_fork_isolation_and_message_deletion_consistency() -> TestResult
         GetConversationMessagesRequestDto {
             conversation_id: tangent.conversation_id,
         },
-        &harness.container,
+        &conv_state,
     )
     .await
     .map_err(api_error)?;

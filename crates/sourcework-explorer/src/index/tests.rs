@@ -10,7 +10,6 @@ use crate::tools;
 use async_trait::async_trait;
 use parking_lot::Mutex;
 use serde_json::json;
-use sourcework_chat::search::trait_def::HybridSearchUseCaseFactory;
 use sourcework_core::application::contracts::explorer::ExplorerFocusDto;
 use sourcework_core::application::contracts::tools::explorer as explorer_tools;
 use sourcework_core::application::ports::hybrid_search::{HybridSearchFactory, HybridSearchTrait};
@@ -45,6 +44,260 @@ impl EmbedderSource for Source {
             .map(|embedder| embedder as Arc<dyn EmbeddingPort>)
     }
 }
+
+/// Local test double implementing `HybridSearchFactory` + `HybridSearchTrait`
+/// over the passage index's vector and BM25 ports without importing
+/// `sourcework-chat`.
+mod test_hybrid_search {
+    use async_trait::async_trait;
+    use sourcework_core::application::contracts::search::{
+        fuse_scored, BranchKind, FusionStrategy, QueryBranches, RankedBranch, RerankOptions,
+        Reranked, ScoredBranch, ScoredEntry, SearchModeDto, SearchRequestDto, SearchResponseDto,
+        SearchResultDto, SearchResultRecord,
+    };
+    use sourcework_core::application::ports::hybrid_search::{
+        HybridSearchFactory, HybridSearchTrait,
+    };
+    use sourcework_core::application::ports::vector_search_port::VectorSearchPort;
+    use sourcework_core::application::ports::{EmbeddingPort, TextSearchPort};
+    use sourcework_core::shared::text::identity_form;
+    use sourcework_core::shared::{AppError, Result};
+    use std::collections::{HashMap, HashSet};
+    use std::sync::Arc;
+
+    const BRANCH_DEPTH: usize = 3;
+    const HYBRID_VECTOR_FLOOR: f32 = 0.15;
+
+    pub(super) struct TestHybridSearchFactory;
+
+    impl HybridSearchFactory for TestHybridSearchFactory {
+        fn hybrid(
+            &self,
+            embedder: Arc<dyn EmbeddingPort>,
+            vectors: Arc<dyn VectorSearchPort>,
+            text: Arc<dyn TextSearchPort>,
+        ) -> Arc<dyn HybridSearchTrait> {
+            Arc::new(TestHybridSearch {
+                embedder,
+                vectors,
+                text,
+            })
+        }
+    }
+
+    struct TestHybridSearch {
+        embedder: Arc<dyn EmbeddingPort>,
+        vectors: Arc<dyn VectorSearchPort>,
+        text: Arc<dyn TextSearchPort>,
+    }
+
+    fn record_to_dto(record: SearchResultRecord) -> SearchResultDto {
+        let document_id = (!record.chunk_id.is_empty()).then(|| record.doc_id.clone());
+        let id = if record.chunk_id.is_empty() {
+            record.doc_id
+        } else {
+            record.chunk_id
+        };
+        let score = if record.score.is_finite() {
+            record.score
+        } else {
+            0.0
+        };
+        SearchResultDto {
+            id,
+            title: String::new(),
+            content: record.content,
+            score,
+            path: None,
+            document_id,
+            position: None,
+            vector_score: None,
+            bm25_score: None,
+            vector_rank: None,
+            bm25_rank: None,
+            metadata: HashMap::new(),
+        }
+    }
+
+    fn normalized_weights(vector_weight: f32, bm25_weight: f32) -> (f32, f32) {
+        let (vector, lexical) = (vector_weight.max(0.0), bm25_weight.max(0.0));
+        let total = vector + lexical;
+        if total <= f32::EPSILON {
+            (0.5, 0.5)
+        } else {
+            (vector / total, lexical / total)
+        }
+    }
+
+    fn fuse_with_strategy(
+        branches: Vec<RankedBranch>,
+        limit: usize,
+        strategy: FusionStrategy,
+    ) -> Vec<SearchResultDto> {
+        let mut payloads: HashMap<String, SearchResultDto> = HashMap::new();
+        let mut scored_branches = Vec::with_capacity(branches.len());
+        for branch in branches {
+            let mut entries = Vec::with_capacity(branch.results.len());
+            let mut seen = HashSet::new();
+            for result in branch.results {
+                entries.push(ScoredEntry::new(result.id.clone(), result.score));
+                if seen.insert(result.id.clone()) {
+                    payloads.entry(result.id.clone()).or_insert(result);
+                }
+            }
+            scored_branches.push(ScoredBranch::new(
+                branch.weight,
+                branch.score_floor,
+                entries,
+            ));
+        }
+
+        let mut placed_texts = HashSet::new();
+        let mut fused = Vec::new();
+        for entry in fuse_scored(strategy, scored_branches) {
+            if fused.len() >= limit {
+                break;
+            }
+            let Some(mut result) = payloads.remove(&entry.id) else {
+                continue;
+            };
+            let text = identity_form(&result.content);
+            if !text.is_empty() && !placed_texts.insert(text) {
+                continue;
+            }
+            result.score = entry.score;
+            fused.push(result);
+        }
+        fused
+    }
+
+    #[async_trait]
+    impl HybridSearchTrait for TestHybridSearch {
+        async fn execute_scoped(
+            &self,
+            request: SearchRequestDto,
+            space_id: Option<&str>,
+            allowed_document_ids: Option<&HashSet<String>>,
+        ) -> Result<SearchResponseDto> {
+            let limit = request.limit.unwrap_or(10);
+            let results = match request.mode {
+                SearchModeDto::Vector => {
+                    let threshold = request.threshold.unwrap_or(0.5);
+                    let embedding = self.embedder.embed_query(&request.query).await?;
+                    self.vectors
+                        .search_scoped(&embedding, limit, threshold, allowed_document_ids)?
+                        .into_iter()
+                        .map(record_to_dto)
+                        .collect()
+                }
+                SearchModeDto::BM25 => self
+                    .text
+                    .search_scoped(&request.query, limit, space_id, allowed_document_ids)
+                    .await?
+                    .into_iter()
+                    .map(record_to_dto)
+                    .collect(),
+                SearchModeDto::Hybrid {
+                    vector_weight,
+                    bm25_weight,
+                } => {
+                    let query = self
+                        .search_branches(
+                            &request.query,
+                            space_id,
+                            allowed_document_ids,
+                            limit,
+                            vector_weight,
+                            bm25_weight,
+                        )
+                        .await;
+                    if query.answered == 0 {
+                        return Err(AppError::ServiceNotAvailable(
+                            "Document search failed in both vector and keyword retrieval".into(),
+                        ));
+                    }
+                    self.fuse(query.branches, limit)
+                }
+            };
+            Ok(SearchResponseDto {
+                total: results.len(),
+                results,
+                query_time_ms: 0,
+            })
+        }
+
+        async fn search_branches(
+            &self,
+            query: &str,
+            space_id: Option<&str>,
+            allowed_document_ids: Option<&HashSet<String>>,
+            limit: usize,
+            vector_weight: f32,
+            bm25_weight: f32,
+        ) -> QueryBranches {
+            let depth = limit.saturating_mul(BRANCH_DEPTH);
+            let (vector_weight, lexical_weight) = normalized_weights(vector_weight, bm25_weight);
+            let vector = match self.embedder.embed_query(query).await {
+                Ok(embedding) => self.vectors.search_scoped(
+                    &embedding,
+                    depth,
+                    HYBRID_VECTOR_FLOOR,
+                    allowed_document_ids,
+                ),
+                Err(error) => Err(error),
+            };
+            let lexical = self
+                .text
+                .search_scoped(query, depth, space_id, allowed_document_ids)
+                .await;
+
+            let mut branches = QueryBranches::default();
+            for (kind, weight, score_floor, outcome) in [
+                (
+                    BranchKind::Vector,
+                    vector_weight,
+                    HYBRID_VECTOR_FLOOR,
+                    vector,
+                ),
+                (BranchKind::Lexical, lexical_weight, 0.0, lexical),
+            ] {
+                if let Ok(records) = outcome {
+                    branches.answered += 1;
+                    branches.branches.push(RankedBranch {
+                        kind,
+                        weight,
+                        score_floor,
+                        results: records.into_iter().map(record_to_dto).collect(),
+                    });
+                }
+            }
+            branches
+        }
+
+        fn fuse(&self, branches: Vec<RankedBranch>, limit: usize) -> Vec<SearchResultDto> {
+            fuse_with_strategy(branches, limit, FusionStrategy::default())
+        }
+
+        fn fuse_ranked(&self, branches: Vec<RankedBranch>, limit: usize) -> Vec<SearchResultDto> {
+            fuse_with_strategy(
+                branches,
+                limit,
+                FusionStrategy::ReciprocalRank {
+                    k: sourcework_core::shared::constants::DEFAULT_RRF_K,
+                },
+            )
+        }
+
+        async fn rerank(&self, response: SearchResponseDto, _options: &RerankOptions) -> Reranked {
+            Reranked {
+                response,
+                applied: false,
+            }
+        }
+    }
+}
+
+use test_hybrid_search::TestHybridSearchFactory;
 
 fn names() -> Arc<TurnNames> {
     Arc::new(TurnNames::unstored())
@@ -114,7 +367,7 @@ impl Rig {
         embedder: Option<Arc<FakeEmbedder>>,
         db: Database,
     ) -> Arc<FolderIndexManager> {
-        self.manager_searching(config, embedder, db, Arc::new(HybridSearchUseCaseFactory))
+        self.manager_searching(config, embedder, db, Arc::new(TestHybridSearchFactory))
             .await
     }
 
@@ -756,7 +1009,7 @@ mod search {
         }
     }
 
-    /// Builds the app's hybrid search, wrapped in a recorder.
+    /// Builds the test hybrid search, wrapped in a recorder.
     struct Recording {
         calls: Arc<Mutex<Vec<Call>>>,
     }
@@ -769,7 +1022,7 @@ mod search {
             text: Arc<dyn TextSearchPort>,
         ) -> Arc<dyn HybridSearchTrait> {
             Arc::new(Recorded {
-                inner: HybridSearchUseCaseFactory.hybrid(embedder, vectors, text),
+                inner: TestHybridSearchFactory.hybrid(embedder, vectors, text),
                 calls: Arc::clone(&self.calls),
             })
         }

@@ -3,7 +3,7 @@
 use tauri::State;
 
 use crate::features::tags::dto::*;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::TagsState;
 use sourcework_core::shared::error::Result;
 
 /// Generates tags for a document using LLM analysis
@@ -42,21 +42,23 @@ use sourcework_core::shared::error::Result;
 /// - **Actionable**: Useful for search and organization
 /// - **Confidence-Scored**: Higher confidence = more relevant
 pub async fn generate_tags_impl(
-    container: &Container,
+    state: &TagsState,
     request: GenerateTagsRequestDto,
 ) -> Result<GenerateTagsResponseDto> {
     // Held for the run: a model in use is not unloaded as idle.
-    let llm = container.default_chat_llm().await?;
+    let llm = state.default_chat_llm().await?;
 
-    let use_case = container.generate_tags_use_case();
-    use_case.execute(llm.as_ref(), request).await
+    state
+        .generate_tags_use_case
+        .execute(llm.as_ref(), request)
+        .await
 }
 
 pub async fn generate_tags_ddd(
-    container: State<'_, Container>,
+    state: State<'_, TagsState>,
     request: GenerateTagsRequestDto,
 ) -> Result<GenerateTagsResponseDto> {
-    generate_tags_impl(container.inner(), request).await
+    generate_tags_impl(state.inner(), request).await
 }
 
 /// Automatically tags multiple untagged documents using LLM analysis
@@ -77,14 +79,14 @@ pub async fn generate_tags_ddd(
 /// - **Error Handling**: Individual document failures don't stop bulk processing
 /// - **Progress**: Returns count of tagged documents
 pub async fn auto_tag_all_documents_ddd(
-    container: State<'_, Container>,
+    state: State<'_, TagsState>,
     request: AutoTagRequestDto,
 ) -> Result<AutoTagResponseDto> {
     // Held for the run: a model in use is not unloaded as idle.
-    let llm = container.default_chat_llm().await?;
+    let llm = state.default_chat_llm().await?;
 
-    let use_case = container.auto_tag_all_documents_use_case();
-    let response = use_case.execute(llm.as_ref(), request).await?;
-
-    Ok(response)
+    state
+        .auto_tag_all_documents_use_case
+        .execute(llm.as_ref(), request)
+        .await
 }

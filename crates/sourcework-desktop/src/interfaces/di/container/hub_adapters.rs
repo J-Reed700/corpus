@@ -119,7 +119,7 @@ impl Container {
         Arc::new(DesktopHubEmbedder {
             active_embedding: self.active_embedding(),
             runtime_index: self.search.runtime_index(),
-            vector_search: Arc::clone(self.search.vector_search()),
+            vector_search: Arc::clone(&self.search.vector_search),
         })
     }
 

@@ -5,7 +5,7 @@ use std::fs;
 use tauri::{Manager, State};
 
 use crate::features::llm::dto::*;
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::LlmState;
 use sourcework_core::shared::error::AppError;
 
 /// Whether a model is downloaded and ready for use.
@@ -16,11 +16,10 @@ use sourcework_core::shared::error::AppError;
 /// * `AppError::Other` - Filesystem access error or model directory issues
 pub async fn is_model_downloaded(
     model_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LlmState>,
 ) -> Result<CheckModelDownloadedResponseDto, AppError> {
-    let use_case = container.check_model_downloaded_use_case();
     let request = CheckModelDownloadedRequestDto { model_id };
-    use_case.execute(request).await
+    state.check_model_downloaded_use_case.execute(request).await
 }
 
 /// The absolute path of a downloaded model file.
@@ -32,11 +31,10 @@ pub async fn is_model_downloaded(
 /// * `AppError::Other` - Path resolution or filesystem access error
 pub async fn get_model_path(
     model_id: String,
-    container: State<'_, Container>,
+    state: State<'_, LlmState>,
 ) -> Result<GetModelPathResponseDto, AppError> {
-    let use_case = container.get_model_path_use_case();
     let request = GetModelPathRequestDto { model_id };
-    use_case.execute(request).await
+    state.get_model_path_use_case.execute(request).await
 }
 
 /// Every model downloaded on this system, with file sizes and locations.
@@ -44,11 +42,8 @@ pub async fn get_model_path(
 /// # Errors
 ///
 /// * `AppError::Other` - Filesystem access error or model directory not found
-pub async fn list_models(
-    container: State<'_, Container>,
-) -> Result<Vec<DownloadedModelDto>, AppError> {
-    let use_case = container.list_models_use_case();
-    let result = use_case.execute().await?;
+pub async fn list_models(state: State<'_, LlmState>) -> Result<Vec<DownloadedModelDto>, AppError> {
+    let result = state.list_models_use_case.execute().await?;
     Ok(result.models)
 }
 

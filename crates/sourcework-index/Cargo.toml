@@ -18,16 +18,24 @@ doctest = false
 sourcework-core = { path = "../sourcework-core" }
 async-trait = { workspace = true }
 bytemuck = { workspace = true }
+chrono = { workspace = true }
+hex = { workspace = true }
+ndarray = "0.16.1"
 parking_lot = { workspace = true }
+petal-clustering = "0.12"
+petal-neighbors = "0.13"
 rayon = "1.10"
 serde = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
+specta = { workspace = true }
 sqlx = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time", "fs", "macros"] }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
 usearch = "2.23"
+uuid = { workspace = true }
 
 [dev-dependencies]
 sourcework-core = { path = "../sourcework-core", features = ["test-support"] }

@@ -4,7 +4,7 @@
 
 use crate::features::updates::commands as updates_commands;
 use crate::features::updates::dto::{UpdateInfoDto, VersionInfoDto};
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::UpdatesState;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
     plugin::{Builder, TauriPlugin},
@@ -13,16 +13,16 @@ use tauri::{
 
 #[tauri::command]
 #[specta::specta]
-pub async fn check_for_updates(container: State<'_, Container>) -> Result<UpdateInfoDto, ApiError> {
-    updates_commands::check_for_updates_impl(container.inner())
+pub async fn check_for_updates(state: State<'_, UpdatesState>) -> Result<UpdateInfoDto, ApiError> {
+    updates_commands::check_for_updates_impl(state.inner())
         .await
         .map_err(ApiError::from)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn get_version_info(container: State<'_, Container>) -> Result<VersionInfoDto, ApiError> {
-    updates_commands::get_version_info_impl(container.inner())
+pub async fn get_version_info(state: State<'_, UpdatesState>) -> Result<VersionInfoDto, ApiError> {
+    updates_commands::get_version_info_impl(state.inner())
         .await
         .map_err(ApiError::from)
 }

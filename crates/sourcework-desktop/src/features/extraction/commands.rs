@@ -4,7 +4,7 @@ use crate::features::extraction::dto::{
     DocumentRefDto, ExtractAndResolveRequestDto, ExtractTitleRequestDto, ParseWikilinksRequestDto,
     ResolveWikilinkRequestDto, WikiLinkDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::ExtractionState;
 use serde::{Deserialize, Serialize};
 use sourcework_core::shared::error::AppError;
 use tauri::State;
@@ -55,12 +55,11 @@ pub struct ResolveLinkResponse {
 pub async fn parse_wikilinks(
     text: String,
     source_path: Option<String>,
-    container: State<'_, Container>,
+    state: State<'_, ExtractionState>,
 ) -> Result<ParsedLinksResponse, AppError> {
     let request = ParseWikilinksRequestDto { text, source_path };
 
-    let use_case = container.parse_wikilinks_use_case();
-    let response = use_case.execute(request).await?;
+    let response = state.parse_wikilinks_use_case.execute(request).await?;
     let count = response.links.len();
 
     Ok(ParsedLinksResponse {
@@ -93,12 +92,14 @@ pub async fn parse_wikilinks(
 /// Thin controller delegating to ExtractDocumentTitleUseCase (DDD pattern)
 pub async fn extract_document_title(
     content: String,
-    container: State<'_, Container>,
+    state: State<'_, ExtractionState>,
 ) -> Result<Option<String>, AppError> {
     let request = ExtractTitleRequestDto { content };
 
-    let use_case = container.extract_document_title_use_case();
-    let response = use_case.execute(request).await?;
+    let response = state
+        .extract_document_title_use_case
+        .execute(request)
+        .await?;
 
     Ok(response.title)
 }
@@ -127,7 +128,7 @@ pub async fn resolve_wikilink(
     target: String,
     _source_path: String,
     available_documents: Vec<DocumentRefDto>,
-    container: State<'_, Container>,
+    state: State<'_, ExtractionState>,
 ) -> Result<ResolveLinkResponse, AppError> {
     let request = ResolveWikilinkRequestDto {
         link_target: target,
@@ -135,8 +136,7 @@ pub async fn resolve_wikilink(
         available_documents,
     };
 
-    let use_case = container.resolve_wikilink_use_case();
-    let response = use_case.execute(request).await?;
+    let response = state.resolve_wikilink_use_case.execute(request).await?;
 
     Ok(ResolveLinkResponse {
         resolved_path: response.resolved_path,
@@ -157,15 +157,17 @@ pub async fn resolve_wikilink(
 pub async fn extract_and_resolve_links(
     document_id: String,
     content: String,
-    container: State<'_, Container>,
+    state: State<'_, ExtractionState>,
 ) -> Result<ExtractAndResolveResponseDto, AppError> {
     let request = ExtractAndResolveRequestDto {
         document_id,
         content,
     };
 
-    let use_case = container.extract_and_resolve_links_use_case();
-    use_case.execute(request).await
+    state
+        .extract_and_resolve_links_use_case
+        .execute(request)
+        .await
 }
 
 // NOTE: Command tests removed - use case tests provide coverage.

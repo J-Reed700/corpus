@@ -8,7 +8,7 @@ use chrono::{DateTime, Utc};
 use sqlx::{QueryBuilder, Row, Sqlite};
 use std::collections::HashMap;
 
-use crate::features::corpus_shape::entity::{Cluster, ClusterMember, ClusterRun, LabelSource};
+use crate::corpus_shape::entity::{Cluster, ClusterMember, ClusterRun, LabelSource};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::persistence::bind_limit::rows_per_statement;
 use sourcework_core::shared::persistence::Database;

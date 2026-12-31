@@ -18,13 +18,14 @@ async fn a_tutor_chat_comes_back_bound_to_its_course_and_lesson_with_its_title_t
         .expect("the course saves");
     let lesson = program.modules[0].lessons[0].id.clone();
 
+    let state = crate::interfaces::di::states::TutorChatState::from_container(&container);
     let chat = made(
         CreateTutorChatRequestDto {
             program_id: program.summary.id.clone(),
             lesson_id: Some(lesson.clone()),
             title: "  Neap and spring tides · Nov 3  ".into(),
         },
-        &container,
+        &state,
     )
     .await
     .expect("the chat is made");

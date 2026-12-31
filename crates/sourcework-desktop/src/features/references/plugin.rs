@@ -4,7 +4,7 @@ use crate::features::references::commands as references;
 use crate::features::references::dto::{
     CreatePassageReferenceRequestDto, PassageReferenceDto, UpdatePassageReferenceRequestDto,
 };
-use crate::interfaces::di::Container;
+use crate::interfaces::di::states::ReferencesState;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
     plugin::{Builder, TauriPlugin},
@@ -15,9 +15,9 @@ use tauri::{
 #[specta::specta]
 pub async fn create_passage_reference(
     request: CreatePassageReferenceRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ReferencesState>,
 ) -> Result<PassageReferenceDto, ApiError> {
-    references::create_passage_reference_impl(container.inner(), request)
+    references::create_passage_reference_impl(state.inner(), request)
         .await
         .map_err(ApiError::from)
 }
@@ -26,9 +26,9 @@ pub async fn create_passage_reference(
 #[specta::specta]
 pub async fn list_passage_references(
     limit: Option<i64>,
-    container: State<'_, Container>,
+    state: State<'_, ReferencesState>,
 ) -> Result<Vec<PassageReferenceDto>, ApiError> {
-    references::list_passage_references_impl(container.inner(), limit)
+    references::list_passage_references_impl(state.inner(), limit)
         .await
         .map_err(ApiError::from)
 }
@@ -37,9 +37,9 @@ pub async fn list_passage_references(
 #[specta::specta]
 pub async fn update_passage_reference(
     request: UpdatePassageReferenceRequestDto,
-    container: State<'_, Container>,
+    state: State<'_, ReferencesState>,
 ) -> Result<PassageReferenceDto, ApiError> {
-    references::update_passage_reference_impl(container.inner(), request)
+    references::update_passage_reference_impl(state.inner(), request)
         .await
         .map_err(ApiError::from)
 }
@@ -48,9 +48,9 @@ pub async fn update_passage_reference(
 #[specta::specta]
 pub async fn delete_passage_reference(
     id: String,
-    container: State<'_, Container>,
+    state: State<'_, ReferencesState>,
 ) -> Result<(), ApiError> {
-    references::delete_passage_reference_impl(container.inner(), id)
+    references::delete_passage_reference_impl(state.inner(), id)
         .await
         .map_err(ApiError::from)
 }

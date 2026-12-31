@@ -8,12 +8,9 @@
 //! - [`WorkspaceServices`] (web, vault sync, settings side-effects, review, corpus, passage indexes)
 //! - [`RuntimeHandles`] (jobs, sweep gate, allowed roots, in-flight run registries, `AppHandle`)
 //!
-//! Feature accessors do **not** live here. Each feature registers its own
-//! surface on `Container` from an `impl Container` block in
-//! `features::<feature>::di`, so a feature's wiring and the getters that
-//! expose it sit in one file. Rust allows inherent impls anywhere in the
-//! crate, so `State<'_, Container>` call sites in commands and plugins see
-//! exactly the same API either way.
+//! Feature wiring helpers live in `features::<feature>::di`, while Tauri
+//! commands and plugins receive narrow per-feature state structs from
+//! `interfaces::di::states` rather than `State<'_, Container>`.
 //!
 //! What stays in this module: the root structs, composition, and top-level
 //! harness overrides (`with_embedding_starter`, `with_reranker`,
@@ -37,7 +34,7 @@ use sourcework_core::shared::persistence::Database;
 mod accessors;
 mod activity;
 mod hub_adapters;
-mod port_bindings;
+pub(crate) mod port_bindings;
 mod subsystems;
 mod swappable;
 
@@ -54,10 +51,8 @@ pub(crate) use subsystems::{EngineModules, RuntimeHandles, WorkspaceServices};
 /// cohesive subsystem structs, so `Container::clone()` is a single atomic
 /// refcount increment.
 ///
-/// Commands can use either:
-/// - `State<'_, Container>` (the common case; feature registrars supply the
-///   getters, see the module docs above)
-/// - `State<'_, SearchModule>` for direct module access
+/// Commands use narrow per-feature state structs registered via `app.manage(...)`
+/// at bootstrap rather than `State<'_, Container>`.
 #[derive(Clone)]
 pub struct Container {
     inner: Arc<ContainerInner>,
@@ -152,7 +147,7 @@ impl Container {
         tracing::debug!("SystemModule initialized");
 
         let search = Arc::new(
-            super::modules::SearchModule::new(
+            super::modules::build_search_di(
                 database.clone(),
                 core.clone(),
                 Arc::clone(system.settings_repo()),
@@ -163,9 +158,9 @@ impl Container {
             .await?,
         );
         boot.llm_instances.register_evictable(Arc::new(
-            super::modules::reranking::RerankerIdleServer(Arc::clone(search.reranker())),
+            super::modules::reranking::RerankerIdleServer(Arc::clone(&search.reranker)),
         ));
-        tracing::debug!("SearchModule initialized");
+        tracing::debug!("SearchDi initialized");
 
         let tag_service = crate::features::tags::di::build_service(database.clone());
         let library = Arc::new(
@@ -205,7 +200,7 @@ impl Container {
                 database,
                 core.clone(),
                 Arc::clone(&boot.embedding_service),
-                search.vector_search().clone(),
+                search.vector_search.clone(),
                 web_archive,
                 crate::features::indexing::di::IndexingShared {
                     query_cache: boot.query_cache.clone(),
@@ -382,7 +377,7 @@ impl Container {
     /// Tools that build a container without the app (the shipped-path eval)
     /// pass a [`StandaloneServers`](super::modules::standalone::StandaloneServers).
     /// Replaces the shared inner starter cell so every module (including
-    /// `SearchModule`) uses `starter` from here on.
+    /// `SearchDi`) uses `starter` from here on.
     pub fn with_embedding_starter(
         self,
         starter: Arc<dyn crate::features::embedding::llama_cpp::EmbeddingServerStarter>,
@@ -403,7 +398,7 @@ impl Container {
         gguf: impl Into<PathBuf>,
         starter: Arc<dyn crate::features::search::engine::llama_reranker::RerankServerStarter>,
     ) -> Self {
-        self.search.reranker().serve_from(gguf, starter).await;
+        self.search.reranker.serve_from(gguf, starter).await;
         self
     }
 
