@@ -1,13 +1,18 @@
 //! Contextualized chunk storage operations.
 
 use super::checksum::calculate_checksum;
+use super::chunks::{
+    extract_mentions_from_texts, insert_embeddings_in_tx, upsert_document_row,
+};
 use crate::engine::error::{IndexingError, Result};
 use chrono::Utc;
 use sourcework_core::domain::models::embedding_defaults::DEFAULT_EMBEDDING_MODEL_NAME;
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
 use sourcework_core::domain::value_objects::ContextualizedChunk;
 use sourcework_core::shared::fs::path::path_to_string;
+use sourcework_core::shared::persistence::bind_limit::rows_per_statement;
 use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_store::mentions::{ExtractedMention, MentionRepository};
 use std::path::Path;
 use uuid::Uuid;
 
@@ -77,78 +82,17 @@ pub async fn read_document_facts(
     })
 }
 
-/// Helper to insert document metadata.
-/// Upsert the document row and return the id the row **actually has**.
-///
-/// The distinction matters. `ON CONFLICT(file_path) DO UPDATE` deliberately
-/// does not touch `id`, so re-indexing an existing file keeps that file's
-/// original id and ignores the freshly-generated `doc_id` passed in. Callers
-/// that kept using the generated id then wrote chunks referencing a document
-/// that does not exist: the `DELETE FROM text_chunks WHERE document_id = ?`
-/// matched nothing (stale chunks survived) and the chunk inserts hit
-/// `FOREIGN KEY constraint failed`, rolling back the whole transaction. Every
-/// re-index of a modified file failed, permanently, while search kept serving
-/// the pre-edit content.
-///
-/// `RETURNING id` closes that gap: children are always bound to the surviving
-/// row.
-async fn insert_document_metadata(
-    tx: &mut WriteTx,
-    doc_id: &str,
-    facts: &DocumentFacts,
-    mime_type: &str,
-) -> Result<String> {
-    let indexed_at = Utc::now().to_rfc3339();
-
-    // Non-macro form on purpose: `SQLX_OFFLINE=true`, and changing the SQL
-    // inside a `query!` macro would require regenerating the offline cache.
-    let actual_id: String = sqlx::query_scalar(
-        r#"
-        INSERT INTO documents (
-            id, file_path, file_name, mime_type,
-            size_bytes, modified_at, indexed_at,
-            checksum, status
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'indexed')
-        ON CONFLICT(file_path) DO UPDATE SET
-            indexed_at = excluded.indexed_at,
-            checksum = excluded.checksum,
-            status = 'indexed',
-            updated_at = CURRENT_TIMESTAMP
-        RETURNING id
-        "#,
-    )
-    .bind(doc_id)
-    .bind(&facts.file_path)
-    .bind(&facts.file_name)
-    .bind(mime_type)
-    .bind(facts.size_bytes)
-    .bind(&facts.modified_at_str)
-    .bind(&indexed_at)
-    .bind(&facts.checksum)
-    .fetch_one(&mut **tx)
-    .await?;
-
-    if actual_id != doc_id {
-        tracing::debug!(
-            generated = %doc_id,
-            actual = %actual_id,
-            path = %facts.file_path,
-            "re-indexing existing document; binding chunks to the existing row id"
-        );
-    }
-
-    Ok(actual_id)
-}
-
-/// Helper to insert chunks and embeddings using batched multi-row inserts.
-async fn insert_chunks_and_embeddings(
+/// Insert contextualized chunks, embeddings under `model_name`, and mentions
+/// in one transaction.
+async fn insert_chunks_embeddings_and_mentions(
     tx: &mut WriteTx,
     doc_id: &str,
     chunks: &[ContextualizedChunk],
     embeddings: &[Vec<f32>],
+    model_name: &str,
+    mentions: &[ExtractedMention],
+    created_at: &str,
 ) -> Result<()> {
-    use sourcework_core::shared::persistence::bind_limit::rows_per_statement;
     use sqlx::QueryBuilder;
 
     sqlx::query("DELETE FROM text_chunks WHERE document_id = ?")
@@ -156,90 +100,113 @@ async fn insert_chunks_and_embeddings(
         .execute(&mut **tx)
         .await?;
 
-    if chunks.is_empty() {
-        return Ok(());
-    }
-    if embeddings.len() < chunks.len() {
-        return Err(IndexingError::InvalidData(format!(
-            "Embedding index {} out of bounds",
-            embeddings.len()
-        )));
-    }
+    if !chunks.is_empty() {
+        if embeddings.len() != chunks.len() {
+            return Err(IndexingError::InvalidData(format!(
+                "Chunk/embedding count mismatch: {} chunks vs {} embeddings",
+                chunks.len(),
+                embeddings.len()
+            )));
+        }
 
-    let chunk_ids: Vec<String> = (0..chunks.len())
-        .map(|_| Uuid::new_v4().to_string())
-        .collect();
+        let chunk_ids: Vec<String> = (0..chunks.len())
+            .map(|_| Uuid::new_v4().to_string())
+            .collect();
 
-    const CHUNK_ROWS_PER_INSERT: usize = rows_per_statement(7, 0);
-    for (batch_idx, chunk_slice) in chunks.chunks(CHUNK_ROWS_PER_INSERT).enumerate() {
-        let base = batch_idx * CHUNK_ROWS_PER_INSERT;
-        let mut qb = QueryBuilder::new(
-            "INSERT INTO text_chunks (id, document_id, content, context_prefix, chunk_index, start_char, end_char) ",
-        );
-        qb.push_values(chunk_slice.iter().enumerate(), |mut b, (offset, chunk)| {
-            let idx = base + offset;
-            let chunk_id = chunk_ids.get(idx).map(String::as_str).unwrap_or_default();
-            b.push_bind(chunk_id)
-                .push_bind(doc_id)
-                .push_bind(&chunk.original_content)
-                .push_bind(&chunk.context_prefix)
-                .push_bind(idx as i32)
-                .push_bind(chunk.start_idx as i32)
-                .push_bind(chunk.end_idx as i32);
-        });
-        qb.build().execute(&mut **tx).await?;
-    }
-
-    let created_at = Utc::now().to_rfc3339();
-    const EMBEDDING_ROWS_PER_INSERT: usize = rows_per_statement(6, 0);
-    for (batch_idx, id_slice) in chunk_ids.chunks(EMBEDDING_ROWS_PER_INSERT).enumerate() {
-        let base = batch_idx * EMBEDDING_ROWS_PER_INSERT;
-        let encoded: Vec<(String, &str, Vec<u8>, i32)> = id_slice
-            .iter()
-            .enumerate()
-            .map(|(offset, chunk_id)| {
+        const CHUNK_ROWS_PER_INSERT: usize = rows_per_statement(7, 0);
+        for (batch_idx, chunk_slice) in chunks.chunks(CHUNK_ROWS_PER_INSERT).enumerate() {
+            let base = batch_idx * CHUNK_ROWS_PER_INSERT;
+            let mut qb = QueryBuilder::new(
+                "INSERT INTO text_chunks (id, document_id, content, context_prefix, chunk_index, start_char, end_char) ",
+            );
+            qb.push_values(chunk_slice.iter().enumerate(), |mut b, (offset, chunk)| {
                 let idx = base + offset;
-                let embedding = embeddings.get(idx).ok_or_else(|| {
-                    IndexingError::InvalidData(format!("Embedding index {idx} out of bounds"))
-                })?;
-                let embedding_bytes =
-                    sourcework_core::shared::persistence::embedding_encoding::encode_embedding(
-                        embedding,
-                    );
-                // Canonical key so delete/rebuild/insert all agree — see
-                // `embedding_encoding::vector_key`.
-                let embedding_id =
-                    sourcework_core::shared::persistence::embedding_encoding::vector_key(chunk_id);
-                Ok((
-                    embedding_id,
-                    chunk_id.as_str(),
-                    embedding_bytes,
-                    embedding.len() as i32,
-                ))
-            })
-            .collect::<Result<Vec<_>>>()?;
+                let chunk_id = chunk_ids.get(idx).map(String::as_str).unwrap_or_default();
+                b.push_bind(chunk_id)
+                    .push_bind(doc_id)
+                    .push_bind(&chunk.original_content)
+                    .push_bind(&chunk.context_prefix)
+                    .push_bind(idx as i32)
+                    .push_bind(chunk.start_idx as i32)
+                    .push_bind(chunk.end_idx as i32);
+            });
+            qb.build().execute(&mut **tx).await?;
+        }
 
-        let mut qb = QueryBuilder::new(
-            "INSERT INTO text_embeddings (id, chunk_id, embedding, model_name, dimension, created_at) ",
-        );
-        qb.push_values(
-            encoded,
-            |mut b, (embedding_id, chunk_id, embedding_bytes, dimension)| {
-                b.push_bind(embedding_id)
-                    .push_bind(chunk_id)
-                    .push_bind(embedding_bytes)
-                    .push_bind(DEFAULT_EMBEDDING_MODEL_NAME)
-                    .push_bind(dimension)
-                    .push_bind(&created_at);
-            },
-        );
-        qb.build().execute(&mut **tx).await?;
+        insert_embeddings_in_tx(tx, &chunk_ids, embeddings, model_name, created_at).await?;
     }
+
+    MentionRepository::store_extracted_mentions_in(tx, doc_id, mentions)
+        .await
+        .map_err(|e| IndexingError::InvalidData(format!("mentions for {doc_id}: {e}")))?;
 
     Ok(())
 }
 
-/// Store document with contextualized chunks.
+/// Store document with contextualized chunks under an explicit `model_identity`.
+pub async fn store_document_with_context_for_model(
+    db: &Database,
+    archive: &dyn ArticleArchive,
+    path: &Path,
+    mime_type: &str,
+    chunks: Vec<ContextualizedChunk>,
+    embeddings: Vec<Vec<f32>>,
+    model_identity: &str,
+) -> Result<String> {
+    if chunks.len() != embeddings.len() {
+        return Err(IndexingError::InvalidConfig(format!(
+            "Chunks and embeddings must have same length: {} chunks vs {} embeddings",
+            chunks.len(),
+            embeddings.len()
+        )));
+    }
+
+    let facts = read_document_facts(archive, path).await?;
+    // Run mention regex extraction before acquiring the global SQLite write lock.
+    let mentions = extract_mentions_from_texts(
+        chunks.iter().map(|chunk| chunk.original_content.as_str()),
+    );
+    let indexed_at = Utc::now().to_rfc3339();
+    let generated_id = Uuid::new_v4().to_string();
+
+    let mut tx = db.begin_write().await?;
+    let doc_id = upsert_document_row(
+        &mut tx,
+        &generated_id,
+        &facts.file_path,
+        &facts.file_name,
+        mime_type,
+        facts.size_bytes,
+        &facts.modified_at_str,
+        &indexed_at,
+        &facts.checksum,
+    )
+    .await?;
+    if doc_id != generated_id {
+        tracing::debug!(
+            generated = %generated_id,
+            actual = %doc_id,
+            path = %facts.file_path,
+            "re-indexing existing document; binding chunks to the existing row id"
+        );
+    }
+
+    insert_chunks_embeddings_and_mentions(
+        &mut tx,
+        &doc_id,
+        &chunks,
+        &embeddings,
+        model_identity,
+        &mentions,
+        &indexed_at,
+    )
+    .await?;
+
+    tx.commit().await?;
+    Ok(doc_id)
+}
+
+/// Store document with contextualized chunks using the default embedding model name.
 pub async fn store_document_with_context(
     db: &Database,
     archive: &dyn ArticleArchive,
@@ -248,77 +215,14 @@ pub async fn store_document_with_context(
     chunks: Vec<ContextualizedChunk>,
     embeddings: Vec<Vec<f32>>,
 ) -> Result<String> {
-    if chunks.len() != embeddings.len() {
-        return Err(IndexingError::InvalidConfig(format!(
-            "Chunks and embeddings must have same length: {} chunks vs {} embeddings",
-            chunks.len(),
-            embeddings.len()
-        )));
-    }
-
-    let facts = read_document_facts(archive, path).await?;
-    let mut tx = db.begin_write().await?;
-    let doc_id = Uuid::new_v4().to_string();
-
-    let doc_id = insert_document_metadata(&mut tx, &doc_id, &facts, mime_type).await?;
-    insert_chunks_and_embeddings(&mut tx, &doc_id, &chunks, &embeddings).await?;
-
-    tx.commit().await?;
-
-    Ok(doc_id)
-}
-
-/// Store document with context and file ID.
-pub async fn store_document_with_context_and_file(
-    db: &Database,
-    archive: &dyn ArticleArchive,
-    path: &Path,
-    _file_id: &str,
-    mime_type: &str,
-    chunks: Vec<ContextualizedChunk>,
-    embeddings: Vec<Vec<f32>>,
-) -> Result<String> {
-    if chunks.len() != embeddings.len() {
-        return Err(IndexingError::InvalidConfig(format!(
-            "Chunks and embeddings must have same length: {} chunks vs {} embeddings",
-            chunks.len(),
-            embeddings.len()
-        )));
-    }
-
-    let facts = read_document_facts(archive, path).await?;
-    let mut tx = db.begin_write().await?;
-    let doc_id = Uuid::new_v4().to_string();
-
-    let doc_id = insert_document_metadata(&mut tx, &doc_id, &facts, mime_type).await?;
-    insert_chunks_and_embeddings(&mut tx, &doc_id, &chunks, &embeddings).await?;
-
-    tx.commit().await?;
-
-    Ok(doc_id)
-}
-
-/// Store document with context using external transaction.
-pub async fn store_document_with_context_and_file_tx(
-    tx: &mut WriteTx,
-    facts: &DocumentFacts,
-    _file_id: &str,
-    mime_type: &str,
-    chunks: Vec<ContextualizedChunk>,
-    embeddings: Vec<Vec<f32>>,
-) -> Result<String> {
-    if chunks.len() != embeddings.len() {
-        return Err(IndexingError::InvalidConfig(format!(
-            "Chunks and embeddings must have same length: {} chunks vs {} embeddings",
-            chunks.len(),
-            embeddings.len()
-        )));
-    }
-
-    let doc_id = Uuid::new_v4().to_string();
-
-    let doc_id = insert_document_metadata(tx, &doc_id, facts, mime_type).await?;
-    insert_chunks_and_embeddings(tx, &doc_id, &chunks, &embeddings).await?;
-
-    Ok(doc_id)
+    store_document_with_context_for_model(
+        db,
+        archive,
+        path,
+        mime_type,
+        chunks,
+        embeddings,
+        DEFAULT_EMBEDDING_MODEL_NAME,
+    )
+    .await
 }

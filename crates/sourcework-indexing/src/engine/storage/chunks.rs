@@ -29,23 +29,123 @@ struct PreparedDocument {
     mentions: Vec<ExtractedMention>,
 }
 
-fn extract_document_mentions(chunks: &[TextChunk]) -> Vec<ExtractedMention> {
-    if chunks.is_empty() {
+/// Shared document row upsert used by both plain and contextualized
+/// ingestion paths. Updates every mutable file metadata column on conflict
+/// (matching `sourcework-store::document::ops::write::save_aggregate`) and
+/// returns the surviving row id via `RETURNING id`.
+#[allow(clippy::too_many_arguments)]
+pub(super) async fn upsert_document_row(
+    tx: &mut WriteTx,
+    doc_id: &str,
+    file_path: &str,
+    file_name: &str,
+    mime_type: &str,
+    size_bytes: i64,
+    modified_at: &str,
+    indexed_at: &str,
+    checksum: &str,
+) -> Result<String> {
+    let actual_id: String = sqlx::query_scalar(
+        r#"
+        INSERT INTO documents (
+            id, file_path, file_name, mime_type,
+            size_bytes, modified_at, indexed_at,
+            checksum, status
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'indexed')
+        ON CONFLICT(file_path) DO UPDATE SET
+            file_name = excluded.file_name,
+            mime_type = excluded.mime_type,
+            size_bytes = excluded.size_bytes,
+            modified_at = excluded.modified_at,
+            indexed_at = excluded.indexed_at,
+            checksum = excluded.checksum,
+            status = 'indexed',
+            updated_at = CURRENT_TIMESTAMP
+        RETURNING id
+        "#,
+    )
+    .bind(doc_id)
+    .bind(file_path)
+    .bind(file_name)
+    .bind(mime_type)
+    .bind(size_bytes)
+    .bind(modified_at)
+    .bind(indexed_at)
+    .bind(checksum)
+    .fetch_one(&mut **tx)
+    .await?;
+
+    Ok(actual_id)
+}
+
+/// Shared batched multi-row `text_embeddings` inserter parameterized by
+/// `model_name`, avoiding hardcoded defaults and redundant post-insert UPDATEs.
+pub(super) async fn insert_embeddings_in_tx(
+    tx: &mut WriteTx,
+    chunk_ids: &[String],
+    embeddings: &[Vec<f32>],
+    model_name: &str,
+    created_at: &str,
+) -> Result<()> {
+    if chunk_ids.len() != embeddings.len() {
+        return Err(IndexingError::InvalidData(format!(
+            "Chunk/embedding count mismatch: {} chunk ids vs {} embeddings",
+            chunk_ids.len(),
+            embeddings.len()
+        )));
+    }
+    let pairs: Vec<(&str, &[f32])> = chunk_ids
+        .iter()
+        .zip(embeddings.iter())
+        .map(|(id, emb)| (id.as_str(), emb.as_slice()))
+        .collect();
+    for batch in pairs.chunks(CHUNK_INSERT_BATCH_ROWS) {
+        let mut query = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+            "INSERT INTO text_embeddings (id, chunk_id, embedding, model_name, dimension, created_at) ",
+        );
+        query.push_values(batch, |mut builder, (chunk_id, embedding)| {
+            // Canonical key so delete/rebuild/insert all agree — see
+            // `embedding_encoding::vector_key`.
+            let embedding_id = vector_key(chunk_id);
+            let embedding_bytes = encode_embedding(embedding);
+            builder
+                .push_bind(embedding_id)
+                .push_bind(*chunk_id)
+                .push_bind(embedding_bytes)
+                .push_bind(model_name)
+                .push_bind(embedding.len() as i32)
+                .push_bind(created_at);
+        });
+        query.build().execute(&mut **tx).await?;
+    }
+    Ok(())
+}
+
+/// Extract mentions from chunk text slices before acquiring the SQLite write lock.
+pub(super) fn extract_mentions_from_texts<'a>(
+    texts: impl ExactSizeIterator<Item = &'a str> + Clone,
+) -> Vec<ExtractedMention> {
+    if texts.len() == 0 {
         return Vec::new();
     }
-    let total_len: usize = chunks
-        .iter()
-        .map(|chunk| chunk.text.len())
+    let total_len: usize = texts
+        .clone()
+        .map(str::len)
         .sum::<usize>()
-        .saturating_add(chunks.len().saturating_sub(1));
+        .saturating_add(texts.len().saturating_sub(1));
     let mut full_text = String::with_capacity(total_len);
-    for (idx, chunk) in chunks.iter().enumerate() {
+    for (idx, text) in texts.enumerate() {
         if idx > 0 {
             full_text.push(' ');
         }
-        full_text.push_str(&chunk.text);
+        full_text.push_str(text);
     }
     MentionRepository::extract_mentions(&full_text)
+}
+
+fn extract_document_mentions(chunks: &[TextChunk]) -> Vec<ExtractedMention> {
+    extract_mentions_from_texts(chunks.iter().map(|chunk| chunk.text.as_str()))
 }
 
 async fn prepare_document(
@@ -118,36 +218,17 @@ async fn insert_document_in_tx(tx: &mut WriteTx, prepared: &PreparedDocument) ->
             indexed_at.clone()
         });
 
-    // `RETURNING id` because the upsert's DO UPDATE branch keeps the row's
-    // original id. Re-indexing a modified file otherwise bound chunks to a
-    // freshly-generated UUID that no document row has, so the delete below
-    // matched nothing and the chunk inserts died on a foreign-key violation.
-    // Non-macro form to avoid regenerating the offline sqlx cache.
-    let doc_id: String = sqlx::query_scalar(
-        r#"
-        INSERT INTO documents (
-            id, file_path, file_name, mime_type,
-            size_bytes, modified_at, indexed_at,
-            checksum, status
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'indexed')
-        ON CONFLICT(file_path) DO UPDATE SET
-            indexed_at = excluded.indexed_at,
-            checksum = excluded.checksum,
-            status = 'indexed',
-            updated_at = CURRENT_TIMESTAMP
-        RETURNING id
-        "#,
+    let doc_id = upsert_document_row(
+        tx,
+        &doc_id,
+        &prepared.file_path,
+        &prepared.file_name,
+        &prepared.mime_type,
+        prepared.size_bytes,
+        &modified_at_str,
+        &indexed_at,
+        &prepared.checksum,
     )
-    .bind(&doc_id)
-    .bind(&prepared.file_path)
-    .bind(&prepared.file_name)
-    .bind(&prepared.mime_type)
-    .bind(prepared.size_bytes)
-    .bind(&modified_at_str)
-    .bind(&indexed_at)
-    .bind(&prepared.checksum)
-    .fetch_one(&mut **tx)
     .await?;
 
     sqlx::query("DELETE FROM text_chunks WHERE document_id = ?")
@@ -155,28 +236,23 @@ async fn insert_document_in_tx(tx: &mut WriteTx, prepared: &PreparedDocument) ->
         .execute(&mut **tx)
         .await?;
 
-    let chunk_rows: Vec<(String, i32, &TextChunk, &[f32])> = prepared
-        .chunks
+    let chunk_ids: Vec<String> = (0..prepared.chunks.len())
+        .map(|_| Uuid::new_v4().to_string())
+        .collect();
+    let chunk_rows: Vec<(&str, i32, &TextChunk)> = chunk_ids
         .iter()
-        .zip(prepared.embeddings.iter())
+        .zip(prepared.chunks.iter())
         .enumerate()
-        .map(|(idx, (chunk, embedding))| {
-            (
-                Uuid::new_v4().to_string(),
-                idx as i32,
-                chunk,
-                embedding.as_slice(),
-            )
-        })
+        .map(|(idx, (chunk_id, chunk))| (chunk_id.as_str(), idx as i32, chunk))
         .collect();
 
     for batch in chunk_rows.chunks(CHUNK_INSERT_BATCH_ROWS) {
         let mut query = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
             "INSERT INTO text_chunks (id, document_id, content, chunk_index, start_char, end_char) ",
         );
-        query.push_values(batch, |mut builder, (chunk_id, chunk_index, chunk, _)| {
+        query.push_values(batch, |mut builder, (chunk_id, chunk_index, chunk)| {
             builder
-                .push_bind(chunk_id)
+                .push_bind(*chunk_id)
                 .push_bind(&doc_id)
                 .push_bind(&chunk.text)
                 .push_bind(*chunk_index)
@@ -186,25 +262,14 @@ async fn insert_document_in_tx(tx: &mut WriteTx, prepared: &PreparedDocument) ->
         query.build().execute(&mut **tx).await?;
     }
 
-    for batch in chunk_rows.chunks(CHUNK_INSERT_BATCH_ROWS) {
-        let mut query = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
-            "INSERT INTO text_embeddings (id, chunk_id, embedding, model_name, dimension, created_at) ",
-        );
-        query.push_values(batch, |mut builder, (chunk_id, _, _, embedding)| {
-            // Canonical key so delete/rebuild/insert all agree — see
-            // `embedding_encoding::vector_key`.
-            let embedding_id = vector_key(chunk_id);
-            let embedding_bytes = encode_embedding(embedding);
-            builder
-                .push_bind(embedding_id)
-                .push_bind(chunk_id)
-                .push_bind(embedding_bytes)
-                .push_bind(DEFAULT_EMBEDDING_MODEL_NAME)
-                .push_bind(embedding.len() as i32)
-                .push_bind(&indexed_at);
-        });
-        query.build().execute(&mut **tx).await?;
-    }
+    insert_embeddings_in_tx(
+        tx,
+        &chunk_ids,
+        &prepared.embeddings,
+        DEFAULT_EMBEDDING_MODEL_NAME,
+        &indexed_at,
+    )
+    .await?;
 
     MentionRepository::store_extracted_mentions_in(tx, &doc_id, &prepared.mentions)
         .await

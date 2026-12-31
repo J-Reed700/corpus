@@ -76,6 +76,25 @@ pub trait EmbeddingPort: Send + Sync {
         "unknown".to_owned()
     }
 
+    /// Logical model identifier (e.g. `"qwen3-embedding-0.6b"`), when known.
+    /// Used to resolve per-model capabilities such as Matryoshka truncation.
+    fn model_id(&self) -> Option<&str> {
+        None
+    }
+
+    /// Synchronous liveness probe for cache eviction. Defaults to `true` for
+    /// in-process/test implementations; sidecar-backed services override this
+    /// to report whether their backing process is still alive and serving.
+    fn is_alive(&self) -> bool {
+        true
+    }
+
+    /// Atomically stop the backing GPU server if it has zero in-flight requests
+    /// and holds GPU memory, returning `(display_name, freed_gpu_bytes)`.
+    async fn try_stop_if_idle(&self) -> Option<(String, u64)> {
+        None
+    }
+
     /// Get the dimensionality of embeddings produced by this embedder.
     ///
     /// This value is constant for a given model and used to:

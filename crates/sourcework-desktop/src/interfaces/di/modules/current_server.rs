@@ -1,10 +1,14 @@
-//! A bundled server outside the pool of LLMs, as their admission sees it:
-//! what it holds, whether it is busy, and how to stop it.
+//! Tracks the most recently started bundled pooling server handle for one role
+//! so `PoolingServers::start` can reuse the existing `RunningLlamaServer` when
+//! `SidecarManager::start_shared` returns the exact same live `SidecarHandle`.
+//!
+//! Idle GPU eviction is NOT handled here — it is owned atomically by
+//! `EmbeddingRuntime` and `LlamaReranker` under their own request/server gates
+//! via `IdleServer::try_stop_if_idle`.
 
 use std::sync::{Arc, Weak};
 
 use crate::features::llm::engine::sidecar_manager::SidecarHandle;
-use crate::features::llm::instances::IdleServer;
 use crate::infrastructure::llama_server::RunningLlamaServer;
 
 /// The server of one role running now: the embedding server, or the
@@ -16,7 +20,6 @@ pub(crate) struct CurrentServer {
 }
 
 struct Current {
-    name: String,
     server: Weak<RunningLlamaServer>,
     handle: Weak<SidecarHandle>,
 }
@@ -36,12 +39,10 @@ impl CurrentServer {
 
     pub(super) fn record(
         &self,
-        name: String,
         server: &Arc<RunningLlamaServer>,
         handle: &Arc<SidecarHandle>,
     ) {
         *self.current.lock() = Some(Current {
-            name,
             server: Arc::downgrade(server),
             handle: Arc::downgrade(handle),
         });
@@ -53,40 +54,15 @@ impl CurrentServer {
         &self,
         handle: &Arc<SidecarHandle>,
     ) -> Option<Arc<RunningLlamaServer>> {
-        let (_, server, current_handle) = self.running()?;
-        Arc::ptr_eq(&current_handle, handle).then_some(server)
-    }
-
-    fn running(&self) -> Option<(String, Arc<RunningLlamaServer>, Arc<SidecarHandle>)> {
         let current = self.current.lock();
         let current = current.as_ref()?;
-        let handle = current
+        let current_handle = current
             .handle
             .upgrade()
-            .filter(|handle| handle.is_running())?;
-        Some((current.name.clone(), current.server.upgrade()?, handle))
-    }
-}
-
-#[async_trait::async_trait]
-impl IdleServer for CurrentServer {
-    fn name(&self) -> String {
-        self.running()
-            .map_or_else(|| self.role.to_owned(), |(name, ..)| name)
-    }
-
-    fn idle_gpu_bytes(&self) -> Option<u64> {
-        let (_, server, _) = self.running()?;
-        if server.in_flight() > 0 {
+            .filter(|h| h.is_running())?;
+        if !Arc::ptr_eq(&current_handle, handle) {
             return None;
         }
-        server.gpu_bytes().filter(|bytes| *bytes > 0)
-    }
-
-    async fn stop(&self) {
-        if let Some((name, _, handle)) = self.running() {
-            tracing::info!(model = %name, role = self.role, "Stopping an idle server to make room");
-            handle.stop_and_wait().await;
-        }
+        current.server.upgrade().filter(|s| s.alive())
     }
 }

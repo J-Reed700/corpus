@@ -63,12 +63,16 @@ pub async fn clear_active_embedding_model_impl(container: &Container) -> Result<
     let active_models = container.active_models();
 
     let use_case = ClearActiveEmbeddingModelUseCase::new(active_models);
+    let _switch = container.engines().embedding_switch.lock().await;
 
     match use_case.execute().await {
         Ok(()) => {
             info!("Active embedding model cleared");
             container.invalidate_embedding_cache();
-            info!("Embedding cache invalidated - deactivated embedding model evicted");
+            container.search.runtime_index().unbind().await?;
+            container.query_cache().invalidate_corpus();
+            container.refresh_summary_tier().await;
+            info!("Embedding cache invalidated, vector index unbound, and caches refreshed");
             Ok(())
         }
         Err(e) => {
@@ -235,7 +239,14 @@ pub async fn set_active_embedding_model_impl(
             info!(model_id = %validated_model_id, "Active embedding model set");
 
             container.invalidate_embedding_cache();
-            info!("Embedding cache invalidated - new model will be loaded on next access");
+            container
+                .search
+                .runtime_index()
+                .bind_first(model.as_ref())
+                .await?;
+            container.query_cache().invalidate_corpus();
+            container.refresh_summary_tier().await;
+            info!("Embedding cache invalidated, vector index rebound, and caches refreshed");
             Ok(())
         }
         Err(e) => Err(embedding_activation_failed(&validated_model_id, e)),

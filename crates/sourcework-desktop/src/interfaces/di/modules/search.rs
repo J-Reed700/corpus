@@ -46,7 +46,7 @@ impl SearchModule {
     pub async fn new(
         database: Database,
         core: Arc<CoreModule>,
-        settings_repo: &dyn SettingsRepositoryPort,
+        settings_repo: Arc<dyn SettingsRepositoryPort>,
         embedding: Arc<dyn EmbeddingPort>,
         embedding_starter: Arc<dyn EmbeddingServerStarter>,
         rerank_starter: Arc<
@@ -64,19 +64,23 @@ impl SearchModule {
             None => None,
         };
         let active_dim = facts.as_ref().map(|facts| facts.dimension);
-        let search_settings = read_search_settings(settings_repo).await;
-        let compression = resolve_vector_compression(
-            active.as_ref().map(|model| model.model_id()),
-            &search_settings,
-            active_dim,
-        );
+        let active_model_id = active.as_ref().map(|model| model.model_id().to_owned());
+        let search_settings = read_search_settings(settings_repo.as_ref()).await;
+        let compression =
+            crate::features::search::engine::vector_search::runtime_index::resolve_vector_compression(
+                active_model_id.as_deref(),
+                &search_settings,
+                active_dim,
+            );
         let search = crate::features::search::di::build_with_compression(
             database,
             usearch_index_path,
             models_path,
             embedding,
+            active_model_id,
             active_dim,
             compression,
+            settings_repo,
             vector_space(active.as_ref(), facts.as_ref(), &embedding_starter),
             rerank_starter,
             Arc::clone(core.background()),
@@ -171,66 +175,6 @@ async fn read_search_settings(
             Default::default()
         }
     }
-}
-
-/// Map the stored compression setting onto the index configuration, refusing
-/// truncation the active model cannot survive.
-///
-/// Matryoshka truncation is only meaningful for a model trained for it. Asking
-/// for it on any other model does not fail loudly — it quietly produces a worse
-/// index — so the request is logged and dropped rather than honoured. Same for
-/// a `dims` the model cannot satisfy: the setting is a preference, and a
-/// preference must never leave the app unable to open its index.
-fn resolve_vector_compression(
-    active_model_id: Option<&str>,
-    settings: &sourcework_core::application::contracts::settings::SearchSettingsDto,
-    active_embedding_dimension: Option<usize>,
-) -> crate::infrastructure::vector_index::VectorIndexCompression {
-    use crate::infrastructure::vector_index::{VectorIndexCompression, VectorQuantization};
-    use sourcework_core::application::contracts::settings::{
-        VectorIndexCompressionModeDto, VectorQuantizationDto,
-    };
-
-    let requested = settings.vector_index_compression;
-    if requested.mode == VectorIndexCompressionModeDto::None {
-        return VectorIndexCompression::None;
-    }
-
-    let Some(model_id) = active_model_id else {
-        tracing::info!(
-            "Vector compression is set to truncated but no embedding model is active; \
-             storing full-precision vectors until one is"
-        );
-        return VectorIndexCompression::None;
-    };
-    if !sourcework_core::domain::models::curated::embedding_model_supports_matryoshka(model_id) {
-        tracing::warn!(
-            model_id = %model_id,
-            "Ignoring truncated vector compression: this embedding model does not advertise \
-             Matryoshka support, and truncating it would degrade search without any error"
-        );
-        return VectorIndexCompression::None;
-    }
-
-    let quantization = match requested.quantization {
-        VectorQuantizationDto::F32 => VectorQuantization::F32,
-        VectorQuantizationDto::I8 => VectorQuantization::I8,
-    };
-    let compression = VectorIndexCompression::truncated(requested.dims as usize, quantization);
-    let Some(dimension) = active_embedding_dimension else {
-        // Without a known dimension there is nothing to validate against, and
-        // guessing one would either wipe a good index or accept a bad config.
-        tracing::info!(
-            "Vector compression is set to truncated but the active model's dimension is unknown; \
-             storing full-precision vectors until it is"
-        );
-        return VectorIndexCompression::None;
-    };
-    if let Err(e) = compression.validate(dimension) {
-        tracing::warn!(error = %e, "Ignoring truncated vector compression: invalid for the active model");
-        return VectorIndexCompression::None;
-    }
-    compression
 }
 
 /// What the active embedding model's row and GGUF header say, read as

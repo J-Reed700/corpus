@@ -251,14 +251,12 @@ struct FakeIdleServer {
 
 #[async_trait::async_trait]
 impl IdleServer for FakeIdleServer {
-    fn name(&self) -> String {
-        "embedding".to_owned()
-    }
-    fn idle_gpu_bytes(&self) -> Option<u64> {
-        self.bytes.filter(|_| !self.stopped.load(Ordering::SeqCst))
-    }
-    async fn stop(&self) {
-        self.stopped.store(true, Ordering::SeqCst);
+    async fn try_stop_if_idle(&self) -> Option<(String, u64)> {
+        let bytes = self.bytes?;
+        if self.stopped.swap(true, Ordering::SeqCst) {
+            return None;
+        }
+        Some(("embedding".to_owned(), bytes))
     }
 }
 

@@ -302,8 +302,8 @@ pub struct LlmInstances {
     /// model it named covers that window.
     learning_shortfall: Mutex<Option<LearningShortfall>>,
     /// Servers outside the pool that admission may stop while they are idle,
-    /// once no idle LLM is left to unload: the embedding server.
-    evictable: Vec<Arc<dyn IdleServer>>,
+    /// once no idle LLM is left to unload: the embedding and reranking servers.
+    evictable: parking_lot::RwLock<Vec<Arc<dyn IdleServer>>>,
     /// Models being loaded now.
     loads: Mutex<Loads>,
     /// Moved when a load starts or ends.
@@ -317,7 +317,7 @@ impl LlmInstances {
             admission: tokio::sync::Mutex::new(()),
             last_default: Mutex::new(None),
             learning_shortfall: Mutex::new(None),
-            evictable: Vec::new(),
+            evictable: parking_lot::RwLock::new(Vec::new()),
             loads: Mutex::default(),
             changed: tokio::sync::watch::channel(0).0,
         }
@@ -361,9 +361,15 @@ impl LlmInstances {
     }
 
     /// The same, with `server` among those admission may stop while idle.
-    pub fn with_evictable(mut self, server: Arc<dyn IdleServer>) -> Self {
-        self.evictable.push(server);
+    pub fn with_evictable(self, server: Arc<dyn IdleServer>) -> Self {
+        self.register_evictable(server);
         self
+    }
+
+    /// Register a server outside the LLM pool that admission may atomically
+    /// stop while idle (used for services constructed after `LlmInstances`).
+    pub fn register_evictable(&self, server: Arc<dyn IdleServer>) {
+        self.evictable.write().push(server);
     }
 
     /// Decide whether a server outside the pool, started for `config` and
@@ -680,15 +686,14 @@ impl LlmInstances {
             .iter()
             .map(|(_, bytes)| *bytes)
             .fold(0, u64::saturating_add);
-        for server in &self.evictable {
+        let servers: Vec<Arc<dyn IdleServer>> = self.evictable.read().clone();
+        for server in servers {
             if freed >= shortfall {
                 break;
             }
-            let Some(bytes) = server.idle_gpu_bytes() else {
+            let Some((name, bytes)) = server.try_stop_if_idle().await else {
                 continue;
             };
-            server.stop().await;
-            let name = server.name();
             tracing::info!(model = %name, bytes, reason = "admission", "model.evicted");
             freed = freed.saturating_add(bytes);
             evicted.push((name, bytes));

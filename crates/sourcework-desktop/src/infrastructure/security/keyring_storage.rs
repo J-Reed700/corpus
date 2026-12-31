@@ -28,12 +28,24 @@ pub fn should_isolate_os_keyring() -> bool {
     sourcework_core::shared::security::should_isolate_os_keyring_in_test(cfg!(test))
 }
 
+#[derive(Default)]
+struct SessionCache {
+    /// Monotonically incremented on every mutation (`store`/`delete`) so a
+    /// concurrent `get` whose OS keyring read completed after a write can
+    /// never overwrite the newer cached value (ABA cache poisoning).
+    generation: u64,
+    entries: HashMap<String, Option<Zeroizing<String>>>,
+}
+
 enum Backend {
     InMemory(Mutex<HashMap<String, Zeroizing<String>>>),
     OsKeyring {
         service: String,
         former_service: Option<&'static str>,
-        cache: Mutex<HashMap<String, Option<Zeroizing<String>>>>,
+        cache: Mutex<SessionCache>,
+        /// Serializes OS keyring mutations (`store`/`delete`) so backend state
+        /// and session cache updates always commit in the same order.
+        write_lock: Mutex<()>,
     },
 }
 
@@ -105,28 +117,39 @@ fn delete_entry(service: &str, key_name: &str) -> Result<()> {
 }
 
 fn get_cached_with(
-    cache: &Mutex<HashMap<String, Option<Zeroizing<String>>>>,
+    cache: &Mutex<SessionCache>,
     key_name: &str,
     loader: impl FnOnce(&str) -> Result<Option<String>>,
 ) -> Result<Option<String>> {
-    {
+    let observed_generation = {
         let guard = lock_unpoisoned(cache);
-        if let Some(cached) = guard.get(key_name) {
+        if let Some(cached) = guard.entries.get(key_name) {
             return Ok(cached.as_ref().map(|secret| (**secret).clone()));
         }
-    }
+        guard.generation
+    };
 
     let loaded = loader(key_name)?;
     let mut guard = lock_unpoisoned(cache);
-    guard.insert(
-        key_name.to_string(),
-        loaded.as_ref().map(|secret| Zeroizing::new(secret.clone())),
-    );
+    if guard.generation == observed_generation {
+        guard.entries.insert(
+            key_name.to_string(),
+            loaded.as_ref().map(|secret| Zeroizing::new(secret.clone())),
+        );
+        return Ok(loaded);
+    }
+    // A concurrent `store` or `delete` committed while `loader` was running;
+    // return the fresher cached entry if present and never poison the cache
+    // with the stale `loaded` result.
+    if let Some(cached) = guard.entries.get(key_name) {
+        return Ok(cached.as_ref().map(|secret| (**secret).clone()));
+    }
     Ok(loaded)
 }
 
 fn store_cached_with(
-    cache: &Mutex<HashMap<String, Option<Zeroizing<String>>>>,
+    cache: &Mutex<SessionCache>,
+    write_lock: &Mutex<()>,
     key_name: &str,
     api_key: &str,
     writer: impl FnOnce(&str, &str) -> Result<()>,
@@ -137,24 +160,45 @@ fn store_cached_with(
         ));
     }
 
-    writer(key_name, api_key)?;
+    let _write = lock_unpoisoned(write_lock);
+    let result = writer(key_name, api_key);
     let mut guard = lock_unpoisoned(cache);
-    guard.insert(
-        key_name.to_string(),
-        Some(Zeroizing::new(api_key.to_string())),
-    );
-    Ok(())
+    guard.generation = guard.generation.wrapping_add(1);
+    match result {
+        Ok(()) => {
+            guard.entries.insert(
+                key_name.to_string(),
+                Some(Zeroizing::new(api_key.to_string())),
+            );
+            Ok(())
+        }
+        Err(err) => {
+            guard.entries.remove(key_name);
+            Err(err)
+        }
+    }
 }
 
 fn delete_cached_with(
-    cache: &Mutex<HashMap<String, Option<Zeroizing<String>>>>,
+    cache: &Mutex<SessionCache>,
+    write_lock: &Mutex<()>,
     key_name: &str,
     deleter: impl FnOnce(&str) -> Result<()>,
 ) -> Result<()> {
-    deleter(key_name)?;
+    let _write = lock_unpoisoned(write_lock);
+    let result = deleter(key_name);
     let mut guard = lock_unpoisoned(cache);
-    guard.insert(key_name.to_string(), None);
-    Ok(())
+    guard.generation = guard.generation.wrapping_add(1);
+    match result {
+        Ok(()) => {
+            guard.entries.insert(key_name.to_string(), None);
+            Ok(())
+        }
+        Err(err) => {
+            guard.entries.remove(key_name);
+            Err(err)
+        }
+    }
 }
 
 impl SecureStorage {
@@ -194,7 +238,8 @@ impl SecureStorage {
             backend: Backend::OsKeyring {
                 service,
                 former_service,
-                cache: Mutex::new(HashMap::new()),
+                cache: Mutex::new(SessionCache::default()),
+                write_lock: Mutex::new(()),
             },
         }
     }
@@ -221,11 +266,14 @@ impl SecureStorage {
                 info!("API key '{}' stored securely", key_name);
                 Ok(())
             }
-            Backend::OsKeyring { service, cache, .. } => {
-                store_cached_with(cache, key_name, api_key, |k, v| {
-                    keyring_guarded(|| write_entry(service, k, v))
-                })
-            }
+            Backend::OsKeyring {
+                service,
+                cache,
+                write_lock,
+                ..
+            } => store_cached_with(cache, write_lock, key_name, api_key, |k, v| {
+                keyring_guarded(|| write_entry(service, k, v))
+            }),
         }
     }
 
@@ -239,6 +287,7 @@ impl SecureStorage {
                 service,
                 former_service,
                 cache,
+                ..
             } => get_cached_with(cache, key_name, |k| {
                 keyring_guarded(|| match (read_entry(service, k)?, former_service) {
                     (None, Some(former)) => take_former_secret(
@@ -264,7 +313,8 @@ impl SecureStorage {
                 service,
                 former_service,
                 cache,
-            } => delete_cached_with(cache, key_name, |k| {
+                write_lock,
+            } => delete_cached_with(cache, write_lock, key_name, |k| {
                 keyring_guarded(|| {
                     // The former one first: left alone, the next read would
                     // bring the key back.
@@ -387,7 +437,8 @@ mod tests {
     fn test_os_keyring_session_cache_behavior() {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
-        let cache = Mutex::new(HashMap::new());
+        let cache = Mutex::new(SessionCache::default());
+        let write_lock = Mutex::new(());
         let loads = AtomicUsize::new(0);
 
         // Cache miss returning None caches absence and avoids a second loader call.
@@ -429,8 +480,8 @@ mod tests {
         assert_eq!(loads.load(Ordering::SeqCst), 3);
 
         // store_cached_with updates the cache immediately (and rejects empty keys).
-        assert!(store_cached_with(&cache, "missing", "", |_, _| Ok(())).is_err());
-        store_cached_with(&cache, "missing", "new-secret", |_, _| Ok(())).unwrap();
+        assert!(store_cached_with(&cache, &write_lock, "missing", "", |_, _| Ok(())).is_err());
+        store_cached_with(&cache, &write_lock, "missing", "new-secret", |_, _| Ok(())).unwrap();
         let after_store = get_cached_with(&cache, "missing", |_| {
             loads.fetch_add(1, Ordering::SeqCst);
             Ok(None)
@@ -440,7 +491,7 @@ mod tests {
         assert_eq!(loads.load(Ordering::SeqCst), 3);
 
         // delete_cached_with updates the cache to None immediately.
-        delete_cached_with(&cache, "missing", |_| Ok(())).unwrap();
+        delete_cached_with(&cache, &write_lock, "missing", |_| Ok(())).unwrap();
         let after_delete = get_cached_with(&cache, "missing", |_| {
             loads.fetch_add(1, Ordering::SeqCst);
             Ok(Some("stale".to_string()))
@@ -448,5 +499,48 @@ mod tests {
         .unwrap();
         assert_eq!(after_delete, None);
         assert_eq!(loads.load(Ordering::SeqCst), 3);
+    }
+
+    #[test]
+    fn test_aba_slow_get_returning_none_cannot_poison_concurrent_store() {
+        use std::sync::Arc;
+
+        let cache = Arc::new(Mutex::new(SessionCache::default()));
+        let write_lock = Arc::new(Mutex::new(()));
+        let (entered_tx, entered_rx) = std::sync::mpsc::channel();
+        let (resume_tx, resume_rx) = std::sync::mpsc::channel();
+
+        // Thread 1 starts a slow `get` on "openai" that observes generation 0
+        // and returns `None` from the OS keyring.
+        let cache_for_get = Arc::clone(&cache);
+        let getter = std::thread::spawn(move || {
+            get_cached_with(&cache_for_get, "openai", |_| {
+                entered_tx.send(()).unwrap();
+                resume_rx.recv().unwrap();
+                Ok(None)
+            })
+        });
+
+        // Wait until the slow `get` has dropped the cache lock and entered IPC.
+        entered_rx.recv().unwrap();
+
+        // Thread 2 stores `"sk-new"` while the slow `get` is mid-IPC.
+        store_cached_with(&cache, &write_lock, "openai", "sk-new", |_, _| Ok(())).unwrap();
+
+        // Allow the slow `get` to finish returning `None`.
+        resume_tx.send(()).unwrap();
+        let get_result = getter.join().unwrap().unwrap();
+        assert_eq!(
+            get_result.as_deref(),
+            Some("sk-new"),
+            "slow get sees fresher cached entry after generation bump"
+        );
+
+        // Subsequent reads MUST still see `"sk-new"` (no ABA cache poisoning).
+        let subsequent = get_cached_with(&cache, "openai", |_| {
+            panic!("cache must stay populated with sk-new")
+        })
+        .unwrap();
+        assert_eq!(subsequent.as_deref(), Some("sk-new"));
     }
 }

@@ -74,3 +74,16 @@ impl RerankServerStarter for SidecarRerankStarter {
             .await
     }
 }
+
+/// Bridges `LlamaReranker::try_stop_if_idle` onto `IdleServer` at the
+/// composition root so `features::search` stays decoupled from `features::llm`.
+pub(crate) struct RerankerIdleServer(
+    pub(crate) Arc<crate::features::search::engine::llama_reranker::LlamaReranker>,
+);
+
+#[async_trait]
+impl crate::features::llm::instances::IdleServer for RerankerIdleServer {
+    async fn try_stop_if_idle(&self) -> Option<(String, u64)> {
+        self.0.try_stop_if_idle().await
+    }
+}

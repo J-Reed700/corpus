@@ -319,8 +319,12 @@ impl LiveIndexes {
     }
 
     /// Evicts `dir` from the live map (closing its store if present) and waits
-    /// for any in-flight background close of `dir` to finish.
+    /// for any in-flight `acquire` open or background close of `dir` to finish.
     pub async fn evict_and_close(&self, dir: &Path) {
+        // Serialize with `acquire()`'s `PassageStore::open(dir)` so eviction
+        // cannot return while an open is mid-flight and later inserts a ghost
+        // handle over a deleted directory.
+        let _opening = self.opening.lock().await;
         if let Some((index, previous, reg)) = self.take_for_evict(dir) {
             if let Some(prev_rx) = previous {
                 Self::wait_slot(prev_rx).await;
@@ -334,8 +338,9 @@ impl LiveIndexes {
     }
 
     /// Drains all open index stores, closes their pools, and waits for any
-    /// in-flight background closes to complete.
+    /// in-flight `acquire` open or background closes to complete.
     pub async fn close_all(&self) {
+        let _opening = self.opening.lock().await;
         let entries = self.take_all_for_close();
         for (index, previous, reg) in entries {
             if let Some(prev_rx) = previous {
@@ -533,5 +538,51 @@ mod tests {
         assert!(!Arc::ptr_eq(&first, &new_first));
         assert!(!Arc::ptr_eq(&second, &new_second));
         live.close_all().await;
+    }
+
+    #[tokio::test]
+    async fn evict_and_close_waits_for_in_flight_open_and_evicts_it() {
+        let temp = tempfile::tempdir().unwrap();
+        let live = Arc::new(LiveIndexes::default());
+
+        // Hold `opening` to simulate an `acquire()` currently inside
+        // `PassageStore::open(dir)`.
+        let opening_guard = live.opening.lock().await;
+
+        let evictor = tokio::spawn({
+            let live = Arc::clone(&live);
+            let dir = temp.path().to_path_buf();
+            async move { live.evict_and_close(&dir).await }
+        });
+        for _ in 0..4 {
+            tokio::task::yield_now().await;
+        }
+        assert!(
+            !evictor.is_finished(),
+            "evict_and_close must wait while an open is in flight"
+        );
+
+        // Simulate the in-flight open finishing and inserting its handle into
+        // `live` before releasing `opening`.
+        let store = Arc::new(PassageStore::open(temp.path()).await.unwrap());
+        let index = Arc::new(LiveIndex::new(temp.path().to_path_buf(), store));
+        live.live.lock().insert(
+            temp.path().to_path_buf(),
+            LiveEntry {
+                index: Arc::clone(&index),
+                users: 1,
+            },
+        );
+        drop(opening_guard);
+
+        evictor.await.unwrap();
+        assert!(
+            live.live.lock().is_empty(),
+            "evict_and_close must evict the handle installed by the in-flight open"
+        );
+        assert!(
+            index.store.meta("anything").await.is_err(),
+            "evicted store's SQLite pool must be closed"
+        );
     }
 }

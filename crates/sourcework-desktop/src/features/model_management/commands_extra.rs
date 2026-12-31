@@ -310,19 +310,44 @@ pub async fn delete_downloaded_model_and_file_impl(
     }
 
     let deleted = repository.find_by_id(model_id).await?;
+    // Unload in-memory weights / sidecars BEFORE deleting files on disk so
+    // stale VRAM/RAM weights are released and Windows file-sharing locks do
+    // not block removal.
+    if let Some(ref model) = deleted {
+        match model.model_type() {
+            ModelType::Speech => {
+                container.speech().unload().await;
+            }
+            ModelType::Transcription => {
+                container.transcription_port().unload().await;
+            }
+            ModelType::Reranker => {
+                container.search.reranker().release().await;
+            }
+            ModelType::TextEmbeddings => {
+                let _switch = container.engines().embedding_switch.lock().await;
+                container.invalidate_embedding_cache();
+                if model.is_active_for_embedding() {
+                    if let Err(err) = container.search.runtime_index().unbind().await {
+                        tracing::warn!(%err, "Failed to unbind vector index before deleting active embedding model");
+                    }
+                    container.query_cache().invalidate_corpus();
+                    container.refresh_summary_tier().await;
+                }
+            }
+            ModelType::LanguageModel | ModelType::Vision => {
+                container.invalidate_llm_instances(InvalidationCause::ModelDeleted {
+                    model_id: model.model_id().to_owned(),
+                });
+            }
+        }
+    }
+
     let use_case = DeleteDownloadedModelUseCase::new(repository);
 
     match use_case.execute(model_id, delete_file).await {
         Ok(()) => {
             info!(id = %model_id, file_deleted = delete_file, "Downloaded model deleted");
-            // Work running on it finishes on the open file; nothing else is
-            // handed it again. No setting that names it changes: a chat or
-            // the Learning role set to it says it is gone when next used.
-            if let Some(deleted) = deleted {
-                container.invalidate_llm_instances(InvalidationCause::ModelDeleted {
-                    model_id: deleted.model_id().to_owned(),
-                });
-            }
             Ok(())
         }
         Err(e) => {

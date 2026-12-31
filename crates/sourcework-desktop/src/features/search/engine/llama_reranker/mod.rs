@@ -20,7 +20,7 @@ use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::runtime::background::BackgroundTasks;
 
 use super::reranker::{RerankResult, Reranker};
-use crate::infrastructure::llama_server::RunningLlamaServer;
+use crate::infrastructure::llama_server::{InFlightGuard, RunningLlamaServer};
 use client::Failure;
 use sourcework_core::shared::error::WithCauses;
 
@@ -115,11 +115,37 @@ impl LlamaReranker {
         *self.resting_until.lock() = None;
     }
 
-    /// Stop the server, if one runs, so nothing holds the model file open. A
-    /// query already in flight finishes on it first; the next query starts one
-    /// again if the file is there.
+    /// Stop the server, if one runs, so nothing holds the model file open.
+    /// Waits for the backing process to exit so disk deletion (e.g. Windows
+    /// sharing locks) sees the file closed.
     pub async fn release(&self) {
-        *self.server.lock().await = None;
+        let detached = self.server.lock().await.take();
+        if let Some(server) = detached {
+            server.stop_and_wait().await;
+        }
+    }
+
+    /// Atomically stop the reranking server if it is running on the GPU with
+    /// zero in-flight requests, clearing the cached handle under `self.server`
+    /// before awaiting process exit.
+    pub async fn try_stop_if_idle(&self) -> Option<(String, u64)> {
+        let (name, bytes, server) = {
+            let mut guard = self.server.lock().await;
+            let bytes = guard.as_ref()?.try_begin_stop()?;
+            let server = guard.take()?;
+            let name = self.serving.read().gguf.file_name().map_or_else(
+                || "reranking server".to_owned(),
+                |n| n.to_string_lossy().into_owned(),
+            );
+            (name, bytes, server)
+        };
+        tracing::info!(
+            model = %name,
+            role = "reranking server",
+            "Stopping an idle server to make room"
+        );
+        server.stop_and_wait().await;
+        Some((name, bytes))
     }
 
     /// Evict the cached reranker server if no request is in flight and it has
@@ -138,7 +164,7 @@ impl LlamaReranker {
             }
         };
         if let Some(dropped) = evicted {
-            drop(dropped);
+            dropped.stop_and_wait().await;
             tracing::info!(
                 idle_secs = idle_ttl.as_secs(),
                 "reranking.server.evicted_idle"
@@ -208,12 +234,15 @@ impl LlamaReranker {
         self.serving.read().gguf.clone()
     }
 
-    /// The running server, started now when there is none or its process is
-    /// gone.
-    async fn server(&self) -> Result<Arc<RunningLlamaServer>> {
+    /// The running server paired with an in-flight guard acquired *before*
+    /// releasing `self.server`, so concurrent idle eviction can never stop the
+    /// server in the gap before the HTTP request starts.
+    async fn server(&self) -> Result<(Arc<RunningLlamaServer>, InFlightGuard)> {
         let mut current = self.server.lock().await;
         if let Some(server) = current.as_ref().filter(|server| server.alive()) {
-            return Ok(Arc::clone(server));
+            if let Some(guard) = server.try_request_owned() {
+                return Ok((Arc::clone(server), guard));
+            }
         }
         if self.resting() {
             return Err(AppError::ModelLoadFailed(
@@ -233,9 +262,14 @@ impl LlamaReranker {
                     gpu_bytes = ?server.gpu_bytes(),
                     "reranking.server.started"
                 );
+                let guard = server.try_request_owned().ok_or_else(|| {
+                    AppError::ModelLoadFailed(
+                        "Newly started reranking server is already stopping".into(),
+                    )
+                })?;
                 *current = Some(Arc::clone(&server));
                 self.started_notify.notify_one();
-                Ok(server)
+                Ok((server, guard))
             }
             Err(error) => {
                 self.rest_for(START_RETRY_DELAY);
@@ -311,12 +345,13 @@ impl Reranker for LlamaReranker {
             return Ok(Vec::new());
         }
         let (query, documents) = client::fitted(query, documents, RERANK_WINDOW_TOKENS);
-        let server = self.server().await?;
+        let (server, _in_flight) = self.server().await?;
         let error = match self.ask(&server, &query, &documents).await {
             Ok(results) => return Ok(results),
             Err(Failure::Server(error)) => return Err(error),
             Err(Failure::Transport(error)) => error,
         };
+        drop(_in_flight);
         if error.is_timeout() {
             {
                 let mut current = self.server.lock().await;
@@ -347,7 +382,7 @@ impl Reranker for LlamaReranker {
             error = %WithCauses(&error),
             "reranking.server.died; starting it again"
         );
-        let server = self.server().await?;
+        let (server, _in_flight) = self.server().await?;
         self.ask(&server, &query, &documents)
             .await
             .map_err(|failure| match failure {

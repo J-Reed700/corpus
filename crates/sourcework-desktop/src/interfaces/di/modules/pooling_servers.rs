@@ -91,13 +91,22 @@ impl PoolingServers {
             resident_bytes_of(&config.model_path, handle.context_size(), config.buffers())
         });
         let watched = Arc::clone(&handle);
-        let server = Arc::new(RunningLlamaServer::new(
-            handle.endpoint(),
-            handle.api_token(),
-            gpu_bytes,
-            Arc::new(move || watched.is_running()),
-        ));
-        self.current.record(name, &server, &handle);
+        let stopper = Arc::clone(&handle);
+        let server = Arc::new(
+            RunningLlamaServer::new(
+                handle.endpoint(),
+                handle.api_token(),
+                gpu_bytes,
+                Arc::new(move || watched.is_running()),
+            )
+            .with_stop(move || {
+                let handle = Arc::clone(&stopper);
+                async move {
+                    handle.stop_and_wait().await;
+                }
+            }),
+        );
+        self.current.record(&server, &handle);
         Ok(server)
     }
 

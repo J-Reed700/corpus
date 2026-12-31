@@ -127,6 +127,13 @@ impl RecoveryCode {
     pub fn entropy(&self) -> &[u8; 32] {
         &self.entropy
     }
+
+    pub(super) fn clone_for_blocking(&self) -> Self {
+        Self {
+            words: self.words.clone(),
+            entropy: Zeroizing::new(*self.entropy),
+        }
+    }
 }
 
 impl std::fmt::Debug for RecoveryCode {

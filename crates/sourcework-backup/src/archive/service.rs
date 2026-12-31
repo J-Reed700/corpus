@@ -269,30 +269,72 @@ impl ArchiveService {
             &confirmations,
         )?;
 
-        let mut config = ArchiveConfig::load(&self.app_data_dir)
-            .await?
-            .unwrap_or_default();
+        let previous_config = ArchiveConfig::load(&self.app_data_dir).await?;
+        let mut config = previous_config.clone().unwrap_or_default();
 
-        if pending.rotate_only {
-            crypto::rotate_recovery_slot(&mut config.envelope, &pending.master, &pending.recovery)
-                .map_err(AppError::from)?;
+        let rotate_only = pending.rotate_only;
+        let master_copy = MasterKey::from_bytes(*pending.master.as_bytes());
+        let recovery_copy = pending.recovery.clone_for_blocking();
+
+        if rotate_only {
+            let mut envelope = config.envelope.clone();
+            config.envelope = tokio::task::spawn_blocking(move || {
+                crypto::rotate_recovery_slot(&mut envelope, &master_copy, &recovery_copy)?;
+                Ok::<_, ArchiveError>(envelope)
+            })
+            .await
+            .map_err(|e| AppError::InternalError(format!("recovery rotation task failed: {e}")))?
+            .map_err(AppError::from)?;
             info!("recovery code rotated");
         } else {
-            config.envelope = crypto::build_envelope(
-                &pending.master,
-                passphrase.as_deref(),
-                &pending.recovery,
-                self.argon2_params,
-            )
+            let argon2_params = self.argon2_params;
+            let passphrase_for_kdf = passphrase.clone();
+            let envelope = tokio::task::spawn_blocking(move || {
+                crypto::build_envelope(
+                    &master_copy,
+                    passphrase_for_kdf.as_deref(),
+                    &recovery_copy,
+                    argon2_params,
+                )
+            })
+            .await
+            .map_err(|e| AppError::InternalError(format!("envelope build task failed: {e}")))?
             .map_err(AppError::from)?;
-            self.key_store.store(&pending.master)?;
+            config.envelope = envelope;
+        }
+        config.recovery_confirmed_at = Some(chrono::Utc::now().to_rfc3339());
+        // Persist archive-config.json BEFORE writing the master key to OS
+        // Keychain; if Keychain/fallback storage then fails, roll back the
+        // config file so we never leave an orphaned key or half-configured state.
+        config.save(&self.app_data_dir).await?;
+
+        if !rotate_only {
+            let key_store = Arc::clone(&self.key_store);
+            let master_to_store = MasterKey::from_bytes(*pending.master.as_bytes());
+            let store_result = tokio::task::spawn_blocking(move || key_store.store(&master_to_store))
+                .await
+                .map_err(|e| AppError::InternalError(format!("key store task failed: {e}")))?;
+            if let Err(err) = store_result {
+                match previous_config {
+                    Some(prev) => {
+                        if let Err(rb_err) = prev.save(&self.app_data_dir).await {
+                            tracing::warn!(
+                                error = %rb_err,
+                                "failed to restore previous archive-config.json after key store error"
+                            );
+                        }
+                    }
+                    None => {
+                        let _ = tokio::fs::remove_file(ArchiveConfig::path(&self.app_data_dir)).await;
+                    }
+                }
+                return Err(AppError::from(err));
+            }
             info!(
                 has_passphrase = passphrase.is_some(),
                 "off-device backup key envelope created"
             );
         }
-        config.recovery_confirmed_at = Some(chrono::Utc::now().to_rfc3339());
-        config.save(&self.app_data_dir).await?;
 
         *guard = None;
         drop(guard);
@@ -334,12 +376,14 @@ impl ArchiveService {
         match passphrase {
             Some(passphrase) => {
                 let master = self.require_master(&config).await?;
-                crypto::set_passphrase_slot(
-                    &mut config.envelope,
-                    &master,
-                    &passphrase,
-                    self.argon2_params,
-                )
+                let mut envelope = config.envelope.clone();
+                let argon2_params = self.argon2_params;
+                config.envelope = tokio::task::spawn_blocking(move || {
+                    crypto::set_passphrase_slot(&mut envelope, &master, &passphrase, argon2_params)?;
+                    Ok::<_, ArchiveError>(envelope)
+                })
+                .await
+                .map_err(|e| AppError::InternalError(format!("passphrase wrap task failed: {e}")))?
                 .map_err(AppError::from)?;
                 info!("backup passphrase set");
             }
@@ -405,9 +449,13 @@ impl ArchiveService {
     }
 
     async fn require_master(&self, config: &ArchiveConfig) -> Result<MasterKey> {
-        self.key_store
-            .key_for(&config.envelope)?
-            .ok_or_else(|| AppError::InvalidState(writer::MISSING_KEY_MESSAGE.to_string()))
+        let key_store = Arc::clone(&self.key_store);
+        let envelope = config.envelope.clone();
+        let found = tokio::task::spawn_blocking(move || key_store.key_for(&envelope))
+            .await
+            .map_err(|e| AppError::InternalError(format!("key lookup task failed: {e}")))?
+            .map_err(AppError::from)?;
+        found.ok_or_else(|| AppError::InvalidState(writer::MISSING_KEY_MESSAGE.to_string()))
     }
 }
 

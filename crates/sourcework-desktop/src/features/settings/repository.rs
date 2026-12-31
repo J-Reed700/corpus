@@ -470,12 +470,22 @@ impl SettingsRepositoryPort for SettingsRepository {
         category: Option<SettingsCategory>,
         updates: HashMap<String, serde_json::Value>,
     ) -> Result<SettingsDto> {
-        // Held for the whole read-merge-write cycle. Dropping it earlier
-        // reintroduces the lost-update race this lock exists to prevent.
+        self.update_with_previous(category, updates)
+            .await
+            .map(|(_, updated)| updated)
+    }
+
+    async fn update_with_previous(
+        &self,
+        category: Option<SettingsCategory>,
+        updates: HashMap<String, serde_json::Value>,
+    ) -> Result<(SettingsDto, SettingsDto)> {
+        // Held for the whole read-merge-validate-write cycle. Dropping it
+        // earlier reintroduces the lost-update race this lock exists to prevent.
         let _guard = self.write_lock.lock().await;
 
-        let mut settings = self.read_settings_file_locked().await?.settings;
-        let previous_llm = settings.llm.clone();
+        let previous = self.read_settings_file_locked().await?.settings;
+        let mut settings = previous.clone();
         let connections_saved = matches!(category, None | Some(SettingsCategory::Llm));
 
         match category {
@@ -543,6 +553,12 @@ impl SettingsRepositoryPort for SettingsRepository {
                 }
             }
             None => {
+                let previously_selected = settings.llm.provider == LLMProvider::Ollama;
+                let llm_updates: Option<HashMap<String, serde_json::Value>> = updates
+                    .get("llm")
+                    .and_then(|v| v.as_object())
+                    .map(|map| map.iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+
                 let mut settings_value = serde_json::to_value(&settings)?;
                 let settings_map = settings_value.as_object_mut().ok_or_else(|| {
                     AppError::InvalidInput("Settings is not an object".to_string())
@@ -553,17 +569,40 @@ impl SettingsRepositoryPort for SettingsRepository {
                 }
 
                 settings = serde_json::from_value(serde_json::Value::Object(settings_map.clone()))?;
+
+                if let Some(ref llm_updates) = llm_updates {
+                    self.require_header_values(&settings.llm, llm_updates)
+                        .await?;
+                    if !llm_updates.contains_key("ollamaConfigured")
+                        && (previously_selected
+                            || settings.llm.provider == LLMProvider::Ollama
+                            || ["ollamaUrl", "ollamaUtilityModel", "ollamaAuthHeaderName"]
+                                .iter()
+                                .any(|key| llm_updates.contains_key(*key)))
+                    {
+                        settings.llm.ollama_configured = true;
+                    }
+                }
             }
+        }
+
+        // Validate the merged candidate strictly before persisting to disk.
+        let validation = settings.validate();
+        if !validation.valid || validation.has_errors() {
+            return Err(AppError::InvalidInput(format!(
+                "Settings validation failed: {:?}",
+                validation.errors
+            )));
         }
 
         self.persist(&settings).await?;
         // Only once the save has succeeded: a refused one must not cost a key.
         if connections_saved {
-            self.settle_header_values(&previous_llm, &settings.llm)
+            self.settle_header_values(&previous.llm, &settings.llm)
                 .await;
         }
 
-        Ok(settings)
+        Ok((previous, settings))
     }
 
     async fn reset(&self, category: Option<SettingsCategory>) -> Result<SettingsDto> {
@@ -571,11 +610,7 @@ impl SettingsRepositoryPort for SettingsRepository {
         let _guard = self.write_lock.lock().await;
 
         let mut settings = self.read_settings_file_locked().await?.settings;
-
         let deletes_secrets = matches!(category, None | Some(SettingsCategory::Llm));
-        if deletes_secrets {
-            self.forget_header_secrets().await;
-        }
 
         match category {
             Some(cat) => match cat {
@@ -595,7 +630,12 @@ impl SettingsRepositoryPort for SettingsRepository {
             }
         }
 
+        // Persist BEFORE deleting OS keyring auth headers so a failed disk
+        // write never destroys user credentials while keeping the old config.
         self.persist_with(&settings, !deletes_secrets).await?;
+        if deletes_secrets {
+            self.forget_header_secrets().await;
+        }
 
         Ok(settings)
     }

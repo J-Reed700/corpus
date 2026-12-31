@@ -6,14 +6,21 @@ use super::IndexPersistence;
 use parking_lot::RwLock;
 use sourcework_core::application::contracts::search::engine::SearchResult;
 use sourcework_core::application::contracts::search::SearchResultRecord;
+use sourcework_core::application::contracts::settings::{
+    SearchSettingsDto, VectorIndexCompressionModeDto, VectorQuantizationDto,
+};
 use sourcework_core::application::ports::vector_search_port::VectorIndexEntry;
 use sourcework_core::application::ports::{
-    EmbeddingIndexBinding, EmbeddingPort, SearchServiceTrait, VectorSearchPort,
+    EmbeddingIndexBinding, EmbeddingPort, SearchServiceTrait, SettingsRepositoryPort,
+    VectorSearchPort,
 };
+use sourcework_core::domain::models::embedding_defaults::DEFAULT_EMBEDDING_DIM;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
-use sourcework_index::vector_index::{USearchVectorIndex, VectorIndexCompression};
+use sourcework_index::vector_index::{
+    USearchVectorIndex, VectorIndexCompression, VectorQuantization,
+};
 use sourcework_store::embedding::{generation, prepare};
 use std::{
     collections::HashSet,
@@ -39,6 +46,59 @@ pub fn generation_name(identity: Option<&str>, compression: &VectorIndexCompress
     }
 }
 
+/// Map the stored compression setting onto the index configuration, refusing
+/// truncation the active model cannot survive.
+///
+/// Matryoshka truncation is only meaningful for a model trained for it. Asking
+/// for it on any other model does not fail loudly — it quietly produces a worse
+/// index — so the request is logged and dropped rather than honoured. Same for
+/// a `dims` the model cannot satisfy: the setting is a preference, and a
+/// preference must never leave the app unable to open its index.
+pub fn resolve_vector_compression(
+    active_model_id: Option<&str>,
+    settings: &SearchSettingsDto,
+    active_embedding_dimension: Option<usize>,
+) -> VectorIndexCompression {
+    let requested = settings.vector_index_compression;
+    if requested.mode == VectorIndexCompressionModeDto::None {
+        return VectorIndexCompression::None;
+    }
+
+    let Some(model_id) = active_model_id else {
+        tracing::info!(
+            "Vector compression is set to truncated but no embedding model is active; \
+             storing full-precision vectors until one is"
+        );
+        return VectorIndexCompression::None;
+    };
+    if !sourcework_core::domain::models::curated::embedding_model_supports_matryoshka(model_id) {
+        tracing::warn!(
+            model_id = %model_id,
+            "Ignoring truncated vector compression: this embedding model does not advertise \
+             Matryoshka support, and truncating it would degrade search without any error"
+        );
+        return VectorIndexCompression::None;
+    }
+
+    let quantization = match requested.quantization {
+        VectorQuantizationDto::F32 => VectorQuantization::F32,
+        VectorQuantizationDto::I8 => VectorQuantization::I8,
+    };
+    let compression = VectorIndexCompression::truncated(requested.dims as usize, quantization);
+    let Some(dimension) = active_embedding_dimension else {
+        tracing::info!(
+            "Vector compression is set to truncated but the active model's dimension is unknown; \
+             storing full-precision vectors until it is"
+        );
+        return VectorIndexCompression::None;
+    };
+    if let Err(e) = compression.validate(dimension) {
+        tracing::warn!(error = %e, "Ignoring truncated vector compression: invalid for the active model");
+        return VectorIndexCompression::None;
+    }
+    compression
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum StartupState {
     Pending,
@@ -49,8 +109,13 @@ enum StartupState {
 
 struct IndexSlot {
     identity: Option<String>,
+    /// Logical model id (e.g. `"qwen3-embedding-0.6b"`), used to re-resolve
+    /// per-model compression when search settings change at runtime.
+    model_id: Option<String>,
     /// The file `index` saves to, or will once loaded.
     path: PathBuf,
+    /// Compression layout active for this slot's index.
+    compression: VectorIndexCompression,
     index: Arc<USearchVectorIndex>,
     persistence: Option<Arc<IndexPersistence>>,
     persistence_task: Option<tokio::task::JoinHandle<()>>,
@@ -67,14 +132,17 @@ impl Drop for IndexSlot {
 }
 
 pub struct RuntimeVectorIndex {
-    /// Single active index slot. Replacing this on startup promotion or model
-    /// hot-rebind drops the previous `Arc<USearchVectorIndex>` so its HNSW
-    /// graph and key maps are reclaimed instead of leaking for the process
-    /// lifetime.
+    /// Single active index slot. Replacing this on startup promotion, model
+    /// hot-rebind, or unbind drops the previous `Arc<USearchVectorIndex>` so
+    /// its HNSW graph and key maps are reclaimed instead of leaking for the
+    /// process lifetime.
     slot: RwLock<IndexSlot>,
     rebind_lock: tokio::sync::Mutex<()>,
     path: PathBuf,
+    /// Fallback compression used when no `settings_repo` is wired (e.g. unit tests).
     compression: VectorIndexCompression,
+    /// Live settings source for per-model compression resolution on hot-switch.
+    settings_repo: Option<Arc<dyn SettingsRepositoryPort>>,
     /// The database each bind prepares and restores its generation from.
     database: Database,
     /// Where the persistence worker runs, so shutdown and rebind flush and stop it.
@@ -105,7 +173,9 @@ impl RuntimeVectorIndex {
         Self {
             slot: RwLock::new(IndexSlot {
                 identity,
+                model_id: None,
                 path: index_path,
+                compression: compression.clone(),
                 index: initial,
                 persistence,
                 persistence_task: None,
@@ -114,6 +184,7 @@ impl RuntimeVectorIndex {
             rebind_lock: tokio::sync::Mutex::new(()),
             path,
             compression,
+            settings_repo: None,
             database,
             background,
             startup: tokio::sync::watch::channel(initial_startup).0,
@@ -144,7 +215,9 @@ impl RuntimeVectorIndex {
         Self {
             slot: RwLock::new(IndexSlot {
                 identity,
+                model_id: None,
                 path: path.clone(),
+                compression: compression.clone(),
                 index: placeholder,
                 persistence: None,
                 persistence_task: None,
@@ -153,9 +226,51 @@ impl RuntimeVectorIndex {
             rebind_lock: tokio::sync::Mutex::new(()),
             path,
             compression,
+            settings_repo: None,
             database,
             background,
             startup: tokio::sync::watch::channel(initial_startup).0,
+        }
+    }
+
+    /// Wire live settings so hot-switches resolve compression per model from
+    /// current preferences instead of reusing boot-time compression.
+    pub fn with_settings_repo(mut self, settings_repo: Arc<dyn SettingsRepositoryPort>) -> Self {
+        self.settings_repo = Some(settings_repo);
+        self
+    }
+
+    /// Record the boot-time active model id so runtime compression changes can
+    /// re-validate Matryoshka support without restarting the embedder.
+    pub fn with_model_id(self, model_id: Option<String>) -> Self {
+        self.slot.write().model_id = model_id;
+        self
+    }
+
+    async fn resolve_compression_for(
+        &self,
+        model_id: Option<&str>,
+        dimension: usize,
+    ) -> VectorIndexCompression {
+        if let Some(repo) = &self.settings_repo {
+            let search_settings = match repo.get_all().await {
+                Ok(settings) => settings.search,
+                Err(error) => {
+                    tracing::warn!(%error, "Could not read search settings during rebind; using defaults");
+                    SearchSettingsDto::default()
+                }
+            };
+            return resolve_vector_compression(model_id, &search_settings, Some(dimension));
+        }
+        if let Err(error) = self.compression.validate(dimension) {
+            tracing::warn!(
+                %error,
+                dimension,
+                "Configured vector compression is invalid for target model dimension; falling back to uncompressed"
+            );
+            VectorIndexCompression::None
+        } else {
+            self.compression.clone()
         }
     }
 
@@ -377,11 +492,14 @@ impl RuntimeVectorIndex {
 
         let previous = {
             let mut guard = self.slot.write();
+            let model_id = guard.model_id.clone();
             std::mem::replace(
                 &mut *guard,
                 IndexSlot {
                     identity: Some(identity.to_owned()),
+                    model_id,
                     path: index_path.to_path_buf(),
+                    compression: self.compression.clone(),
                     index: Arc::clone(&index),
                     persistence: Some(persistence),
                     persistence_task,
@@ -471,30 +589,155 @@ impl RuntimeVectorIndex {
         }
     }
 
-    /// Called inside the embedding loader's single-flight operation, before it
-    /// publishes a ready model. All search and indexing consumers share this
-    /// handle; switching embedding models at runtime hot-rebinds to the new
-    /// model's generation and flushes/stops the previous persistence worker.
-    pub async fn bind_first(&self, model: &dyn EmbeddingPort) -> Result<()> {
+    /// Unbind the active embedding model: clear identity, mark unready, flush
+    /// and stop the previous persistence worker, and reclaim the HNSW graph
+    /// from RAM by replacing the slot with an empty placeholder.
+    pub async fn unbind(&self) -> Result<()> {
         let _rebind = self.rebind_lock.lock().await;
+        let placeholder = Arc::new(
+            USearchVectorIndex::with_compression(
+                DEFAULT_EMBEDDING_DIM,
+                None,
+                VectorIndexCompression::None,
+            )?
+            .with_coalesced_saves(),
+        );
+        let mut previous = {
+            let mut guard = self.slot.write();
+            std::mem::replace(
+                &mut *guard,
+                IndexSlot {
+                    identity: None,
+                    model_id: None,
+                    path: self.path.clone(),
+                    compression: VectorIndexCompression::None,
+                    index: placeholder,
+                    persistence: None,
+                    persistence_task: None,
+                    ready: false,
+                },
+            )
+        };
+        self.startup.send_replace(StartupState::NoModel);
+        Self::drain_previous_slot(&mut previous, false).await;
+        drop(previous);
+        Ok(())
+    }
+
+    /// Re-resolve compression for the currently bound model when search
+    /// settings change at runtime. Returns `Ok(true)` if the vector index was
+    /// rebound to a different compression layout.
+    pub async fn reconfigure_compression(&self, settings: &SearchSettingsDto) -> Result<bool> {
+        let (identity, model_id, dimension, current_compression) = {
+            let guard = self.slot.read();
+            if !guard.ready {
+                return Ok(false);
+            }
+            let Some(identity) = guard.identity.clone() else {
+                return Ok(false);
+            };
+            (
+                identity,
+                guard.model_id.clone(),
+                guard.index.dimension(),
+                guard.compression.clone(),
+            )
+        };
+        let next_compression =
+            resolve_vector_compression(model_id.as_deref(), settings, Some(dimension));
+        if next_compression == current_compression {
+            return Ok(false);
+        }
+        self.install_generation(identity, model_id, dimension, next_compression)
+            .await?;
+        Ok(true)
+    }
+
+    /// Called inside the embedding loader's single-flight operation (and eagerly
+    /// during active-model switch) to hot-rebind the shared vector index to
+    /// `model`'s generation with per-model compression resolution.
+    pub async fn bind_first(&self, model: &dyn EmbeddingPort) -> Result<()> {
         let identity = model.model_identity();
+        let model_id = model.model_id().map(str::to_owned);
         let dimension = model.dimension();
+        let compression = self
+            .resolve_compression_for(model_id.as_deref(), dimension)
+            .await;
+
         {
             let guard = self.slot.read();
             if guard.ready
                 && guard.identity.as_deref() == Some(identity.as_str())
                 && guard.index.dimension() == dimension
+                && guard.compression == compression
+            {
+                return Ok(());
+            }
+        }
+
+        prepare::prepare(&self.database, model).await?;
+        self.install_generation(identity, model_id, dimension, compression)
+            .await
+    }
+
+    /// Open/rebuild and atomically install `(identity, dimension, compression)`
+    /// into `self.slot`, retrying on `AppError::Conflict` after a quiet spell
+    /// and replaying any writes that landed in a startup placeholder.
+    async fn install_generation(
+        &self,
+        identity: String,
+        model_id: Option<String>,
+        dimension: usize,
+        compression: VectorIndexCompression,
+    ) -> Result<()> {
+        let cancel = self.background.token();
+        loop {
+            match self
+                .try_install_generation(&identity, model_id.clone(), dimension, compression.clone())
+                .await
+            {
+                Ok(()) => return Ok(()),
+                Err(AppError::Conflict(reason)) => {
+                    tracing::info!(%reason, "Rebinding the vector index once writes pause");
+                    match self
+                        .wait_for_quiet_sources(&identity, dimension, &cancel)
+                        .await
+                    {
+                        Ok(true) => {}
+                        Ok(false) => {
+                            return Err(AppError::Cancelled(
+                                "Vector index rebind cancelled during quiet wait".to_owned(),
+                            ));
+                        }
+                        Err(error) => return Err(error),
+                    }
+                }
+                Err(error) => return Err(error),
+            }
+        }
+    }
+
+    async fn try_install_generation(
+        &self,
+        identity: &str,
+        model_id: Option<String>,
+        dimension: usize,
+        compression: VectorIndexCompression,
+    ) -> Result<()> {
+        let _rebind = self.rebind_lock.lock().await;
+        {
+            let guard = self.slot.read();
+            if guard.ready
+                && guard.identity.as_deref() == Some(identity)
+                && guard.index.dimension() == dimension
+                && guard.compression == compression
             {
                 return Ok(());
             }
         }
 
         let pool = &self.database;
-        prepare::prepare(pool, model).await?;
-        // Opened exactly as startup opens a bound index — same file name, same
-        // compression, coalesced saves and streaming page-by-page restore — so
-        // the next launch finds this index trustworthy instead of rebuilding it.
-        let generation = generation_name(Some(&identity), &self.compression);
+        let generation = generation_name(Some(identity), &compression);
         let path = self
             .path
             .with_file_name(format!("usearch-{generation}.usearch"));
@@ -503,8 +746,7 @@ impl RuntimeVectorIndex {
         // with a new vector dimension), stop and drain the superseded
         // persistence worker and suppress drop-time flushes on the superseded
         // index BEFORE wiping or rebuilding `path` so old-dimension data can
-        // never overwrite the rebuilt index. The startup placeholder has no
-        // file, and must go on recording writes for the load that replaces it.
+        // never overwrite the rebuilt index.
         let same_path_previous = {
             let mut guard = self.slot.write();
             if guard.ready && guard.path == path {
@@ -528,18 +770,18 @@ impl RuntimeVectorIndex {
             old_index.discard_pending_saves();
         }
 
-        let compression = self.compression.clone();
+        let open_compression = compression.clone();
         let open_path = path.clone();
         let index = tokio::task::spawn_blocking(move || {
             let _layout = sourcework_index::vector_index::ensure_index_layout_match(
                 &open_path,
                 dimension,
-                &compression,
+                &open_compression,
             )?;
             let index = USearchVectorIndex::open_or_create_with_compression(
                 dimension,
                 open_path,
-                compression,
+                open_compression,
             )?
             .with_coalesced_saves();
             Ok::<_, AppError>(Arc::new(index))
@@ -551,14 +793,14 @@ impl RuntimeVectorIndex {
 
         let restore = |cursor: String| {
             let database = pool.clone();
-            let identity = identity.clone();
+            let identity = identity.to_owned();
             async move { generation::restore_page(&database, &identity, dimension, &cursor, 128).await }
         };
         super::persistence::open_or_rebuild_streaming(
             &index,
             pool,
             &path,
-            &identity,
+            identity,
             &generation,
             dimension,
             restore,
@@ -568,7 +810,7 @@ impl RuntimeVectorIndex {
         let persistence = Arc::new(IndexPersistence::new(
             Arc::clone(&index),
             pool.clone(),
-            identity.clone(),
+            identity.to_owned(),
             generation,
             dimension,
             path.clone(),
@@ -582,9 +824,11 @@ impl RuntimeVectorIndex {
             std::mem::replace(
                 &mut *guard,
                 IndexSlot {
-                    identity: Some(identity),
+                    identity: Some(identity.to_owned()),
+                    model_id,
                     path: path.clone(),
-                    index,
+                    compression,
+                    index: Arc::clone(&index),
                     persistence: Some(persistence),
                     persistence_task,
                     ready: true,
@@ -593,7 +837,20 @@ impl RuntimeVectorIndex {
         };
         self.startup.send_replace(StartupState::Ready);
 
+        // Replay any writes published into an unpromoted startup placeholder
+        // while `open_or_rebuild_streaming` was running.
+        let placeholder_dirty = !previous.ready && previous.index.is_dirty();
         let shared_path = previous.path == path;
+        Self::drain_previous_slot(&mut previous, shared_path).await;
+        drop(previous);
+
+        if placeholder_dirty {
+            self.publish_generation(&index, identity, dimension).await?;
+        }
+        Ok(())
+    }
+
+    async fn drain_previous_slot(previous: &mut IndexSlot, shared_path: bool) {
         if shared_path {
             previous.index.discard_pending_saves();
         }
@@ -615,8 +872,6 @@ impl RuntimeVectorIndex {
         if let Some(task) = previous.persistence_task.take() {
             let _ = task.await;
         }
-        drop(previous);
-        Ok(())
     }
 }
 
@@ -706,63 +961,4 @@ impl SearchServiceTrait for RuntimeVectorIndex {
 }
 
 #[cfg(test)]
-mod startup_wait_tests {
-    use super::*;
-
-    async fn deferred(identity: Option<String>) -> RuntimeVectorIndex {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let db = Database::new(pool);
-        let placeholder = Arc::new(
-            USearchVectorIndex::with_compression(4, None, VectorIndexCompression::None).unwrap(),
-        );
-        RuntimeVectorIndex::new_deferred(
-            placeholder,
-            identity,
-            PathBuf::from("test.usearch"),
-            VectorIndexCompression::None,
-            db,
-            Arc::new(BackgroundTasks::default()),
-        )
-    }
-
-    #[tokio::test]
-    async fn wait_until_ready_returns_error_when_no_model_is_active() {
-        let index = deferred(None).await;
-        let error = index.wait_until_ready().await.unwrap_err();
-        assert!(matches!(error, AppError::ServiceNotAvailable(_)));
-    }
-
-    #[tokio::test]
-    async fn wait_until_ready_returns_error_when_startup_fails() {
-        let index = Arc::new(deferred(Some("model:abc".to_owned())).await);
-        let waiter = Arc::clone(&index);
-        let task = tokio::spawn(async move { waiter.wait_until_ready().await });
-        tokio::task::yield_now().await;
-        index.mark_startup_failed("corrupt index");
-        let error = task.await.unwrap().unwrap_err();
-        assert!(
-            matches!(error, AppError::InternalError(ref msg) if msg.contains("corrupt index")),
-            "unexpected error: {error:?}"
-        );
-    }
-
-    #[tokio::test]
-    async fn mark_startup_failed_does_not_overwrite_ready_state() {
-        let pool = sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap();
-        let db = Database::new(pool);
-        let initial = Arc::new(
-            USearchVectorIndex::with_compression(4, None, VectorIndexCompression::None).unwrap(),
-        );
-        let index = RuntimeVectorIndex::new(
-            initial,
-            Some("model:abc".to_owned()),
-            PathBuf::from("test.usearch"),
-            VectorIndexCompression::None,
-            None,
-            db,
-            Arc::new(BackgroundTasks::default()),
-        );
-        index.mark_startup_failed("late error");
-        assert!(index.wait_until_ready().await.is_ok());
-    }
-}
+mod tests;

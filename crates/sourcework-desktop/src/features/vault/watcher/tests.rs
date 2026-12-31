@@ -111,12 +111,45 @@ async fn suppression_marking_prunes_expired_entries() {
         let stale = Instant::now()
             .checked_sub(SUPPRESSION_TTL + Duration::from_secs(1))
             .expect("clock can roll back this far in test");
-        guard.insert("expired.md".to_string(), stale);
+        guard.insert(
+            "expired.md".to_string(),
+            SuppressionEntry {
+                written_at: stale,
+                sha256: None,
+            },
+        );
     }
     reg.mark_written(PathBuf::from("/tmp/fresh.md")).await;
     let guard = reg.inner.lock().await;
     assert!(!guard.contains_key("expired.md"));
     assert!(guard.contains_key("fresh.md"));
+}
+
+#[tokio::test]
+async fn external_edit_within_suppression_window_with_different_sha256_is_not_suppressed() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("note-1.md");
+    let our_bytes = b"written by sourcework";
+    std::fs::write(&path, our_bytes).unwrap();
+    let our_hash = sourcework_core::shared::hash::sha256_hex(our_bytes);
+
+    let reg = WriteSuppressionRegistry::new();
+    reg.mark_written_hash(path.clone(), our_hash).await;
+
+    // Matching on-disk content is suppressed as our own echo.
+    assert!(reg.was_just_written(&path).await);
+
+    // An external editor modifies the same file immediately (well within 5s):
+    // different SHA-256 must NOT be suppressed.
+    std::fs::write(&path, b"edited externally right away").unwrap();
+    assert!(
+        !reg.was_just_written(&path).await,
+        "external edit within 5s must not be dropped by filename-only suppression"
+    );
+
+    // External deletion within 5s must also not be suppressed.
+    std::fs::remove_file(&path).unwrap();
+    assert!(!reg.was_just_written(&path).await);
 }
 
 #[test]

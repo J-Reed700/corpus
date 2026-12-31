@@ -150,6 +150,19 @@ pub trait SettingsRepositoryPort: Send + Sync {
         updates: HashMap<String, serde_json::Value>,
     ) -> Result<SettingsDto>;
 
+    /// Atomically validate and persist updates under the repository write lock,
+    /// returning `(previous, updated)` so downstream side effects observe the
+    /// exact state transition without an unlocked pre-read race.
+    async fn update_with_previous(
+        &self,
+        category: Option<SettingsCategory>,
+        updates: HashMap<String, serde_json::Value>,
+    ) -> Result<(SettingsDto, SettingsDto)> {
+        let previous = self.get_all().await?;
+        let updated = self.update(category, updates).await?;
+        Ok((previous, updated))
+    }
+
     /// Reset settings to defaults.
     ///
     /// # Errors
@@ -254,21 +267,33 @@ impl SettingsRepositoryPort for MockSettingsRepository {
         category: Option<SettingsCategory>,
         updates: HashMap<String, serde_json::Value>,
     ) -> Result<SettingsDto> {
+        self.update_with_previous(category, updates)
+            .await
+            .map(|(_, updated)| updated)
+    }
+
+    async fn update_with_previous(
+        &self,
+        category: Option<SettingsCategory>,
+        updates: HashMap<String, serde_json::Value>,
+    ) -> Result<(SettingsDto, SettingsDto)> {
         let mut settings = self.settings.write().await;
+        let previous = settings.clone();
+        let mut candidate = previous.clone();
 
         match category {
             Some(cat) => {
                 let category_value = match cat {
-                    SettingsCategory::Indexing => serde_json::to_value(&settings.indexing)?,
-                    SettingsCategory::Search => serde_json::to_value(&settings.search)?,
-                    SettingsCategory::Llm => serde_json::to_value(&settings.llm)?,
-                    SettingsCategory::Ui => serde_json::to_value(&settings.ui)?,
-                    SettingsCategory::Sync => serde_json::to_value(&settings.sync)?,
-                    SettingsCategory::Backup => serde_json::to_value(&settings.backup)?,
-                    SettingsCategory::Privacy => serde_json::to_value(&settings.privacy)?,
-                    SettingsCategory::Vault => serde_json::to_value(&settings.vault)?,
-                    SettingsCategory::Onboarding => serde_json::to_value(&settings.onboarding)?,
-                    SettingsCategory::Sourcing => serde_json::to_value(&settings.sourcing)?,
+                    SettingsCategory::Indexing => serde_json::to_value(&candidate.indexing)?,
+                    SettingsCategory::Search => serde_json::to_value(&candidate.search)?,
+                    SettingsCategory::Llm => serde_json::to_value(&candidate.llm)?,
+                    SettingsCategory::Ui => serde_json::to_value(&candidate.ui)?,
+                    SettingsCategory::Sync => serde_json::to_value(&candidate.sync)?,
+                    SettingsCategory::Backup => serde_json::to_value(&candidate.backup)?,
+                    SettingsCategory::Privacy => serde_json::to_value(&candidate.privacy)?,
+                    SettingsCategory::Vault => serde_json::to_value(&candidate.vault)?,
+                    SettingsCategory::Onboarding => serde_json::to_value(&candidate.onboarding)?,
+                    SettingsCategory::Sourcing => serde_json::to_value(&candidate.sourcing)?,
                 };
 
                 let mut category_map = category_value
@@ -285,49 +310,49 @@ impl SettingsRepositoryPort for MockSettingsRepository {
 
                 match cat {
                     SettingsCategory::Indexing => {
-                        settings.indexing =
+                        candidate.indexing =
                             serde_json::from_value(serde_json::Value::Object(category_map))?;
                     }
                     SettingsCategory::Search => {
-                        settings.search =
+                        candidate.search =
                             serde_json::from_value(serde_json::Value::Object(category_map))?;
                     }
                     SettingsCategory::Llm => {
-                        settings.llm =
+                        candidate.llm =
                             serde_json::from_value(serde_json::Value::Object(category_map))?;
                     }
                     SettingsCategory::Ui => {
-                        settings.ui =
+                        candidate.ui =
                             serde_json::from_value(serde_json::Value::Object(category_map))?;
                     }
                     SettingsCategory::Sync => {
-                        settings.sync =
+                        candidate.sync =
                             serde_json::from_value(serde_json::Value::Object(category_map))?;
                     }
                     SettingsCategory::Backup => {
-                        settings.backup =
+                        candidate.backup =
                             serde_json::from_value(serde_json::Value::Object(category_map))?;
                     }
                     SettingsCategory::Privacy => {
-                        settings.privacy =
+                        candidate.privacy =
                             serde_json::from_value(serde_json::Value::Object(category_map))?;
                     }
                     SettingsCategory::Vault => {
-                        settings.vault =
+                        candidate.vault =
                             serde_json::from_value(serde_json::Value::Object(category_map))?;
                     }
                     SettingsCategory::Onboarding => {
-                        settings.onboarding =
+                        candidate.onboarding =
                             serde_json::from_value(serde_json::Value::Object(category_map))?;
                     }
                     SettingsCategory::Sourcing => {
-                        settings.sourcing =
+                        candidate.sourcing =
                             serde_json::from_value(serde_json::Value::Object(category_map))?;
                     }
                 }
             }
             None => {
-                let mut settings_value = serde_json::to_value(&*settings)?;
+                let mut settings_value = serde_json::to_value(&candidate)?;
                 let settings_map = settings_value.as_object_mut().ok_or_else(|| {
                     crate::shared::error::AppError::InvalidInput(
                         "Invalid settings structure".to_string(),
@@ -338,12 +363,21 @@ impl SettingsRepositoryPort for MockSettingsRepository {
                     merge_settings_root_field(settings_map, key, value);
                 }
 
-                *settings =
+                candidate =
                     serde_json::from_value(serde_json::Value::Object(settings_map.clone()))?;
             }
         }
 
-        Ok(settings.clone())
+        let validation = candidate.validate();
+        if !validation.valid || validation.has_errors() {
+            return Err(crate::shared::error::AppError::InvalidInput(format!(
+                "Settings validation failed: {:?}",
+                validation.errors
+            )));
+        }
+
+        *settings = candidate.clone();
+        Ok((previous, candidate))
     }
 
     async fn reset(&self, category: Option<SettingsCategory>) -> Result<SettingsDto> {

@@ -407,11 +407,14 @@ pub(crate) async fn save_in(tx: &mut WriteTx, model: &DownloadedModel) -> Result
             .and_then(|n| n.to_str())
             .map(|s| s.to_string())
             .unwrap_or_else(|| format!("{}-model", model_id));
-        let fallback_file_size = fallback_artifact
-            .as_deref()
-            .and_then(|path| std::fs::metadata(path).ok())
-            .map(|metadata| metadata.len() as i64)
-            .unwrap_or(file_size_bytes);
+        let fallback_file_size = match fallback_artifact.as_deref() {
+            Some(path) => tokio::fs::metadata(path)
+                .await
+                .ok()
+                .map(|metadata| metadata.len() as i64)
+                .unwrap_or(file_size_bytes),
+            None => file_size_bytes,
+        };
         let now = Utc::now().to_rfc3339();
         let model_file_id = uuid::Uuid::new_v4().to_string();
 
@@ -552,17 +555,18 @@ async fn is_downloaded_in(conn: &mut SqliteConnection, model_id: &str) -> Result
         }
 
         let path = PathBuf::from(&file_path);
-        if path.is_dir() && matches!(model.location(), ModelLocation::LocalDirectory { .. }) {
+        let Ok(metadata) = tokio::fs::metadata(&path).await else {
+            return Ok(false);
+        };
+        if metadata.is_dir() && matches!(model.location(), ModelLocation::LocalDirectory { .. }) {
             continue;
         }
-        if !path.exists() || !path.is_file() {
+        if !metadata.is_file() {
             return Ok(false);
         }
 
         if expected_size > 0 {
-            let actual_size = std::fs::metadata(&path)
-                .map(|m| m.len() as i64)
-                .unwrap_or_default();
+            let actual_size = metadata.len() as i64;
             if actual_size < expected_size {
                 return Ok(false);
             }

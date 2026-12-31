@@ -151,20 +151,21 @@ pub async fn register(app: tauri::AppHandle, enabled: bool) -> Result<()> {
         ));
     };
     let tier = container.summary_tier();
+    // Flush any dirty coalesced summary indexes off the Tokio worker thread
+    // before replacing or clearing the hook's `Arc<USearchVectorIndex>`, so
+    // `Drop` never runs a synchronous `save_to_disk()` on the async runtime.
+    if let Err(error) = tier.flush_all().await {
+        tracing::warn!(
+            %error,
+            "Failed to flush summary indexes before reconfiguring summary tier"
+        );
+    }
     if !enabled {
-        // Flush any dirty coalesced summary indexes off the Tokio worker thread
-        // before dropping the hook's `Arc<USearchVectorIndex>`, so `Drop` never
-        // runs a synchronous `save_to_disk()` on the async runtime.
-        if let Err(error) = tier.flush_all().await {
-            tracing::warn!(
-                %error,
-                "Failed to flush summary indexes before disabling summary tier"
-            );
-        }
         tier.trigger().clear_post_index_hook();
         return Ok(());
     }
     let Some(identity) = container.search.embedding_identity() else {
+        tier.trigger().clear_post_index_hook();
         tracing::info!("Summary tier idle: no active embedding model to key its index by");
         return Ok(());
     };
@@ -266,6 +267,47 @@ async fn summary_retrieval_ready(
     }
 }
 
+/// Build [`SummarySearch`] by loading the embedder *before* opening the summary
+/// vector index so the opened index always matches the loaded embedder's
+/// identity and dimension (never a stale pre-load identity).
+async fn build_summary_search<F, Fut>(
+    settings_repo: &dyn SettingsRepositoryPort,
+    repository: Arc<dyn SummaryRepositoryPort>,
+    tier: &SummaryTier,
+    data_dir: &Path,
+    load_embedder: F,
+) -> Option<Arc<SummarySearch>>
+where
+    F: FnOnce() -> Fut,
+    Fut: std::future::Future<Output = Result<Arc<dyn EmbeddingPort>>>,
+{
+    if !is_summary_index_enabled(settings_repo).await {
+        return None;
+    }
+    let embedder = load_embedder()
+        .await
+        .map_err(|error| tracing::warn!(%error, "Summary tier has no embedder"))
+        .ok()?;
+    match embedder.is_ready().await {
+        Ok(true) => {}
+        Ok(false) => return None,
+        Err(error) => {
+            tracing::warn!(%error, "Summary tier embedder readiness check failed");
+            return None;
+        }
+    }
+    let identity = embedder.model_identity();
+    if !summary_retrieval_ready(settings_repo, repository.as_ref(), &identity).await {
+        return None;
+    }
+    let index = tier
+        .shared_index(summary_index_path(data_dir, &identity), embedder.dimension())
+        .await
+        .map_err(|error| tracing::warn!(%error, "Could not open the summary index"))
+        .ok()?;
+    Some(Arc::new(SummarySearch::new(index, repository, embedder)))
+}
+
 /// Summaries' registrar surface on `Container`.
 impl Container {
     /// The summary tier's trigger and open indexes: one per app, shared by
@@ -274,38 +316,43 @@ impl Container {
         &self.engines().summary_tier
     }
 
+    /// Re-register (or disable/clear) the summary tier after an active
+    /// embedding model switch/clear or a `search.summary_index_enabled` toggle.
+    pub async fn refresh_summary_tier(&self) {
+        let enabled = is_summary_index_enabled(self.settings_repository().as_ref()).await;
+        if let Some(app) = self.runtime().app_handle.clone() {
+            if let Err(error) = register(app, enabled).await {
+                tracing::warn!(%error, enabled, "Failed to refresh summary tier");
+            }
+            return;
+        }
+        // Headless / test container without an AppHandle: still flush and clear
+        // the hook when disabled or when no embedding model is bound.
+        if !enabled || self.search.embedding_identity().is_none() {
+            if let Err(error) = self.summary_tier().flush_all().await {
+                tracing::warn!(%error, "Failed to flush summary indexes while clearing hook");
+            }
+            self.summary_tier().trigger().clear_post_index_hook();
+        }
+    }
+
     /// The summary retrieval tier, or `None` when it has nothing to offer.
     ///
     /// `None` is the default and the common case: `summary_index_enabled` is
     /// off, no active embedding model, or no summaries stored under it.
     pub async fn summary_search(&self) -> Option<Arc<SummarySearch>> {
-        let identity = self.search.embedding_identity()?;
+        // Fast gate: skip loading the embedder when no embedding model is bound.
+        self.search.embedding_identity()?;
         let repository: Arc<dyn SummaryRepositoryPort> =
             Arc::new(SqliteSummaryRepository::new(self.database().clone()));
-        if !summary_retrieval_ready(
+        build_summary_search(
             self.settings_repository().as_ref(),
-            repository.as_ref(),
-            &identity,
+            repository,
+            self.summary_tier(),
+            self.core.data_dir(),
+            || self.get_or_load_embedding(),
         )
         .await
-        {
-            return None;
-        }
-        let index = self
-            .summary_tier()
-            .shared_index(
-                summary_index_path(self.core.data_dir(), &identity),
-                self.search.vector_search().dimension(),
-            )
-            .await
-            .map_err(|error| tracing::warn!(%error, "Could not open the summary index"))
-            .ok()?;
-        let embedder = self
-            .get_or_load_embedding()
-            .await
-            .map_err(|error| tracing::warn!(%error, "Summary tier has no embedder"))
-            .ok()?;
-        Some(Arc::new(SummarySearch::new(index, repository, embedder)))
     }
 }
 
@@ -393,5 +440,89 @@ mod tests {
         // Re-opening from disk must see the persisted summary vector.
         let reopened = USearchVectorIndex::open_or_create(4, path).unwrap();
         assert_eq!(reopened.count(), 1);
+    }
+
+    #[tokio::test]
+    async fn build_summary_search_loads_embedder_before_opening_index_for_its_identity() {
+        struct StubEmbedder {
+            identity: String,
+            dim: usize,
+        }
+
+        #[async_trait]
+        impl EmbeddingPort for StubEmbedder {
+            async fn embed_single(&self, _: &str) -> Result<Vec<f32>> {
+                Ok(vec![0.5; self.dim])
+            }
+            async fn embed_batch(&self, texts: &[String]) -> Result<Vec<Vec<f32>>> {
+                Ok(vec![vec![0.5; self.dim]; texts.len()])
+            }
+            fn model_identity(&self) -> String {
+                self.identity.clone()
+            }
+            fn dimension(&self) -> usize {
+                self.dim
+            }
+            async fn is_ready(&self) -> Result<bool> {
+                Ok(true)
+            }
+        }
+
+        let dir = tempfile::tempdir().unwrap();
+        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+            .await
+            .unwrap();
+        sqlx::query("PRAGMA foreign_keys = ON")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO documents (id, file_path, file_name, size_bytes, modified_at, checksum) \
+             VALUES ('doc-1', '/library/manual.pdf', 'manual.pdf', 1, '2026-09-16', 'doc-1')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let db = Database::new(pool);
+        let repository: Arc<dyn SummaryRepositoryPort> = Arc::new(SqliteSummaryRepository::new(db));
+        let model_b_identity = "embedder-b:v2";
+        let row = DocumentSummary::new(
+            "doc-1",
+            None,
+            SummaryLevel::Document,
+            "Summary for model B.",
+            model_b_identity,
+        );
+        repository
+            .replace_for_document("doc-1", model_b_identity, std::slice::from_ref(&row))
+            .await
+            .unwrap();
+
+        let mut settings = SettingsDto::default();
+        settings.search.summary_index_enabled = true;
+        let settings_repo = MockSettingsRepository::with_settings(settings);
+        let tier = SummaryTier::new();
+
+        // When the embedder switches to model B (dim=6) during load, summary_search
+        // must open `summaries-embedder-b-v2.usearch` with dim=6 (never a pre-load identity).
+        let search = build_summary_search(
+            &settings_repo,
+            Arc::clone(&repository),
+            &tier,
+            dir.path(),
+            || async {
+                Ok(Arc::new(StubEmbedder {
+                    identity: model_b_identity.to_owned(),
+                    dim: 6,
+                }) as Arc<dyn EmbeddingPort>)
+            },
+        )
+        .await;
+        assert!(search.is_some());
+        let expected_path = summary_index_path(dir.path(), model_b_identity);
+        let opened = tier.indexes.lock().get(&expected_path).and_then(Weak::upgrade);
+        let opened = opened.expect("summary index for loaded embedder must be opened");
+        assert_eq!(opened.dimension(), 6);
     }
 }

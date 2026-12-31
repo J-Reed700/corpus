@@ -20,14 +20,13 @@ use crate::llm::loading::LlmRuntime;
 /// is started again by the next request that needs it.
 #[async_trait]
 pub trait IdleServer: Send + Sync {
-    /// What the logs call it.
-    fn name(&self) -> String;
-    /// The GPU memory stopping it would free, while it runs on the GPU with
-    /// nothing in flight; `None` while it is busy, stopped, or on the CPU.
-    fn idle_gpu_bytes(&self) -> Option<u64>;
-    /// Stop it, and return once its process has exited: its GPU memory is
-    /// only free for the next server then.
-    async fn stop(&self);
+    /// Atomically verify that the server is running on the GPU with zero
+    /// in-flight requests, claim it for shutdown under its own server/gate
+    /// lock, clear its cached handle, and wait for its process to exit.
+    ///
+    /// Returns `Some((display_name, freed_gpu_bytes))` when stopped, or `None`
+    /// while it is busy, stopped, or running on the CPU.
+    async fn try_stop_if_idle(&self) -> Option<(String, u64)>;
 }
 
 /// What starting a bundled server would ask of the machine's memory. Only a
@@ -93,7 +92,11 @@ impl SidecarBudget {
         let sidecar_runtime = self.sidecar_runtime.as_ref()?;
         let registry = Arc::clone(sidecar_runtime.registry()?);
         let capabilities = detect_capabilities_with_sidecar(sidecar_runtime, self.devices()).await;
-        let info = read_model_info(path);
+        let path_owned = path.to_path_buf();
+        let info = tokio::task::spawn_blocking(move || read_model_info(&path_owned))
+            .await
+            .ok()
+            .flatten();
         let held = registry.other_models_gpu_bytes(path, &capabilities);
         let config = starting_config(path, -1, launch, &capabilities, info.as_ref(), held)?;
         let config = registry.running_alike(&config).unwrap_or(config);
@@ -112,7 +115,8 @@ impl GpuBudget for SidecarBudget {
         let Some(plan) = self.plan(path, launch).await else {
             return Admission::Unmetered;
         };
-        plan.registry.admission(&plan.config, &plan.capabilities)
+        plan.registry
+            .admission_with_info(&plan.config, &plan.capabilities, plan.info.as_ref())
     }
 
     async fn server_admission(&self, config: &SidecarConfig) -> Admission {
@@ -123,7 +127,12 @@ impl GpuBudget for SidecarBudget {
             return Admission::Unmetered;
         };
         let capabilities = detect_capabilities_with_sidecar(sidecar_runtime, self.devices()).await;
-        registry.admission(config, &capabilities)
+        let model_path = config.model_path.clone();
+        let info = tokio::task::spawn_blocking(move || read_model_info(&model_path))
+            .await
+            .ok()
+            .flatten();
+        registry.admission_with_info(config, &capabilities, info.as_ref())
     }
 
     async fn context_fit(&self, path: &Path) -> ContextFit {

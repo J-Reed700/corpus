@@ -39,26 +39,6 @@ pub async fn get_model_path(
     use_case.execute(request).await
 }
 
-/// Permanently deletes a downloaded model and its metadata.
-///
-/// # Errors
-///
-/// * `AppError::InvalidInput` - Model ID invalid or not in catalog
-/// * `AppError::NotFound` - Model not downloaded (nothing to delete)
-/// * `AppError::Other` - Filesystem error or insufficient permissions
-pub async fn delete_model(
-    model_id: String,
-    container: State<'_, Container>,
-) -> Result<DeleteModelResponseDto, AppError> {
-    let use_case = container.delete_model_use_case();
-    let request = DeleteModelRequestDto {
-        model_id: model_id.clone(),
-    };
-    let response = use_case.execute(request).await?;
-
-    Ok(response)
-}
-
 /// Every model downloaded on this system, with file sizes and locations.
 ///
 /// # Errors

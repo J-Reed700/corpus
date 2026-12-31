@@ -325,11 +325,23 @@ impl PageCache {
             return;
         }
         let previous_len = tokio::fs::metadata(&path).await.ok().map(|meta| meta.len());
-        if let Err(error) = tokio::fs::write(&path, &encoded).await {
-            warn!(url, %error, "Could not write a page cache entry");
-            return;
-        }
+        let write_path = path.clone();
         let new_len = encoded.len() as u64;
+        let write_result = tokio::task::spawn_blocking(move || {
+            sourcework_core::shared::fs::atomic::AtomicFs::write_file(&write_path, &encoded)
+        })
+        .await;
+        match write_result {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => {
+                warn!(url, %error, "Could not atomically write a page cache entry");
+                return;
+            }
+            Err(error) => {
+                warn!(url, %error, "Page cache write task failed");
+                return;
+            }
+        }
         let needs_prune = {
             let mut guard = self.usage.lock();
             match guard.as_mut() {

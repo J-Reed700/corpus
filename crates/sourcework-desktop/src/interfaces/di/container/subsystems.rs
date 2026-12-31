@@ -219,19 +219,17 @@ pub(super) struct EngineBootstrap {
 
 pub(super) fn build_engine_bootstrap(app_handle: Option<&tauri::AppHandle>) -> EngineBootstrap {
     let embedding_runtime = Arc::new(EmbeddingRuntime::new());
-    // The embedding and reranking servers are the servers outside the pool
-    // of LLMs that their admission may stop while they are idle.
+    // Track live handles for handle-reuse in `PoolingServers::start`. Idle GPU
+    // eviction is owned atomically by `EmbeddingRuntime` (registered here) and
+    // `LlamaReranker` (registered once `SearchModule` is constructed).
     let current_embedding = Arc::new(super::super::modules::current_server::CurrentServer::new(
         "embedding server",
     ));
     let current_reranker = Arc::new(super::super::modules::current_server::CurrentServer::new(
         "reranking server",
     ));
-    let llm_instances = Arc::new(
-        LlmInstances::new()
-            .with_evictable(current_embedding.clone())
-            .with_evictable(current_reranker.clone()),
-    );
+    let llm_instances =
+        Arc::new(LlmInstances::new().with_evictable(Arc::clone(&embedding_runtime)));
     tracing::info!("Building DI container modules");
 
     // State more than one feature reaches. Each is built once, here, and

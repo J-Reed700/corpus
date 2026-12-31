@@ -72,14 +72,4 @@ pub trait IndexStorageTrait: Send + Sync {
         chunks: Vec<sourcework_core::domain::value_objects::ContextualizedChunk>,
         embeddings: Vec<Vec<f32>>,
     ) -> crate::engine::error::Result<String>;
-
-    /// Store document with context and file ID.
-    async fn store_document_with_context_and_file(
-        &self,
-        path: &Path,
-        file_id: &str,
-        mime_type: &str,
-        chunks: Vec<sourcework_core::domain::value_objects::ContextualizedChunk>,
-        embeddings: Vec<Vec<f32>>,
-    ) -> crate::engine::error::Result<String>;
 }

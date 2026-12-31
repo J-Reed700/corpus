@@ -103,6 +103,7 @@ pub struct WatchedFolders {
 struct Watching {
     plan: WatchPlan,
     cancel: CancellationToken,
+    handles: Vec<tokio::task::JoinHandle<()>>,
 }
 
 impl WatchedFolders {
@@ -138,7 +139,7 @@ impl WatchedFolders {
 
     /// Follow the settings as they are now. When the plan has not changed, the
     /// running tasks are left alone; otherwise the previous tasks are cancelled
-    /// before the new set is spawned.
+    /// and awaited before the new set is spawned (matching `VaultWatcherHandle`).
     pub async fn reconfigure(&self) {
         let Some(embedding) = self.embedding.get() else {
             return;
@@ -156,8 +157,12 @@ impl WatchedFolders {
         }
         if let Some(before) = watching.take() {
             before.cancel.cancel();
+            for handle in before.handles {
+                let _ = handle.await;
+            }
         }
         let cancel = self.background.token().child_token();
+        let mut handles = Vec::with_capacity(plan.folders.len());
         for root in &plan.folders {
             let folder = follow::WatchedFolder {
                 root: root.clone(),
@@ -167,12 +172,18 @@ impl WatchedFolders {
                 embedding: Arc::clone(embedding),
                 cancel: cancel.clone(),
             };
-            self.background.spawn(folder.run());
+            if let Some(handle) = self.background.spawn(folder.run()) {
+                handles.push(handle);
+            }
         }
         tracing::info!(
             folders = plan.folders.len(),
             "Watching folders for new files"
         );
-        *watching = Some(Watching { plan, cancel });
+        *watching = Some(Watching {
+            plan,
+            cancel,
+            handles,
+        });
     }
 }

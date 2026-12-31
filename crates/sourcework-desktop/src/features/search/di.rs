@@ -18,7 +18,7 @@ use crate::infrastructure::vector_index::{USearchVectorIndex, VectorIndexCompres
 use crate::interfaces::di::Container;
 use sourcework_core::application::ports::{
     BM25SearchTrait, ChunkRepositoryPort, DocumentMetadataMutationPort, DocumentRepository,
-    EmbeddingPort, SearchServiceTrait, TextSearchPort, VectorSearchPort,
+    EmbeddingPort, SearchServiceTrait, SettingsRepositoryPort, TextSearchPort, VectorSearchPort,
 };
 use sourcework_core::domain::models::embedding_defaults::DEFAULT_EMBEDDING_DIM;
 use sourcework_core::shared::error::{AppError, Result};
@@ -75,8 +75,10 @@ pub async fn build_with_compression(
     usearch_index_path: std::path::PathBuf,
     models_path: std::path::PathBuf,
     embedding: Arc<dyn EmbeddingPort>,
+    active_model_id: Option<String>,
     active_embedding_dimension: Option<usize>,
     compression: VectorIndexCompression,
+    settings_repo: Arc<dyn SettingsRepositoryPort>,
     vector_space: VectorSpace,
     rerank_starter: Arc<dyn RerankServerStarter>,
     background: Arc<BackgroundTasks>,
@@ -132,7 +134,9 @@ pub async fn build_with_compression(
             compression,
             database.clone(),
             Arc::clone(&background),
-        ),
+        )
+        .with_settings_repo(settings_repo)
+        .with_model_id(active_model_id),
     );
 
     if let Some(startup_identity) = identity {

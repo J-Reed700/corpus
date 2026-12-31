@@ -232,6 +232,19 @@ impl WhisperTranscriptionService {
         Ok(best.map(|(_, model)| model))
     }
 
+    /// Drop any loaded Whisper weights off the Tokio async executor so disk
+    /// files can be removed cleanly and memory reclaimed immediately.
+    pub async fn unload(&self) {
+        let _permit = match Arc::clone(&self.permits).acquire_owned().await {
+            Ok(permit) => permit,
+            Err(_) => return,
+        };
+        let old = self.loaded.lock().take();
+        if let Some(old) = old {
+            let _ = tokio::task::spawn_blocking(move || drop(old)).await;
+        }
+    }
+
     /// Keep one supervised timer alive while the model is loaded. It waits for
     /// the inference permit before inspecting the model, so it never blocks an
     /// async executor thread on the synchronous model mutex.
@@ -503,6 +516,10 @@ impl TranscriptionPort for WhisperTranscriptionService {
                 model_id: model.model_id,
                 name: model.name,
             }))
+    }
+
+    async fn unload(&self) {
+        WhisperTranscriptionService::unload(self).await;
     }
 }
 
