@@ -50,25 +50,62 @@ const KINDS: ReadonlyArray<{ kind: GeometryKind; label: string; template: Vision
   { kind: 'tiles', label: 'Tiles', template: presetGeometry('open_ai') },
 ];
 
-const FIELDS: { [K in GeometryKind]: ReadonlyArray<{ key: string; label: string }> } = {
-  grid: [
-    { key: 'token_side', label: 'Token side (px)' },
-    { key: 'min_pixels', label: 'Min pixels' },
-    { key: 'max_pixels', label: 'Max pixels' },
-    { key: 'overhead_tokens', label: 'Overhead tokens' },
-  ],
-  fixed: [
-    { key: 'side', label: 'Side (px)' },
-    { key: 'tokens', label: 'Tokens' },
-  ],
-  tiles: [
-    { key: 'tile_side', label: 'Tile side (px)' },
-    { key: 'tokens_per_tile', label: 'Tokens per tile' },
-    { key: 'base_tokens', label: 'Base tokens' },
-    { key: 'max_tiles', label: 'Max tiles' },
-    { key: 'max_side', label: 'Max side (px)' },
-  ],
-};
+type GridFieldKey = 'token_side' | 'min_pixels' | 'max_pixels' | 'overhead_tokens';
+type FixedFieldKey = 'side' | 'tokens';
+type TilesFieldKey = 'tile_side' | 'tokens_per_tile' | 'base_tokens' | 'max_tiles' | 'max_side';
+
+interface FieldBinding {
+  key: string;
+  label: string;
+  value: number;
+  withValue: (next: number) => VisionGeometry;
+}
+
+function geometryFieldBindings(geometry: VisionGeometry): FieldBinding[] {
+  switch (geometry.kind) {
+    case 'grid': {
+      const specs: ReadonlyArray<{ key: GridFieldKey; label: string }> = [
+        { key: 'token_side', label: 'Token side (px)' },
+        { key: 'min_pixels', label: 'Min pixels' },
+        { key: 'max_pixels', label: 'Max pixels' },
+        { key: 'overhead_tokens', label: 'Overhead tokens' },
+      ];
+      return specs.map(({ key, label }) => ({
+        key,
+        label,
+        value: geometry[key],
+        withValue: (next) => ({ ...geometry, [key]: next }),
+      }));
+    }
+    case 'fixed': {
+      const specs: ReadonlyArray<{ key: FixedFieldKey; label: string }> = [
+        { key: 'side', label: 'Side (px)' },
+        { key: 'tokens', label: 'Tokens' },
+      ];
+      return specs.map(({ key, label }) => ({
+        key,
+        label,
+        value: geometry[key],
+        withValue: (next) => ({ ...geometry, [key]: next }),
+      }));
+    }
+    case 'tiles': {
+      const specs: ReadonlyArray<{ key: TilesFieldKey; label: string }> = [
+        { key: 'tile_side', label: 'Tile side (px)' },
+        { key: 'tokens_per_tile', label: 'Tokens per tile' },
+        { key: 'base_tokens', label: 'Base tokens' },
+        { key: 'max_tiles', label: 'Max tiles' },
+        { key: 'max_side', label: 'Max side (px)' },
+      ];
+      return specs.map(({ key, label }) => ({
+        key,
+        label,
+        value: geometry[key],
+        withValue: (next) => ({ ...geometry, [key]: next }),
+      }));
+    }
+  }
+}
 
 export interface VisionDeclarationEditorProps {
   /** The saved declaration for this model; `null` when there is none. */
@@ -165,8 +202,7 @@ export function VisionDeclarationEditor({ value, defaultGeometry, onChange, mode
 }
 
 function GeometryFields({ id, geometry, onCommit }: { id: string; geometry: VisionGeometry; onCommit: (next: VisionGeometry) => void }) {
-  const fields = FIELDS[geometry.kind];
-  const values = geometry as unknown as Record<string, number>;
+  const fields = geometryFieldBindings(geometry);
   const [problem, setProblem] = useState<string | null>(null);
 
   // A saved change (or another preset) clears any previous validation problem.
@@ -174,16 +210,16 @@ function GeometryFields({ id, geometry, onCommit }: { id: string; geometry: Visi
     setProblem(null);
   }, [geometry]);
 
-  const commit = (key: string, parsed: number) => {
+  const commit = (field: FieldBinding, parsed: number) => {
     if (!Number.isInteger(parsed) || parsed < 0 || parsed > 0xffff_ffff) {
       setProblem('Use a whole number of 0 or more.');
       return;
     }
-    if (parsed === values[key]) {
+    if (parsed === field.value) {
       setProblem(null);
       return;
     }
-    const next = { ...geometry, [key]: parsed } as VisionGeometry;
+    const next = field.withValue(parsed);
     const why = geometryProblem(next);
     if (why) {
       setProblem(`Not saved: ${why}.`);
@@ -227,8 +263,8 @@ function GeometryFields({ id, geometry, onCommit }: { id: string; geometry: Visi
                 step={1}
                 integer
                 size="sm"
-                value={values[field.key]}
-                onCommit={(parsed) => commit(field.key, parsed)}
+                value={field.value}
+                onCommit={(parsed) => commit(field, parsed)}
                 className="w-full"
                 inputClassName="w-full flex-1 text-xs"
               />

@@ -6,7 +6,6 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ExportAllCourses } from '@/features/learning/portability/ExportAllCourses';
-import { resetPortabilityRunStore } from '@/features/learning/portability/portabilityRunStore';
 import { LEARNING_PORTABILITY_ROOT } from '@/shared/queryKeys/learningQueryKeys';
 import { deferred } from '@/tests/helpers/deferred';
 
@@ -26,17 +25,15 @@ const result = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-function renderExport() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+function renderExport(client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })) {
   const invalidate = vi.spyOn(client, 'invalidateQueries');
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  return { invalidate, ...render(<ExportAllCourses />, { wrapper }) };
+  return { client, invalidate, ...render(<ExportAllCourses />, { wrapper }) };
 }
 
 describe('Exporting every course', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    resetPortabilityRunStore();
     mocks.exportAll.mockResolvedValue(ok(result()));
     mocks.showInFolder.mockResolvedValue(ok(null));
   });
@@ -112,12 +109,13 @@ describe('Exporting every course', () => {
     const user = userEvent.setup();
     const first = deferred<ReturnType<typeof ok>>();
     mocks.exportAll.mockReturnValueOnce(first.promise);
-    const view1 = renderExport();
+    const client1 = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const view1 = renderExport(client1);
     await user.click(screen.getByRole('button', { name: 'Choose folder and export' }));
     expect(screen.getByRole('button', { name: 'Exporting courses…' })).toBeDisabled();
     view1.unmount();
 
-    const view2 = renderExport();
+    const view2 = renderExport(client1);
     expect(screen.getByRole('button', { name: 'Exporting courses…' })).toBeDisabled();
     view2.unmount();
 
@@ -125,19 +123,19 @@ describe('Exporting every course', () => {
       first.resolve(ok(result()));
     });
 
-    const view3 = renderExport();
+    const view3 = renderExport(client1);
     expect(await screen.findByRole('status')).toHaveTextContent('Exported 2 of 3 courses to /Volumes/USB/Sourcework courses.');
     expect(mocks.exportAll).toHaveBeenCalledTimes(1);
     view3.unmount();
 
-    resetPortabilityRunStore();
+    const client2 = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     mocks.exportAll.mockResolvedValueOnce(fail('Disk full'));
-    const view4 = renderExport();
+    const view4 = renderExport(client2);
     await user.click(screen.getByRole('button', { name: 'Choose folder and export' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Disk full');
     view4.unmount();
 
-    renderExport();
+    renderExport(client2);
     expect(screen.getByRole('alert')).toHaveTextContent('Disk full');
     expect(screen.getByRole('button', { name: 'Retry same export' })).toBeEnabled();
   });

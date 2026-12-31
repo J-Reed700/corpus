@@ -5,9 +5,9 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { criterion, formItem, itemResult, quizForm, rationale, reveal, submission } from '@/features/learning/quizzes/__tests__/quizTestData';
 import { QuizResult, type LessonCompletion } from '@/features/learning/quizzes/QuizResult';
 import { resetQuizStopStore } from '@/features/learning/quizzes/quizStopStore';
-import { criterion, formItem, itemResult, quizForm, rationale, reveal, submission } from '@/features/learning/quizzes/quizTestData';
 import type { LearningAssessmentFormDto, LearningGradeContestDto } from '@/lib/bindings';
 import { useEditMode } from '@/shared/edits/editMode';
 import { useEditorStore } from '@/shared/edits/editorStore';

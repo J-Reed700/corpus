@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { nextCourseStep } from '@/features/learning/curriculum/courseProgress';
-import { quizOverview, quizStatus } from '@/features/learning/quizzes/quizTestData';
+import { quizOverview, quizStatus } from '@/features/learning/quizzes/__tests__/quizTestData';
 import type { LearningPlanDto, LearningPracticeWorkspaceDto, LearningProgramDto, LearningQuizOverviewDto } from '@/lib/bindings';
 
 

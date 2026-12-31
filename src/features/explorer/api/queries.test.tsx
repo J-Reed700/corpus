@@ -27,12 +27,11 @@ const mocks = vi.hoisted(() => ({
     explorerIndexRebuild: vi.fn(),
     explorerFoldersList: vi.fn(),
     explorerFolderSetLastThread: vi.fn(),
+    listJobs: vi.fn(),
   },
-  apiCall: vi.fn(),
   listeners: new Map<string, Set<(event: { payload: unknown }) => void>>(),
 }));
 vi.mock('@/lib/api/api', () => ({ VaultAPI: mocks.api, default: mocks.api }));
-vi.mock('@/shared/ipc/transport', () => ({ apiCall: mocks.apiCall }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn((name: string, handler: (event: { payload: unknown }) => void) => {
     const handlers = mocks.listeners.get(name) ?? new Set();
@@ -73,7 +72,7 @@ beforeEach(() => {
   mocks.listeners.clear();
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   mocks.api.explorerFoldersList.mockResolvedValue({ ok: true, data: { home: '/Users/me', folders: [folder(ROOT)] } });
-  mocks.apiCall.mockResolvedValue({ ok: true, data: [] });
+  mocks.api.listJobs.mockResolvedValue({ ok: true, data: [] });
 });
 
 describe('index status in the query cache', () => {
@@ -82,7 +81,7 @@ describe('index status in the query cache', () => {
     const open = renderHook(() => useExplorerIndexStatus(ROOT), { wrapper });
     const list = renderHook(() => useExplorerIndexStatuses([ROOT, OTHER], 0), { wrapper });
     await waitFor(() => expect(mocks.listeners.get(JOB_STATUS_EVENT)?.size).toBe(1));
-    expect(mocks.apiCall).toHaveBeenCalledWith('list_jobs', { kinds: [FOLDER_INDEX_JOB] });
+    expect(mocks.api.listJobs).toHaveBeenCalledWith([FOLDER_INDEX_JOB]);
     expect(open.result.current).toBeNull();
 
     emit(build(status()));
@@ -94,7 +93,7 @@ describe('index status in the query cache', () => {
   });
 
   it('a build already running when the page mounts fills the cache', async () => {
-    mocks.apiCall.mockResolvedValue({ ok: true, data: [build(status())] });
+    mocks.api.listJobs.mockResolvedValue({ ok: true, data: [build(status())] });
     renderHook(() => useExplorerIndexStatusEvents(), { wrapper });
     const open = renderHook(() => useExplorerIndexStatus(ROOT), { wrapper });
     await waitFor(() => expect(open.result.current).toEqual(status()));
@@ -139,6 +138,7 @@ describe('index status in the query cache', () => {
     await waitFor(() => expect(mocks.api.explorerFoldersList).toHaveBeenCalledTimes(1));
 
     // A save in the folder: no job, just the watcher's update.
+    const invalidateSpy = vi.spyOn(client, 'invalidateQueries');
     const saved = status({ state: 'ready', filesTotal: 11, filesIndexed: 11, passagesTotal: 104, passagesEmbedded: 104 });
     act(() => {
       for (const handler of mocks.listeners.get(FOLDER_CHANGED_EVENT) ?? []) handler({ payload: saved });
@@ -146,6 +146,8 @@ describe('index status in the query cache', () => {
 
     await waitFor(() => expect(open.result.current).toEqual(saved));
     await waitFor(() => expect(mocks.api.explorerFoldersList).toHaveBeenCalledTimes(2));
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: explorerKeys.dirRoot(ROOT) });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: explorerKeys.searchRoot(ROOT) });
   });
 
   it('the folders list ignores a status older than its own read', () => {

@@ -3,26 +3,16 @@ import type { ReactNode, Ref } from 'react';
 import type * as Wire from '@/lib/bindings';
 import { formatBytes } from '@/utils/formatting/formatters';
 
-import { DiffView, type DiffViewHandle, type DiffViewMemory, type DiffViewProps } from './DiffView';
+import { NO_CHOICES, type ColumnChoices, type DiffViewHandle } from './columnTypes';
+import { DiffView, type DiffViewProps } from './DiffView';
 import { ProseDocumentView } from './ProseDocumentView';
 import { ProseRedlineView } from './ProseRedlineView';
+import { useReviewColumnContext } from './ReviewColumnContext';
 
-import type { ColumnViewMode, DiffMode, LineSelection } from '../stores/reviewViewStore';
+import type { DiffViewMemory } from './diffViewBuilder';
+import type { ColumnViewMode, LineSelection } from '../stores/reviewViewStore';
 
-/**
- * What the reader chose in one column, which scrolling it out of the strip and
- * back must not undo: reading past the size limit, showing the whole file,
- * showing an LFS file's pointer text, and the round it is compared with.
- */
-export interface ColumnChoices {
-  extended: boolean;
-  wholeFile: boolean;
-  pointer: boolean;
-  /** The round whose version of the file the column's changes are counted from, instead of the base's; `null` for this round's own. */
-  since: number | null;
-}
-
-export const NO_CHOICES: ColumnChoices = { extended: false, wholeFile: false, pointer: false, since: null };
+export { NO_CHOICES, type ColumnChoices };
 
 const LINE_ENDINGS: Record<Wire.FileSideDto['lineEnding'], string> = { lf: 'LF', crlf: 'CRLF', mixed: 'mixed' };
 const CARD_BUTTON =
@@ -72,23 +62,29 @@ function describeNoChanges(file: Wire.FileChangeDto, base: Wire.FileSideDto, hea
 
 export type InlineDiffProps = Pick<DiffViewProps, 'blocks' | 'onToggleBlock' | 'onAdd' | 'reveal' | 'onRevealed' | 'floating' | 'edit'>;
 
-export interface FileColumnBodyProps {
-  file: Wire.FileChangeDto;
+export interface FileColumnBodyQuery {
   isPending: boolean;
   errorMessage: string | null;
   onRetry: () => void;
   data: Wire.FileDiffDto | undefined;
-  mode: DiffMode;
-  /** Resolved column presentation mode (document, redline, unified, or split). Defaults to `mode`. */
-  viewMode?: ColumnViewMode;
-  wrap: boolean;
-  selection: LineSelection | null;
-  onSelect: (selection: LineSelection | null) => void;
+}
+
+export interface FileColumnBodyPersistence {
+  memoryKey: string;
   memory?: DiffViewMemory | null;
   onMemory?: (memory: DiffViewMemory) => void;
+}
+
+export interface FileColumnBodyProps {
+  file: Wire.FileChangeDto;
+  query: FileColumnBodyQuery;
+  /** Resolved column presentation mode (document, redline, unified, or split). Defaults to the strip mode. */
+  viewMode?: ColumnViewMode;
+  selection: LineSelection | null;
+  onSelect: (selection: LineSelection | null) => void;
+  persistence: FileColumnBodyPersistence;
   diffRef?: Ref<DiffViewHandle>;
   choices: ColumnChoices;
-  memoryKey: string;
   onChoose: (choice: Partial<ColumnChoices>) => void;
   inline: InlineDiffProps;
 }
@@ -96,23 +92,17 @@ export interface FileColumnBodyProps {
 /** Switches between submodule, loading, error, binary/large/LFS cards, and the CodeMirror `DiffView`. */
 export function FileColumnBody({
   file,
-  isPending,
-  errorMessage,
-  onRetry,
-  data,
-  mode,
+  query: { isPending, errorMessage, onRetry, data },
   viewMode,
-  wrap,
   selection,
   onSelect,
-  memory,
-  onMemory,
+  persistence: { memoryKey, memory, onMemory },
   diffRef,
   choices,
-  memoryKey,
   onChoose,
   inline,
 }: FileColumnBodyProps) {
+  const { mode } = useReviewColumnContext();
   if (file.status === 'submodule') {
     return (
       <Card title="Submodule">
@@ -234,7 +224,6 @@ export function FileColumnBody({
         ) : (
           <DiffView
             mode={effectiveViewMode === 'split' ? 'split' : 'unified'}
-            wrap={wrap}
             selection={selection}
             onSelect={onSelect}
             memory={memory}

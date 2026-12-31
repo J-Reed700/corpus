@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 
 import { Button } from '@/components/ui';
-import { useHubMemoryAccessQuery } from '@/features/hub/api/queries';
+import { useHubMemoryAccessQuery } from '@/features/hub';
 import {
   useIsMemoryCommandRunning,
   useMemoryDetailQuery,

@@ -8,15 +8,15 @@ import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 
 /**
  * What a chat on the Settings default and utility work run on, as the backend
- * decides it. The answer is worked out from Settings and the downloaded rows,
- * so it is fetched again whenever either changes.
+ * decides it. Kept current via explicit invalidations of `ACTIVE_MODELS_QUERY_KEY`
+ * whenever LLM settings, downloaded models, or model roles change.
  */
 export function useActiveModels() {
   const api = useApi();
   const settingsQuery = useSettingsQuery();
   const modelsQuery = useQuery(downloadedModelsQueryOptions(api));
   const { data, isPending, error } = useQuery<ActiveModels>({
-    queryKey: [...ACTIVE_MODELS_QUERY_KEY, settingsQuery.dataUpdatedAt, modelsQuery.dataUpdatedAt],
+    queryKey: ACTIVE_MODELS_QUERY_KEY,
     queryFn: async () => {
       const result = await api.getActiveModels();
       if (!result.ok) throw new Error(result.error);

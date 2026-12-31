@@ -1,49 +1,31 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { CORPUS_SHAPE_QUERY_KEY } from '@/features/corpus-shape';
-import { CUSTOM_COLLECTIONS_QUERY_KEY } from '@/features/files/hooks/useCustomCollectionsQuery';
-import { INDEXED_FOLDERS_QUERY_KEY } from '@/features/files/hooks/useIndexedFoldersQuery';
-import { INDEXING_ACTIVITIES_QUERY_KEY, INDEXING_STATUS_QUERY_KEY } from '@/features/files/hooks/useIndexingStatusQuery';
-import { LIBRARY_DOCUMENTS_QUERY_KEY } from '@/features/files/hooks/useLibraryDocumentsQuery';
 import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import { describeFailure } from '@/lib/errors/errorHandling';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { fetchMemberships } from '@/shared/conversations/memberships';
 import { corpusKeys } from '@/shared/queryKeys/corpusKeys';
-import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
 import { LEARNING_SPACE_DOCUMENTS_ROOT } from '@/shared/queryKeys/learningQueryKeys';
+import {
+  INDEXING_ACTIVITIES_QUERY_KEY,
+  INDEXING_STATUS_QUERY_KEY,
+  invalidateAfterLibraryMutation,
+  LIBRARY_DOCUMENTS_QUERY_KEY,
+  SEARCH_ROOT_QUERY_KEY,
+  SPACES_DOCUMENTS_QUERY_KEY,
+} from '@/shared/queryKeys/libraryKeys';
 import { unwrapApiResult } from '@/types/api/result';
 import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 import { isHttpUrl } from '@/utils/files/sourcePreview';
-
-import { THEMES_QUERY_KEY } from './useClustersQuery';
 
 type LibraryDocument = Pick<DocumentMetadata, 'id' | 'filePath' | 'fileName'>;
 
 const isAbsolutePath = (path: string) => path.startsWith('/') || /^[A-Za-z]:[\\/]/.test(path);
 
-/** Everything that lists or counts library documents. */
-const DOCUMENT_VIEW_KEYS = [
-  LIBRARY_DOCUMENTS_QUERY_KEY,
-  CUSTOM_COLLECTIONS_QUERY_KEY,
-  THEMES_QUERY_KEY,
-  INDEXED_FOLDERS_QUERY_KEY,
-  CORPUS_SHAPE_QUERY_KEY,
-  corpusKeys.all,
-  dashboardKeys.all,
-  ['chat-empty-state-stats'],
-  ['search'],
-  ['neighborhood'],
-  ['spaces', 'documents'],
-  LEARNING_SPACE_DOCUMENTS_ROOT,
-  // Space memberships and the documents a conversation links.
-  conversationKeys.all,
-] as const;
-
 /** A document came or went: every view of the library reads again. */
 const refreshDocumentViews = (client: QueryClient) =>
-  Promise.all(DOCUMENT_VIEW_KEYS.map((queryKey) => client.invalidateQueries({ queryKey })));
+  invalidateAfterLibraryMutation(client, { includeConversations: true });
 
 /** The spaces a document is filed in. */
 export function useDocumentSpaceMembershipsQuery(documentId: string) {
@@ -114,7 +96,7 @@ export function useLibraryDocumentActions() {
       client.invalidateQueries({ queryKey: INDEXING_ACTIVITIES_QUERY_KEY }),
       client.invalidateQueries({ queryKey: LIBRARY_DOCUMENTS_QUERY_KEY }),
       client.invalidateQueries({ queryKey: corpusKeys.all }),
-      client.invalidateQueries({ queryKey: ['search'] }),
+      client.invalidateQueries({ queryKey: SEARCH_ROOT_QUERY_KEY }),
     ]),
   });
   const removeFromIndex = useMutation({
@@ -129,7 +111,7 @@ export function useLibraryDocumentActions() {
       unwrapApiResult(await api.setDocumentSpaceMembership(documentId, spaceId, assigned)),
     onSuccess: (_result, { documentId }) => Promise.all([
       client.invalidateQueries({ queryKey: conversationKeys.memberships(documentId) }),
-      client.invalidateQueries({ queryKey: ['spaces', 'documents'] }),
+      client.invalidateQueries({ queryKey: SPACES_DOCUMENTS_QUERY_KEY }),
       client.invalidateQueries({ queryKey: LEARNING_SPACE_DOCUMENTS_ROOT }),
     ]),
   });
@@ -138,7 +120,7 @@ export function useLibraryDocumentActions() {
       unwrapApiResult(await api.setDocumentsSpaceMembership(documentIds, spaceId, true)),
     onSuccess: (_result, { documentIds }) => Promise.all([
       ...documentIds.map((documentId) => client.invalidateQueries({ queryKey: conversationKeys.memberships(documentId) })),
-      client.invalidateQueries({ queryKey: ['spaces', 'documents'] }),
+      client.invalidateQueries({ queryKey: SPACES_DOCUMENTS_QUERY_KEY }),
       client.invalidateQueries({ queryKey: LEARNING_SPACE_DOCUMENTS_ROOT }),
     ]),
   });

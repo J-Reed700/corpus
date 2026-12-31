@@ -36,7 +36,6 @@ export const useFileBrowserStore = create<FileBrowserStore>((set, get) => ({
   searchQuery: '',
   filterByType: null,
   filterBySource: 'all',
-  contentSearchMatches: new Set(),
   isContentSearchLoading: false,
   savedSearches: loadSavedSearches(),
   activeSavedSearchId: null,
@@ -135,7 +134,6 @@ export const useFileBrowserStore = create<FileBrowserStore>((set, get) => ({
       }
       return {
         searchQuery: query,
-        contentSearchMatches: new Set(),
         isContentSearchLoading: false,
         activeSavedSearchId: null,
       };
@@ -152,21 +150,6 @@ export const useFileBrowserStore = create<FileBrowserStore>((set, get) => ({
 
   setFilterBySource: (source: SourceFilter) => {
     set({ filterBySource: source, activeSavedSearchId: null });
-  },
-
-  setContentSearchMatches: (matches: Iterable<string>) => {
-    set({ contentSearchMatches: new Set(matches) });
-  },
-
-  setContentSearchLoading: (isLoading: boolean) => {
-    set({ isContentSearchLoading: isLoading });
-  },
-
-  clearContentSearch: () => {
-    set({
-      contentSearchMatches: new Set(),
-      isContentSearchLoading: false,
-    });
   },
 
   ...createSavedSearchActions(set, get),

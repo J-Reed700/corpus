@@ -172,13 +172,7 @@ fn bounded_alias_name(prefix: &str, filename: &str) -> String {
 }
 
 fn truncate_utf8_bytes(input: &str, max_bytes: usize) -> &str {
-    if input.len() <= max_bytes {
-        return input;
-    }
-    let mut end = max_bytes;
-    while end > 0 && !input.is_char_boundary(end) {
-        end -= 1;
-    }
+    let end = input.floor_char_boundary(max_bytes);
     input.get(..end).unwrap_or("")
 }
 

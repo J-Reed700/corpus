@@ -59,7 +59,7 @@ describe('useLearningLabDraft edges', () => {
   it('reports a load that failed outright', async () => {
     api.getLearningPracticalDraft.mockRejectedValueOnce('offline');
     const { result } = setup();
-    await waitFor(() => expect(result.current.error).toBe('The lab draft could not be saved.'));
+    await waitFor(() => expect(result.current.error).toBe('offline'));
     expect(result.current.saveState).toBe('error');
   });
 

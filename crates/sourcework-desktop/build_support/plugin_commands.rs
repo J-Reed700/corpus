@@ -139,13 +139,10 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
         &[
             "index_file",
             "index_directory",
-            "get_file_metadata",
             "read_file_content",
             "read_file_bytes",
             "remove_indexed_file",
-            "list_indexed_files",
             "list_all_documents",
-            "get_indexing_status",
             "get_indexing_stats",
             "get_index_progress",
             "cancel_indexing",
@@ -182,15 +179,12 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
             "list_cloud_models",
             "get_model_limits",
             "get_settings",
-            "get_settings_category",
             "update_settings",
             "reset_settings",
             "export_settings",
             "import_settings",
             "save_text_file",
             "open_text_file",
-            "get_system_theme",
-            "validate_folder_path",
             "test_ollama_connection",
             "get_remote_auth_header_status",
             "save_remote_auth_header_value",
@@ -336,11 +330,7 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
     ),
     (
         "functions",
-        &[
-            "list_available_functions",
-            "execute_function",
-            "get_function_stats",
-        ],
+        &["list_available_functions", "get_function_stats"],
     ),
     (
         "dailynotes",
@@ -390,6 +380,7 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
     (
         "explorer",
         &[
+            "explorer_pick_folder",
             "explorer_resolve_root",
             "explorer_list_dir",
             "explorer_read_file",
@@ -414,6 +405,8 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
     (
         "git-review",
         &[
+            "git_review_pick_file",
+            "git_review_pick_folder",
             "git_review_open_repository",
             "git_review_list_refs",
             "git_review_list_commits",
@@ -429,6 +422,7 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
             "git_review_lenses",
             "git_review_save_lens",
             "git_review_delete_lens",
+            "git_review_pick_rubric_file",
             "git_review_read_rubric_file",
             "git_review_files",
             "git_review_file_diff",
@@ -723,11 +717,7 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
     ),
     (
         "transcription",
-        &[
-            "transcribe_file",
-            "transcribe_speech",
-            "get_transcription_status",
-        ],
+        &["transcribe_speech", "get_transcription_status"],
     ),
     ("speech", &["get_speech_status", "synthesize_speech"]),
     (

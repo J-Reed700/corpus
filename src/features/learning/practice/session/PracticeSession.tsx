@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 
+import { useApi } from '@/contexts/ApiContext';
 import type * as Wire from '@/lib/bindings';
 import { getErrorMessage } from '@/lib/errors/errorUtils';
+import { unwrapApiResult } from '@/types/api/result';
 
 import { PracticeWorkspace } from './PracticeWorkspace';
 import { sessionApi } from './sessionApi';
@@ -21,6 +23,7 @@ type Loaded = { session: Wire.PracticeSessionDto; kind: KindView; prepared: unkn
 type Failed = { message: string; retryable: boolean };
 
 export function PracticeSession({ programId, sessionId, kinds, onExit, onTryInterview }: PracticeSessionProps) {
+  const api = useApi();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failure, setFailure] = useState<Failed | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -30,7 +33,7 @@ export function PracticeSession({ programId, sessionId, kinds, onExit, onTryInte
     setFailure(null);
     void (async () => {
       try {
-        const session = await sessionApi.getSession({ programId, sessionId });
+        const session = unwrapApiResult(await sessionApi.getSession({ programId, sessionId }, api));
         const kind = kinds[session.kind] as KindView | undefined;
         if (!kind) {
           if (!cancelled) {
@@ -47,7 +50,7 @@ export function PracticeSession({ programId, sessionId, kinds, onExit, onTryInte
     return () => {
       cancelled = true;
     };
-  }, [programId, sessionId, kinds, attempt]);
+  }, [api, programId, sessionId, kinds, attempt]);
 
   if (!loaded) {
     const state: StatusState = failure

@@ -4,7 +4,7 @@ import { type FC, useEffect, useState } from 'react';
 import { type QueryClient, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-import { BATCH_IMPORT_JOBS } from '@/features/batch/jobKinds';
+import { BATCH_IMPORT_JOBS } from '@/features/batch';
 import { formatDisplayPath, isInternalSourceworkPath } from '@/features/files/model/documentMetadata';
 import type { ApiClient } from '@/lib/api/api';
 import { useJobStatus } from '@/shared/jobs/jobs';

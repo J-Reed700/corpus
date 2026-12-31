@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
+import { useEffect } from 'react';
 
 import { ArrowUpRight, Search, SearchX } from 'lucide-react';
 
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { SectionHeading } from '@/components/ui';
+import { useRecentSearchesStore } from '@/shared/search/recentSearchesStore';
 
 interface SearchEmptyStateProps {
   hasSearched: boolean;
@@ -13,30 +14,17 @@ interface SearchEmptyStateProps {
   onPickRecent?: (query: string) => void;
 }
 
-interface RecentItem {
-  id: string;
-  label: string;
-}
-
-/** Recent searches are kept by the command palette under this key. */
-const RECENT_STORAGE_KEY = 'lattice-command-palette';
-
-function readRecentSearches(): RecentItem[] {
-  try {
-    const raw = localStorage.getItem(RECENT_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as { recentSearches?: unknown };
-    if (!Array.isArray(parsed.recentSearches)) return [];
-    return parsed.recentSearches
-      .filter((item): item is RecentItem => Boolean(item && typeof item === 'object' && typeof (item as RecentItem).label === 'string'))
-      .slice(0, 8);
-  } catch {
-    return [];
-  }
-}
-
 export function SearchEmptyState({ hasSearched, query, isSearching, onPickRecent }: SearchEmptyStateProps) {
-  const recent = useMemo(() => (hasSearched ? [] : readRecentSearches()), [hasSearched]);
+  const recentSearches = useRecentSearchesStore((state) => state.recentSearches);
+  const hydrateFromStorage = useRecentSearchesStore((state) => state.hydrateFromStorage);
+
+  useEffect(() => {
+    if (!hasSearched) {
+      hydrateFromStorage();
+    }
+  }, [hasSearched, hydrateFromStorage]);
+
+  const recent = hasSearched ? [] : recentSearches.slice(0, 8);
 
   if (!hasSearched) {
     if (recent.length === 0 || !onPickRecent) return (

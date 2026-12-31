@@ -36,6 +36,12 @@ export async function installExplorerFixture(page: Page) {
   await mockActiveModels(page);
   const thread = (args: MockArgs) => threads.find(item => item.id === (args.request as { conversationId?: string } | undefined)?.conversationId);
   const indexStatus = (args: MockArgs) => ({ root: String(args.root), indexRoot: String(args.root), state: 'ready' as const, filesTotal: 6, filesIndexed: 6, passagesTotal: 8, passagesEmbedded: 8, passagesPerSecond: null, etaSeconds: null, message: null });
+  const openRoot = (path: string) => {
+    if (state.failOpen) throw new Error('Folder permission denied');
+    const folder = folders.find(item => item.root === path);
+    if (!folder) throw new Error('Folder does not exist');
+    return { root: folder.root, name: folder.name };
+  };
   const served = await serveCommands(page, () => ({
     get_settings: () => settings,
     initialize_database: () => 'ready',
@@ -44,7 +50,7 @@ export async function installExplorerFixture(page: Page) {
     get_corpus_shape: () => ({ total: 0, byType: [], grownLast7Days: 0, grownToday: 0, lastIndexedAt: null }),
     detect_system_capabilities: () => ({ total_ram_gb: 8, cpu_cores: 8, cpu_architecture: 'e2e', gpu_type: 'none', gpu_acceleration: 'none', vram_gb: null, available_disk_gb: 10 }),
     generate_chat_starters: () => ({ fingerprint: '', generatedAt: stamp, starters: [], documentCount: 0 }),
-    'dialog|open': () => state.picker,
+    explorer_pick_folder: () => (state.picker === null ? null : openRoot(state.picker)),
     list_downloads: () => [],
     // Iris, in the rail, lists what is running and counts the flashcards due.
     activity_snapshot: () => ({ items: [], running: 0 }),
@@ -93,12 +99,7 @@ export async function installExplorerFixture(page: Page) {
       if (folder) folder.lastThreadId = String(args.conversationId);
       return null;
     },
-    explorer_resolve_root: (args) => {
-      if (state.failOpen) throw new Error('Folder permission denied');
-      const folder = folders.find(item => item.root === args.path);
-      if (!folder) throw new Error('Folder does not exist');
-      return { root: folder.root, name: folder.name };
-    },
+    explorer_resolve_root: (args) => openRoot(String(args.path)),
     explorer_index_open: indexStatus,
     explorer_index_rebuild: indexStatus,
     explorer_index_close: () => { state.closeCount++; return null; },

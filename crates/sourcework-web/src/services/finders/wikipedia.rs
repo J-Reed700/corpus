@@ -12,7 +12,8 @@ use sourcework_core::domain::sourcing::{
 };
 use url::Url;
 
-use super::mediawiki::{self, MAX_BODY_BYTES};
+use super::mediawiki;
+use super::COMPACT_FINDER_BODY_BYTES as MAX_BODY_BYTES;
 use super::{answered, cause_of, failed, Fetched, FinderHttp};
 use crate::services::identity;
 use crate::services::web::MIN_SITE_REQUEST_INTERVAL;

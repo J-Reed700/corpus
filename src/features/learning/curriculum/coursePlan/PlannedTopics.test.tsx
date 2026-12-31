@@ -5,7 +5,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { emptyPlan, entry, ok, planView, topics } from '@/features/learning/curriculum/coursePlan/coursePlanFixtures';
+import { emptyPlan, entry, ok, planView, topics } from '@/features/learning/curriculum/coursePlan/__tests__/coursePlanFixtures';
 import { CoursePlanStatus, LessonTopics } from '@/features/learning/curriculum/coursePlan/PlannedTopics';
 
 const api = vi.hoisted(() => ({ get: vi.fn(), plan: vi.fn() }));

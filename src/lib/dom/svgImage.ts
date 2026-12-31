@@ -1,4 +1,4 @@
-import DOMPurify from 'dompurify';
+import { sanitizeSvgFragment } from '@/shared/sanitize/sanitize';
 
 /**
  * SVG markup as the `src` of an `<img>`, or null when there is no drawing in it.
@@ -8,13 +8,7 @@ import DOMPurify from 'dompurify';
  * to itself and can neither run scripts nor load other files.
  */
 export function svgImageUrl(markup: string): string | null {
-  const svg = DOMPurify.sanitize(markup, {
-    USE_PROFILES: { svg: true, svgFilters: true },
-    ADD_TAGS: ['use'],
-    FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'foreignObject'],
-    FORBID_ATTR: ['onerror', 'onload', 'onclick', 'onmouseover'],
-    RETURN_DOM_FRAGMENT: true,
-  })?.querySelector('svg');
+  const svg = sanitizeSvgFragment(markup).querySelector('svg');
   if (!svg) return null;
   // An image is read as XML, so it needs the namespace and closed tags that a
   // page does without.

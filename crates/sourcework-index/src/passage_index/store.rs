@@ -678,26 +678,66 @@ impl PassageStore {
     }
 
     /// Forgets the documents at `keys`. Returns their passage ids.
+    ///
+    /// Batched across SQLite's `SQLITE_MAX_VARIABLE_NUMBER` bind limit so bulk
+    /// removals issue O(ceil(N / MAX_BINDS)) statements instead of 3N queries.
     pub async fn remove(&self, keys: &[String]) -> Result<Vec<i64>> {
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        const REMOVE_BATCH_KEYS: usize =
+            sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 0);
+
         let mut tx = self.db.begin_write().await.map_err(db_error("begin"))?;
         let mut removed = Vec::new();
-        for key in keys {
-            let ids: Vec<i64> = sqlx::query_scalar("SELECT id FROM passages WHERE document = ?")
-                .bind(key)
+        for chunk in keys.chunks(REMOVE_BATCH_KEYS) {
+            let mut select_qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+                "SELECT id FROM passages WHERE document IN (",
+            );
+            {
+                let mut sep = select_qb.separated(", ");
+                for key in chunk {
+                    sep.push_bind(key);
+                }
+            }
+            select_qb.push(")");
+            let ids: Vec<i64> = select_qb
+                .build_query_scalar()
                 .fetch_all(&mut *tx)
                 .await
                 .map_err(db_error("read passages"))?;
             removed.extend(ids);
-            sqlx::query("DELETE FROM passages WHERE document = ?")
-                .bind(key)
+
+            let mut del_passages =
+                sqlx::QueryBuilder::<sqlx::Sqlite>::new("DELETE FROM passages WHERE document IN (");
+            {
+                let mut sep = del_passages.separated(", ");
+                for key in chunk {
+                    sep.push_bind(key);
+                }
+            }
+            del_passages.push(")");
+            del_passages
+                .build()
                 .execute(&mut *tx)
                 .await
                 .map_err(db_error("delete passages"))?;
-            sqlx::query("DELETE FROM index_documents WHERE key = ?")
-                .bind(key)
+
+            let mut del_docs = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+                "DELETE FROM index_documents WHERE key IN (",
+            );
+            {
+                let mut sep = del_docs.separated(", ");
+                for key in chunk {
+                    sep.push_bind(key);
+                }
+            }
+            del_docs.push(")");
+            del_docs
+                .build()
                 .execute(&mut *tx)
                 .await
-                .map_err(db_error("delete a document"))?;
+                .map_err(db_error("delete documents"))?;
         }
         tx.commit().await.map_err(db_error("commit"))?;
         Ok(removed)

@@ -2,12 +2,13 @@ import { useMemo } from 'react';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { useApi } from '@/contexts/ApiContext';
 import { useCourseDrills } from '@/features/learning/drills/useCourseDrills';
 import {
   isCodingBuildSubject,
   listActivePracticeBuildJob,
   PRACTICE_BUILD_JOB_KIND,
-} from '@/features/learning/practice/kinds/program/codingBuildStore';
+} from '@/features/learning/practice/kinds/program/useCodingBuild';
 import { usePracticalWorkspace } from '@/features/learning/practice/practical/usePracticalWorkspace';
 import { useLearningPracticeWorkspace } from '@/features/learning/practice/useLearningPractice';
 import { getErrorMessage } from '@/lib/errors/errorUtils';
@@ -68,10 +69,11 @@ export function usePracticeDue(programId: string) {
 }
 
 export function usePracticeBuildJob(programId: string) {
+  const api = useApi();
   const client = useQueryClient();
   const query = useQuery({
     queryKey: learningPracticeBuildJobsKey(programId),
-    queryFn: () => listActivePracticeBuildJob(programId),
+    queryFn: () => listActivePracticeBuildJob(programId, client, api),
     enabled: Boolean(programId),
     staleTime: 0,
     refetchOnMount: 'always',

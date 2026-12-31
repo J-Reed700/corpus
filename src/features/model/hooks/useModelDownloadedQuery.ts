@@ -1,14 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
-
-
+import { utilityModelDownloadReadyKey } from '@/shared/queryKeys/modelKeys';
 
 /** Whether a model's files are on disk, checked again every 15 seconds. */
 export function useModelDownloadedQuery(modelId: string | undefined, enabled: boolean) {
   const api = useApi();
   return useQuery({
-    queryKey: ['utility-model-download-ready', modelId],
+    queryKey: utilityModelDownloadReadyKey(modelId),
     enabled,
     queryFn: async () => {
       const result = await api.isModelDownloaded(modelId!);

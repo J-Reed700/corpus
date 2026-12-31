@@ -8,7 +8,6 @@ import { ADD_SOURCE_HINT, ADD_SOURCE_LESSON_HINT, addSourceTitle, attachSummary,
 import { useAddSource } from '@/features/learning/lessons/review/useAddSource';
 import type { DroppedSource } from '@/features/learning/lessons/review/useReviewDrop';
 import { LearningDocumentPicker, type LearningDocumentSelection } from '@/features/learning/sources/LearningDocumentPicker';
-import { useSourceRecheckStore } from '@/features/learning/sources/sourceRecheckStore';
 import { useLearningSourceVersion, useLearningSourceWorkspace } from '@/features/learning/sources/useLearningSources';
 import type { AttachEvidenceDto, AttachNextStepDto, AttachScopeDto, ClaimAttachReportDto } from '@/lib/bindings';
 
@@ -78,7 +77,6 @@ export function AddSourceSheet({ programId, lessonId, revision, target, initial,
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
   }, []);
-  const clearLessonAttachBanner = useSourceRecheckStore((store) => store.clearLessonAttachBanner);
   const [mode, setMode] = useState<Mode>(initial?.kind === 'text' ? 'paste' : initial?.kind === 'document' ? 'file' : 'link');
   const [url, setUrl] = useState(initial?.kind === 'link' ? initial.url : '');
   const [origin, setOrigin] = useState(initial?.kind === 'text' ? initial.origin ?? '' : '');
@@ -129,12 +127,12 @@ export function AddSourceSheet({ programId, lessonId, revision, target, initial,
       const report = await add.mutateAsync(lesson ? { lesson: true, expectedRevision: revision, evidence } : { claimId: ids[0], expectedRevision: revision, evidence, scope });
       if (!report || !mountedRef.current) return; // cancelled or unmounted
       if (report.failure || !report.source) {
-        clearLessonAttachBanner(programId, lessonId);
+        add.clearBanner();
         const host = evidence.kind === 'attach_link' ? hostOf(evidence.url) : null;
         setFailed({ report, host });
         return;
       }
-      clearLessonAttachBanner(programId, lessonId);
+      add.clearBanner();
       onAdded(report, lesson ? lessonSourceSummary(report) : attachSummary(report, ids.length, Math.max(0, remaining)), ids);
     } catch (error) {
       if (mountedRef.current) {
@@ -168,7 +166,7 @@ export function AddSourceSheet({ programId, lessonId, revision, target, initial,
               );
               if (!report || !mountedRef.current) return;
               if (report.failure || !report.source) {
-                clearLessonAttachBanner(programId, lessonId);
+                add.clearBanner();
                 setDocuments(remainingDocs);
                 setFailed({ report, host: null });
                 return;
@@ -200,7 +198,7 @@ export function AddSourceSheet({ programId, lessonId, revision, target, initial,
             ? { ...bestReport, revision: currentRevision }
             : latestReport;
           if (finalReport && mountedRef.current) {
-            clearLessonAttachBanner(programId, lessonId);
+            add.clearBanner();
             onAdded(
               finalReport,
               lesson ? lessonSourceSummary(finalReport) : attachSummary(finalReport, ids.length, Math.max(0, remaining)),

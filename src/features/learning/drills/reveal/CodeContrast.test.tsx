@@ -4,8 +4,8 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { CLEAN_FILES, OPERATOR_AFTER, OPERATOR_BEFORE, REVIEWED_FILES } from '@/features/learning/drills/reveal/__tests__/revealTestData';
 import { CodeContrast, type ContrastFocus } from '@/features/learning/drills/reveal/CodeContrast';
-import { CLEAN_FILES, OPERATOR_AFTER, OPERATOR_BEFORE, REVIEWED_FILES } from '@/features/learning/drills/reveal/revealTestData';
 
 const PATHS = ['src/limiter.py', 'src/config.py'];
 

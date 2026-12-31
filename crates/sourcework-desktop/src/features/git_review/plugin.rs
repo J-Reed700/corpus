@@ -76,6 +76,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            git_review_pick_file,
+            git_review_pick_folder,
             git_review_open_repository,
             git_review_list_refs,
             git_review_list_commits,
@@ -91,6 +93,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             git_review_lenses,
             git_review_save_lens,
             git_review_delete_lens,
+            git_review_pick_rubric_file,
             git_review_read_rubric_file,
             git_review_files,
             git_review_file_diff,

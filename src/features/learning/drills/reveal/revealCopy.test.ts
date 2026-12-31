@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { GRADED_AT } from '@/features/learning/drills/reveal/__tests__/revealTestData';
 import { durationText, joinList, lineLabel, momentOf, percentText, plural } from '@/features/learning/drills/reveal/revealCopy';
-import { GRADED_AT } from '@/features/learning/drills/reveal/revealTestData';
 
 describe('revealCopy', () => {
   it('joins a list as a sentence does', () => {

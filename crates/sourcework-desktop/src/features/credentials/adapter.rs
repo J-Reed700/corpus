@@ -76,7 +76,7 @@ impl CredentialsAdapter {
         let content = serde_json::to_string_pretty(config)
             .map_err(|e| AppError::Serialization(format!("Failed to serialize config: {}", e)))?;
 
-        fs::write(config_path, content)
+        sourcework_core::shared::fs::atomic::AtomicFs::write_file(config_path, content.as_bytes())
             .map_err(|e| AppError::FileSystem(format!("Failed to write config: {}", e)))
     }
 }

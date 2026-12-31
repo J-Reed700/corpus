@@ -5,12 +5,16 @@
  * Mount once in App.tsx.
  */
 
-import { useEffect } from 'react';
+import { useContext, useEffect } from 'react';
+
+import { QueryClientContext } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
+import { queryClient as defaultQueryClient } from '@/lib/query/queryClient';
 
 export function useVaultConflictListener(): void {
   const api = useApi();
+  const queryClient = useContext(QueryClientContext) ?? defaultQueryClient;
 
   useEffect(() => {
     let cancelled = false;
@@ -19,7 +23,7 @@ export function useVaultConflictListener(): void {
     void import('./vaultConflictSubscription')
       .then(({ startVaultConflictSubscription }) => {
         if (cancelled) return;
-        cleanup = startVaultConflictSubscription(api);
+        cleanup = startVaultConflictSubscription(api, queryClient);
       })
       .catch((err) => {
         console.error('[useVaultConflictListener] failed to load listener:', err);
@@ -29,5 +33,5 @@ export function useVaultConflictListener(): void {
       cancelled = true;
       cleanup?.();
     };
-  }, [api]);
+  }, [api, queryClient]);
 }

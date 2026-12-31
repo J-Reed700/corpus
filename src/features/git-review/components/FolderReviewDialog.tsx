@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/primitives/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/primitives/dialog';
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 
 import { LensPicker } from './LensPicker';
 import { useCreateReview } from '../api/queries';
@@ -79,8 +80,6 @@ export interface FolderReviewDialogProps {
   onClose: () => void;
 }
 
-const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-
 /**
  * Start a Git-less folder review: either snapshot a folder as a baseline and
  * track revisions across rounds, or compare two folders directly.
@@ -143,7 +142,7 @@ export function FolderReviewDialog({ onClose }: FolderReviewDialogProps) {
       onClose();
       navigate(reviewPath(created.id));
     } catch (error) {
-      setSubmitError(errorMessage(error));
+      setSubmitError(getErrorMessage(error));
     }
   };
 

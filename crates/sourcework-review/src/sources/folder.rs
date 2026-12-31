@@ -76,8 +76,9 @@ pub(super) async fn capture_baseline(
     diff: Arc<dyn TextDiffPort>,
     previous_baseline: Option<FolderBaselineInput<'_>>,
     mut sink: BlobSink,
+    app_data_dir: Option<&Path>,
 ) -> Result<NonGitCapture> {
-    let canonical = canonical_dir(root, "folder").await?;
+    let canonical = canonical_dir(root, "folder", app_data_dir).await?;
     let walk_root = canonical.clone();
     let entries = blocking(move || collect_entries(&walk_root)).await?;
     let root_str = CanonicalRoot::from_canonical_path(&canonical).into_string();
@@ -88,7 +89,7 @@ pub(super) async fn capture_baseline(
         None => {
             let mut batcher = ChangeBatcher::new(&diff, &mut sink, entries.len());
             for entry in entries {
-                let read = read_folder_entry(&entry, documents).await?;
+                let read = read_folder_entry(&entry, &canonical, documents, app_data_dir).await?;
                 update_tree_hash(&mut tree_hasher, &entry.rel_path, &read.id);
                 batcher
                     .push(PendingChange {
@@ -110,7 +111,9 @@ pub(super) async fn capture_baseline(
             diff_against_baseline_streaming(
                 baseline,
                 entries,
+                &canonical,
                 documents,
+                app_data_dir,
                 &diff,
                 &mut tree_hasher,
                 &mut sink,
@@ -146,9 +149,10 @@ pub(super) async fn capture_comparison(
     documents: &dyn ReviewDocumentPort,
     diff: Arc<dyn TextDiffPort>,
     mut sink: BlobSink,
+    app_data_dir: Option<&Path>,
 ) -> Result<NonGitCapture> {
-    let canonical_base = canonical_dir(base_root, "base folder").await?;
-    let canonical_head = canonical_dir(head_root, "head folder").await?;
+    let canonical_base = canonical_dir(base_root, "base folder", app_data_dir).await?;
+    let canonical_head = canonical_dir(head_root, "head folder", app_data_dir).await?;
     if canonical_base == canonical_head {
         return Err(AppError::InvalidInput(
             "These two sides are the same folder, so there is nothing to compare.".to_owned(),
@@ -179,7 +183,8 @@ pub(super) async fn capture_comparison(
                 let Some(base_entry) = base_iter.next() else {
                     break;
                 };
-                let base = read_folder_entry(&base_entry, documents).await?;
+                let base = read_folder_entry(&base_entry, &canonical_base, documents, app_data_dir)
+                    .await?;
                 update_tree_hash(&mut base_hasher, &base_entry.rel_path, &base.id);
                 PendingChange {
                     path: base_entry.rel_path,
@@ -197,7 +202,8 @@ pub(super) async fn capture_comparison(
                 let Some(head_entry) = head_iter.next() else {
                     break;
                 };
-                let head = read_folder_entry(&head_entry, documents).await?;
+                let head = read_folder_entry(&head_entry, &canonical_head, documents, app_data_dir)
+                    .await?;
                 update_tree_hash(&mut head_hasher, &head_entry.rel_path, &head.id);
                 PendingChange {
                     path: head_entry.rel_path,
@@ -216,8 +222,10 @@ pub(super) async fn capture_comparison(
                 else {
                     break;
                 };
-                let base = read_folder_entry(&base_entry, documents).await?;
-                let head = read_folder_entry(&head_entry, documents).await?;
+                let base = read_folder_entry(&base_entry, &canonical_base, documents, app_data_dir)
+                    .await?;
+                let head = read_folder_entry(&head_entry, &canonical_head, documents, app_data_dir)
+                    .await?;
                 update_tree_hash(&mut base_hasher, &base_entry.rel_path, &base.id);
                 update_tree_hash(&mut head_hasher, &head_entry.rel_path, &head.id);
                 if base.id == head.id {
@@ -498,10 +506,13 @@ impl<'a, 'b> BaselineBatcher<'a, 'b> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn diff_against_baseline_streaming(
     baseline: FolderBaselineInput<'_>,
     entries: Vec<WalkedEntry>,
+    canonical_root: &Path,
     documents: &dyn ReviewDocumentPort,
+    app_data_dir: Option<&Path>,
     diff: &Arc<dyn TextDiffPort>,
     tree_hasher: &mut Sha256,
     sink: &mut BlobSink,
@@ -514,7 +525,7 @@ async fn diff_against_baseline_streaming(
     let mut batcher = BaselineBatcher::new(&baseline, diff, sink);
 
     for entry in entries {
-        let curr = read_folder_entry(&entry, documents).await?;
+        let curr = read_folder_entry(&entry, canonical_root, documents, app_data_dir).await?;
         update_tree_hash(tree_hasher, &entry.rel_path, &curr.id);
 
         let item = match baseline_by_path.remove(&entry.rel_path) {
@@ -614,7 +625,7 @@ fn make_file_change(
     }
 }
 
-async fn canonical_dir(raw: &str, role: &str) -> Result<PathBuf> {
+async fn canonical_dir(raw: &str, role: &str, app_data_dir: Option<&Path>) -> Result<PathBuf> {
     let path = PathBuf::from(raw.trim());
     let canonical = tokio::fs::canonicalize(&path).await.map_err(|error| {
         if error.kind() == std::io::ErrorKind::NotFound {
@@ -638,12 +649,14 @@ async fn canonical_dir(raw: &str, role: &str) -> Result<PathBuf> {
             canonical.display()
         )));
     }
+    // The shared guard refuses it too, but in the words of a watched folder.
     if canonical.parent().is_none() {
         return Err(AppError::InvalidInput(format!(
             "Cannot review the filesystem root ({}). Choose a project or document folder instead.",
             canonical.display()
         )));
     }
+    sourcework_core::shared::fs::confinement::reject_sensitive_root(&canonical, app_data_dir)?;
     Ok(canonical)
 }
 
@@ -653,11 +666,18 @@ async fn canonical_dir(raw: &str, role: &str) -> Result<PathBuf> {
 /// [`ReviewDocumentPort::read_disk_file`] so extracted document formats
 /// (PDF/DOCX/HTML/Markdown/source) always receive the SHA-256 of their
 /// extracted text and `binary: false`, independent of folder size or file
-/// ordering. True binaries are streamed in 64 KiB chunks for SHA-256 hashing.
+/// ordering. True binaries and oversized files are checked for root
+/// containment + sensitive-path confinement and opened with `O_NOFOLLOW`
+/// before streaming SHA-256 hashing.
 async fn read_folder_entry(
     entry: &WalkedEntry,
+    canonical_root: &Path,
     documents: &dyn ReviewDocumentPort,
+    app_data_dir: Option<&Path>,
 ) -> Result<WalkedFile> {
+    sourcework_core::shared::fs::confinement::confine_to_root(canonical_root, &entry.abs_path)?;
+    sourcework_core::shared::fs::confinement::reject_sensitive_path(&entry.abs_path, app_data_dir)?;
+
     if entry.size > MAX_FOLDER_FILE_BYTES {
         let abs = entry.abs_path.clone();
         let size = entry.size;
@@ -721,12 +741,13 @@ async fn read_folder_entry(
 }
 
 /// Streams a binary file through SHA-256 in 64 KiB chunks without loading it
-/// whole into RAM.
+/// whole into RAM, refusing symlinks and non-regular files via `O_NOFOLLOW`.
 fn hash_file_streaming(path: &Path) -> Result<BlobId> {
-    let mut file = std::fs::File::open(path).map_err(|error| AppError::FileRead {
-        path: path.display().to_string(),
-        reason: error.to_string(),
-    })?;
+    let mut file = sourcework_core::shared::fs::confinement::open_regular_file_nofollow(path)
+        .map_err(|error| AppError::FileRead {
+            path: path.display().to_string(),
+            reason: error.to_string(),
+        })?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; STREAM_HASH_CHUNK_BYTES];
     loop {
@@ -747,12 +768,14 @@ fn hash_file_streaming(path: &Path) -> Result<BlobId> {
 
 /// Hashes an oversized file (`> MAX_FOLDER_FILE_BYTES`) using its first 64 KiB,
 /// last 64 KiB, and byte length so multi-gigabyte binaries do not stall folder
-/// capture while still detecting head/tail/size edits.
+/// capture while still detecting head/tail/size edits. Refuses symlinks and
+/// non-regular files via `O_NOFOLLOW`.
 fn hash_oversized_file(path: &Path, size: u64) -> Result<BlobId> {
-    let mut file = std::fs::File::open(path).map_err(|error| AppError::FileRead {
-        path: path.display().to_string(),
-        reason: error.to_string(),
-    })?;
+    let mut file = sourcework_core::shared::fs::confinement::open_regular_file_nofollow(path)
+        .map_err(|error| AppError::FileRead {
+            path: path.display().to_string(),
+            reason: error.to_string(),
+        })?;
     let mut hasher = Sha256::new();
     hasher.update(b"oversized-v1\0");
     hasher.update(size.to_le_bytes());
@@ -868,4 +891,65 @@ fn update_tree_hash(hasher: &mut Sha256, path: &RepoPath, id: &BlobId) {
     hasher.update(b"\0");
     hasher.update(id.as_str().as_bytes());
     hasher.update(b"\n");
+}
+
+#[cfg(test)]
+mod confinement_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn canonical_dir_rejects_app_data_and_sensitive_roots() {
+        let outer = tempfile::tempdir().unwrap();
+        let app_data = outer.path().join("app-data");
+        let sibling = outer.path().join("project");
+        std::fs::create_dir_all(&app_data).unwrap();
+        std::fs::create_dir_all(&sibling).unwrap();
+
+        // Direct app_data_dir and any ancestor containing it must be rejected.
+        assert!(
+            canonical_dir(app_data.to_str().unwrap(), "folder", Some(&app_data))
+                .await
+                .is_err()
+        );
+        assert!(
+            canonical_dir(outer.path().to_str().unwrap(), "folder", Some(&app_data))
+                .await
+                .is_err()
+        );
+        // Sibling user folder succeeds.
+        assert!(
+            canonical_dir(sibling.to_str().unwrap(), "folder", Some(&app_data))
+                .await
+                .is_ok()
+        );
+
+        #[cfg(unix)]
+        {
+            assert!(canonical_dir("/etc", "folder", Some(&app_data))
+                .await
+                .is_err());
+        }
+        if let Some(home) = std::env::home_dir() {
+            assert!(
+                canonical_dir(home.to_str().unwrap(), "folder", Some(&app_data))
+                    .await
+                    .is_err()
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn streaming_and_oversized_hashers_refuse_symlinks() {
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("real.bin");
+        let link = dir.path().join("link.bin");
+        std::fs::write(&real, b"\x00\x01\x02hello").unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+
+        assert!(hash_file_streaming(&real).is_ok());
+        assert!(hash_file_streaming(&link).is_err());
+        assert!(hash_oversized_file(&real, 8).is_ok());
+        assert!(hash_oversized_file(&link, 8).is_err());
+    }
 }

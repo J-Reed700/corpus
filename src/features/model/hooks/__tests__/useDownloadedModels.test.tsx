@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { VaultAPI } from '@/lib/api/api';
 import { LEARNING_COURSE_INDEX_ROOT } from '@/shared/queryKeys/learningQueryKeys';
+import { UTILITY_MODEL_DOWNLOAD_READY_ROOT } from '@/shared/queryKeys/modelKeys';
 import { useCloudApiKeyMutation } from '@/shared/settings/useSettingsQuery';
 import type { DownloadedModel } from '@/types/models/downloadedModels';
 
@@ -69,6 +70,7 @@ describe('useDownloadedModels', () => {
     invalidateSpy.mockClear();
     await act(() => result.current.deleteDownloadedModel('row-1'));
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['downloads'] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: UTILITY_MODEL_DOWNLOAD_READY_ROOT });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['downloaded-models'] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['settings'] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['active-models'] });

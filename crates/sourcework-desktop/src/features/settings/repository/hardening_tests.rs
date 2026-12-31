@@ -172,3 +172,102 @@ async fn settings_writes_create_owner_only_0600_files() {
         & 0o777;
     assert_eq!(mode, 0o600, "settings.json must be owner-only (0600)");
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn reset_preserves_keyring_secrets_when_persist_fails() {
+    use sourcework_core::application::ports::CredentialsPort;
+    use sourcework_core::application::services::credentials::memory::InMemoryCredentials;
+    use sourcework_core::application::services::credentials::CredentialKey;
+    use std::os::unix::fs::PermissionsExt;
+
+    let temp_dir = tempfile::tempdir().unwrap();
+    let credentials = Arc::new(InMemoryCredentials::default());
+    credentials
+        .set_api_key(CredentialKey::OllamaAuthHeader.as_str(), "secret-token")
+        .await
+        .unwrap();
+
+    let repo = SettingsRepository::with_credentials(
+        temp_dir.path().to_path_buf(),
+        Arc::clone(&credentials) as Arc<dyn CredentialsPort>,
+    )
+    .await
+    .unwrap();
+
+    // Make the settings directory read-only so atomic temp-file creation in
+    // `persist_with` fails.
+    let mut perms = std::fs::metadata(temp_dir.path()).unwrap().permissions();
+    perms.set_mode(0o555);
+    std::fs::set_permissions(temp_dir.path(), perms).unwrap();
+
+    let reset_result = repo.reset(Some(SettingsCategory::Llm)).await;
+
+    // Restore permissions before assertions so tempdir cleans up cleanly.
+    let mut restore = std::fs::metadata(temp_dir.path()).unwrap().permissions();
+    restore.set_mode(0o755);
+    std::fs::set_permissions(temp_dir.path(), restore).unwrap();
+
+    assert!(
+        reset_result.is_err(),
+        "reset must fail on read-only directory"
+    );
+    assert_eq!(
+        credentials
+            .get_api_key(CredentialKey::OllamaAuthHeader.as_str())
+            .await
+            .unwrap()
+            .as_deref(),
+        Some("secret-token"),
+        "failed reset persist must never destroy user keyring secrets"
+    );
+}
+
+#[tokio::test]
+async fn global_update_enforces_header_values_and_preserves_ollama_configured() {
+    use sourcework_core::application::contracts::settings::LLMProvider;
+    use sourcework_core::application::ports::CredentialsPort;
+    use sourcework_core::application::services::credentials::memory::InMemoryCredentials;
+
+    let temp_dir = tempfile::tempdir().unwrap();
+    let credentials = Arc::new(InMemoryCredentials::default());
+    let repo = SettingsRepository::with_credentials(
+        temp_dir.path().to_path_buf(),
+        credentials as Arc<dyn CredentialsPort>,
+    )
+    .await
+    .unwrap();
+
+    // Global update setting an auth header name without a stored keyring value
+    // must be rejected just like a category LLM update.
+    let missing_secret = repo
+        .update(
+            None,
+            HashMap::from([(
+                "llm".to_string(),
+                serde_json::json!({ "ollamaAuthHeaderName": "X-Auth" }),
+            )]),
+        )
+        .await;
+    assert!(
+        missing_secret.is_err(),
+        "global update must enforce require_header_values"
+    );
+
+    // Global update configuring Ollama must set `ollama_configured = true`.
+    let updated = repo
+        .update(
+            None,
+            HashMap::from([(
+                "llm".to_string(),
+                serde_json::json!({
+                    "provider": "ollama",
+                    "ollamaUrl": "http://localhost:11434"
+                }),
+            )]),
+        )
+        .await
+        .unwrap();
+    assert_eq!(updated.llm.provider, LLMProvider::Ollama);
+    assert!(updated.llm.ollama_configured);
+}

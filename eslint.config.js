@@ -57,15 +57,21 @@ const FEATURE_LAYER_ZONES = FEATURE_LAYERS.flatMap((layer, index) => layer.map((
 // route screens) isolated from lightweight shell/store consumers.
 const BARREL_ENFORCED_FEATURES = [
   'activity',
+  'batch',
+  'cache',
   'chat',
   'corpus-shape',
   'explorer',
   'file-edit',
   'files',
+  'hub',
+  'iris',
   'journal',
   'learning',
   'model',
+  'palette',
   'reading',
+  'references',
   'search',
   'spaces',
   'speech',
@@ -73,24 +79,23 @@ const BARREL_ENFORCED_FEATURES = [
 ];
 
 const EXTRA_PUBLIC_ENTRIES = {
-  chat: ['./shell.ts', './components/tangents/tangents.css'],
+  chat: ['./shell.ts'],
   'file-edit': ['./components/FileEditDialogs.tsx', './components/WindowCloseGuard.tsx'],
   files: ['./pages.ts', './shell.ts'],
   journal: ['./shell.ts', './components/QuickCaptureDialog.tsx', './synthesis/SynthesisProgress.tsx'],
   learning: ['./shell.ts'],
   model: ['./shell.ts'],
+  palette: ['./shortcuts.ts'],
   reading: [
     './viewers.ts',
     './components/viewers/DocxViewer.tsx',
     './components/viewers/PDFViewer.tsx',
   ],
+  references: ['./shell.ts'],
   search: ['./shell.ts'],
 };
 
-const BARREL_TARGET_EXCLUDES = {
-  // Owned outside this refactor slice; remove once memory adopts @/features/chat.
-  chat: new Set(['memory']),
-};
+const BARREL_TARGET_EXCLUDES = {};
 
 const FEATURE_PUBLIC_SURFACE_ZONES = BARREL_ENFORCED_FEATURES.map((feature) => ({
   target: [
@@ -100,6 +105,7 @@ const FEATURE_PUBLIC_SURFACE_ZONES = BARREL_ENFORCED_FEATURES.map((feature) => (
     './src/components',
     './src/pages',
     './src/hooks',
+    './src/shell',
   ],
   from: `./src/features/${feature}`,
   except: ['./index.ts', './index.tsx', ...(EXTRA_PUBLIC_ENTRIES[feature] ?? [])],
@@ -110,7 +116,7 @@ const FEATURE_PUBLIC_SURFACE_ZONES = BARREL_ENFORCED_FEATURES.map((feature) => (
 const IMPORT_ZONES = [
   {
     target: './src/features',
-    from: './src/components/Layout/RootLayout.tsx',
+    from: ['./src/shell', './src/components/Layout/RootLayout.tsx'],
     message: 'Features cannot import the app shell. Put shared constants in src/shared.',
   },
   {

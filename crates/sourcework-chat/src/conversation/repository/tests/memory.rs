@@ -23,16 +23,18 @@ async fn write_test_vector(
     content: &str,
 ) -> sourcework_core::shared::error::Result<u64> {
     repository
-        .persist_memory_vector(
-            conversation_id,
-            vector_id,
-            message_id,
-            "user",
-            content,
-            vec![1, 2, 3, 4],
-            1,
-            "model-a",
-            "2026-09-28T00:00:00Z",
+        .persist_memory_vector_record(
+            crate::conversation::repository::memory_vectors::MemoryVectorRecord {
+                conversation_id,
+                vector_id,
+                message_id,
+                role: "user",
+                content,
+                embedding: vec![1, 2, 3, 4],
+                dimension: 1,
+                embedding_model: "model-a",
+                created_at: "2026-09-28T00:00:00Z",
+            },
         )
         .await
 }
@@ -195,16 +197,18 @@ async fn memory_vector_write_propagates_unrelated_database_errors() {
     .unwrap();
 
     let error = repository
-        .persist_memory_vector(
-            &conversation_id,
-            "vector-error",
-            "mm1",
-            "user",
-            "Do not deploy until I approve.",
-            vec![1, 2, 3, 4],
-            1,
-            "model-a",
-            "2026-09-28T00:00:00Z",
+        .persist_memory_vector_record(
+            crate::conversation::repository::memory_vectors::MemoryVectorRecord {
+                conversation_id: &conversation_id,
+                vector_id: "vector-error",
+                message_id: "mm1",
+                role: "user",
+                content: "Do not deploy until I approve.",
+                embedding: vec![1, 2, 3, 4],
+                dimension: 1,
+                embedding_model: "model-a",
+                created_at: "2026-09-28T00:00:00Z",
+            },
         )
         .await;
     assert!(error.is_err());

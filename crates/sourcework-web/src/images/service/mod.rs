@@ -204,7 +204,13 @@ impl ChatImageService {
         };
         self.repository.insert(&row).await?;
         if let Err(error) = self.store.write(&id, image.ext, image.bytes).await {
-            let _ = self.repository.delete_ids(std::slice::from_ref(&id)).await;
+            if let Err(rollback_err) = self.repository.delete_ids(std::slice::from_ref(&id)).await {
+                tracing::warn!(
+                    image_id = %id,
+                    error = %rollback_err,
+                    "Failed to roll back chat image row after store write failure"
+                );
+            }
             return Err(error);
         }
         self.repository

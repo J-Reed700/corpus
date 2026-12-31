@@ -179,6 +179,8 @@ impl ConversationRepository {
             .updates
             .iter()
             .partition(|item| item.conversation_id == conversation_id);
+        let mut message_ids_seen = std::collections::HashSet::new();
+        let mut message_ids: Vec<&str> = Vec::new();
         for item in candidate
             .commit
             .inserts
@@ -186,24 +188,39 @@ impl ConversationRepository {
             .chain(updates.iter().copied())
         {
             for span in &item.evidence {
-                #[derive(sqlx::FromRow)]
-                struct Row {
-                    content: String,
-                    content_digest: String,
-                    metadata: Option<String>,
+                if message_ids_seen.insert(span.message_id.as_str()) {
+                    message_ids.push(span.message_id.as_str());
                 }
-                let row = sqlx::query_as::<_, Row>(
-                    "SELECT content, content_digest, metadata FROM conversation_messages \
-                     WHERE id = ? AND conversation_id = ?",
-                )
-                .bind(&span.message_id)
-                .bind(conversation_id)
-                .fetch_optional(&mut *tx)
+            }
+        }
+        #[derive(sqlx::FromRow)]
+        struct MessageEvidenceRow {
+            id: String,
+            content: String,
+            content_digest: String,
+            metadata: Option<String>,
+        }
+        let mut resolved_messages: std::collections::HashMap<String, (String, String)> =
+            std::collections::HashMap::with_capacity(message_ids.len());
+        let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
+        for batch in message_ids.chunks(batch_size) {
+            let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+                "SELECT id, content, content_digest, metadata FROM conversation_messages \
+                 WHERE conversation_id = ",
+            );
+            qb.push_bind(conversation_id);
+            qb.push(" AND id IN (");
+            let mut separated = qb.separated(", ");
+            for message_id in batch {
+                separated.push_bind(*message_id);
+            }
+            qb.push(")");
+            let rows = qb
+                .build_query_as::<MessageEvidenceRow>()
+                .fetch_all(&mut *tx)
                 .await
-                .map_err(MemoryCommitError::database)?
-                .ok_or_else(|| MemoryCommitError::UnresolvableEvidence(item.id.to_string()))?;
-                // Ownership is enforced by the `WHERE` above: a span naming
-                // another conversation's message resolves to no row at all.
+                .map_err(MemoryCommitError::database)?;
+            for row in rows {
                 let text = text_without_references(&row.content, row.metadata.as_deref());
                 let live_digest = if matches!(text, std::borrow::Cow::Owned(_))
                     || row.content_digest.is_empty()
@@ -212,7 +229,22 @@ impl ConversationRepository {
                 } else {
                     row.content_digest
                 };
-                if live_digest != span.content_digest || span.resolve(&text).is_none() {
+                resolved_messages.insert(row.id, (text.into_owned(), live_digest));
+            }
+        }
+        for item in candidate
+            .commit
+            .inserts
+            .iter()
+            .chain(updates.iter().copied())
+        {
+            for span in &item.evidence {
+                // Ownership is enforced by the `WHERE conversation_id = ?` above:
+                // a span naming another conversation's message is absent from the map.
+                let Some((text, live_digest)) = resolved_messages.get(&span.message_id) else {
+                    return Err(MemoryCommitError::UnresolvableEvidence(item.id.to_string()));
+                };
+                if live_digest != &span.content_digest || span.resolve(text).is_none() {
                     return Err(MemoryCommitError::UnresolvableEvidence(item.id.to_string()));
                 }
             }
@@ -449,7 +481,8 @@ impl ConversationRepository {
         item: &MemoryItem,
         revision: i64,
         now: &str,
-    ) -> std::result::Result<(), sqlx::Error> {
+    ) -> Result<()> {
+        let related_json = related_ids_to_json(&item.related_item_ids)?;
         sqlx::query(
             "INSERT INTO conversation_memory_items \
                 (id, conversation_id, kind, state, label, created_at_sequence, \
@@ -466,12 +499,13 @@ impl ConversationRepository {
         .bind(item.changed_at_sequence)
         .bind(revision)
         .bind(item.review.as_str())
-        .bind(related_ids_to_json(&item.related_item_ids))
+        .bind(related_json)
         .bind(now)
         .bind(now)
         .execute(&mut **tx)
         .await?;
-        Self::replace_evidence(tx, item).await
+        Self::replace_evidence(tx, item).await?;
+        Ok(())
     }
 
     /// Another chat's item, corrected here. Only its state moves: its evidence
@@ -516,7 +550,8 @@ impl ConversationRepository {
         item: &MemoryItem,
         revision: i64,
         now: &str,
-    ) -> std::result::Result<(), sqlx::Error> {
+    ) -> Result<()> {
+        let related_json = related_ids_to_json(&item.related_item_ids)?;
         sqlx::query(
             "UPDATE conversation_memory_items SET \
                 kind = ?, state = ?, label = ?, changed_at_sequence = ?, revision = ?, \
@@ -529,13 +564,14 @@ impl ConversationRepository {
         .bind(item.changed_at_sequence)
         .bind(revision)
         .bind(item.review.as_str())
-        .bind(related_ids_to_json(&item.related_item_ids))
+        .bind(related_json)
         .bind(now)
         .bind(item.id.as_str())
         .bind(&item.conversation_id)
         .execute(&mut **tx)
         .await?;
-        Self::replace_evidence(tx, item).await
+        Self::replace_evidence(tx, item).await?;
+        Ok(())
     }
 
     /// Rewrite an item's evidence rows.

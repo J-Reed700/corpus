@@ -1,4 +1,5 @@
 import { apiCall } from '@/shared/ipc/transport';
+import { useRestoreLockoutStore } from '@/shared/stores/restoreLockoutStore';
 import type {
   ApiResult,
   BackupInfo,
@@ -11,8 +12,6 @@ import type {
   RestoreArchiveResult,
   WordConfirmation,
 } from '@/types';
-
-import { useRestoreLockoutStore } from '../restoreLockoutStore';
 
 export const backupApi = {
   /**
@@ -46,7 +45,7 @@ export const backupApi = {
     });
     if (result.ok && result.data.success !== false) {
       useRestoreLockoutStore.getState().markDatabaseRestoredRestartRequired(false);
-    } else if (!result.ok && result.details?.details === 'restart_required') {
+    } else if (!result.ok && result.details?.code === 'RESTART_REQUIRED') {
       useRestoreLockoutStore.getState().markDatabaseRestoredRestartRequired(false, true);
     }
     return result;
@@ -148,7 +147,7 @@ export const backupApi = {
       useRestoreLockoutStore
         .getState()
         .markDatabaseRestoredRestartRequired(true, false, result.data.vaultError);
-    } else if (!result.ok && result.details?.details === 'restart_required') {
+    } else if (!result.ok && result.details?.code === 'RESTART_REQUIRED') {
       useRestoreLockoutStore.getState().markDatabaseRestoredRestartRequired(true, true);
     }
     return result;

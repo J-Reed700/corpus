@@ -21,8 +21,24 @@ fn what_counts_as_a_rate_limit_and_how_long_to_wait() {
         rate_limit_wait(StatusCode::from_u16(status).unwrap(), &headers(pairs), said)
     };
     let secs = |n: u64| Some(Duration::from_secs(n));
-    // A 429 is always one; its wait is Retry-After, else a minute.
+    // A 429 is always one; its wait is Retry-After (seconds or HTTP-date), else a minute.
     assert_eq!(wait(429, &[("retry-after", "7")], None), secs(7));
+    assert_eq!(
+        wait(
+            429,
+            &[("retry-after", "Sun, 06 Nov 1994 08:49:37 GMT")],
+            None
+        ),
+        secs(0)
+    );
+    assert_eq!(
+        wait(
+            429,
+            &[("retry-after", "Wed, 01 Jan 2098 00:00:00 GMT")],
+            None
+        ),
+        secs(86_400)
+    );
     assert_eq!(wait(429, &[], None), secs(60));
     // A 403 is one only when it says so.
     assert_eq!(wait(403, &[("retry-after", "3")], None), secs(3));

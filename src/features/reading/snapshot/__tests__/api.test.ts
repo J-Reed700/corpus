@@ -9,6 +9,8 @@ const mocks = vi.hoisted(() => ({
   apiCall: vi.fn(),
 }));
 
+// The real client over a mocked transport, so these tests see the command each call sends.
+vi.unmock('@/lib/api/api');
 vi.mock('@/shared/ipc/transport', () => ({
   apiCall: mocks.apiCall,
 }));

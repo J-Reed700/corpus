@@ -296,9 +296,9 @@ describe('reviews already made', () => {
 describe('Choose a repository…', () => {
   it('opens the repository that contains the folder picked', async () => {
     const user = userEvent.setup();
-    const selectFolder = vi.fn().mockResolvedValue(`${ROOT}/src`);
+    const gitReviewPickFolder = vi.fn().mockResolvedValue(ok(`${ROOT}/src`));
     const gitReviewOpenRepository = openRepository({ [`${ROOT}/src`]: repositoryFixture() });
-    renderStart({ selectFolder, gitReviewOpenRepository });
+    renderStart({ gitReviewPickFolder, gitReviewOpenRepository });
     await user.click(screen.getByRole('button', { name: /Choose a repository…/ }));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(`/review?root=${encodeURIComponent(ROOT)}`));
   });
@@ -306,7 +306,7 @@ describe('Choose a repository…', () => {
   it('does nothing when the picker is dismissed', async () => {
     const user = userEvent.setup();
     const gitReviewOpenRepository = openRepository({});
-    renderStart({ selectFolder: vi.fn().mockResolvedValue(null), gitReviewOpenRepository });
+    renderStart({ gitReviewPickFolder: vi.fn().mockResolvedValue(ok(null)), gitReviewOpenRepository });
     await user.click(screen.getByRole('button', { name: /Choose a repository…/ }));
     await waitFor(() => expect(screen.getByRole('button', { name: /Choose a repository…/ })).toBeEnabled());
     expect(gitReviewOpenRepository).not.toHaveBeenCalled();
@@ -315,7 +315,7 @@ describe('Choose a repository…', () => {
 
   it('says so when the folder is inside no repository, and stays where it is', async () => {
     const user = userEvent.setup();
-    renderStart({ selectFolder: vi.fn().mockResolvedValue('/notes'), gitReviewOpenRepository: openRepository({}) });
+    renderStart({ gitReviewPickFolder: vi.fn().mockResolvedValue(ok('/notes')), gitReviewOpenRepository: openRepository({}) });
     await user.click(screen.getByRole('button', { name: /Choose a repository…/ }));
     await waitFor(() =>
       expect(useToastStore.getState().toasts.map(({ title, message }) => ({ title, message }))).toEqual([

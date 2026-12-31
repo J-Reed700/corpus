@@ -146,7 +146,7 @@ pub async fn ensure(
     stored(database, program, outline_revision)
         .await?
         .ok_or_else(|| {
-            AppError::InternalError("The course plan was saved but could not be read back".into())
+            AppError::ForUser("The course plan was saved but could not be read back".into())
         })
 }
 

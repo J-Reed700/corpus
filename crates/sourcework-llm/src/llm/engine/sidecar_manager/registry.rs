@@ -206,6 +206,18 @@ impl SidecarRegistry {
         admission(&self.running_servers(), config, capabilities)
     }
 
+    /// Same as [`Self::admission`], accepting pre-read GGUF metadata so async
+    /// callers can read the file header via `spawn_blocking` without blocking
+    /// Tokio worker threads.
+    pub fn admission_with_info(
+        &self,
+        config: &SidecarConfig,
+        capabilities: &SystemCapabilities,
+        info: Option<&crate::llm::engine::gguf_metadata::GgufModelInfo>,
+    ) -> Admission {
+        admission_with_info(&self.running_servers(), config, capabilities, info)
+    }
+
     fn running_servers(&self) -> Vec<RunningServer> {
         self.shared
             .running()
@@ -305,6 +317,16 @@ pub(super) fn admission(
     config: &SidecarConfig,
     capabilities: &SystemCapabilities,
 ) -> Admission {
+    let info = read_model_info(&config.model_path);
+    admission_with_info(servers, config, capabilities, info.as_ref())
+}
+
+pub(super) fn admission_with_info(
+    servers: &[RunningServer],
+    config: &SidecarConfig,
+    capabilities: &SystemCapabilities,
+    info: Option<&crate::llm::engine::gguf_metadata::GgufModelInfo>,
+) -> Admission {
     if servers.iter().any(|server| server.config == *config) {
         return Admission::Shared;
     }
@@ -314,8 +336,7 @@ pub(super) fn admission(
     let held = gpu_bytes_where(servers, is_dedicated_gpu(capabilities), |running| {
         running != config
     });
-    let info = read_model_info(&config.model_path);
-    let Some(hint) = memory_hint(config, capabilities, held, info.as_ref()) else {
+    let Some(hint) = memory_hint(config, capabilities, held, info) else {
         return Admission::Unmetered;
     };
     let (needed, spare) = (hint.needed, hint.room.spare());

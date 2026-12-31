@@ -517,3 +517,70 @@ async fn timeout_after_serve_from_before_new_server_starts_does_not_rest_new_mod
     reranker.rerank("which", documents(), 3).await.unwrap();
     assert_eq!(fast_starter.starts(), 1);
 }
+
+#[tokio::test]
+async fn try_stop_if_idle_refuses_in_flight_and_stops_atomically_when_idle() {
+    let server = rerank_server().await;
+    let (_dir, gguf) = gguf();
+    let stopped = Arc::new(AtomicBool::new(false));
+    let gpu_bytes = 512 * 1024 * 1024;
+
+    struct GpuStarter {
+        uri: String,
+        gpu_bytes: u64,
+        stopped: Arc<AtomicBool>,
+    }
+
+    #[async_trait]
+    impl RerankServerStarter for GpuStarter {
+        async fn accelerated(&self) -> bool {
+            true
+        }
+        async fn start(&self, _launch: &RerankLaunch) -> Result<Arc<RunningLlamaServer>> {
+            let alive_flag = Arc::clone(&self.stopped);
+            let stop_flag = Arc::clone(&self.stopped);
+            Ok(Arc::new(
+                RunningLlamaServer::new(
+                    self.uri.as_str(),
+                    KEY,
+                    Some(self.gpu_bytes),
+                    Arc::new(move || !alive_flag.load(Ordering::SeqCst)),
+                )
+                .with_stop(move || {
+                    let stop_flag = Arc::clone(&stop_flag);
+                    async move {
+                        stop_flag.store(true, Ordering::SeqCst);
+                    }
+                }),
+            ))
+        }
+    }
+
+    let starter = Arc::new(GpuStarter {
+        uri: server.uri(),
+        gpu_bytes,
+        stopped: Arc::clone(&stopped),
+    });
+    let reranker = LlamaReranker::new(&gguf, starter).expect("loopback client");
+
+    // Acquire server + RAII in-flight guard under lock (as `rerank` does).
+    let (_running, guard) = reranker.server().await.unwrap();
+    assert_eq!(
+        reranker.try_stop_if_idle().await,
+        None,
+        "eviction must never stop a server with an in-flight request guard"
+    );
+    assert!(!stopped.load(Ordering::SeqCst));
+
+    // Once the in-flight guard drops, eviction atomically stops and clears the handle.
+    drop(guard);
+    let evicted = reranker.try_stop_if_idle().await;
+    assert_eq!(evicted.map(|(_, b)| b), Some(gpu_bytes));
+    assert!(stopped.load(Ordering::SeqCst));
+    assert!(
+        reranker.server.lock().await.is_none(),
+        "stopped server handle must be cleared from cache"
+    );
+    // Second call is a clean no-op.
+    assert_eq!(reranker.try_stop_if_idle().await, None);
+}

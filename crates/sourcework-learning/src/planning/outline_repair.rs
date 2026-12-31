@@ -102,7 +102,7 @@ async fn judge(
     match judged.judgment {
         ClaimJudgment::Judged(outcome) => Ok((outcome, judged.shown)),
         ClaimJudgment::Failed(error) => Err(error),
-        ClaimJudgment::Unusable => Err(AppError::Other(
+        ClaimJudgment::Unusable => Err(AppError::ForUser(
             "The statement check returned no usable verdict. The finding is kept; Repair can try again."
                 .into(),
         )),
@@ -152,6 +152,21 @@ fn attach(
     Ok(())
 }
 
+/// Shared read-only services and progress sink threaded through outline repair.
+pub(crate) struct RepairServices<'a> {
+    pub repo: &'a LearningRepository,
+    pub llm: &'a dyn LLMPort,
+    pub web: Option<&'a dyn WebServiceTrait>,
+    pub progress: &'a OutlineProgress,
+}
+
+/// Mutable draft and source collections updated during an outline repair pass.
+pub(crate) struct RepairState<'a> {
+    pub program: &'a mut LearningProgramDto,
+    pub draft: &'a mut OutlineDraft,
+    pub sources: &'a mut Vec<LearningSourceDto>,
+}
+
 /// The finding a targeted research pass serves, and its place in the run.
 struct ResearchFinding<'a> {
     issue: &'a LearningOutlineIssueDto,
@@ -165,15 +180,22 @@ struct ResearchFinding<'a> {
 /// pages and persist them with the draft. Everything saved is available to
 /// the judge and to every later pass.
 async fn research(
-    repo: &LearningRepository,
-    llm: &dyn LLMPort,
+    services: &RepairServices<'_>,
     web: &dyn WebServiceTrait,
-    program: &mut LearningProgramDto,
-    draft: &mut OutlineDraft,
-    sources: &mut Vec<LearningSourceDto>,
+    state: &mut RepairState<'_>,
     finding: ResearchFinding<'_>,
-    progress: &OutlineProgress,
 ) -> Result<()> {
+    let RepairServices {
+        repo,
+        llm,
+        progress,
+        ..
+    } = *services;
+    let RepairState {
+        program,
+        draft,
+        sources,
+    } = state;
     let ResearchFinding {
         issue,
         topic,
@@ -250,18 +272,19 @@ async fn research(
 /// every saved source. Supported closes the finding by code; contradicted or
 /// unsupported schedules a rewrite with the matching instruction.
 async fn resolve_factual(
-    repo: &LearningRepository,
-    llm: &dyn LLMPort,
-    program: &mut LearningProgramDto,
-    draft: &mut OutlineDraft,
-    sources: &mut Vec<LearningSourceDto>,
-    web: Option<&dyn WebServiceTrait>,
+    services: &RepairServices<'_>,
+    state: &mut RepairState<'_>,
     id: &str,
     position: usize,
     total: usize,
-    progress: &OutlineProgress,
 ) -> Result<Resolution> {
-    let issue = issue_mut(draft, id)?.clone();
+    let RepairServices {
+        repo,
+        llm,
+        web,
+        progress,
+    } = *services;
+    let issue = issue_mut(state.draft, id)?.clone();
     progress.stage(OutlineStage::Researching);
     progress.detail(format!(
         "Finding {position} of {total}: checking \"{}\"",
@@ -269,7 +292,8 @@ async fn resolve_factual(
     ));
     let topic = module_index(&issue.path)
         .and_then(|index| {
-            draft
+            state
+                .draft
                 .candidate
                 .get("modules")?
                 .get(index)?
@@ -285,8 +309,13 @@ async fn resolve_factual(
             position,
             total,
         };
-        research(repo, llm, web, program, draft, sources, finding, progress).await?;
+        research(services, web, state, finding).await?;
     }
+    let RepairState {
+        program,
+        draft,
+        sources,
+    } = state;
     let claim = issue.claim.clone();
     let collection = ReferenceCollection::lexical(sources)?;
     // A finding is checked alone, so its first page may fill the checker's
@@ -435,21 +464,20 @@ async fn resolve_factual(
 /// its budget. Attempts and budgets are spent here; `finish` decides what is
 /// exhausted after the next review.
 pub(crate) async fn repair(
-    repo: &LearningRepository,
-    llm: &dyn LLMPort,
-    program: &mut LearningProgramDto,
-    draft: &mut OutlineDraft,
-    sources: &mut Vec<LearningSourceDto>,
-    web: Option<&dyn WebServiceTrait>,
+    services: RepairServices<'_>,
+    mut state: RepairState<'_>,
     budgets: &mut ModuleBudgets,
-    progress: &OutlineProgress,
 ) -> Result<RepairOutcome> {
     let mut outcome = RepairOutcome::default();
-    draft.review.repair_passes += 1;
-    repo.checkpoint_outline(program, draft, &[], &[]).await?;
+    state.draft.review.repair_passes += 1;
+    services
+        .repo
+        .checkpoint_outline(state.program, state.draft, &[], &[])
+        .await?;
     // Step 1: factual findings.
     let mut instructions: BTreeMap<String, &'static str> = BTreeMap::new();
-    let factual: Vec<String> = draft
+    let factual: Vec<String> = state
+        .draft
         .review
         .issues
         .iter()
@@ -458,9 +486,9 @@ pub(crate) async fn repair(
         .collect();
     let total = factual.len();
     for (position, id) in factual.iter().enumerate() {
-        progress.check_cancelled()?;
+        services.progress.check_cancelled()?;
         let attempt = {
-            let issue = issue_mut(draft, id)?;
+            let issue = issue_mut(state.draft, id)?;
             issue.attempts += 1;
             issue.attempts
         };
@@ -469,26 +497,24 @@ pub(crate) async fn repair(
             instructions.insert(id.clone(), REMOVE);
             continue;
         }
-        match resolve_factual(
-            repo,
-            llm,
-            program,
-            draft,
-            sources,
-            web,
-            id,
-            position + 1,
-            total,
-            progress,
-        )
-        .await?
-        {
+        match resolve_factual(&services, &mut state, id, position + 1, total).await? {
             Resolution::Closed => outcome.evidence_added = true,
             Resolution::Rewrite(instruction) => {
                 instructions.insert(id.clone(), instruction);
             }
         }
     }
+    let RepairServices {
+        repo,
+        llm,
+        progress,
+        ..
+    } = services;
+    let RepairState {
+        program,
+        draft,
+        sources,
+    } = state;
     // Step 2: module rewrites for plan findings and the factual findings the
     // evidence did not settle. Every finding names the module it belongs to.
     let module_count = draft

@@ -6,7 +6,7 @@
 //! behind, it would go on being read in a space the user took the chat out of.
 
 use super::ensure_manual_anchor_tx;
-use crate::memory_ledger::{move_memory_tx, set_scope_tx, MoveParams};
+use crate::memory_ledger::{move_memory_tx, update_scope_tx, MemoryAudit, MoveParams};
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::persistence::WriteTx;
 
@@ -116,15 +116,17 @@ pub async fn corrections_follow_chats_tx(
             .execute(&mut **tx)
             .await?;
         } else if had_the_chats_audience {
-            set_scope_tx(
+            update_scope_tx(
                 tx,
                 &memory.id,
                 Some("space"),
                 Some(space_id),
-                &[&memory.conversation_id],
-                now,
-                CHAT_MOVED,
-                None,
+                MemoryAudit {
+                    touch_conv_ids: &[&memory.conversation_id],
+                    now,
+                    operation: CHAT_MOVED,
+                    event_operation_id: None,
+                },
             )
             .await?;
         }

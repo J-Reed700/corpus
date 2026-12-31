@@ -39,7 +39,7 @@ pub async fn get_document_by_path(db: &Database, path: &Path) -> Result<Option<D
         r#"
         SELECT
             id, file_path, file_name, file_type, mime_type,
-            size_bytes, checksum, status
+            size_bytes, checksum, status, indexed_at
         FROM documents
         WHERE file_path = ?
         "#,
@@ -58,6 +58,7 @@ pub async fn get_document_by_path(db: &Database, path: &Path) -> Result<Option<D
         let size_bytes: i64 = row.get("size_bytes");
         let checksum: String = row.get("checksum");
         let status: String = row.get("status");
+        let indexed_at: Option<String> = row.get("indexed_at");
 
         DocumentRecord {
             id,
@@ -69,7 +70,7 @@ pub async fn get_document_by_path(db: &Database, path: &Path) -> Result<Option<D
             checksum,
             status,
             path: file_path,
-            indexed_at: chrono::Utc::now().to_rfc3339(),
+            indexed_at: indexed_at.unwrap_or_default(),
         }
     }))
 }

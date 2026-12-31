@@ -4,8 +4,8 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { claimItem, unsupportedItem } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import { ClaimActions, type ActionForm } from '@/features/learning/lessons/review/ClaimActions';
-import { claimItem, unsupportedItem } from '@/features/learning/lessons/review/claimReviewTestData';
 import type { ClaimReviewItemDto } from '@/lib/bindings';
 
 type Props = Partial<Parameters<typeof ClaimActions>[0]>;

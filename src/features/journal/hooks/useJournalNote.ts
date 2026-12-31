@@ -95,7 +95,7 @@ export function useJournalNote(options: {
   const api = useApi();
   const { journalSpaceId, journalName, requestedNoteId = null } = options;
 
-  const [activeNote, setActiveNote] = useState<WorkspaceNote | null>(null);
+  const [activeNoteState, setActiveNote] = useState<WorkspaceNote | null>(null);
   const [isLoadingNote, setIsLoadingNote] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -106,6 +106,8 @@ export function useJournalNote(options: {
   const activeNoteSpaceIdRef = useRef<string | null>(null);
   const currentSpaceIdRef = useRef<string | null>(journalSpaceId);
   currentSpaceIdRef.current = journalSpaceId;
+  const journalNameRef = useRef<string | null>(journalName);
+  journalNameRef.current = journalName;
   const saveTargetSpaceOverrideRef = useRef<string | null | undefined>(undefined);
   const pagesRef = useRef<WorkspaceNote[]>([]);
   const dirtyRef = useRef<boolean>(false);
@@ -124,6 +126,22 @@ export function useJournalNote(options: {
     [pagesQuery.data],
   );
   pagesRef.current = pages;
+
+  // Derive the clean note directly from `pagesQuery` so external captures and
+  // vault imports reflect immediately without a secondary state-sync effect; an
+  // unsaved draft keeps its own revision so the backend can detect conflicts.
+  const activeNote = useMemo(() => {
+    if (!activeNoteState) return null;
+    if (hasPendingChanges || activeNoteSpaceIdRef.current !== journalSpaceId) {
+      return activeNoteState;
+    }
+    const fresh = pages.find((page) => page.id === activeNoteState.id);
+    return fresh && fresh.revision > activeNoteState.revision ? fresh : activeNoteState;
+  }, [activeNoteState, hasPendingChanges, journalSpaceId, pages]);
+
+  if (!dirtyRef.current && activeNote && noteRef.current?.id === activeNote.id) {
+    noteRef.current = activeNote;
+  }
 
   const setPagesForSpace = useCallback(
     (
@@ -144,18 +162,6 @@ export function useJournalNote(options: {
     },
     [api, queryClient],
   );
-
-  // Refresh clean editors after a capture elsewhere; an unsaved draft keeps its
-  // original revision so the backend can detect a conflicting external write.
-  useEffect(() => {
-    const current = noteRef.current;
-    if (!current || dirtyRef.current || activeNoteSpaceIdRef.current !== journalSpaceId) return;
-    const fresh = pages.find((page) => page.id === current.id);
-    if (fresh && fresh.revision > current.revision) {
-      noteRef.current = fresh;
-      setActiveNote(fresh);
-    }
-  }, [journalSpaceId, pages]);
 
   const persistActiveNote = useCallback(async (): Promise<boolean> => {
     const snapshot = noteRef.current;
@@ -311,8 +317,9 @@ export function useJournalNote(options: {
         target = allPages.find((n) => n.id === storedNoteId) ?? null;
       }
 
-      if (!target && journalName) {
-        const expected = defaultJournalTitle(journalName);
+      const currentJournalName = journalNameRef.current;
+      if (!target && currentJournalName) {
+        const expected = defaultJournalTitle(currentJournalName);
         target = allPages.find((n) => n.title.trim() === expected) ?? null;
       }
 
@@ -352,7 +359,7 @@ export function useJournalNote(options: {
       cancelled = true;
       selectionSeqRef.current += 1;
     };
-  }, [journalSpaceId, journalName, requestedNoteId, saveNow, queryClient, api]);
+  }, [journalSpaceId, requestedNoteId, saveNow, queryClient, api]);
 
   /** Makes `note` the page being edited, remembering it for this journal. */
   const openPage = useCallback(

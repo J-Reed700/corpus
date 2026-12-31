@@ -48,8 +48,10 @@ use super::simulation_policy::{
     InterviewQuestionsPolicy, ScenarioPolicy, SimulationCue, SimulationEvent, SimulationState,
     TurnPolicy,
 };
-pub use activity::generate_activity_with_plan;
 use activity::validate_files;
+pub use activity::{
+    generate_activity_from_request, generate_activity_with_plan, GenerateActivityRequest,
+};
 #[cfg(test)]
 use activity::{ActivityInput, PracticalActivity, PracticalDraft};
 pub(super) use excerpts::{
@@ -176,6 +178,7 @@ impl PracticalRuntimeContext {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn generate_activity(
     llm: &dyn LLMPort,
     kind: LearningPracticalActivityKind,
@@ -186,16 +189,18 @@ pub async fn generate_activity(
     interview_target: Option<&LearningInterviewTargetDto>,
     researched_source_version_ids: &[String],
 ) -> Result<GeneratedPracticalActivity> {
-    generate_activity_with_plan(
+    generate_activity_from_request(
         llm,
-        kind,
-        learner_brief,
-        lesson,
-        sources,
-        runtime,
-        interview_target,
-        researched_source_version_ids,
-        None,
+        GenerateActivityRequest {
+            kind,
+            learner_brief,
+            lesson,
+            sources,
+            runtime,
+            interview_target,
+            researched_source_version_ids,
+            prepared_plan: None,
+        },
     )
     .await
 }

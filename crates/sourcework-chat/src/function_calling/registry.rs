@@ -125,9 +125,16 @@ impl FunctionRegistryTrait for FunctionRegistry {
 /// - wiki_summary
 /// - read_more
 pub fn init_function_registry() -> Result<FunctionRegistry> {
-    use serde_json::json;
-
     let registry = FunctionRegistry::new();
+    register_library_tools(&registry)?;
+    register_web_tools(&registry)?;
+    register_wiki_tools(&registry)?;
+    registry.register(handles::read_more_definition()?)?;
+    Ok(registry)
+}
+
+fn register_library_tools(registry: &FunctionRegistry) -> Result<()> {
+    use serde_json::json;
 
     registry.register(ToolDefinition::new(
         builtin::SEMANTIC_SEARCH,
@@ -265,6 +272,12 @@ pub fn init_function_registry() -> Result<FunctionRegistry> {
             "required": []
         })
     )?)?;
+
+    Ok(())
+}
+
+fn register_web_tools(registry: &FunctionRegistry) -> Result<()> {
+    use serde_json::json;
 
     registry.register(ToolDefinition::new(
         builtin::WEB_SEARCH,
@@ -432,6 +445,12 @@ pub fn init_function_registry() -> Result<FunctionRegistry> {
         })
     )?)?;
 
+    Ok(())
+}
+
+fn register_wiki_tools(registry: &FunctionRegistry) -> Result<()> {
+    use serde_json::json;
+
     registry.register(ToolDefinition::new(
         builtin::WIKI_SEARCH,
         "Search Wikipedia titles and snippets. Use this for factual background when broad web search is noisy or blocked.",
@@ -469,9 +488,7 @@ pub fn init_function_registry() -> Result<FunctionRegistry> {
         })
     )?)?;
 
-    registry.register(handles::read_more_definition()?)?;
-
-    Ok(registry)
+    Ok(())
 }
 
 /// Register user-defined custom query tools from settings.

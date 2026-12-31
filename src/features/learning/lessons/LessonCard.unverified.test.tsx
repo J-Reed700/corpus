@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LessonCard } from '@/features/learning/lessons/LessonCard';
-import { claimItem, review } from '@/features/learning/lessons/review/claimReviewTestData';
+import { claimItem, review } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
 import type { ClaimReviewItemDto, LearningClaimEvidenceDto, LearningLessonDto, LearningLessonEvidenceDto, LearningProgramDto } from '@/lib/bindings';
 import { block, lesson as lessonFixture, program as programFixture, programSummary } from '@/tests/fixtures/learningStudioFixtures';

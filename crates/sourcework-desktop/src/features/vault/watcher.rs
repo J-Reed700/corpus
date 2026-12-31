@@ -30,13 +30,25 @@ pub type AppHandleCell = Arc<std::sync::RwLock<Option<tauri::AppHandle>>>;
 #[derive(Clone, Default)]
 pub struct RescanLock(Arc<Mutex<()>>);
 
-/// Keyed by filename, not `PathBuf`: OS-level path normalization differs
-/// between writer and watcher (Windows `\\?\` prefixes, macOS case-folding,
-/// symlink resolution). All notes live flat in `<vault>/notes/`, so
-/// filename uniqueness is sufficient.
+/// Suppression record for a note Sourcework recently mirrored to disk.
+#[derive(Clone)]
+struct SuppressionEntry {
+    written_at: Instant,
+    /// SHA-256 of the bytes Sourcework wrote. When present, only a file whose
+    /// on-disk content still hashes to this exact digest is suppressed, so an
+    /// external edit within [`SUPPRESSION_TTL`] is imported immediately instead
+    /// of being silently dropped.
+    sha256: Option<String>,
+}
+
+/// Keyed by filename + content SHA-256, not `PathBuf`: OS-level path
+/// normalization differs between writer and watcher (Windows `\\?\` prefixes,
+/// macOS case-folding, symlink resolution). All notes live flat in
+/// `<vault>/notes/`, so filename uniqueness paired with content SHA-256
+/// suppresses our own writeback echoes without dropping external edits.
 #[derive(Clone, Default)]
 pub struct WriteSuppressionRegistry {
-    inner: Arc<Mutex<HashMap<String, Instant>>>,
+    inner: Arc<Mutex<HashMap<String, SuppressionEntry>>>,
 }
 
 impl WriteSuppressionRegistry {
@@ -45,24 +57,56 @@ impl WriteSuppressionRegistry {
     }
 
     pub async fn mark_written(&self, path: PathBuf) {
+        self.insert_entry(path, None).await;
+    }
+
+    pub async fn mark_written_hash(&self, path: PathBuf, sha256: String) {
+        self.insert_entry(path, Some(sha256)).await;
+    }
+
+    async fn insert_entry(&self, path: PathBuf, sha256: Option<String>) {
         let Some(name) = filename_key(&path) else {
             return;
         };
         let mut guard = self.inner.lock().await;
         let now = Instant::now();
         // Prune on write so the read path stays O(1).
-        guard.retain(|_, ts| now.duration_since(*ts) < SUPPRESSION_TTL);
-        guard.insert(name, now);
+        guard.retain(|_, entry| now.duration_since(entry.written_at) < SUPPRESSION_TTL);
+        guard.insert(
+            name,
+            SuppressionEntry {
+                written_at: now,
+                sha256,
+            },
+        );
     }
 
+    /// Returns `true` only when `path` was written by Sourcework within
+    /// [`SUPPRESSION_TTL`] *and* (when a SHA-256 was recorded) its current
+    /// on-disk content still matches that exact SHA-256.
     pub async fn was_just_written(&self, path: &Path) -> bool {
         let Some(name) = filename_key(path) else {
             return false;
         };
-        let guard = self.inner.lock().await;
-        match guard.get(&name) {
-            Some(ts) => ts.elapsed() < SUPPRESSION_TTL,
-            None => false,
+        let expected_hash = {
+            let guard = self.inner.lock().await;
+            let Some(entry) = guard.get(&name) else {
+                return false;
+            };
+            if entry.written_at.elapsed() >= SUPPRESSION_TTL {
+                return false;
+            }
+            entry.sha256.clone()
+        };
+        match expected_hash {
+            Some(expected) => {
+                // repository-barrier-allow: verify whether disk content still matches our mirrored writeback.
+                let Ok(bytes) = tokio::fs::read(path).await else {
+                    return false;
+                };
+                sourcework_core::shared::hash::sha256_hex(&bytes) == expected
+            }
+            None => true,
         }
     }
 }

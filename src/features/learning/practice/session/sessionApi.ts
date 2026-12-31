@@ -1,26 +1,77 @@
+import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import type * as Wire from '@/lib/bindings';
-import { unwrap } from '@/lib/contracts/apiResult';
-import { apiCall, type CommandArgList, type CommandName } from '@/shared/ipc/transport';
-
-async function call<C extends CommandName>(command: C, ...args: CommandArgList<C>): Promise<Wire.CommandResults[C]> {
-  return unwrap(await apiCall(command, ...args));
-}
+import { unwrapApiResult, type ApiResult } from '@/types/api/result';
 
 /**
- * One wrapper per engine command; each throws the backend's message when it
- * fails. What a call changes is read again by the hook that makes it.
+ * One wrapper per practice session engine command, routed through `ApiClient`
+ * (defaulting to `VaultAPI`). Commands return `ApiResult<T>` so callers handle
+ * failures explicitly; `observeDraft` unwraps for `useObservation` (which is
+ * outside this refactor slice), while `observeDraftResult` exposes the raw
+ * `ApiResult<T>`.
  */
 export const sessionApi = {
-  startSession: (request: Wire.StartPracticeSessionRequestDto) => call('start_practice_session', { request }),
-  getSession: (request: Wire.PracticeSessionRequestDto) => call('get_practice_session', { request }),
-  moveStage: (request: Wire.MovePracticeStageRequestDto) => call('move_practice_stage', { request }),
-  check: (request: Wire.CheckPracticePieceRequestDto) => call('check_practice_piece', { request }),
-  askHint: (request: Wire.AskPracticeHintRequestDto) => call('ask_practice_hint', { request }),
-  sendTurn: (request: Wire.SendPracticeTurnRequestDto) => call('send_practice_turn', { request }),
-  respond: (request: Wire.PracticeSessionRequestDto) => call('respond_practice_session', { request }),
-  observeDraft: (request: Wire.ObservePracticeDraftRequestDto) => call('observe_practice_draft', { request }),
-  setClock: (request: Wire.SetPracticeClockRequestDto) => call('set_practice_clock', { request }),
-  setSetting: (request: Wire.SetPracticeSettingRequestDto) => call('set_practice_setting', { request }),
-  revealSolution: (request: Wire.RevealPracticeSolutionRequestDto) => call('reveal_practice_solution', { request }),
-  finish: (request: Wire.FinishPracticeSessionRequestDto) => call('finish_practice_session', { request }),
+  startSession: (
+    request: Wire.StartPracticeSessionRequestDto,
+    api: ApiClient = VaultAPI,
+  ): Promise<ApiResult<Wire.PracticeSessionDto>> => api.practiceStartSession(request),
+
+  getSession: (
+    request: Wire.PracticeSessionRequestDto,
+    api: ApiClient = VaultAPI,
+  ): Promise<ApiResult<Wire.PracticeSessionDto>> => api.practiceGetSession(request),
+
+  moveStage: (
+    request: Wire.MovePracticeStageRequestDto,
+    api: ApiClient = VaultAPI,
+  ): Promise<ApiResult<Wire.PracticeSessionDto>> => api.practiceMoveStage(request),
+
+  check: (
+    request: Wire.CheckPracticePieceRequestDto,
+    api: ApiClient = VaultAPI,
+  ): Promise<ApiResult<Wire.PracticeSessionDto>> => api.practiceCheckPiece(request),
+
+  askHint: (
+    request: Wire.AskPracticeHintRequestDto,
+    api: ApiClient = VaultAPI,
+  ): Promise<ApiResult<Wire.PracticeSessionDto>> => api.practiceAskHint(request),
+
+  sendTurn: (
+    request: Wire.SendPracticeTurnRequestDto,
+    api: ApiClient = VaultAPI,
+  ): Promise<ApiResult<Wire.PracticeSessionDto>> => api.practiceSendTurn(request),
+
+  respond: (
+    request: Wire.PracticeSessionRequestDto,
+    api: ApiClient = VaultAPI,
+  ): Promise<ApiResult<Wire.PracticeSessionDto>> => api.practiceRespond(request),
+
+  observeDraftResult: (
+    request: Wire.ObservePracticeDraftRequestDto,
+    api: ApiClient = VaultAPI,
+  ): Promise<ApiResult<Wire.PracticeSessionDto>> => api.practiceObserveDraft(request),
+
+  observeDraft: async (
+    request: Wire.ObservePracticeDraftRequestDto,
+    api: ApiClient = VaultAPI,
+  ): Promise<Wire.PracticeSessionDto> => unwrapApiResult(await api.practiceObserveDraft(request)),
+
+  setClock: (
+    request: Wire.SetPracticeClockRequestDto,
+    api: ApiClient = VaultAPI,
+  ): Promise<ApiResult<Wire.ClockDto>> => api.practiceSetClock(request),
+
+  setSetting: (
+    request: Wire.SetPracticeSettingRequestDto,
+    api: ApiClient = VaultAPI,
+  ): Promise<ApiResult<Wire.PracticeSessionDto>> => api.practiceSetSetting(request),
+
+  revealSolution: (
+    request: Wire.RevealPracticeSolutionRequestDto,
+    api: ApiClient = VaultAPI,
+  ): Promise<ApiResult<Wire.PracticeSessionDto>> => api.practiceRevealSolution(request),
+
+  finish: (
+    request: Wire.FinishPracticeSessionRequestDto,
+    api: ApiClient = VaultAPI,
+  ): Promise<ApiResult<Wire.PracticeSessionDto>> => api.practiceFinishSession(request),
 };

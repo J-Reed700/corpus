@@ -6,11 +6,11 @@ import { PlainError } from '@/components/PlainError/PlainError';
 import { Button } from '@/components/ui/primitives/button';
 import { CoursePlanStatus, IDEAS_SEPARATOR } from '@/features/learning/curriculum/coursePlan/PlannedTopics';
 import { TopicLists } from '@/features/learning/curriculum/coursePlan/TopicLists';
-import { useTopicsChangeStore } from '@/features/learning/curriculum/coursePlan/topicsChangeStore';
 import {
   useChangeCoursePlanEntries,
   useCoursePlan,
   useEditCoursePlanEntry,
+  useTopicsChange,
   useUndoCoursePlanEntry,
 } from '@/features/learning/curriculum/coursePlan/useCoursePlan';
 import { ReviewCheckbox, SelectionBar } from '@/features/learning/lessons/review/SelectionBar';
@@ -141,17 +141,14 @@ export function TopicsReviewScreen({ program, onBack }: { program: LearningProgr
   const undo = useUndoCoursePlanEntry();
   const [form, setForm] = useState<Form | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
-  const runState = useTopicsChangeStore((state) => state.runs[programId]);
-  const runTopicsAction = useTopicsChangeStore((state) => state.runAction);
-  const clearFailure = useTopicsChangeStore((state) => state.clearFailure);
-  const failure = runState?.failure ?? null;
+  const { pendingAt, failure, runAction, clearFailure } = useTopicsChange(programId);
   const view: CoursePlanViewDto | undefined = planQuery.data;
   const entries = useMemo(() => new Map((view?.entries ?? []).map((entry) => [entry.topics.lessonId, entry])), [view]);
   const lessonKeys = program.modules.flatMap((module) => module.lessons).filter((lesson) => entries.get(lesson.id)?.editable).map((lesson) => lesson.id);
   const selection = useReviewSelection(lessonKeys);
-  const busy = edit.isPending || change.isPending || undo.isPending || Boolean(runState?.pendingAt);
+  const busy = edit.isPending || change.isPending || undo.isPending || Boolean(pendingAt);
 
-  const run = (at: string, action: () => Promise<unknown>) => runTopicsAction(programId, at, action);
+  const run = (at: string, action: () => Promise<unknown>) => runAction(at, action);
   const editEntry = (opened: Form, topics: PlannedLesson) => run(opened.lessonId, async () => {
     await edit.mutateAsync({ programId, outlineRevision: opened.outlineRevision, expectedEntryRevision: opened.entryRevision, topics });
     setForm(null);
@@ -176,15 +173,15 @@ export function TopicsReviewScreen({ program, onBack }: { program: LearningProgr
   return (
     <div className="mx-auto max-w-3xl space-y-6 px-5 py-6 sm:px-8">
       <div className="flex items-center gap-3">
-        <Button type="button" variant="ghost" size="sm" onClick={() => { clearFailure(programId); onBack(); }}><ArrowLeft size={15} /> Back</Button>
+        <Button type="button" variant="ghost" size="sm" onClick={() => { clearFailure(); onBack(); }}><ArrowLeft size={15} /> Back</Button>
         <h1 className="font-sans text-xl font-semibold tracking-tight text-text-primary">Review topics</h1>
       </div>
       {shownError ? <PlainError error={shownError} className="rounded-xl border border-danger/25 bg-danger-muted p-4 text-sm text-danger-fg" /> : null}
-      {runState?.pendingAt ? <p role="status" className="rounded-xl border border-border-subtle bg-surface px-4 py-3 text-sm text-text-secondary">Applying your topic change…</p> : null}
+      {pendingAt ? <p role="status" className="rounded-xl border border-border-subtle bg-surface px-4 py-3 text-sm text-text-secondary">Applying your topic change…</p> : null}
       {failure?.at === SELECTION && !bulkOpen ? (
         <div className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-danger/25 bg-danger-muted p-4 text-sm text-danger-fg">
           <PlainError error={failure.error} className="min-w-0 flex-1" />
-          <button type="button" onClick={() => clearFailure(programId)} className="shrink-0 text-xs font-semibold underline">
+          <button type="button" onClick={clearFailure} className="shrink-0 text-xs font-semibold underline">
             Dismiss
           </button>
         </div>
@@ -197,12 +194,12 @@ export function TopicsReviewScreen({ program, onBack }: { program: LearningProgr
             <h2 className="text-sm font-semibold text-text-secondary">{module.title}</h2>
             {lessons.map((lesson) => (
               <TopicCard key={lesson.id} title={lesson.title} written={lesson.preparation !== 'outline'} error={failure?.at === lesson.id ? failure.error : null}
-                onDismissError={() => clearFailure(programId)}
+                onDismissError={clearFailure}
                 entry={entries.get(lesson.id)!} busy={busy}
                 form={form?.lessonId === lesson.id ? form.kind : null} selected={selection.isSelected(lesson.id)}
                 onToggle={(shiftKey) => selection.toggle(lesson.id, { shiftKey })}
                 onForm={(kind) => {
-                  if (failure?.at === lesson.id) clearFailure(programId);
+                  if (failure?.at === lesson.id) clearFailure();
                   setForm(kind ? { lessonId: lesson.id, kind, outlineRevision: view!.outlineRevision, entryRevision: entries.get(lesson.id)!.entryRevision } : null);
                 }}
                 onEdit={(topics) => editEntry(form!, topics)}
@@ -213,9 +210,9 @@ export function TopicsReviewScreen({ program, onBack }: { program: LearningProgr
         );
       })}
       {bulkOpen && selection.selected.size > 0 && (
-        <AskForChange busy={busy} error={failure?.at === SELECTION ? failure.error : null} onSend={(instruction) => askChange(SELECTION, [...selection.selected], instruction)} onCancel={() => { clearFailure(programId); setBulkOpen(false); }} />
+        <AskForChange busy={busy} error={failure?.at === SELECTION ? failure.error : null} onSend={(instruction) => askChange(SELECTION, [...selection.selected], instruction)} onCancel={() => { clearFailure(); setBulkOpen(false); }} />
       )}
-      <SelectionBar count={selection.selected.size} noun={['lesson', 'lessons']} busy={busy} onClear={() => { clearFailure(programId); selection.clear(); setBulkOpen(false); }}
+      <SelectionBar count={selection.selected.size} noun={['lesson', 'lessons']} busy={busy} onClear={() => { clearFailure(); selection.clear(); setBulkOpen(false); }}
         actions={[{ label: 'Ask for a change', onClick: () => setBulkOpen(true) }]} />
     </div>
   );

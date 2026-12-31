@@ -6,8 +6,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 
-import { useRestoreLockoutStore } from '@/features/backup/restoreLockoutStore';
 import { usePaletteCommandsStore } from '@/shared/commands/paletteCommandsStore';
+import { useRestoreLockoutStore } from '@/shared/stores/restoreLockoutStore';
 import { useToastStore } from '@/stores/toastStore';
 import type {
   ArchiveStatus,

@@ -2,6 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { jobsApi } from '@/shared/jobs/client';
 import { JOB_STATUS_EVENT } from '@/shared/jobs/jobs';
 import { useToastStore } from '@/stores/toastStore';
 import { jobFixture } from '@/tests/fixtures/jobs';
@@ -45,7 +46,7 @@ beforeEach(() => {
 describe('the background review line above the composer', () => {
   it('is nothing while no pass is reading this review', async () => {
     mocks.apiCall.mockResolvedValue(ok([pass({ subjectId: 'r2' }), pass({ id: 'j0', status: 'completed' })]));
-    const { container } = renderWithApi(<ReviewChatPass reviewId="r1" />);
+    const { container } = renderWithApi(<ReviewChatPass reviewId="r1" />, jobsApi);
     await waitFor(() => expect(mocks.apiCall).toHaveBeenCalledWith('list_jobs', { kinds: ['git_review.pass'] }));
     await act(async () => {});
     expect(container).toBeEmptyDOMElement();
@@ -53,7 +54,7 @@ describe('the background review line above the composer', () => {
 
   it('says how far a pass that was already reading has got, then follows it and goes when it ends', async () => {
     mocks.apiCall.mockResolvedValue(ok([pass()]));
-    const { container } = renderWithApi(<ReviewChatPass reviewId="r1" />);
+    const { container } = renderWithApi(<ReviewChatPass reviewId="r1" />, jobsApi);
     expect(await screen.findByRole('status')).toHaveTextContent('Review with AI · Read 3 of 12 files');
 
     report(pass({ progressMessage: 'Read 7 of 12 files', revision: 1 }));
@@ -65,7 +66,7 @@ describe('the background review line above the composer', () => {
 
   it('says that a pass is waiting for its turn', async () => {
     mocks.apiCall.mockResolvedValue(ok([pass({ status: 'pending', progressMessage: 'Waiting for its turn' })]));
-    renderWithApi(<ReviewChatPass reviewId="r1" />);
+    renderWithApi(<ReviewChatPass reviewId="r1" />, jobsApi);
     expect(await screen.findByRole('status')).toHaveTextContent('Review with AI is waiting for its turn');
   });
 
@@ -73,7 +74,7 @@ describe('the background review line above the composer', () => {
     const user = userEvent.setup();
     mocks.apiCall.mockResolvedValue(ok([pass()]));
     const gitReviewCancelAiPass = vi.fn().mockResolvedValue(ok(null));
-    renderWithApi(<ReviewChatPass reviewId="r1" />, { gitReviewCancelAiPass });
+    renderWithApi(<ReviewChatPass reviewId="r1" />, { ...jobsApi, gitReviewCancelAiPass });
     await user.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(gitReviewCancelAiPass).toHaveBeenCalledWith('j1');
   });
@@ -82,6 +83,7 @@ describe('the background review line above the composer', () => {
     const user = userEvent.setup();
     mocks.apiCall.mockResolvedValue(ok([pass()]));
     renderWithApi(<ReviewChatPass reviewId="r1" />, {
+      ...jobsApi,
       gitReviewCancelAiPass: vi.fn().mockResolvedValue(failed("That isn't a review with AI.")),
     });
     await user.click(await screen.findByRole('button', { name: 'Cancel' }));

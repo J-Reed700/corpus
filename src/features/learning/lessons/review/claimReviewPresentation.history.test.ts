@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { claimItem } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import { claimsCount } from '@/features/learning/lessons/review/claimReviewCopy';
 import {
   actorLabel,
@@ -13,7 +14,6 @@ import {
   repairOutcomeLabel,
   unitLabel,
 } from '@/features/learning/lessons/review/claimReviewPresentation';
-import { claimItem } from '@/features/learning/lessons/review/claimReviewTestData';
 import type { ClaimEventPayloadDto, ClaimLocationDto, ClaimReviewItemDto, ClaimStateDto, VerdictKindDto } from '@/lib/bindings';
 
 const event = (payload: unknown) => describeEvent(payload as ClaimEventPayloadDto);

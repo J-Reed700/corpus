@@ -4,6 +4,8 @@
  * Provides date grouping and formatting functions for the file browser
  */
 
+import { formatDistanceToNow } from 'date-fns';
+
 import { formatRelativeTime as canonicalFormatRelativeTime } from './formatters';
 
 export type DateGroup = 'Today' | 'Yesterday' | 'This Week' | 'Last Week' | 'This Month' | 'Older';
@@ -24,6 +26,13 @@ export function getDateGroup(dateStr: string): DateGroup {
 
 export function formatRelativeTime(dateStr: string): string {
   return canonicalFormatRelativeTime(dateStr, 'Recently', { compact: true });
+}
+
+/** Human-readable relative distance from an ISO timestamp (e.g. "5 minutes ago"), or empty string when invalid. */
+export function formatDistanceFromNow(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return formatDistanceToNow(date, { addSuffix: true });
 }
 
 /**

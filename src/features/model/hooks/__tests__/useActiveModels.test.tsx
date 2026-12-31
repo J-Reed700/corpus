@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider, type ApiClient } from '@/contexts/ApiContext';
 import type { ActiveModels } from '@/lib/bindings';
+import { ACTIVE_MODELS_QUERY_KEY } from '@/lib/query/queryClient';
 import { SETTINGS_QUERY_KEY } from '@/shared/settings/useSettingsQuery';
 import { makeAppSettings } from '@/tests/fixtures/appSettings';
 
@@ -43,14 +44,23 @@ describe('useActiveModels', () => {
     expect(api.getActiveModels).toHaveBeenCalledTimes(1);
   });
 
-  it('asks again when Settings change, and keeps the last answer until the new one arrives', async () => {
+  it('does not refetch on unrelated Settings updates, and keeps the last answer while refetched via explicit invalidation', async () => {
     const { result } = renderHook(() => useActiveModels(), { wrapper });
     await waitFor(() => expect(result.current.activeModels).toEqual(answer('first.gguf')));
+
+    // Unrelated UI settings change (e.g. ui.theme) must not churn active-models.
+    act(() => {
+      client.setQueryData(SETTINGS_QUERY_KEY, {
+        ...makeAppSettings(),
+        ui: { ...makeAppSettings().ui, theme: 'dark' },
+      });
+    });
+    expect(api.getActiveModels).toHaveBeenCalledTimes(1);
 
     let release: (value: { ok: true; data: ActiveModels }) => void = () => undefined;
     api.getActiveModels.mockReturnValueOnce(new Promise((resolve) => { release = resolve; }));
     act(() => {
-      client.setQueryData(SETTINGS_QUERY_KEY, { ...makeAppSettings(), updatedMarker: 1 });
+      void client.invalidateQueries({ queryKey: ACTIVE_MODELS_QUERY_KEY });
     });
     await waitFor(() => expect(api.getActiveModels).toHaveBeenCalledTimes(2));
     expect(result.current.activeModels).toEqual(answer('first.gguf'));

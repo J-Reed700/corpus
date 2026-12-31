@@ -176,17 +176,34 @@ async fn review_fresh(
     Ok(())
 }
 
+struct RepairContext<'a> {
+    need: &'a AuthoringNeed,
+    collection: &'a ReferenceCollection<'a>,
+    known_keys: &'a [RepeatKey],
+    background: &'a Background,
+    companies: &'a [String],
+}
+
+struct ReviewOutcomeAcc<'a> {
+    kept: &'a mut Vec<AuthoredItem>,
+    dropped: &'a mut Vec<Dropped>,
+}
+
 async fn repair_and_review(
     llm: &dyn LLMPort,
-    need: &AuthoringNeed,
-    collection: &ReferenceCollection<'_>,
+    ctx: &RepairContext<'_>,
     flawed: Vec<Repair>,
-    known_keys: &[RepeatKey],
-    background: &Background,
-    companies: &[String],
-    kept: &mut Vec<AuthoredItem>,
-    dropped: &mut Vec<Dropped>,
+    out: &mut ReviewOutcomeAcc<'_>,
 ) -> Result<()> {
+    let RepairContext {
+        need,
+        collection,
+        known_keys,
+        background,
+        companies,
+    } = *ctx;
+    let kept = &mut *out.kept;
+    let dropped = &mut *out.dropped;
     let mut known_prompts = need.existing_prompts.clone();
     let mut second_known = known_keys.to_vec();
     for item in kept.iter() {
@@ -280,18 +297,18 @@ pub(super) async fn reviewed_round(
     let mut kept = Vec::new();
     review_fresh(llm, need, fresh, &mut flawed, &mut kept, &mut dropped).await?;
     if !flawed.is_empty() {
-        repair_and_review(
-            llm,
+        let ctx = RepairContext {
             need,
             collection,
-            flawed,
             known_keys,
-            &background,
+            background: &background,
             companies,
-            &mut kept,
-            &mut dropped,
-        )
-        .await?;
+        };
+        let mut out = ReviewOutcomeAcc {
+            kept: &mut kept,
+            dropped: &mut dropped,
+        };
+        repair_and_review(llm, &ctx, flawed, &mut out).await?;
     }
     Ok((kept, dropped))
 }

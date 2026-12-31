@@ -1,8 +1,10 @@
+import { QueryClient } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   cancelPendingBatchUrlParse,
   flushPendingBatchUrlParse,
+  openLibraryRoot,
   reattachActiveBatchUrlJob,
   registerBatchUrlCompleteHandler,
   resetBatchUrlImport,
@@ -12,6 +14,15 @@ import {
 } from '@/features/files/hooks/batchUrlImportRunner';
 import { useBatchUrlImportStore } from '@/features/files/stores/batchUrlImportStore';
 import type { ApiClient } from '@/lib/api/api';
+import { registerAppNavigator } from '@/shared/navigation/appNavigator';
+import { corpusKeys } from '@/shared/queryKeys/corpusKeys';
+import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
+import {
+  CUSTOM_COLLECTIONS_QUERY_KEY,
+  LIBRARY_DOCUMENTS_QUERY_KEY,
+  SEARCH_ROOT_QUERY_KEY,
+  SPACES_ROOT_QUERY_KEY,
+} from '@/shared/queryKeys/libraryKeys';
 import { useToastStore } from '@/stores/toastStore';
 import type { BatchJobStatus } from '@/types/api/batch';
 import type { UrlPreview } from '@/types/api/web';
@@ -550,5 +561,54 @@ describe('batchUrlImportRunner (real runner)', () => {
     expect(state.runError).toBeNull();
     expect(state.items.map((item) => [item.status, item.error])).toEqual([['success', undefined], ['error', 'Not found']]);
     expect(useToastStore.getState().toasts.map((item) => item.title)).toEqual(["Couldn't import 1 URL"]);
+  });
+
+  it('invalidates library, corpus, dashboard, search, collections, and spaces queries on completion', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidateSpy = vi.spyOn(client, 'invalidateQueries');
+    const api = createFakeApi({
+      startBatchUrlImport: vi.fn(async () => ({ ok: true as const, data: 'job-inv' })),
+      getBatchJobStatus: vi.fn(async () => ({
+        ok: true as const,
+        data: makeStatus({
+          id: 'job-inv',
+          jobId: 'job-inv',
+          status: 'completed',
+          totalItems: 1,
+          total_items: 1,
+          completedItems: 1,
+          completed_items: 1,
+          failedItems: 0,
+          failed_items: 0,
+          items: [{ itemId: '1', target: 'https://example.org/a', status: 'completed', documentId: 'doc-a' }],
+        }),
+      })),
+    });
+
+    setBatchUrlText('https://example.org/a', api);
+    await vi.advanceTimersByTimeAsync(500);
+    await Promise.resolve();
+
+    await startBatchUrlImportRun(api, client);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: LIBRARY_DOCUMENTS_QUERY_KEY });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: CUSTOM_COLLECTIONS_QUERY_KEY });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: corpusKeys.all });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: dashboardKeys.all });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: SEARCH_ROOT_QUERY_KEY });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: SPACES_ROOT_QUERY_KEY });
+    client.clear();
+  });
+
+  it('navigates to /files via appNavigator instead of window.history.pushState', () => {
+    const navigate = vi.fn();
+    registerAppNavigator(navigate);
+    const pushStateSpy = vi.spyOn(window.history, 'pushState');
+
+    openLibraryRoot();
+
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/files');
+    expect(pushStateSpy).not.toHaveBeenCalled();
   });
 });

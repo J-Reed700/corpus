@@ -2,9 +2,9 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { claimItem, unsupportedItem } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import { ClaimQueue } from '@/features/learning/lessons/review/ClaimQueue';
 import { groupBySection } from '@/features/learning/lessons/review/claimReviewPresentation';
-import { claimItem, unsupportedItem } from '@/features/learning/lessons/review/claimReviewTestData';
 
 // The queue shows each claim's presented statement, so number that too.
 const numbered = (index: number, unitIndex = index) => {

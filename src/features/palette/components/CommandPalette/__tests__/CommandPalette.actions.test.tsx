@@ -84,12 +84,12 @@ describe('CommandPalette actions', () => {
   it.each([
     ['Add web page', 'single-url'],
     ['Import', 'files'],
-  ])('%s opens the import screen on its tab', async (label, tab) => {
+  ])('%s opens the import screen on its tab via URL query params without localStorage side-channels', async (label, tab) => {
     renderPalette();
     await open();
     choose(label);
     expect(location()).toBe(`/ingest?tab=${tab}`);
-    expect(localStorage.getItem('ingestHub.lastTab')).toBe(tab);
+    expect(localStorage.getItem('ingestHub.lastTab')).toBeNull();
   });
 
   it('still imports when the tab preference cannot be saved', async () => {

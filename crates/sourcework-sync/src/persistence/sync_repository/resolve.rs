@@ -80,6 +80,20 @@ struct ConflictingOpPayloadRow {
     content_hash: Option<String>,
 }
 
+struct ResolvedChangePayload<'a> {
+    user_id: i64,
+    device_id: i64,
+    device_uuid: Uuid,
+    conflict_id: i64,
+    path: &'a str,
+    action: SyncAction,
+    title: Option<&'a str>,
+    content: Option<&'a str>,
+    content_hash: Option<&'a str>,
+    prev_version: i64,
+    applied_version: i64,
+}
+
 impl PgSyncRepository {
     pub(super) async fn resolve(
         &self,
@@ -115,7 +129,74 @@ impl PgSyncRepository {
         .await?;
 
         let device = Self::get_device_tx(&mut tx, user_id, device_id).await?;
+        let conflict = Self::lock_and_mark_conflict_resolved(
+            &mut tx,
+            user_id,
+            conflict_id,
+            resolution,
+            validated_merged.as_deref(),
+        )
+        .await?;
 
+        match resolution {
+            ConflictResolution::ResolvedRemote => {
+                // Server head already holds the authoritative remote version;
+                // no head mutation, new op, or outbox event is needed.
+            }
+            ConflictResolution::ResolvedLocal => {
+                Self::apply_resolved_local(
+                    &mut tx,
+                    user_id,
+                    &device,
+                    conflict_id,
+                    &conflict,
+                    head_version,
+                )
+                .await?;
+            }
+            ConflictResolution::ResolvedMerge => {
+                let merged_text = validated_merged.ok_or_else(|| {
+                    AppError::Validation(
+                        "merged_content is required for resolved_merge".to_string(),
+                    )
+                })?;
+                Self::apply_resolved_merge(
+                    &mut tx,
+                    user_id,
+                    &device,
+                    conflict_id,
+                    &conflict,
+                    head_version,
+                    &merged_text,
+                )
+                .await?;
+            }
+        }
+
+        let _ = sqlx::query(
+            r#"
+            UPDATE devices
+            SET last_seen_at = now()
+            WHERE user_id = $1 AND id = $2
+            "#,
+        )
+        .bind(user_id)
+        .bind(device.id)
+        .execute(tx.as_mut())
+        .await?;
+
+        tx.commit().await?;
+
+        Ok(())
+    }
+
+    async fn lock_and_mark_conflict_resolved(
+        tx: &mut Transaction<'_, Postgres>,
+        user_id: i64,
+        conflict_id: i64,
+        resolution: ConflictResolution,
+        merged_content: Option<&str>,
+    ) -> AppResult<LockedConflictRow> {
         let conflict = sqlx::query_as::<_, LockedConflictRow>(LOCK_CONFLICT_FOR_RESOLVE_SQL)
             .bind(user_id)
             .bind(conflict_id)
@@ -136,7 +217,7 @@ impl PgSyncRepository {
 
         let updated = sqlx::query(RESOLVE_CONFLICT_UPDATE_SQL)
             .bind(resolution.as_db_str())
-            .bind(validated_merged.as_deref())
+            .bind(merged_content)
             .bind(user_id)
             .bind(conflict_id)
             .execute(tx.as_mut())
@@ -148,186 +229,80 @@ impl PgSyncRepository {
             )));
         }
 
-        match resolution {
-            ConflictResolution::ResolvedRemote => {
-                // Server head already holds the authoritative remote version;
-                // no head mutation, new op, or outbox event is needed.
-            }
-            ConflictResolution::ResolvedLocal => {
-                let incoming_op = if let Some(op_seq) = conflict.server_op_seq {
-                    sqlx::query_as::<_, ConflictingOpPayloadRow>(
-                        r#"
-                        SELECT action::text AS action, title, content, content_hash
-                        FROM document_ops
-                        WHERE user_id = $1 AND seq = $2
-                        "#,
-                    )
+        Ok(conflict)
+    }
+
+    async fn load_conflicting_op(
+        tx: &mut Transaction<'_, Postgres>,
+        user_id: i64,
+        conflict_id: i64,
+        conflict: &LockedConflictRow,
+    ) -> AppResult<ConflictingOpPayloadRow> {
+        let incoming = if let Some(op_seq) = conflict.server_op_seq {
+            sqlx::query_as::<_, ConflictingOpPayloadRow>(
+                r#"
+                SELECT action::text AS action, title, content, content_hash
+                FROM document_ops
+                WHERE user_id = $1 AND seq = $2
+                "#,
+            )
+            .bind(user_id)
+            .bind(op_seq)
+            .fetch_optional(tx.as_mut())
+            .await?
+        } else if let (Some(incoming_device_id), Some(incoming_client_op_id)) =
+            (conflict.incoming_device_id, conflict.incoming_client_op_id)
+        {
+            sqlx::query_as::<_, ConflictingOpPayloadRow>(
+                r#"
+                SELECT action::text AS action, title, content, content_hash
+                FROM document_ops
+                WHERE user_id = $1 AND device_id = $2 AND client_op_id = $3
+                "#,
+            )
+            .bind(user_id)
+            .bind(incoming_device_id)
+            .bind(incoming_client_op_id)
+            .fetch_optional(tx.as_mut())
+            .await?
+        } else {
+            None
+        };
+        incoming.ok_or_else(|| {
+            AppError::Conflict(format!(
+                "conflicting operation for conflict {conflict_id} is no longer available"
+            ))
+        })
+    }
+
+    async fn apply_resolved_local(
+        tx: &mut Transaction<'_, Postgres>,
+        user_id: i64,
+        device: &crate::sync::repository::DeviceRecord,
+        conflict_id: i64,
+        conflict: &LockedConflictRow,
+        head_version: Option<i64>,
+    ) -> AppResult<()> {
+        let incoming_op = Self::load_conflicting_op(tx, user_id, conflict_id, conflict).await?;
+        let incoming_action = SyncAction::from_db(&incoming_op.action).ok_or_else(|| {
+            AppError::Internal(format!("unknown sync action {}", incoming_op.action))
+        })?;
+
+        let head = Self::lock_reviewed_head(tx, user_id, conflict, head_version).await?;
+        let prev_version = head.as_ref().map(|item| item.version).unwrap_or(0);
+
+        let (applied_version, op_action, op_title, op_content, op_hash) = match incoming_action {
+            SyncAction::Delete => {
+                let version = sqlx::query_scalar::<_, i64>(DELETE_HEAD_SQL)
                     .bind(user_id)
-                    .bind(op_seq)
-                    .fetch_optional(tx.as_mut())
-                    .await?
-                } else if let (Some(incoming_device_id), Some(incoming_client_op_id)) =
-                    (conflict.incoming_device_id, conflict.incoming_client_op_id)
-                {
-                    sqlx::query_as::<_, ConflictingOpPayloadRow>(
-                        r#"
-                        SELECT action::text AS action, title, content, content_hash
-                        FROM document_ops
-                        WHERE user_id = $1 AND device_id = $2 AND client_op_id = $3
-                        "#,
-                    )
-                    .bind(user_id)
-                    .bind(incoming_device_id)
-                    .bind(incoming_client_op_id)
-                    .fetch_optional(tx.as_mut())
-                    .await?
-                } else {
-                    None
-                }
-                .ok_or_else(|| {
-                    AppError::Conflict(format!(
-                        "conflicting operation for conflict {conflict_id} is no longer available"
-                    ))
-                })?;
-
-                let incoming_action =
-                    SyncAction::from_db(&incoming_op.action).ok_or_else(|| {
-                        AppError::Internal(format!("unknown sync action {}", incoming_op.action))
-                    })?;
-
-                let head =
-                    Self::lock_reviewed_head(&mut tx, user_id, &conflict, head_version).await?;
-                let prev_version = head.as_ref().map(|item| item.version).unwrap_or(0);
-
-                let (applied_version, op_action, op_title, op_content, op_hash) =
-                    match incoming_action {
-                        SyncAction::Delete => {
-                            let version = sqlx::query_scalar::<_, i64>(DELETE_HEAD_SQL)
-                                .bind(user_id)
-                                .bind(&conflict.path)
-                                .bind(device.id)
-                                .fetch_one(tx.as_mut())
-                                .await?;
-                            (version, SyncAction::Delete, None, None, None)
-                        }
-                        SyncAction::Create | SyncAction::Update => {
-                            let version = sqlx::query_scalar::<_, i64>(
-                                r#"
-                                INSERT INTO document_heads (
-                                  user_id,
-                                  path,
-                                  title,
-                                  content,
-                                  content_hash,
-                                  version,
-                                  last_modified_device_id,
-                                  updated_at,
-                                  deleted_at,
-                                  deleted_by_device_id
-                                )
-                                VALUES ($1, $2, $3, $4, $5, 1, $6, now(), NULL, NULL)
-                                ON CONFLICT (user_id, path)
-                                DO UPDATE SET
-                                  title = EXCLUDED.title,
-                                  content = EXCLUDED.content,
-                                  content_hash = EXCLUDED.content_hash,
-                                  version = document_heads.version + 1,
-                                  last_modified_device_id = EXCLUDED.last_modified_device_id,
-                                  updated_at = now(),
-                                  deleted_at = NULL,
-                                  deleted_by_device_id = NULL
-                                RETURNING version
-                                "#,
-                            )
-                            .bind(user_id)
-                            .bind(&conflict.path)
-                            .bind(&incoming_op.title)
-                            .bind(&incoming_op.content)
-                            .bind(&incoming_op.content_hash)
-                            .bind(device.id)
-                            .fetch_one(tx.as_mut())
-                            .await?;
-                            let action = if prev_version > 0 {
-                                SyncAction::Update
-                            } else {
-                                SyncAction::Create
-                            };
-                            (
-                                version,
-                                action,
-                                incoming_op.title,
-                                incoming_op.content,
-                                incoming_op.content_hash,
-                            )
-                        }
-                    };
-
-                let op_seq = sqlx::query_scalar::<_, i64>(INSERT_RESOLVED_OP_SQL)
-                    .bind(user_id)
-                    .bind(device.id)
-                    .bind(Uuid::new_v4())
-                    .bind(op_action.as_db_str())
                     .bind(&conflict.path)
-                    .bind(&op_title)
-                    .bind(&op_content)
-                    .bind(&op_hash)
-                    .bind(prev_version)
-                    .bind(applied_version)
+                    .bind(device.id)
                     .fetch_one(tx.as_mut())
                     .await?;
-
-                let _ = sqlx::query(
-                    r#"
-                    INSERT INTO outbox (topic, key, payload)
-                    VALUES ($1, $2, $3)
-                    "#,
-                )
-                .bind("sync.document.changed")
-                .bind(format!("{user_id}:{}", conflict.path))
-                .bind(serde_json::json!({
-                    "user_id": user_id,
-                    "device_id": device.device_uuid,
-                    "path": conflict.path,
-                    "seq": op_seq,
-                    "action": op_action.as_db_str(),
-                    "applied_version": applied_version,
-                    "conflict_id": conflict_id
-                }))
-                .execute(tx.as_mut())
-                .await?;
+                (version, SyncAction::Delete, None, None, None)
             }
-            ConflictResolution::ResolvedMerge => {
-                let merged_text = validated_merged.ok_or_else(|| {
-                    AppError::Validation(
-                        "merged_content is required for resolved_merge".to_string(),
-                    )
-                })?;
-
-                let head =
-                    Self::lock_reviewed_head(&mut tx, user_id, &conflict, head_version).await?;
-                let prev_version = head.as_ref().map(|item| item.version).unwrap_or(0);
-                let mut effective_title = head.and_then(|item| item.title);
-                if effective_title.is_none()
-                    && let Some(op_seq) = conflict.server_op_seq
-                {
-                    effective_title = sqlx::query_scalar::<_, Option<String>>(
-                        "SELECT title FROM document_ops WHERE user_id = $1 AND seq = $2",
-                    )
-                    .bind(user_id)
-                    .bind(op_seq)
-                    .fetch_optional(tx.as_mut())
-                    .await?
-                    .flatten();
-                }
-
-                let merged_hash = sqlx::query_scalar::<_, String>(
-                    "SELECT encode(digest(convert_to($1, 'UTF8'), 'sha256'), 'hex')",
-                )
-                .bind(&merged_text)
-                .fetch_one(tx.as_mut())
-                .await?;
-
-                let applied_version = sqlx::query_scalar::<_, i64>(
+            SyncAction::Create | SyncAction::Update => {
+                let version = sqlx::query_scalar::<_, i64>(
                     r#"
                     INSERT INTO document_heads (
                       user_id,
@@ -344,7 +319,7 @@ impl PgSyncRepository {
                     VALUES ($1, $2, $3, $4, $5, 1, $6, now(), NULL, NULL)
                     ON CONFLICT (user_id, path)
                     DO UPDATE SET
-                      title = COALESCE(EXCLUDED.title, document_heads.title),
+                      title = EXCLUDED.title,
                       content = EXCLUDED.content,
                       content_hash = EXCLUDED.content_hash,
                       version = document_heads.version + 1,
@@ -357,68 +332,177 @@ impl PgSyncRepository {
                 )
                 .bind(user_id)
                 .bind(&conflict.path)
-                .bind(&effective_title)
-                .bind(&merged_text)
-                .bind(&merged_hash)
+                .bind(&incoming_op.title)
+                .bind(&incoming_op.content)
+                .bind(&incoming_op.content_hash)
                 .bind(device.id)
                 .fetch_one(tx.as_mut())
                 .await?;
-
-                let op_action = if prev_version > 0 {
+                let action = if prev_version > 0 {
                     SyncAction::Update
                 } else {
                     SyncAction::Create
                 };
-
-                let op_seq = sqlx::query_scalar::<_, i64>(INSERT_RESOLVED_OP_SQL)
-                    .bind(user_id)
-                    .bind(device.id)
-                    .bind(Uuid::new_v4())
-                    .bind(op_action.as_db_str())
-                    .bind(&conflict.path)
-                    .bind(&effective_title)
-                    .bind(&merged_text)
-                    .bind(&merged_hash)
-                    .bind(prev_version)
-                    .bind(applied_version)
-                    .fetch_one(tx.as_mut())
-                    .await?;
-
-                let _ = sqlx::query(
-                    r#"
-                    INSERT INTO outbox (topic, key, payload)
-                    VALUES ($1, $2, $3)
-                    "#,
+                (
+                    version,
+                    action,
+                    incoming_op.title,
+                    incoming_op.content,
+                    incoming_op.content_hash,
                 )
-                .bind("sync.document.changed")
-                .bind(format!("{user_id}:{}", conflict.path))
-                .bind(serde_json::json!({
-                    "user_id": user_id,
-                    "device_id": device.device_uuid,
-                    "path": conflict.path,
-                    "seq": op_seq,
-                    "action": op_action.as_db_str(),
-                    "applied_version": applied_version,
-                    "conflict_id": conflict_id
-                }))
-                .execute(tx.as_mut())
-                .await?;
             }
+        };
+
+        Self::record_resolved_op_and_outbox(
+            tx,
+            ResolvedChangePayload {
+                user_id,
+                device_id: device.id,
+                device_uuid: device.device_uuid,
+                conflict_id,
+                path: &conflict.path,
+                action: op_action,
+                title: op_title.as_deref(),
+                content: op_content.as_deref(),
+                content_hash: op_hash.as_deref(),
+                prev_version,
+                applied_version,
+            },
+        )
+        .await
+    }
+
+    async fn apply_resolved_merge(
+        tx: &mut Transaction<'_, Postgres>,
+        user_id: i64,
+        device: &crate::sync::repository::DeviceRecord,
+        conflict_id: i64,
+        conflict: &LockedConflictRow,
+        head_version: Option<i64>,
+        merged_text: &str,
+    ) -> AppResult<()> {
+        let head = Self::lock_reviewed_head(tx, user_id, conflict, head_version).await?;
+        let prev_version = head.as_ref().map(|item| item.version).unwrap_or(0);
+        let mut effective_title = head.and_then(|item| item.title);
+        if effective_title.is_none()
+            && let Some(op_seq) = conflict.server_op_seq
+        {
+            effective_title = sqlx::query_scalar::<_, Option<String>>(
+                "SELECT title FROM document_ops WHERE user_id = $1 AND seq = $2",
+            )
+            .bind(user_id)
+            .bind(op_seq)
+            .fetch_optional(tx.as_mut())
+            .await?
+            .flatten();
         }
 
-        let _ = sqlx::query(
+        let merged_hash = sqlx::query_scalar::<_, String>(
+            "SELECT encode(digest(convert_to($1, 'UTF8'), 'sha256'), 'hex')",
+        )
+        .bind(merged_text)
+        .fetch_one(tx.as_mut())
+        .await?;
+
+        let applied_version = sqlx::query_scalar::<_, i64>(
             r#"
-            UPDATE devices
-            SET last_seen_at = now()
-            WHERE user_id = $1 AND id = $2
+            INSERT INTO document_heads (
+              user_id,
+              path,
+              title,
+              content,
+              content_hash,
+              version,
+              last_modified_device_id,
+              updated_at,
+              deleted_at,
+              deleted_by_device_id
+            )
+            VALUES ($1, $2, $3, $4, $5, 1, $6, now(), NULL, NULL)
+            ON CONFLICT (user_id, path)
+            DO UPDATE SET
+              title = COALESCE(EXCLUDED.title, document_heads.title),
+              content = EXCLUDED.content,
+              content_hash = EXCLUDED.content_hash,
+              version = document_heads.version + 1,
+              last_modified_device_id = EXCLUDED.last_modified_device_id,
+              updated_at = now(),
+              deleted_at = NULL,
+              deleted_by_device_id = NULL
+            RETURNING version
             "#,
         )
         .bind(user_id)
+        .bind(&conflict.path)
+        .bind(&effective_title)
+        .bind(merged_text)
+        .bind(&merged_hash)
         .bind(device.id)
-        .execute(tx.as_mut())
+        .fetch_one(tx.as_mut())
         .await?;
 
-        tx.commit().await?;
+        let op_action = if prev_version > 0 {
+            SyncAction::Update
+        } else {
+            SyncAction::Create
+        };
+
+        Self::record_resolved_op_and_outbox(
+            tx,
+            ResolvedChangePayload {
+                user_id,
+                device_id: device.id,
+                device_uuid: device.device_uuid,
+                conflict_id,
+                path: &conflict.path,
+                action: op_action,
+                title: effective_title.as_deref(),
+                content: Some(merged_text),
+                content_hash: Some(&merged_hash),
+                prev_version,
+                applied_version,
+            },
+        )
+        .await
+    }
+
+    async fn record_resolved_op_and_outbox(
+        tx: &mut Transaction<'_, Postgres>,
+        payload: ResolvedChangePayload<'_>,
+    ) -> AppResult<()> {
+        let op_seq = sqlx::query_scalar::<_, i64>(INSERT_RESOLVED_OP_SQL)
+            .bind(payload.user_id)
+            .bind(payload.device_id)
+            .bind(Uuid::new_v4())
+            .bind(payload.action.as_db_str())
+            .bind(payload.path)
+            .bind(payload.title)
+            .bind(payload.content)
+            .bind(payload.content_hash)
+            .bind(payload.prev_version)
+            .bind(payload.applied_version)
+            .fetch_one(tx.as_mut())
+            .await?;
+
+        let _ = sqlx::query(
+            r#"
+            INSERT INTO outbox (topic, key, payload)
+            VALUES ($1, $2, $3)
+            "#,
+        )
+        .bind("sync.document.changed")
+        .bind(format!("{}:{}", payload.user_id, payload.path))
+        .bind(serde_json::json!({
+            "user_id": payload.user_id,
+            "device_id": payload.device_uuid,
+            "path": payload.path,
+            "seq": op_seq,
+            "action": payload.action.as_db_str(),
+            "applied_version": payload.applied_version,
+            "conflict_id": payload.conflict_id
+        }))
+        .execute(tx.as_mut())
+        .await?;
 
         Ok(())
     }

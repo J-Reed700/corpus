@@ -169,15 +169,95 @@ pub(super) async fn lesson_questions(
         .fetch_all(&mut *read)
         .await?;
     read.commit().await?;
-    Ok(rows
-        .into_iter()
+    rows.into_iter()
         .map(|row| {
-            json!({
+            let options_raw: String = row.get("options_json");
+            let options: Value = serde_json::from_str(&options_raw).map_err(|error| {
+                AppError::Database(format!(
+                    "Corrupt quiz options JSON in audit repository: {error}"
+                ))
+            })?;
+            let rationales_raw: String = row.get("distractor_rationales_json");
+            let rationales: Value = serde_json::from_str(&rationales_raw).map_err(|error| {
+                AppError::Database(format!(
+                    "Corrupt distractor rationales JSON in audit repository: {error}"
+                ))
+            })?;
+            Ok(json!({
                 "prompt": row.get::<String, _>("prompt"),
-                "options": serde_json::from_str::<Value>(&row.get::<String, _>("options_json")).unwrap_or_default(),
+                "options": options,
                 "explanation": row.get::<String, _>("explanation"),
-                "rationales": serde_json::from_str::<Value>(&row.get::<String, _>("distractor_rationales_json")).unwrap_or_default(),
-            })
+                "rationales": rationales,
+            }))
         })
-        .collect())
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn lesson_questions_propagates_corrupt_json_instead_of_defaulting() {
+        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+            .await
+            .expect("migrated test db");
+        sqlx::query(
+            "INSERT INTO learning_programs(\
+                id,title,goal,status,revision,prior_knowledge,minutes_per_session,model_name,created_at\
+             ) VALUES('p1','T','G','active',0,'',30,'test-model',0)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO learning_modules(id,program_id,ordinal,title,summary,outcomes_json) \
+             VALUES('m1','p1',0,'M','S','[]')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO learning_lessons(\
+                id,program_id,module_id,ordinal,title,objective,estimated_minutes,preparation\
+             ) VALUES('l1','p1','m1',0,'L','O',10,'ready')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO learning_outcome_definitions(\
+                id,program_id,module_id,lesson_id,title,description,ordinal,created_at\
+             ) VALUES('o1','p1','m1','l1','Outcome','Desc',0,0)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO learning_assessment_candidates(\
+                id,program_id,outcome_id,format,difficulty,prompt,options_json,artifact_kind,\
+                rubric_json,source_version_ids_json,authored_by,author_model,content_sha256,\
+                created_at,review_status,origin,lesson_id\
+             ) VALUES('c1','p1','o1','single_choice',2,'Q?','{not valid json',NULL,\
+                '[]','[]','person',NULL,'hash-1',0,'agreed','lesson','l1')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO learning_assessment_answer_keys(\
+                candidate_id,key_json,explanation,distractor_rationales_json\
+             ) VALUES('c1','{\"kind\":\"choice\",\"value\":0}','exp','[]')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let db = Database::new(pool);
+        let err = lesson_questions(&db, "p1", "l1").await.unwrap_err();
+        assert!(
+            matches!(err, AppError::Database(_)),
+            "unexpected error: {err:?}"
+        );
+    }
 }

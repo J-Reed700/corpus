@@ -69,14 +69,6 @@ export function SearchErrorBoundary({ children }: { children: React.ReactNode })
   );
 }
 
-export function IndexingErrorBoundary({ children }: { children: React.ReactNode }) {
-  return (
-    <FeatureErrorBoundary featureName="Indexing">
-      {children}
-    </FeatureErrorBoundary>
-  );
-}
-
 export function SettingsErrorBoundary({ children }: { children: React.ReactNode }) {
   return (
     <FeatureErrorBoundary featureName="Settings">

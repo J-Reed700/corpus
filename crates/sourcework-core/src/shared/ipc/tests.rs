@@ -468,3 +468,50 @@ fn sanitized_reason_strips_schema_details_and_preserves_safe_messages() {
     ));
     assert!(busy.starts_with("Database busy"));
 }
+
+#[test]
+fn sensitive_error_variants_are_sanitized_and_window_too_small_has_accurate_message() {
+    let migration = ApiError::from(AppError::Migration(
+        "migration 20260101 failed: no such table: secret_internal_table SQL: ALTER TABLE secret"
+            .into(),
+    ));
+    assert_eq!(migration.code, ErrorCode::MigrationError);
+    let migration_details = migration.details.as_deref().unwrap_or_default();
+    assert!(!migration_details.contains("secret_internal_table"));
+    assert!(!migration_details.contains("ALTER TABLE"));
+
+    let keyring = ApiError::from(AppError::KeyringError(
+        "Failed to store API key 'openai_api_key': SecItemAdd status -25299".into(),
+    ));
+    assert_eq!(keyring.code, ErrorCode::SecurityViolation);
+    assert_eq!(keyring.message, "Credential storage error");
+    assert_eq!(keyring.details, None);
+
+    let internal = ApiError::from(AppError::InternalError(
+        "panic in /Users/alice/sourcework.db worker".into(),
+    ));
+    assert_eq!(internal.code, ErrorCode::InternalError);
+    assert_eq!(internal.message, "Internal error");
+    assert_eq!(internal.details, None);
+
+    let for_user = ApiError::from(AppError::ForUser("Document saved. Try again.".into()));
+    assert_eq!(for_user.code, ErrorCode::InternalError);
+    assert_eq!(for_user.message, "Document saved. Try again.");
+
+    let anyhow_err = ApiError::from(anyhow::anyhow!(
+        "secret internal stack path /private/var/db"
+    ));
+    assert_eq!(anyhow_err.code, ErrorCode::InternalError);
+    assert_eq!(anyhow_err.message, "Internal error");
+    assert_eq!(anyhow_err.details, None);
+
+    let window = ApiError::from(AppError::WindowTooSmall("Needs 16k tokens.".into()));
+    assert_eq!(window.code, ErrorCode::WindowTooSmall);
+    assert_eq!(window.message, "Context window is too small");
+    assert_eq!(window.details.as_deref(), Some("Needs 16k tokens."));
+
+    assert_eq!(
+        serde_json::to_string(&ErrorCode::RestartRequired).unwrap(),
+        "\"RESTART_REQUIRED\""
+    );
+}

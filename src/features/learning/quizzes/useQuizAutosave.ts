@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 import { draftOf, fingerprintOf, responseOf, type ItemDraft } from '@/features/learning/quizzes/items/itemResponse';
 import { newOperationId, useSaveQuizResponse } from '@/features/learning/quizzes/useQuizzes';
@@ -178,15 +178,18 @@ export function useQuizAutosave(form: LearningAssessmentFormDto, programId: stri
   }, [sendForSession]);
 
   const flushSessionRef = useRef(flushSession);
-  flushSessionRef.current = flushSession;
-
   const flush = useCallback(() => {
     clearTimer();
-    return flushSessionRef.current(sessionRef.current!);
+    const session = sessionRef.current;
+    if (!session) return Promise.resolve(true);
+    return flushSessionRef.current(session);
   }, [clearTimer]);
 
   const flushRef = useRef(flush);
-  flushRef.current = flush;
+  useLayoutEffect(() => {
+    flushSessionRef.current = flushSession;
+    flushRef.current = flush;
+  }, [flushSession, flush]);
 
   // A new immutable form is the only reason to replace the local answers;
   // flush any unsaved edits on the form being left or unmounted first.
@@ -227,7 +230,8 @@ export function useQuizAutosave(form: LearningAssessmentFormDto, programId: stri
   }, [drafts, form.status, form.id, clearTimer]);
 
   const update = useCallback((itemId: string, patch: Partial<ItemDraft>) => {
-    const session = sessionRef.current!;
+    const session = sessionRef.current;
+    if (!session) return;
     const current = session.drafts;
     const next = { ...current, [itemId]: { ...current[itemId], ...patch } };
     session.drafts = next;
@@ -240,8 +244,8 @@ export function useQuizAutosave(form: LearningAssessmentFormDto, programId: stri
   const reloadKeepingAnswers = useCallback(async () => {
     const fresh = await reload();
     if (!fresh) return;
-    const session = sessionRef.current!;
-    if (session.form.id !== fresh.id) return;
+    const session = sessionRef.current;
+    if (session?.form.id !== fresh.id) return;
     session.form = fresh;
     session.revision = fresh.revision;
     session.status = fresh.status;
@@ -253,7 +257,7 @@ export function useQuizAutosave(form: LearningAssessmentFormDto, programId: stri
     await flushRef.current();
   }, [reload]);
 
-  const currentSession = sessionRef.current!;
+  const currentSession = activeSession;
   const isCurrentSession = currentSession.form.id === form.id && currentSession.programId === programId;
   const isSaving = isCurrentSession && (saving || currentSession.flight !== null);
   const unsaved =
@@ -269,7 +273,7 @@ export function useQuizAutosave(form: LearningAssessmentFormDto, programId: stri
     state,
     saveError,
     conflict,
-    revision: () => sessionRef.current!.revision,
-    status: () => sessionRef.current!.status,
+    revision: () => sessionRef.current?.revision ?? form.revision,
+    status: () => sessionRef.current?.status ?? form.status,
   };
 }

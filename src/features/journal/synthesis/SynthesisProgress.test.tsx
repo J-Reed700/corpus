@@ -7,7 +7,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { VaultAPI } from '@/lib/api/api';
 import type { JournalSynthesisDto } from '@/lib/bindings';
-import { apiCall } from '@/shared/ipc/transport';
 import { JOB_STATUS_EVENT, type JobDto } from '@/shared/jobs/jobs';
 import { useToastStore } from '@/stores/toastStore';
 import { jobFixture } from '@/tests/fixtures/jobs';
@@ -18,12 +17,18 @@ import { SynthesisProgress } from './SynthesisProgress';
 
 const mocks = vi.hoisted(() => ({ listeners: new Map<string, Set<(event: { payload: unknown }) => void>>() }));
 vi.mock('@/lib/api/api', () => {
-  const api = { quickCapture: vi.fn(), listWorkspaceNotes: vi.fn(), updateWorkspaceNote: vi.fn() };
+  const api = {
+    quickCapture: vi.fn(),
+    listWorkspaceNotes: vi.fn(),
+    updateWorkspaceNote: vi.fn(),
+    listJournalSyntheses: vi.fn(),
+    getJournalSynthesisResult: vi.fn(),
+    markJournalSynthesisApplied: vi.fn(),
+    retryJournalSynthesis: vi.fn(),
+    dismissJournalSynthesis: vi.fn(),
+  };
   return { VaultAPI: api, default: api };
 });
-vi.mock('@/shared/ipc/transport', () => ({ apiCall: vi.fn() }));
-
-const apiCallMock = vi.mocked(apiCall as unknown as (command: string, args?: unknown) => Promise<unknown>);
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn((name: string, handler: (event: { payload: unknown }) => void) => {
     const handlers = mocks.listeners.get(name) ?? new Set();
@@ -63,8 +68,6 @@ function publish(job: JobDto) {
   });
 }
 
-const calls = (command: string) => apiCallMock.mock.calls.filter(([name]) => name === command);
-
 describe('synthesis progress', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -73,15 +76,14 @@ describe('synthesis progress', () => {
     useToastStore.setState({ toasts: [] });
     useSynthesisPanel.setState({ minimized: false, autoSave: [], saving: {}, saved: null });
     vi.mocked(VaultAPI.quickCapture).mockResolvedValue({ ok: true, data: { noteId: 'note 1', noteTitle: 'Research notes', created: true } });
-    apiCallMock.mockImplementation(async (command: string) => {
-      switch (command) {
-        case 'get_journal_synthesis_result': return { ok: true, data: result };
-        case 'mark_journal_synthesis_applied': return { ok: true, data: true };
-        case 'retry_journal_synthesis': return { ok: true, data: synthesis({ id: 'retry', retryOfJobId: 'synthesis', status: 'pending', progressMessage: 'Retry queued' }) };
-        case 'dismiss_journal_synthesis': return { ok: true, data: null };
-        default: return { ok: true, data: [] };
-      }
+    vi.mocked(VaultAPI.listJournalSyntheses).mockResolvedValue({ ok: true, data: [] });
+    vi.mocked(VaultAPI.getJournalSynthesisResult).mockResolvedValue({ ok: true, data: result });
+    vi.mocked(VaultAPI.markJournalSynthesisApplied).mockResolvedValue({ ok: true, data: true });
+    vi.mocked(VaultAPI.retryJournalSynthesis).mockResolvedValue({
+      ok: true,
+      data: synthesis({ id: 'retry', retryOfJobId: 'synthesis', status: 'pending', progressMessage: 'Retry queued' }),
     });
+    vi.mocked(VaultAPI.dismissJournalSynthesis).mockResolvedValue({ ok: true, data: null });
   });
   afterEach(() => vi.useRealTimers());
 
@@ -108,7 +110,7 @@ describe('synthesis progress', () => {
 
     await waitFor(() => expect(screen.getByText('Research notes')).toBeInTheDocument());
     expect(VaultAPI.quickCapture).toHaveBeenCalledOnce();
-    expect(calls('mark_journal_synthesis_applied')).toEqual([['mark_journal_synthesis_applied', { jobId: 'synthesis' }]]);
+    expect(VaultAPI.markJournalSynthesisApplied).toHaveBeenCalledWith('synthesis');
     fireEvent.click(screen.getByRole('button', { name: 'Open journal page' }));
     expect(screen.getByTestId('location')).toHaveTextContent('/journals?noteId=note+1');
     expect(screen.queryByRole('complementary', { name: 'Conversation synthesis' })).not.toBeInTheDocument();
@@ -123,7 +125,7 @@ describe('synthesis progress', () => {
 
     await waitFor(() => expect(screen.getByText('Research notes')).toBeInTheDocument());
     expect(VaultAPI.quickCapture).toHaveBeenCalledOnce();
-    expect(calls('mark_journal_synthesis_applied')).toHaveLength(1);
+    expect(VaultAPI.markJournalSynthesisApplied).toHaveBeenCalledTimes(1);
     expect(client.getQueryData(synthesisKeys.list)).toEqual([]);
   });
 
@@ -149,17 +151,14 @@ describe('synthesis progress', () => {
     mount([synthesis({ status: 'failed', error: 'Model unavailable', finishedAt: START + 5_000 })]);
     expect(screen.getByRole('alert')).toHaveTextContent('Model unavailable');
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(calls('retry_journal_synthesis')).toEqual([['retry_journal_synthesis', { jobId: 'synthesis' }]]));
+    await waitFor(() => expect(VaultAPI.retryJournalSynthesis).toHaveBeenCalledWith('synthesis'));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Retry queued'));
     expect(useSynthesisPanel.getState().autoSave).toEqual(['retry']);
   });
 
   it('catches dismiss and retry failures and reports them with an error toast', async () => {
-    apiCallMock.mockImplementation(async (command: string) => {
-      if (command === 'retry_journal_synthesis') return { ok: false, error: 'Queue full' };
-      if (command === 'dismiss_journal_synthesis') return { ok: false, error: 'Database locked' };
-      return { ok: true, data: [] };
-    });
+    vi.mocked(VaultAPI.retryJournalSynthesis).mockResolvedValue({ ok: false, error: 'Queue full' });
+    vi.mocked(VaultAPI.dismissJournalSynthesis).mockResolvedValue({ ok: false, error: 'Database locked' });
     mount([synthesis({ status: 'failed', error: 'Model unavailable', finishedAt: START + 5_000 })]);
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));

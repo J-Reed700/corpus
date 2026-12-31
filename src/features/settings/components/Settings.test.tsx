@@ -77,7 +77,7 @@ describe('Settings', () => {
     mockResetSettings.mockResolvedValue({ ok: true, data: {} });
   });
 
-  it('renders the 6 balanced sidebar domains and lands on General without redundant sub-tabs', () => {
+  it('renders the 6 balanced sidebar domains and lands on General without redundant sub-tabs', async () => {
     renderSettings();
 
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
@@ -94,7 +94,7 @@ describe('Settings', () => {
       expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
     }
 
-    expect(screen.getByRole('heading', { level: 1, name: 'General' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'General' })).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
   });
 
@@ -103,10 +103,10 @@ describe('Settings', () => {
     renderSettings();
 
     await user.click(screen.getByRole('button', { name: 'Search & Indexing' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Retrieval' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Retrieval' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: 'Indexing' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Indexing' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Indexing' })).toBeInTheDocument();
   });
 
   it('resolves all canonical tab IDs, domain IDs, and legacy ?tab= aliases cleanly', () => {
@@ -171,13 +171,13 @@ describe('Settings', () => {
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Indexing' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Indexing' })).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByRole('status', { name: 'settings-location' })).toHaveTextContent('/settings'),
     );
 
     await user.click(screen.getByRole('button', { name: 'Storage & Backups' }));
-    expect(screen.getByRole('heading', { level: 1, name: 'Vault' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Vault' })).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'settings-location' })).toHaveTextContent('/settings');
 
     await user.click(screen.getByRole('button', { name: 'Jump to indexing' }));
@@ -206,7 +206,7 @@ describe('Settings', () => {
       expect(within(nav).queryByRole('button', { name: /^General$/ })).not.toBeInTheDocument();
 
       await user.click(screen.getByRole('button', { name: /Reranker/i }));
-      expect(screen.getByRole('heading', { level: 1, name: 'Retrieval' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: 'Retrieval' })).toBeInTheDocument();
       expect(searchInput).toHaveValue('');
     });
 
@@ -220,10 +220,10 @@ describe('Settings', () => {
 
       await user.keyboard('{Escape}');
       expect(searchInput).toHaveValue('');
-      expect(screen.getByRole('heading', { level: 1, name: 'General' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: 'General' })).toBeInTheDocument();
 
       await user.type(searchInput, 'telemetry{Enter}');
-      expect(screen.getByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
+      expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
     });
 
     it.each([
@@ -237,7 +237,7 @@ describe('Settings', () => {
       await user.type(screen.getByRole('searchbox', { name: 'Search settings' }), query);
       await user.click(screen.getByRole('button', { name: result }));
 
-      expect(screen.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+      expect(await screen.findByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
     });
 
     it('shows a calm empty state when nothing matches', async () => {

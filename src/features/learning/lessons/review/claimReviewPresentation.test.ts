@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { support, sufficiency, thirtyThreeClaims, tried, waitingOnSource } from '@/features/learning/lessons/review/__tests__/claimReviewScreenFixtures';
+import { claimItem, review, STOPPED_AT, unsupportedItem } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import {
   attachSummary,
   countsAs,
@@ -24,8 +26,6 @@ import {
   takenOutSentences,
   unitLabel,
 } from '@/features/learning/lessons/review/claimReviewPresentation';
-import { support, sufficiency, thirtyThreeClaims, tried, waitingOnSource } from '@/features/learning/lessons/review/claimReviewScreenFixtures';
-import { claimItem, review, STOPPED_AT, unsupportedItem } from '@/features/learning/lessons/review/claimReviewTestData';
 import type { CheckerVerdictDto, ClaimAttachReportDto, ClaimEventDto, ClaimReviewItemDto, LearningGenerationJob, LearningTrustLevel, SourceKindDto } from '@/lib/bindings';
 
 const job = (overrides: Partial<LearningGenerationJob>): LearningGenerationJob => ({

@@ -28,6 +28,10 @@ pub use restore::restore_memory_tx;
 mod move_ops;
 pub use move_ops::{move_memory_tx, MoveParams};
 
+mod params;
+use params::NewMemoryItem;
+pub use params::{CorrectParams, MemoryAttrs, MemoryAudit, ReactivateParams, RememberParams};
+
 /// SQL `IN (...)` list matching [`sourcework_core::domain::conversation::memory::SHARED_POOL_MEMORY_KINDS`].
 ///
 /// Lives in the SQL persistence layer so `sourcework-core::domain` stays pure.
@@ -82,14 +86,25 @@ fn db_err(ctx: &'static str) -> impl FnOnce(sqlx::Error) -> AppError {
 
 async fn bump_many_tx(
     tx: &mut WriteTx,
-    convs: &[&str],
     id: &str,
-    op: &str,
-    op_id: Option<&str>,
+    audit: MemoryAudit<'_>,
     clear: bool,
 ) -> Result<()> {
-    for c in convs.iter().copied().collect::<BTreeSet<_>>() {
-        bump_memory_state_tx(tx, c, op, op_id, &[id], clear).await?;
+    for c in audit
+        .touch_conv_ids
+        .iter()
+        .copied()
+        .collect::<BTreeSet<_>>()
+    {
+        bump_memory_state_tx(
+            tx,
+            c,
+            audit.operation,
+            audit.event_operation_id,
+            &[id],
+            clear,
+        )
+        .await?;
     }
     Ok(())
 }
@@ -116,60 +131,6 @@ async fn bump_item_updated_at_tx(tx: &mut WriteTx, item_id: &str, now: &str) -> 
         )));
     }
     Ok(())
-}
-
-/// Parameters for creating a new memory item backed by a synthetic `memoryNote`.
-pub struct RememberParams<'a> {
-    pub conv_id: &'a str,
-    pub text: &'a str,
-    pub kind: &'a str,
-    pub scope_kind: Option<&'a str>,
-    pub scope_key: Option<&'a str>,
-    pub valid_from: Option<&'a str>,
-    pub valid_until: Option<&'a str>,
-    pub verified_at: Option<&'a str>,
-    pub now: &'a str,
-    pub operation: &'a str,
-    pub event_operation_id: Option<&'a str>,
-}
-
-/// Parameters for superseding an active memory item with corrected text.
-pub struct CorrectParams<'a> {
-    pub write_conv_id: &'a str,
-    pub target_id: &'a str,
-    pub target_owner_conv_id: &'a str,
-    pub text: &'a str,
-    pub scope_kind: Option<&'a str>,
-    pub scope_key: Option<&'a str>,
-    /// When `true`, preserve the target item's existing `scope_kind`/`scope_key`
-    /// unless overridden by `scope_kind`.
-    pub keep_target_scope_if_none: bool,
-    pub valid_from: Option<&'a str>,
-    pub valid_until: Option<&'a str>,
-    pub verified_at: Option<&'a str>,
-    pub now: &'a str,
-    pub operation: &'a str,
-    pub event_operation_id: Option<&'a str>,
-}
-
-/// Parameters for reactivating a previously forgotten or resolved memory item.
-pub struct ReactivateParams<'a> {
-    pub item_id: &'a str,
-    pub conv_id: &'a str,
-    /// If `Some` and different from the item's current `label`, appends a new
-    /// `memoryNote` message and updates `label` + assertion evidence.
-    pub new_statement: Option<&'a str>,
-    pub scope_kind: Option<&'a str>,
-    pub scope_key: Option<&'a str>,
-    pub valid_from: Option<&'a str>,
-    pub valid_until: Option<&'a str>,
-    pub verified_at: Option<&'a str>,
-    /// When `true`, keep any existing non-null `verified_at` instead of
-    /// overwriting it with `None`.
-    pub preserve_existing_verified_at: bool,
-    pub now: &'a str,
-    pub operation: &'a str,
-    pub event_operation_id: Option<&'a str>,
 }
 
 /// Allocates the next monotonic message sequence inside `conv_id`, advancing
@@ -363,16 +324,7 @@ async fn insert_evidence_tx(
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
-async fn upsert_attrs_tx(
-    tx: &mut WriteTx,
-    item_id: &str,
-    scope_kind: Option<&str>,
-    scope_key: Option<&str>,
-    valid_from: Option<&str>,
-    valid_until: Option<&str>,
-    verified_at: Option<&str>,
-) -> Result<()> {
+async fn upsert_attrs_tx(tx: &mut WriteTx, item_id: &str, attrs: MemoryAttrs<'_>) -> Result<()> {
     sqlx::query(
         "INSERT INTO conversation_memory_attributes \
             (item_id, scope_kind, scope_key, valid_from, valid_until, verified_at, forgotten) \
@@ -385,31 +337,21 @@ async fn upsert_attrs_tx(
             forgotten_space_level = NULL",
     )
     .bind(item_id)
-    .bind(scope_kind)
-    .bind(scope_key)
-    .bind(valid_from)
-    .bind(valid_until)
-    .bind(verified_at)
+    .bind(attrs.scope_kind)
+    .bind(attrs.scope_key)
+    .bind(attrs.valid_from)
+    .bind(attrs.valid_until)
+    .bind(attrs.verified_at)
     .execute(&mut **tx)
     .await
     .map_err(db_err("Failed to upsert memory attributes"))?;
     Ok(())
 }
 
-#[allow(clippy::too_many_arguments)]
 async fn insert_item_with_evidence_tx(
     tx: &mut WriteTx,
-    conv_id: &str,
-    kind: &str,
-    text: &str,
-    message_id: &str,
-    sequence: i64,
-    now: &str,
-    scope_kind: Option<&str>,
-    scope_key: Option<&str>,
-    valid_from: Option<&str>,
-    valid_until: Option<&str>,
-    verified_at: Option<&str>,
+    item: NewMemoryItem<'_>,
+    attrs: MemoryAttrs<'_>,
 ) -> Result<String> {
     let item_id = Uuid::new_v4().to_string();
     sqlx::query(
@@ -419,27 +361,18 @@ async fn insert_item_with_evidence_tx(
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(&item_id)
-    .bind(conv_id)
-    .bind(kind)
-    .bind(text)
-    .bind(sequence)
-    .bind(sequence)
-    .bind(now)
-    .bind(now)
+    .bind(item.conv_id)
+    .bind(item.kind)
+    .bind(item.text)
+    .bind(item.sequence)
+    .bind(item.sequence)
+    .bind(item.now)
+    .bind(item.now)
     .execute(&mut **tx)
     .await
     .map_err(db_err("Failed to insert memory item"))?;
-    insert_evidence_tx(tx, &item_id, message_id, sequence, text).await?;
-    upsert_attrs_tx(
-        tx,
-        &item_id,
-        scope_kind,
-        scope_key,
-        valid_from,
-        valid_until,
-        verified_at,
-    )
-    .await?;
+    insert_evidence_tx(tx, &item_id, item.message_id, item.sequence, item.text).await?;
+    upsert_attrs_tx(tx, &item_id, attrs).await?;
     Ok(item_id)
 }
 
@@ -455,17 +388,21 @@ pub async fn remember_memory_tx(tx: &mut WriteTx, params: RememberParams<'_>) ->
         insert_memory_note_tx(tx, params.conv_id, params.text, params.now).await?;
     let item_id = insert_item_with_evidence_tx(
         tx,
-        params.conv_id,
-        params.kind,
-        params.text,
-        &message_id,
-        sequence,
-        params.now,
-        params.scope_kind,
-        params.scope_key,
-        params.valid_from,
-        params.valid_until,
-        params.verified_at,
+        NewMemoryItem {
+            conv_id: params.conv_id,
+            kind: params.kind,
+            text: params.text,
+            message_id: &message_id,
+            sequence,
+            now: params.now,
+        },
+        MemoryAttrs {
+            scope_kind: params.scope_kind,
+            scope_key: params.scope_key,
+            valid_from: params.valid_from,
+            valid_until: params.valid_until,
+            verified_at: params.verified_at,
+        },
     )
     .await?;
     bump_memory_state_tx(
@@ -522,17 +459,21 @@ pub async fn correct_memory_tx(tx: &mut WriteTx, params: CorrectParams<'_>) -> R
         insert_memory_note_tx(tx, params.write_conv_id, params.text, params.now).await?;
     let new_id = insert_item_with_evidence_tx(
         tx,
-        params.write_conv_id,
-        &kind,
-        params.text,
-        &message_id,
-        sequence,
-        params.now,
-        eff_scope_kind,
-        eff_scope_key,
-        params.valid_from,
-        params.valid_until,
-        params.verified_at,
+        NewMemoryItem {
+            conv_id: params.write_conv_id,
+            kind: &kind,
+            text: params.text,
+            message_id: &message_id,
+            sequence,
+            now: params.now,
+        },
+        MemoryAttrs {
+            scope_kind: eff_scope_kind,
+            scope_key: eff_scope_key,
+            valid_from: params.valid_from,
+            valid_until: params.valid_until,
+            verified_at: params.verified_at,
+        },
     )
     .await?;
 
@@ -642,10 +583,13 @@ pub async fn forget_memory_tx(
 
     bump_many_tx(
         tx,
-        touch_conv_ids,
         item_id,
-        operation,
-        event_operation_id,
+        MemoryAudit {
+            touch_conv_ids,
+            now,
+            operation,
+            event_operation_id,
+        },
         true,
     )
     .await
@@ -745,11 +689,13 @@ pub async fn reactivate_memory_tx(tx: &mut WriteTx, params: ReactivateParams<'_>
     upsert_attrs_tx(
         tx,
         params.item_id,
-        params.scope_kind,
-        params.scope_key,
-        params.valid_from,
-        params.valid_until,
-        next_verified_at,
+        MemoryAttrs {
+            scope_kind: params.scope_kind,
+            scope_key: params.scope_key,
+            valid_from: params.valid_from,
+            valid_until: params.valid_until,
+            verified_at: next_verified_at,
+        },
     )
     .await?;
 
@@ -798,10 +744,13 @@ pub async fn verify_memory_tx(
     }
     bump_many_tx(
         tx,
-        touch_conv_ids,
         item_id,
-        operation,
-        event_operation_id,
+        MemoryAudit {
+            touch_conv_ids,
+            now,
+            operation,
+            event_operation_id,
+        },
         false,
     )
     .await
@@ -821,10 +770,12 @@ pub async fn resolve_memory_tx(
         tx,
         item_id,
         "resolved",
-        touch_conv_ids,
-        now,
-        operation,
-        event_operation_id,
+        MemoryAudit {
+            touch_conv_ids,
+            now,
+            operation,
+            event_operation_id,
+        },
     )
     .await
 }
@@ -843,10 +794,12 @@ pub async fn supersede_memory_tx(
         tx,
         item_id,
         "superseded",
-        touch_conv_ids,
-        now,
-        operation,
-        event_operation_id,
+        MemoryAudit {
+            touch_conv_ids,
+            now,
+            operation,
+            event_operation_id,
+        },
     )
     .await
 }
@@ -855,10 +808,7 @@ async fn update_terminal_state_tx(
     tx: &mut WriteTx,
     item_id: &str,
     state: &str,
-    touch_conv_ids: &[&str],
-    now: &str,
-    operation: &str,
-    event_operation_id: Option<&str>,
+    audit: MemoryAudit<'_>,
 ) -> Result<()> {
     let updated = sqlx::query(
         "UPDATE conversation_memory_items \
@@ -866,7 +816,7 @@ async fn update_terminal_state_tx(
          WHERE id = ?",
     )
     .bind(state)
-    .bind(now)
+    .bind(audit.now)
     .bind(item_id)
     .execute(&mut **tx)
     .await
@@ -876,35 +826,22 @@ async fn update_terminal_state_tx(
             "Memory item not found: {item_id}"
         )));
     }
-    bump_many_tx(
-        tx,
-        touch_conv_ids,
-        item_id,
-        operation,
-        event_operation_id,
-        true,
-    )
-    .await
+    bump_many_tx(tx, item_id, audit, true).await
 }
 
 /// Updates an existing item's sharing scope, emitting a `hub_memory_tombstones`
 /// row if the item leaves a previously shareable scope (and clearing any
 /// matching tombstone for the new scope), advances `updated_at`, and bumps
-/// state on `touch_conv_ids`.
-#[allow(clippy::too_many_arguments)]
-pub async fn set_scope_tx(
+/// state on `audit.touch_conv_ids`.
+pub async fn update_scope_tx(
     tx: &mut WriteTx,
     item_id: &str,
     scope_kind: Option<&str>,
     scope_key: Option<&str>,
-    touch_conv_ids: &[&str],
-    now: &str,
-    operation: &str,
-    event_operation_id: Option<&str>,
+    audit: MemoryAudit<'_>,
 ) -> Result<()> {
     let meta = load_scope_meta_tx(tx, item_id).await?;
     if meta.is_system_ledger && scope_kind == Some("conversation") {
-        // No chat could use it, and the user would find it nowhere but here.
         return Err(AppError::PermissionDenied(
             "This memory doesn't come from a chat, so it can't be kept to one. Choose \
              Personal, a space, a project or a course."
@@ -915,7 +852,7 @@ pub async fn set_scope_tx(
         let old = meta.scope_for(meta.scope_kind.as_deref(), meta.scope_key.as_deref());
         let new = meta.scope_for(scope_kind, scope_key);
         if let Some(old_s) = old.filter(|o| new != Some(*o)) {
-            insert_tombstone_tx(tx, item_id, old_s, &meta.space_id, now).await?;
+            insert_tombstone_tx(tx, item_id, old_s, &meta.space_id, audit.now).await?;
         }
         if let Some(new_s) = new {
             delete_tombstone_tx(tx, item_id, new_s).await?;
@@ -932,32 +869,20 @@ pub async fn set_scope_tx(
     .execute(&mut **tx)
     .await
     .map_err(db_err("Failed to update memory scope"))?;
-    bump_item_updated_at_tx(tx, item_id, now).await?;
-    bump_many_tx(
-        tx,
-        touch_conv_ids,
-        item_id,
-        operation,
-        event_operation_id,
-        false,
-    )
-    .await
+    bump_item_updated_at_tx(tx, item_id, audit.now).await?;
+    bump_many_tx(tx, item_id, audit, false).await
 }
 
 /// Updates an existing item's temporal validity bounds, advances `updated_at`,
-/// and bumps state on `touch_conv_ids`.
-#[allow(clippy::too_many_arguments)]
-pub async fn set_dates_tx(
+/// and bumps state on `audit.touch_conv_ids`.
+pub async fn update_dates_tx(
     tx: &mut WriteTx,
     item_id: &str,
     valid_from: Option<&str>,
     valid_until: Option<&str>,
-    touch_conv_ids: &[&str],
-    now: &str,
-    operation: &str,
-    event_operation_id: Option<&str>,
+    audit: MemoryAudit<'_>,
 ) -> Result<()> {
-    bump_item_updated_at_tx(tx, item_id, now).await?;
+    bump_item_updated_at_tx(tx, item_id, audit.now).await?;
     ensure_attrs_row_tx(tx, item_id).await?;
     let updated = sqlx::query(
         "UPDATE conversation_memory_attributes SET valid_from = ?, valid_until = ? WHERE item_id = ?",
@@ -973,15 +898,7 @@ pub async fn set_dates_tx(
             "Memory item not found: {item_id}"
         )));
     }
-    bump_many_tx(
-        tx,
-        touch_conv_ids,
-        item_id,
-        operation,
-        event_operation_id,
-        false,
-    )
-    .await
+    bump_many_tx(tx, item_id, audit, false).await
 }
 
 #[cfg(test)]

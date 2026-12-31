@@ -68,7 +68,28 @@ pub struct SweepReport {
 
 type ClientInFlightMap = parking_lot::Mutex<HashMap<String, Arc<AtomicU64>>>;
 type CommitLock = Arc<tokio::sync::Mutex<()>>;
-type CommitLockMap = parking_lot::Mutex<HashMap<(String, String), CommitLock>>;
+type CommitLockMap = parking_lot::Mutex<HashMap<PathBuf, CommitLock>>;
+
+// global-state: process-wide per-path commit locks shared between every
+// `FsBlobStaging::stage()` upload and `sweep_expired_staged_blobs()` (including
+// idle maintenance sweeps invoked when the Hub server is stopped) so an expired
+// sweep can never unlink a blob concurrently re-uploaded at the same path.
+static SHARED_COMMIT_LOCKS: std::sync::LazyLock<CommitLockMap> =
+    std::sync::LazyLock::new(|| parking_lot::Mutex::new(HashMap::new()));
+
+/// Return the per-path commit lock serializing `stage()` rename+SQLite upsert
+/// against `sweep_expired_staged_blobs()` unlinks for `path`.
+pub(crate) fn path_commit_lock(path: &Path) -> CommitLock {
+    let mut locks = SHARED_COMMIT_LOCKS.lock();
+    if locks.len() > STATE_MAP_PRUNE_THRESHOLD {
+        locks.retain(|_, lock| Arc::strong_count(lock) > 1);
+    }
+    Arc::clone(
+        locks
+            .entry(path.to_path_buf())
+            .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(()))),
+    )
+}
 
 /// Filesystem + SQLite implementation of [`BlobStaging`].
 #[derive(Clone)]
@@ -80,9 +101,6 @@ pub struct FsBlobStaging {
     /// for unrelated clients. Authoritative quota enforcement is re-checked
     /// atomically inside `upsert_staged_blob`.
     in_flight_bytes: Arc<ClientInFlightMap>,
-    /// Serializes final rename + SQLite upsert + rollback per `(client, sha256)`
-    /// so concurrent uploads of the same digest cannot unlink a committed blob.
-    commit_locks: Arc<CommitLockMap>,
 }
 
 impl FsBlobStaging {
@@ -91,7 +109,6 @@ impl FsBlobStaging {
             database,
             config,
             in_flight_bytes: Arc::new(parking_lot::Mutex::new(HashMap::new())),
-            commit_locks: Arc::new(parking_lot::Mutex::new(HashMap::new())),
         }
     }
 
@@ -108,16 +125,8 @@ impl FsBlobStaging {
         )
     }
 
-    fn commit_lock(&self, client: &ClientId, hex: &str) -> Arc<tokio::sync::Mutex<()>> {
-        let mut locks = self.commit_locks.lock();
-        if locks.len() > STATE_MAP_PRUNE_THRESHOLD {
-            locks.retain(|_, lock| Arc::strong_count(lock) > 1);
-        }
-        Arc::clone(
-            locks
-                .entry((client.as_str().to_owned(), hex.to_owned()))
-                .or_insert_with(|| Arc::new(tokio::sync::Mutex::new(()))),
-        )
+    fn commit_lock(&self, client: &ClientId, hex: &str) -> CommitLock {
+        path_commit_lock(&self.staged_path(client, hex))
     }
 
     pub fn config(&self) -> &BlobStagingConfig {
@@ -340,6 +349,15 @@ pub async fn sweep_expired_staged_blobs(
         let path = staging_dir
             .join(staging_store::client_staging_key(&client_id))
             .join(&hash);
+        // Serialize against `FsBlobStaging::stage()` and re-check SQLite under
+        // the commit lock: if the client re-uploaded this exact digest after
+        // `delete_expired_staged_blobs`, the fresh row owns `path` and we must
+        // not unlink it.
+        let lock = path_commit_lock(&path);
+        let _commit_guard = lock.lock().await;
+        if staging_store::has_staged_blob(db, &hash, &client_id).await? {
+            continue;
+        }
         match tokio::fs::remove_file(&path).await {
             Ok(()) => report.removed_blobs += 1,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
@@ -372,7 +390,7 @@ pub async fn sweep_expired_staged_blobs(
         };
         if file_type.is_dir() {
             let client_key = entry.file_name().to_string_lossy().into_owned();
-            sweep_client_dir(&path, &client_key, &live_keys, ttl, now, &mut report).await?;
+            sweep_client_dir(db, &path, &client_key, &live_keys, ttl, now, &mut report).await?;
             // Best-effort cleanup of empty per-client directories.
             let _ = tokio::fs::remove_dir(&path).await;
             continue;
@@ -389,6 +407,7 @@ pub async fn sweep_expired_staged_blobs(
 }
 
 async fn sweep_client_dir(
+    db: &Database,
     client_dir: &Path,
     client_key: &str,
     live_keys: &std::collections::HashSet<(String, String)>,
@@ -420,9 +439,17 @@ async fn sweep_client_dir(
         }
 
         let file_name = entry.file_name().to_string_lossy().into_owned();
-        if !live_keys.contains(&(client_key.to_owned(), file_name))
+        if !live_keys.contains(&(client_key.to_owned(), file_name.clone()))
             && file_age_ge(&entry, now, ttl).await
         {
+            // Acquire the per-path commit lock and re-verify against SQLite so
+            // a concurrent `stage()` commit can never have its fresh file
+            // unlinked as an orphan.
+            let lock = path_commit_lock(&path);
+            let _commit_guard = lock.lock().await;
+            if staging_store::has_live_staged_key(db, client_key, &file_name).await? {
+                continue;
+            }
             match tokio::fs::remove_file(&path).await {
                 Ok(()) => report.removed_blobs += 1,
                 Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
@@ -524,5 +551,98 @@ impl Drop for InFlightReservation {
         if self.reserved > 0 {
             self.counter.fetch_sub(self.reserved, Ordering::AcqRel);
         }
+    }
+}
+
+#[cfg(test)]
+mod sweep_lock_tests {
+    use super::*;
+    use crate::features::hub::repository::grant_store;
+    use sourcework_hub::domain::{Grant, VaultSelector};
+
+    #[tokio::test]
+    async fn sweep_respects_commit_lock_and_preserves_concurrently_re_staged_blob() {
+        let pool = sourcework_core::shared::testing::sqlite::migrated_in_memory()
+            .await
+            .unwrap();
+        let db = Database::new(pool);
+        let dir = tempfile::tempdir().unwrap();
+        let config = BlobStagingConfig::for_data_dir(dir.path());
+        let staging = FsBlobStaging::new(db.clone(), config.clone());
+
+        let client = grant_store::create_client(
+            &db,
+            "client-alpha",
+            &Grant::spoke_write_only(VaultSelector::all()),
+        )
+        .await
+        .unwrap()
+        .id;
+        let payload = b"fresh re-uploaded payload";
+        let digest = ContentDigest::from_bytes(Sha256::digest(payload).into());
+        let hex = digest.to_hex();
+        let staged_path = staging.staged_path(&client, &hex);
+        std::fs::create_dir_all(staged_path.parent().unwrap()).unwrap();
+        std::fs::write(&staged_path, payload).unwrap();
+
+        // Insert an expired row for `(client, hex)`.
+        let expired_at = (Utc::now() - chrono::Duration::hours(48)).to_rfc3339();
+        staging_store::insert_staged_blob_at_for_test(
+            &db,
+            client.as_str(),
+            &hex,
+            payload.len() as i64,
+            &expired_at,
+        )
+        .await
+        .unwrap();
+
+        // Hold the per-path commit lock (simulating a concurrent `stage()`
+        // committing a re-upload of the same digest right after the sweep
+        // deleted the expired SQLite row).
+        let lock = path_commit_lock(&staged_path);
+        let held_guard = lock.lock().await;
+
+        let sweep_task = {
+            let db = db.clone();
+            let staging_dir = config.staging_dir.clone();
+            let ttl = config.ttl;
+            tokio::spawn(async move { sweep_expired_staged_blobs(&db, &staging_dir, ttl).await })
+        };
+
+        // Wait until `delete_expired_staged_blobs` has removed the expired row
+        // and the sweep is now blocked on `path_commit_lock(&staged_path)`.
+        for _ in 0..50 {
+            if !staging_store::has_staged_blob(&db, &hex, client.as_str())
+                .await
+                .unwrap()
+            {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert!(
+            !sweep_task.is_finished(),
+            "sweep must block on path_commit_lock before unlinking"
+        );
+
+        // Concurrent `stage()` commits the fresh row and releases the lock.
+        staging_store::upsert_staged_blob(
+            &db,
+            &hex,
+            payload.len() as u64,
+            &client,
+            config.staging_quota_bytes,
+        )
+        .await
+        .unwrap();
+        drop(held_guard);
+
+        let report = sweep_task.await.unwrap().unwrap();
+        assert_eq!(report.removed_blobs, 0);
+        assert!(
+            staged_path.is_file(),
+            "sweep must not unlink a blob re-staged while the commit lock was held"
+        );
     }
 }

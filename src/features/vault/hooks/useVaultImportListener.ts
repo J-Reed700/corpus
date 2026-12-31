@@ -1,5 +1,5 @@
 /**
- * Bumps `useVaultImportStore` on `vault:note-imported` events.
+ * Invalidates vault-backed queries on `vault:note-imported` events.
  * Mount once in App.tsx.
  */
 
@@ -7,10 +7,9 @@ import { useEffect } from 'react';
 
 import { useQueryClient } from '@tanstack/react-query';
 
-import { WORKSPACE_NOTES_QUERY_KEY } from '@/lib/query/queryClient';
 import { TauriEventNames, EventSchemas, listenValidated } from '@/types/runtime/events';
 
-import { useVaultImportStore } from '../stores/vaultImportStore';
+import { invalidateVaultQueries } from './vaultInvalidation';
 
 import type { UnlistenFn } from '@tauri-apps/api/event';
 
@@ -23,13 +22,11 @@ export function useVaultImportListener(): void {
 
     void (async () => {
       try {
-        const bump = useVaultImportStore.getState().bump;
         const handle = await listenValidated(
           TauriEventNames.Vault.NoteImported,
           EventSchemas.Vault.NoteImported,
-          (event) => {
-            bump(event.payload.noteId);
-            void queryClient.invalidateQueries({ queryKey: WORKSPACE_NOTES_QUERY_KEY });
+          () => {
+            invalidateVaultQueries(queryClient);
           },
           (err) => {
             console.error(

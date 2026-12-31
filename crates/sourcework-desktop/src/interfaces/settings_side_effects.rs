@@ -1,13 +1,20 @@
 //! The `SettingsSideEffectsPort` the Container wires: invalidating the
 //! loaded LLMs a change makes stale, the custom-tool refresh, the vault's
-//! backfill and pre-flight, and re-registering the source finders. It reaches into several features, so it is
-//! composed here rather than inside settings.
+//! backfill and pre-flight, re-registering the source finders, search vector
+//! compression / summary tier reconfiguration, and backup schedule updates.
+//! Side-effect application is serialized under `apply_lock` and always re-reads
+//! the latest committed settings so concurrent updates can never apply in
+//! reverse order.
 
 use std::sync::Arc;
 
+use crate::features::backup::use_cases::StartupAutoBackupUseCase;
 use crate::features::function_calling::FunctionExecutorTrait;
 use crate::features::indexing::watched_folders::WatchedFolders;
 use crate::features::llm::instances::LlmInstances;
+use crate::features::search::engine::vector_search::runtime_index::RuntimeVectorIndex;
+use crate::features::search::query_cache::QueryCache;
+use crate::features::summaries::di::SummaryTier;
 use crate::features::vault::watcher::VaultWatcherHandle;
 use crate::features::vault::writeback::VaultWriterHandle;
 use crate::features::web::services::web::WebService;
@@ -18,23 +25,28 @@ use sourcework_core::application::ports::{
 };
 use sourcework_core::shared::error::Result;
 use sourcework_core::shared::persistence::Database;
+use sourcework_core::shared::runtime::background::BackgroundTasks;
 
 /// Container-bound implementation of `SettingsSideEffectsPort`, so a
 /// settings update, reset or import through any code path (Tauri command,
-/// internal helper, test) invalidates the loaded LLMs it makes stale and
-/// refreshes the custom-tool runtime configuration, and recomputes the
-/// folders file-read IPC may reach when the vault or indexed folders change.
+/// internal helper, test) invalidates the loaded LLMs it makes stale,
+/// refreshes the custom-tool runtime configuration, reconfigures search/summary
+/// and backup subsystems, and recomputes allowed file-read roots.
 ///
 /// Each field is the same `Arc` that lives on Container, so this impl
 /// observes the same state the rest of Container does.
 pub(crate) struct ContainerSettingsSideEffects {
+    /// Serializes side-effect application so concurrent settings mutations
+    /// always converge onto the latest committed `SettingsDto`.
+    pub(crate) apply_lock: tokio::sync::Mutex<()>,
+
     /// The loaded LLMs. Same `Arc` as `Container::llm_instances`.
     pub(crate) llm_instances: Arc<LlmInstances>,
 
     /// Function executor for refreshing custom-tool runtime config.
     pub(crate) function_executor: Arc<dyn FunctionExecutorTrait>,
 
-    /// Settings repository for re-reading custom_tools after a write.
+    /// Settings repository for re-reading committed settings under `apply_lock`.
     pub(crate) settings_repository: Arc<dyn SettingsRepositoryPort>,
 
     /// Used by the vault backfill side effect.
@@ -59,6 +71,66 @@ pub(crate) struct ContainerSettingsSideEffects {
 
     /// The readable folders. Same `Arc` as `Container::allowed_roots`.
     pub(crate) allowed_roots: Arc<AllowedRoots>,
+
+    /// Runtime vector index for live compression reconfiguration.
+    pub(crate) runtime_index: Arc<RuntimeVectorIndex>,
+
+    /// Search query cache invalidated when search vector layout changes.
+    pub(crate) query_cache: Arc<QueryCache>,
+
+    /// Summary tier toggled when `search.summary_index_enabled` changes.
+    pub(crate) summary_tier: Arc<SummaryTier>,
+
+    /// App handle for re-registering the summary tier hook when enabled.
+    pub(crate) app_handle: Option<tauri::AppHandle>,
+
+    /// Runs the backup ticker as the settings ask.
+    pub(crate) backup_schedule: Arc<StartupAutoBackupUseCase>,
+
+    /// Where a compression change rebuilds the index.
+    pub(crate) background: Arc<BackgroundTasks>,
+
+    /// Held by the compression change being applied.
+    pub(crate) compression_turn: Arc<tokio::sync::Mutex<()>>,
+}
+
+impl ContainerSettingsSideEffects {
+    /// Rebuild the vector index in the compression the settings ask for.
+    ///
+    /// In the background: a rebuild reads every stored vector and waits for
+    /// running imports to pause, which saving a setting must not. One runs at
+    /// a time and reads the settings when its turn comes, so the last change
+    /// wins.
+    fn reconfigure_compression(&self) {
+        let turn = Arc::clone(&self.compression_turn);
+        let settings_repository = Arc::clone(&self.settings_repository);
+        let runtime_index = Arc::clone(&self.runtime_index);
+        let query_cache = Arc::clone(&self.query_cache);
+        self.background.spawn(async move {
+            let _turn = turn.lock().await;
+            let rebuilt = match settings_repository.get_all().await {
+                Ok(settings) => {
+                    runtime_index
+                        .reconfigure_compression(&settings.search)
+                        .await
+                }
+                Err(error) => Err(error),
+            };
+            match rebuilt {
+                Ok(true) => {
+                    query_cache.invalidate_corpus();
+                    tracing::info!(
+                        "Reconfigured vector index compression and invalidated query cache"
+                    );
+                }
+                Ok(false) => {}
+                Err(error) => tracing::warn!(
+                    %error,
+                    "Failed to reconfigure vector index compression after search settings update"
+                ),
+            }
+        });
+    }
 }
 
 #[async_trait::async_trait]
@@ -73,6 +145,11 @@ impl SettingsSideEffectsPort for ContainerSettingsSideEffects {
         hints: sourcework_core::application::ports::settings_side_effects_port::SettingsTransitionHints,
     ) {
         use sourcework_core::application::contracts::settings::SettingsCategory;
+
+        // Serialize side-effect application so concurrent updates cannot
+        // overwrite `allowed_roots`, `custom_tools`, search compression, or
+        // backup schedules in reverse commit order.
+        let _apply = self.apply_lock.lock().await;
 
         // Submit through the writer queue so backfill shares the FIFO
         // with per-note writes and can't race fresh edits.
@@ -129,6 +206,52 @@ impl SettingsSideEffectsPort for ContainerSettingsSideEffects {
                 self.credentials.as_ref(),
             )
             .await;
+        }
+
+        // Search settings (`summary_index_enabled`, `vector_index_compression`):
+        // update the live summary tier and vector index layout without restart.
+        if matches!(category, Some(SettingsCategory::Search) | None) {
+            self.reconfigure_compression();
+            match self.settings_repository.get_all().await {
+                Ok(settings) => {
+                    let summary_enabled = settings.search.summary_index_enabled;
+                    if let Some(app) = self.app_handle.clone() {
+                        if let Err(error) =
+                            crate::features::summaries::di::register(app, summary_enabled).await
+                        {
+                            tracing::warn!(
+                                %error,
+                                enabled = summary_enabled,
+                                "Failed to reconfigure summary tier after search settings update"
+                            );
+                        }
+                    } else if !summary_enabled {
+                        if let Err(error) = self.summary_tier.flush_all().await {
+                            tracing::warn!(
+                                %error,
+                                "Failed to flush summary indexes before clearing hook"
+                            );
+                        }
+                        self.summary_tier.trigger().clear_post_index_hook();
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        %error,
+                        "Failed to re-read search settings for side-effect notification"
+                    );
+                }
+            }
+        }
+
+        // Backup settings: start, reschedule or stop the live ticker.
+        if matches!(category, Some(SettingsCategory::Backup) | None) {
+            if let Err(error) = self.backup_schedule.execute().await {
+                tracing::warn!(
+                    %error,
+                    "Failed to update the backup schedule after a backup settings change"
+                );
+            }
         }
 
         // Only LLM settings (or a global / no-category mutation, which could

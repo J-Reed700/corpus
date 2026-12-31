@@ -190,16 +190,30 @@ fn validate_source_snapshot_ids(sources: &[LearningSourceDto]) -> Result<HashSet
 }
 
 pub(crate) fn parse_json<T: for<'de> Deserialize<'de>>(raw: &str) -> Result<T> {
-    // Accept a plain JSON object or one fenced JSON block, but reject prefixes,
-    // trailing commentary, multiple objects, and unclosed/truncated responses.
-    // A fence counts only around the whole answer: the material itself can hold
-    // fenced examples, such as a lesson on tool schemas.
+    // Accept a plain JSON object or one closed fenced JSON block, but reject
+    // prefixes, trailing commentary, multiple objects, and unclosed/truncated
+    // responses. A fence counts only around the whole answer: the material
+    // itself can hold fenced examples, such as a lesson on tool schemas.
     let trimmed = raw.trim();
-    let candidate = match trimmed.strip_prefix("```json") {
-        Some(after) => after.strip_suffix("```").ok_or_else(|| {
-            invalid("The model returned incomplete learning material. Try again.")
-        })?,
-        None => trimmed,
+    let candidate = if trimmed.starts_with("```") {
+        if !trimmed.ends_with("```") || trimmed.len() < 6 {
+            return Err(invalid(
+                "The model returned incomplete learning material. Try again.",
+            ));
+        }
+        // Models also open the object on the fence's own line, where the
+        // shared helper expects only a language tag.
+        let after_tag = trimmed
+            .trim_start_matches('`')
+            .trim_start_matches("json")
+            .trim_start();
+        if after_tag.starts_with(['{', '[']) {
+            after_tag.strip_suffix("```").unwrap_or(after_tag)
+        } else {
+            sourcework_core::shared::text::strip_code_fence(trimmed)
+        }
+    } else {
+        trimmed
     };
     serde_json::from_str(candidate.trim()).map_err(|_| {
         invalid("The model returned malformed or incomplete learning material. Try again.")

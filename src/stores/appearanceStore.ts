@@ -74,6 +74,7 @@ interface AppearanceState {
   setPreset: (preset: ThemePreset) => void;
   setVibrancy: (enabled: boolean) => void;
   toggleVibrancy: () => void;
+  reset: () => void;
 }
 
 export const useAppearanceStore = create<AppearanceState>((set, get) => ({
@@ -101,5 +102,15 @@ export const useAppearanceStore = create<AppearanceState>((set, get) => ({
 
   toggleVibrancy: () => {
     get().setVibrancy(!get().vibrancy);
+  },
+
+  reset: () => {
+    try {
+      localStorage.removeItem(PRESET_STORAGE_KEY);
+      localStorage.removeItem(VIBRANCY_STORAGE_KEY);
+    } catch {
+      // Preference only.
+    }
+    set({ preset: 'copper', vibrancy: true });
   },
 }));

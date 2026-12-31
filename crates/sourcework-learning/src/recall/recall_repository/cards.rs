@@ -327,29 +327,54 @@ impl LearningRecallRepository {
         program_id: &str,
         version_ids: &[String],
     ) -> Result<Vec<StudySourceDto>> {
+        if version_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
+        let mut by_id: std::collections::HashMap<String, StudySourceDto> =
+            std::collections::HashMap::with_capacity(version_ids.len());
+        for batch in version_ids.chunks(batch_size) {
+            let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+                "SELECT v.id,v.title,v.excerpt,v.resolved_url,v.requested_url,s.id source_id,s.origin,s.kind,d.file_name,d.file_path \
+                 FROM learning_source_versions v \
+                 JOIN learning_source_library s ON s.program_id=v.program_id AND s.id=v.source_id \
+                 LEFT JOIN documents d ON d.id=s.origin \
+                 WHERE v.program_id=",
+            );
+            qb.push_bind(program_id);
+            qb.push(" AND v.id IN (");
+            let mut separated = qb.separated(", ");
+            for version_id in batch {
+                separated.push_bind(version_id);
+            }
+            qb.push(")");
+            for row in qb.build().fetch_all(&mut *tx).await? {
+                let id: String = row.get("id");
+                let url: Option<String> = row.get("resolved_url");
+                let requested: Option<String> = row.get("requested_url");
+                let is_web: String = row.get("kind");
+                let excerpt: String = row.get("excerpt");
+                let dto = StudySourceDto::cited(
+                    id.clone(),
+                    row.get::<String, _>("source_id"),
+                    row.get::<Option<String>, _>("file_name")
+                        .unwrap_or_else(|| row.get("title")),
+                    row.get::<Option<String>, _>("file_path")
+                        .unwrap_or_default(),
+                    excerpt,
+                    (is_web == "web").then(|| url.or(requested)).flatten(),
+                    None,
+                );
+                by_id.insert(id, dto);
+            }
+        }
         let mut out = Vec::with_capacity(version_ids.len());
         for version_id in version_ids {
-            let row = sqlx::query("SELECT v.id,v.title,v.excerpt,v.resolved_url,v.requested_url,s.id source_id,s.origin,s.kind,d.file_name,d.file_path FROM learning_source_versions v JOIN learning_source_library s ON s.program_id=v.program_id AND s.id=v.source_id LEFT JOIN documents d ON d.id=s.origin WHERE v.program_id=? AND v.id=?")
-                .bind(program_id)
-                .bind(version_id)
-                .fetch_optional(&mut *tx)
-                .await?
+            let dto = by_id
+                .get(version_id)
+                .cloned()
                 .ok_or_else(|| invalid("Source version does not belong to this program."))?;
-            let url: Option<String> = row.get("resolved_url");
-            let requested: Option<String> = row.get("requested_url");
-            let is_web: String = row.get("kind");
-            let excerpt: String = row.get("excerpt");
-            out.push(StudySourceDto::cited(
-                row.get::<String, _>("id"),
-                row.get::<String, _>("source_id"),
-                row.get::<Option<String>, _>("file_name")
-                    .unwrap_or_else(|| row.get("title")),
-                row.get::<Option<String>, _>("file_path")
-                    .unwrap_or_default(),
-                excerpt,
-                (is_web == "web").then(|| url.or(requested)).flatten(),
-                None,
-            ));
+            out.push(dto);
         }
         StudySourceDto::number_all(&mut out);
         Ok(out)
@@ -371,6 +396,7 @@ pub(crate) async fn suggest_duplicates_in(
     .bind(card_id)
     .fetch_all(&mut **tx)
     .await?;
+    let mut candidates: Vec<(String, String, f64)> = Vec::new();
     for row in rows {
         let other_id: String = row.get("card_id");
         let other_prompt: String = serde_json::from_str(row.get("prompt_json"))
@@ -380,29 +406,53 @@ pub(crate) async fn suggest_duplicates_in(
             continue;
         }
         let (first, second) = if card_id < other_id.as_str() {
-            (card_id, other_id.as_str())
+            (card_id.to_owned(), other_id)
         } else {
-            (other_id.as_str(), card_id)
+            (other_id, card_id.to_owned())
         };
-        let exists: Option<i64> = sqlx::query_scalar("SELECT 1 FROM learning_recall_duplicate_suggestions WHERE program_id=? AND card_id=? AND possible_duplicate_card_id=? AND status='pending'")
-            .bind(program_id)
-            .bind(first)
-            .bind(second)
-            .fetch_optional(&mut **tx)
-            .await?;
-        if exists.is_some() {
-            continue;
-        }
-        sqlx::query("INSERT INTO learning_recall_duplicate_suggestions(id,program_id,card_id,possible_duplicate_card_id,reason,similarity,status,created_at) VALUES(?,?,?,?,?,?,'pending',?)")
-            .bind(uuid::Uuid::new_v4().to_string())
-            .bind(program_id)
-            .bind(first)
-            .bind(second)
-            .bind("similar_prompt")
-            .bind(similarity)
-            .bind(timestamp)
-            .execute(&mut **tx)
-            .await?;
+        candidates.push((first, second, similarity));
+    }
+    if candidates.is_empty() {
+        return Ok(());
+    }
+    let existing_rows = sqlx::query(
+        "SELECT card_id,possible_duplicate_card_id FROM learning_recall_duplicate_suggestions \
+         WHERE program_id=? AND status='pending' AND (card_id=? OR possible_duplicate_card_id=?)",
+    )
+    .bind(program_id)
+    .bind(card_id)
+    .bind(card_id)
+    .fetch_all(&mut **tx)
+    .await?;
+    let mut existing: HashSet<(String, String)> = existing_rows
+        .into_iter()
+        .map(|row| (row.get("card_id"), row.get("possible_duplicate_card_id")))
+        .collect();
+    let to_insert: Vec<(String, String, f64)> = candidates
+        .into_iter()
+        .filter(|(first, second, _)| existing.insert((first.clone(), second.clone())))
+        .collect();
+    if to_insert.is_empty() {
+        return Ok(());
+    }
+    let batch_size = sourcework_core::shared::persistence::bind_limit::rows_per_statement(8, 0);
+    for batch in to_insert.chunks(batch_size) {
+        let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+            "INSERT INTO learning_recall_duplicate_suggestions(\
+                id,program_id,card_id,possible_duplicate_card_id,reason,similarity,status,created_at\
+             ) ",
+        );
+        qb.push_values(batch, |mut b, (first, second, similarity)| {
+            b.push_bind(uuid::Uuid::new_v4().to_string())
+                .push_bind(program_id)
+                .push_bind(first)
+                .push_bind(second)
+                .push_bind("similar_prompt")
+                .push_bind(*similarity)
+                .push_bind("pending")
+                .push_bind(timestamp);
+        });
+        qb.build().execute(&mut **tx).await?;
     }
     Ok(())
 }

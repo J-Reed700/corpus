@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
 
 import { RouterProvider } from 'react-router/dom';
 
+import { useIndexingProgressListener, useLibraryRefreshDuringImports } from '@/features/files/shell';
 import { useCourseTurnEndListener } from '@/features/learning/shell';
 import {
   FirstRunGate,
@@ -23,18 +24,18 @@ import { useNativeShutdown } from './hooks/app/useNativeShutdown';
 import { preloadInitialRoute, router } from './routes';
 import { requestWindowReload } from './shared/runtime/reloadGuard';
 
-function App() {
-  const initialization = useAppInitialization();
-  const shutdown = useNativeShutdown();
-
-  useEffect(() => {
-    preloadInitialRoute?.();
-  }, []);
-
+/** Isolated leaf so theme/settings updates never re-render the App root. */
+function AppThemeSync() {
   useApplyTheme();
+  return null;
+}
 
-  // Single-mount IPC listeners. Each must be mounted exactly once or every
-  // event is applied twice. See each hook's docs.
+/**
+ * Single-mount IPC listeners. Isolated in a leaf component so model/query
+ * subscriptions never re-render the App root, and mounted exactly once so
+ * every event is applied once.
+ */
+function AppEventListeners() {
   useDownloadsListener();
   useModelWarmupListener();
   useVaultWriteErrorListener();
@@ -43,13 +44,26 @@ function App() {
   useVaultFocusRescan();
   useDownloadedModelsListener();
   useCourseTurnEndListener();
+  useIndexingProgressListener();
+  useLibraryRefreshDuringImports();
+  return null;
+}
+
+function App() {
+  const initialization = useAppInitialization();
+  const shutdown = useNativeShutdown();
+
+  useEffect(() => {
+    preloadInitialRoute?.();
+  }, []);
 
   const startupError = initialization.status === 'error'
     ? initialization.error
     : (!shutdown.ready ? shutdown.error : null);
 
+  let body: ReactNode;
   if (startupError === null && (initialization.status === 'pending' || !shutdown.ready)) {
-    return (
+    body = (
       <div className="matte-grain flex h-screen items-center justify-center bg-bg">
         <div className="flex items-center gap-2.5 text-text-tertiary">
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-accent-muted ring-1 ring-inset ring-accent/20">
@@ -59,10 +73,8 @@ function App() {
         </div>
       </div>
     );
-  }
-
-  if (startupError !== null) {
-    return (
+  } else if (startupError !== null) {
+    body = (
       <div className="flex h-screen items-center justify-center bg-bg">
         <div className="max-w-sm px-6 text-center">
           <p className="font-serif text-lg font-semibold text-text-primary">Sourcework couldn't start.</p>
@@ -77,10 +89,9 @@ function App() {
         </div>
       </div>
     );
-  }
-
-  return (
-    <TooltipProvider>
+  } else {
+    body = (
+      <TooltipProvider>
         <div inert={shutdown.isQuitting || undefined}>
           <AppContent />
         </div>
@@ -100,7 +111,16 @@ function App() {
         {/* Mounted after initialization, so the first-run check still runs
             once the database bridge has answered. */}
         <FirstRunGate />
-    </TooltipProvider>
+      </TooltipProvider>
+    );
+  }
+
+  return (
+    <>
+      <AppThemeSync />
+      <AppEventListeners />
+      {body}
+    </>
   );
 }
 

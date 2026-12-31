@@ -103,6 +103,9 @@ pub struct WatchedFolders {
 struct Watching {
     plan: WatchPlan,
     cancel: CancellationToken,
+    /// Ends once every folder task of this plan, and of the plans before it,
+    /// has ended.
+    following: Option<tokio::task::JoinHandle<()>>,
 }
 
 impl WatchedFolders {
@@ -137,8 +140,11 @@ impl WatchedFolders {
     }
 
     /// Follow the settings as they are now. When the plan has not changed, the
-    /// running tasks are left alone; otherwise the previous tasks are cancelled
-    /// before the new set is spawned.
+    /// running tasks are left alone; otherwise they are cancelled, and the new
+    /// ones start once they have ended.
+    ///
+    /// Returns without waiting for that: a cancelled task finishes the file it
+    /// is reading first, which can take minutes, and saving a setting must not.
     pub async fn reconfigure(&self) {
         let Some(embedding) = self.embedding.get() else {
             return;
@@ -154,25 +160,44 @@ impl WatchedFolders {
         if watching.as_ref().is_some_and(|now| now.plan == plan) {
             return;
         }
-        if let Some(before) = watching.take() {
+        let before = watching.take().and_then(|before| {
             before.cancel.cancel();
-        }
+            before.following
+        });
         let cancel = self.background.token().child_token();
-        for root in &plan.folders {
-            let folder = follow::WatchedFolder {
+        let folders: Vec<follow::WatchedFolder> = plan
+            .folders
+            .iter()
+            .map(|root| follow::WatchedFolder {
                 root: root.clone(),
                 plan: plan.clone(),
                 runs: Arc::clone(&self.runs),
                 files: self.files.clone(),
                 embedding: Arc::clone(embedding),
                 cancel: cancel.clone(),
-            };
-            self.background.spawn(folder.run());
-        }
+            })
+            .collect();
+        let background = Arc::clone(&self.background);
+        let following = self.background.spawn(async move {
+            if let Some(before) = before {
+                let _ = before.await;
+            }
+            let tasks: Vec<_> = folders
+                .into_iter()
+                .filter_map(|folder| background.spawn(folder.run()))
+                .collect();
+            for task in tasks {
+                let _ = task.await;
+            }
+        });
         tracing::info!(
             folders = plan.folders.len(),
             "Watching folders for new files"
         );
-        *watching = Some(Watching { plan, cancel });
+        *watching = Some(Watching {
+            plan,
+            cancel,
+            following,
+        });
     }
 }

@@ -3,6 +3,12 @@ import { apiCall } from '@/shared/ipc/transport';
 import type { ApiResult } from '@/types';
 
 export const explorerApi = {
+  /** Opens the native OS folder picker from Rust, validates and records the folder, or returns null when cancelled. */
+  explorerPickFolder: (
+    defaultPath?: string | null,
+  ): Promise<ApiResult<Wire.ExplorerRootDto | null>> =>
+    apiCall('explorer_pick_folder', { defaultPath: defaultPath ?? null }),
+
   /** Canonicalises a folder the user picked; it must be an existing directory. */
   explorerResolveRoot: (
     path: string,

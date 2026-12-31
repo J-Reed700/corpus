@@ -205,35 +205,50 @@ impl EmbeddingRuntime {
         }
         // Capture before the loader reads configuration or the active model.
         let generation = self.cache.generation();
-        let loaded = self.cache.get_or_load_with_policy((), generation, || async {
-            if let Some(port) = self.recent_failure(generation) {
-                return Ok::<_, AppError>((Some(port), false));
-            }
-            let model = load().await?;
-            let cacheable = match model.is_ready().await {
-                Ok(ready) => ready,
-                Err(error) => {
-                    tracing::warn!(%error, "Loaded embedding readiness check failed; not caching");
-                    false
+        let loaded = self
+            .cache
+            .get_or_load_with_policy((), generation, || async {
+                let load_generation = self.cache.generation();
+                if let Some(port) = self.recent_failure(load_generation) {
+                    return Ok::<_, AppError>((Some(port), false));
                 }
-            };
-            {
-                let mut failed = self.failed.lock();
-                if self.cache.generation() == generation {
-                    *failed = (!cacheable && model.load_failure().is_some()).then(|| FailedLoad {
-                        generation,
-                        failed_at: Instant::now(),
-                        port: Arc::clone(&model),
-                    });
+                let model = load().await?;
+                let cacheable = match model.is_ready().await {
+                    Ok(ready) => ready,
+                    Err(error) => {
+                        tracing::warn!(%error, "Loaded embedding readiness check failed; not caching");
+                        false
+                    }
+                };
+                {
+                    let mut failed = self.failed.lock();
+                    if self.cache.generation() == load_generation {
+                        *failed = (!cacheable && model.load_failure().is_some()).then(|| {
+                            FailedLoad {
+                                generation: load_generation,
+                                failed_at: Instant::now(),
+                                port: Arc::clone(&model),
+                            }
+                        });
+                    }
                 }
-            }
-            if cacheable {
-                self.touch();
-            }
-            Ok((Some(model), cacheable))
-        }).await?.ok_or_else(|| AppError::InternalError("Embedding loader returned no model".into()))?;
+                if cacheable {
+                    self.touch();
+                }
+                Ok((Some(model), cacheable))
+            })
+            .await?
+            .ok_or_else(|| AppError::InternalError("Embedding loader returned no model".into()))?;
         self.touch();
         Ok(loaded)
+    }
+
+    /// Atomically stop the cached embedding server if it has zero in-flight
+    /// requests and holds GPU memory, evicting the stopped handle from cache.
+    pub async fn try_stop_if_idle(&self) -> Option<(String, u64)> {
+        self.cache
+            .try_evict_if_async(|model| async move { model.try_stop_if_idle().await })
+            .await
     }
 }
 
@@ -275,6 +290,13 @@ impl LoadedEmbeddingModelPort for EmbeddingRuntime {
             .or_else(|| self.failed_port())?;
         self.touch();
         Some(model)
+    }
+}
+
+#[async_trait]
+impl crate::llm::instances::IdleServer for EmbeddingRuntime {
+    async fn try_stop_if_idle(&self) -> Option<(String, u64)> {
+        EmbeddingRuntime::try_stop_if_idle(self).await
     }
 }
 
@@ -605,6 +627,62 @@ mod tests {
         *runtime.last_used.lock() = Instant::now() - Duration::from_secs(120);
         assert!(runtime.reap_if_idle(Duration::from_secs(60)));
         assert_eq!(weak.strong_count(), 0);
+        assert!(runtime.current_model().is_none());
+    }
+
+    #[tokio::test]
+    async fn try_stop_if_idle_respects_in_flight_guard_and_evicts_when_idle() {
+        use std::sync::atomic::AtomicBool;
+        let stopped = Arc::new(AtomicBool::new(false));
+        let busy = Arc::new(AtomicBool::new(true));
+
+        struct StoppableModel {
+            busy: Arc<AtomicBool>,
+            stopped: Arc<AtomicBool>,
+        }
+
+        #[async_trait::async_trait]
+        impl EmbeddingPort for StoppableModel {
+            async fn embed_single(&self, _: &str) -> Result<Vec<f32>> {
+                Ok(vec![1.0])
+            }
+            async fn embed_batch(&self, texts: &[String]) -> Result<Vec<Vec<f32>>> {
+                Ok(vec![vec![1.0]; texts.len()])
+            }
+            fn dimension(&self) -> usize {
+                1
+            }
+            async fn is_ready(&self) -> Result<bool> {
+                Ok(!self.stopped.load(Ordering::SeqCst))
+            }
+            fn is_alive(&self) -> bool {
+                !self.stopped.load(Ordering::SeqCst)
+            }
+            async fn try_stop_if_idle(&self) -> Option<(String, u64)> {
+                if self.busy.load(Ordering::SeqCst) || self.stopped.swap(true, Ordering::SeqCst) {
+                    return None;
+                }
+                Some(("test-embed".to_owned(), 256 * 1024 * 1024))
+            }
+        }
+
+        let runtime = EmbeddingRuntime::new();
+        let port: Arc<dyn EmbeddingPort> = Arc::new(StoppableModel {
+            busy: Arc::clone(&busy),
+            stopped: Arc::clone(&stopped),
+        });
+        runtime.get_or_load(|| async { Ok(port) }).await.unwrap();
+
+        // Busy: must NOT stop or evict.
+        assert_eq!(runtime.try_stop_if_idle().await, None);
+        assert!(!stopped.load(Ordering::SeqCst));
+        assert!(runtime.current_model().is_some());
+
+        // Idle: atomically stops and evicts cached entry.
+        busy.store(false, Ordering::SeqCst);
+        let evicted = runtime.try_stop_if_idle().await;
+        assert_eq!(evicted, Some(("test-embed".to_owned(), 256 * 1024 * 1024)));
+        assert!(stopped.load(Ordering::SeqCst));
         assert!(runtime.current_model().is_none());
     }
 }

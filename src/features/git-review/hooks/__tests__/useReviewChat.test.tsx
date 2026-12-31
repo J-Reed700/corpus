@@ -8,6 +8,7 @@ import { ApiProvider, type ApiClient } from '@/contexts/ApiContext';
 import { conversationUiStore } from '@/features/chat';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { conversationDraftKey, readDraft, setDraft } from '@/shared/drafts/drafts';
+import { jobsApi } from '@/shared/jobs/client';
 import { JOB_STATUS_EVENT } from '@/shared/jobs/jobs';
 import { useToastStore } from '@/stores/toastStore';
 import { jobFixture } from '@/tests/fixtures/jobs';
@@ -111,7 +112,7 @@ const saveUserMessage = (content: string, overrides: Record<string, unknown> = {
 beforeEach(() => {
   vi.resetAllMocks();
   client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  api = createTestApi(backend);
+  api = createTestApi({ ...jobsApi, ...backend });
   backend.gitReviewComposeHandoff.mockResolvedValue(ok(HANDOFF));
   backend.gitReviewMarkSent.mockResolvedValue(ok(null));
   backend.gitReviewComposeAiPass.mockResolvedValue(ok('Review the 3 files shown…'));

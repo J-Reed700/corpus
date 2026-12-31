@@ -127,17 +127,19 @@ impl ChatRecords for ConversationRepository {
     }
 
     async fn persist_memory_vector(&self, vector: MemoryVector<'_>) -> Result<u64> {
-        ConversationRepository::persist_memory_vector(
+        ConversationRepository::persist_memory_vector_record(
             self,
-            vector.conversation_id,
-            vector.vector_id,
-            vector.message_id,
-            vector.role,
-            vector.content,
-            vector.embedding,
-            vector.dimension,
-            vector.embedding_model,
-            vector.created_at,
+            super::memory_vectors::MemoryVectorRecord {
+                conversation_id: vector.conversation_id,
+                vector_id: vector.vector_id,
+                message_id: vector.message_id,
+                role: vector.role,
+                content: vector.content,
+                embedding: vector.embedding,
+                dimension: vector.dimension,
+                embedding_model: vector.embedding_model,
+                created_at: vector.created_at,
+            },
         )
         .await
     }

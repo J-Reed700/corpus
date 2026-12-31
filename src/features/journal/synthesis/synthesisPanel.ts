@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { create } from 'zustand';
 
+import { useApi } from '@/contexts/ApiContext';
+
 import { isSynthesisLive, synthesesQueryOptions, type JournalSynthesisDto } from './api';
 
 /** A synthesis saved to the Journal; its job is gone, so the panel keeps what it says about it. */
@@ -47,7 +49,8 @@ export function setSaving(jobId: string, state: { error?: string } | null): void
 
 /** The synthesis being written or saved, if any: another waits until it is done. */
 export function useActiveSynthesis(): JournalSynthesisDto | null {
-  const { data } = useQuery(synthesesQueryOptions());
+  const api = useApi();
+  const { data } = useQuery(synthesesQueryOptions(api));
   const saving = useSynthesisPanel(state => state.saving);
   return data?.find(synthesis => isSynthesisLive(synthesis)
     || (saving[synthesis.job.id] !== undefined && !saving[synthesis.job.id].error)) ?? null;

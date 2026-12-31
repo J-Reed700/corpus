@@ -8,10 +8,11 @@
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use reqwest::header::{HeaderMap, RETRY_AFTER};
+use reqwest::header::HeaderMap;
 use reqwest::StatusCode;
 use sourcework_core::domain::git_review::{ForgeHost, ForgeKind};
 use sourcework_core::shared::error::AppError;
+use sourcework_core::shared::http::parse_retry_after_now;
 
 /// What a rate limit with no stated wait is taken to mean (GitHub's own
 /// advice for its secondary limits).
@@ -97,9 +98,7 @@ pub(crate) fn rate_limit_wait(
     headers: &HeaderMap,
     said: Option<&str>,
 ) -> Option<Duration> {
-    let retry_after = header_text(headers, RETRY_AFTER.as_str())
-        .and_then(|seconds| seconds.trim().parse::<u64>().ok())
-        .map(Duration::from_secs);
+    let retry_after = parse_retry_after_now(headers);
     let exhausted =
         header_text(headers, "x-ratelimit-remaining").is_some_and(|left| left.trim() == "0");
     let names_a_limit = said.is_some_and(|said| {

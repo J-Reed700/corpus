@@ -11,6 +11,7 @@ import { useReferenceInbox } from '@/features/references/hooks/useReferenceInbox
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
+import { useLocalStorageFlag } from '@/shared/hooks/useLocalStorageFlag';
 import { locatorFromSource } from '@/shared/sources/passageLocator';
 import { toast } from '@/stores/toastStore';
 import type { ConversationMessageBookmarkDto } from '@/types';
@@ -21,22 +22,6 @@ import { mimeTypeForPath } from '@/utils/files/mimeTypes';
 
 
 const SIDEBAR_COLLAPSED_KEY = 'references.sidebar.collapsed';
-
-function readSidebarCollapsed(): boolean {
-  try {
-    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function writeSidebarCollapsed(value: boolean): void {
-  try {
-    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, value ? '1' : '0');
-  } catch {
-    // Ignore
-  }
-}
 
 /**
  * Shell orchestrator for the reference inbox surface. Two-pane layout
@@ -49,11 +34,7 @@ export function ReferenceInbox() {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedReferenceId = searchParams.get('referenceId');
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
-
-  useEffect(() => {
-    writeSidebarCollapsed(sidebarCollapsed);
-  }, [sidebarCollapsed]);
+  const [sidebarCollapsed, setSidebarCollapsed] = useLocalStorageFlag(SIDEBAR_COLLAPSED_KEY);
 
   const state = useReferenceInbox({ requestedReferenceId });
 
@@ -117,7 +98,7 @@ export function ReferenceInbox() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [setSidebarCollapsed]);
 
   const openBookmarkInChat = useCallback(
     (bookmark: ConversationMessageBookmarkDto) => {

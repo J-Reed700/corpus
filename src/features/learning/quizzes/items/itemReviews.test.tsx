@@ -1,10 +1,10 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { formItem, itemResult, reveal } from '@/features/learning/quizzes/__tests__/quizTestData';
 import { itemRegistry } from '@/features/learning/quizzes/items/itemRegistry';
 import { draftOf } from '@/features/learning/quizzes/items/itemResponse';
 import { answerHintWords } from '@/features/learning/quizzes/items/ShortAnswerItem';
-import { formItem, itemResult, reveal } from '@/features/learning/quizzes/quizTestData';
 import type { LearningAssessmentFormItemDto, LearningAssessmentItemResultDto, LearningKeyRevealDto } from '@/lib/bindings';
 
 vi.mock('@/components/TiptapEditor', () => ({ TiptapViewer: ({ content }: { content: string }) => <div>{content}</div> }));

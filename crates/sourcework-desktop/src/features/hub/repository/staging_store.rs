@@ -275,3 +275,75 @@ pub async fn staged_blob_size(
         .map_err(|err| HubError::Internal(format!("failed to commit read tx: {err}")))?;
     Ok(size.map(|n| u64::try_from(n).unwrap_or(0)))
 }
+
+/// Returns `true` when `(client_id, sha256)` currently has a committed row in
+/// `hub_staged_blobs`. Used by the staging sweep under the per-path commit lock
+/// to avoid unlinking a blob re-uploaded concurrently after expiry selection.
+pub async fn has_staged_blob(db: &Database, sha256: &str, client_id: &str) -> HubResult<bool> {
+    let mut read = db
+        .begin_read()
+        .await
+        .map_err(|err| HubError::Internal(format!("failed to begin read tx: {err}")))?;
+    let present: Option<i64> = sqlx::query_scalar(
+        "SELECT 1 FROM hub_staged_blobs WHERE client_id = ? AND sha256 = ? LIMIT 1",
+    )
+    .bind(client_id)
+    .bind(sha256)
+    .fetch_optional(&mut *read)
+    .await
+    .map_err(|err| HubError::Internal(format!("failed to check staged blob row: {err}")))?;
+    read.commit()
+        .await
+        .map_err(|err| HubError::Internal(format!("failed to commit read tx: {err}")))?;
+    Ok(present.is_some())
+}
+
+/// Returns `true` when any committed row in `hub_staged_blobs` maps to
+/// `(client_key, sha256)`. Used by orphan cleanup under the per-path commit lock.
+pub async fn has_live_staged_key(db: &Database, client_key: &str, sha256: &str) -> HubResult<bool> {
+    let mut read = db
+        .begin_read()
+        .await
+        .map_err(|err| HubError::Internal(format!("failed to begin read tx: {err}")))?;
+    let client_ids: Vec<String> =
+        sqlx::query_scalar("SELECT client_id FROM hub_staged_blobs WHERE sha256 = ?")
+            .bind(sha256)
+            .fetch_all(&mut *read)
+            .await
+            .map_err(|err| HubError::Internal(format!("failed to check live staged key: {err}")))?;
+    read.commit()
+        .await
+        .map_err(|err| HubError::Internal(format!("failed to commit read tx: {err}")))?;
+    Ok(client_ids
+        .iter()
+        .any(|id| client_staging_key(id) == client_key))
+}
+
+#[cfg(test)]
+pub async fn insert_staged_blob_at_for_test(
+    db: &Database,
+    client_id: &str,
+    sha256: &str,
+    size_bytes: i64,
+    uploaded_at: &str,
+) -> HubResult<()> {
+    let mut tx = db
+        .begin_write()
+        .await
+        .map_err(|err| HubError::Internal(format!("failed to begin write tx: {err}")))?;
+    sqlx::query(
+        "INSERT INTO hub_staged_blobs (client_id, sha256, size_bytes, uploaded_at) \
+         VALUES (?, ?, ?, ?)",
+    )
+    .bind(client_id)
+    .bind(sha256)
+    .bind(size_bytes)
+    .bind(uploaded_at)
+    .execute(&mut *tx)
+    .await
+    .map_err(|err| HubError::Internal(format!("failed to insert test staged blob: {err}")))?;
+    tx.commit()
+        .await
+        .map_err(|err| HubError::Internal(format!("failed to commit write tx: {err}")))?;
+    Ok(())
+}

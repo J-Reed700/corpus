@@ -19,8 +19,9 @@ use sourcework_core::application::ports::forge::CrRevisions;
 use sourcework_core::domain::git_review::forge_position::{
     DiffPosition, LinePoint, PositionTarget,
 };
-use sourcework_core::domain::git_review::{text_lines, LineSpan};
+use sourcework_core::domain::git_review::LineSpan;
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::text::wrap_code_fence;
 
 // --- GitHub ------------------------------------------------------------
 
@@ -212,7 +213,7 @@ pub(crate) fn suggestible_lines(position: &DiffPosition) -> Result<LineSpan> {
 
 /// A GitHub suggestion: a fenced block that replaces the commented lines.
 pub(crate) fn github_suggestion(replacement: &str) -> String {
-    fenced("suggestion", replacement)
+    wrap_code_fence("suggestion", replacement)
 }
 
 /// A GitLab suggestion for `lines` lines. The comment sits on the range's
@@ -226,38 +227,7 @@ pub(crate) fn gitlab_suggestion(replacement: &str, lines: LineSpan) -> String {
     } else {
         format!("suggestion:-{above}+0")
     };
-    fenced(&info, replacement)
-}
-
-/// `replacement`'s lines in a fence long enough that nothing inside closes it.
-fn fenced(info: &str, replacement: &str) -> String {
-    let body: Vec<&str> = text_lines(replacement).collect();
-    let longest_run = body
-        .iter()
-        .map(|line| longest_backtick_run(line))
-        .max()
-        .unwrap_or(0);
-    let fence = "`".repeat(longest_run.saturating_add(1).max(3));
-    let mut block = format!("{fence}{info}\n");
-    for line in body {
-        block.push_str(line);
-        block.push('\n');
-    }
-    block.push_str(&fence);
-    block
-}
-
-fn longest_backtick_run(line: &str) -> usize {
-    let (mut longest, mut run) = (0usize, 0usize);
-    for character in line.chars() {
-        if character == '`' {
-            run += 1;
-            longest = longest.max(run);
-        } else {
-            run = 0;
-        }
-    }
-    longest
+    wrap_code_fence(&info, replacement)
 }
 
 /// `body` followed by the suggestion block, a blank line between.

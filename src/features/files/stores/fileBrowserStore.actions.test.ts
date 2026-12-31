@@ -82,13 +82,7 @@ describe('fileBrowserStore actions', () => {
     expect(selectActiveSavedSearchId(store())).toBeNull();
   });
 
-  it('tracks content search state', () => {
-    store().setContentSearchMatches(['d1', 'd2']);
-    store().setContentSearchLoading(true);
-    expect(selectContentSearchLoading(store())).toBe(true);
-    expect(store().contentSearchMatches.size).toBe(2);
-    store().clearContentSearch();
-    expect(store().contentSearchMatches.size).toBe(0);
+  it('exposes the content search loading selector', () => {
     expect(selectContentSearchLoading(store())).toBe(false);
   });
 

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
 import type { ConversationJournalDto } from '@/types/api/conversation';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 
@@ -104,9 +105,24 @@ describe('choosing the journal on arrival', () => {
 
     // Back on Journal with no selection after the last journal was deleted: stays empty.
     vi.mocked(s.navigate).mockClear();
-    s.rerender({ ...s, searchParams: new URLSearchParams('x=1') } as Options);
+    s.rerender({ ...s, navigationKey: 'second' } as Options);
     await waitFor(() => expect(api.listJournals.mock.calls.length).toBeGreaterThan(1));
     expect(api.createJournal).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not refetch journals when unrelated searchParams change, and invalidates dashboard on journal switch', async () => {
+    const s = setup({ requestedJournalSpaceId: 'garden', searchParams: new URLSearchParams('journalSpaceId=garden&entryId=e1') });
+    await waitFor(() => expect(localStorage.getItem('journal.lastSpaceId')).toBe('garden'));
+    expect(api.listJournals).toHaveBeenCalledTimes(1);
+
+    const invalidateSpy = vi.spyOn(s.client, 'invalidateQueries');
+    s.rerender({ ...s, searchParams: new URLSearchParams('journalSpaceId=garden&entryId=e2') } as Options);
+    await Promise.resolve();
+    expect(api.listJournals).toHaveBeenCalledTimes(1);
+
+    s.rerender({ ...s, requestedJournalSpaceId: 'history', searchParams: new URLSearchParams('journalSpaceId=history') } as Options);
+    await waitFor(() => expect(localStorage.getItem('journal.lastSpaceId')).toBe('history'));
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: dashboardKeys.all });
   });
 
   it('reports a first journal that could not be created, and retries on request or re-navigation', async () => {

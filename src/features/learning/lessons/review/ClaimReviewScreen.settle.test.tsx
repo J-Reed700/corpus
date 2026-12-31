@@ -3,8 +3,8 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { claimItem, review } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import { ClaimReviewScreen } from '@/features/learning/lessons/review/ClaimReviewScreen';
-import { claimItem, review } from '@/features/learning/lessons/review/claimReviewTestData';
 import type { ClaimReviewItemDto, LessonClaimReviewDto } from '@/lib/bindings';
 
 // The review screen serves a published lesson's unverified statements too (design-settle-published.md): its

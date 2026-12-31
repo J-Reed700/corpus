@@ -4,23 +4,21 @@ import { keepPreviousData, type QueryClient, useMutation, useQuery, useQueryClie
 import { listen } from '@tauri-apps/api/event';
 
 import { useApi } from '@/contexts/ApiContext';
-import { CORPUS_SHAPE_QUERY_KEY } from '@/features/corpus-shape';
 import VaultAPI, { type ApiClient } from '@/lib/api/api';
 import { failureToError } from '@/lib/errors/errorHandling';
-import { corpusKeys } from '@/shared/queryKeys/corpusKeys';
-import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
+import {
+  INDEXING_ACTIVITIES_QUERY_KEY,
+  INDEXING_STATUS_QUERY_KEY,
+  invalidateAfterLibraryMutation,
+} from '@/shared/queryKeys/libraryKeys';
 import type { IndexStatus } from '@/types';
 import { ErrorCode } from '@/types/api/errorCodes';
 import type { IndexingActivity } from '@/types/api/files';
 import type { IndexingSnapshot } from '@/types/api/indexing';
 
-import { INDEXED_FOLDERS_QUERY_KEY } from './useIndexedFoldersQuery';
-import { LIBRARY_DOCUMENTS_QUERY_KEY } from './useLibraryDocumentsQuery';
-
 import type { UnlistenFn } from '@tauri-apps/api/event';
 
-export const INDEXING_STATUS_QUERY_KEY = ['indexing', 'status'] as const;
-export const INDEXING_ACTIVITIES_QUERY_KEY = ['indexing', 'activities'] as const;
+export { INDEXING_ACTIVITIES_QUERY_KEY, INDEXING_STATUS_QUERY_KEY };
 
 const ACTIVE_STATUSES: ReadonlySet<IndexStatus> = new Set<IndexStatus>(['scanning', 'processing']);
 
@@ -83,22 +81,15 @@ function onIndexingProgress(subscriber: ProgressSubscriber): () => void {
 }
 
 function invalidateViewsAfterIndexing(queryClient: QueryClient): void {
-  void queryClient.invalidateQueries({ queryKey: LIBRARY_DOCUMENTS_QUERY_KEY });
-  void queryClient.invalidateQueries({ queryKey: INDEXED_FOLDERS_QUERY_KEY });
-  void queryClient.invalidateQueries({ queryKey: dashboardKeys.all });
-  void queryClient.invalidateQueries({ queryKey: CORPUS_SHAPE_QUERY_KEY });
-  void queryClient.invalidateQueries({ queryKey: corpusKeys.all });
-  void queryClient.invalidateQueries({ queryKey: INDEXING_ACTIVITIES_QUERY_KEY });
+  void invalidateAfterLibraryMutation(queryClient);
 }
 
 /**
- * The index's live state. The `indexing://progress` event is the mechanism; the
- * poll is a safety net for the case where the app misses an event (the broadcast
- * channel drops when a subscriber lags). Polling therefore runs at 2s only while
- * a run is active and stops entirely when it isn't — an idle vault costs nothing.
+ * Single-mount subscriber for `indexing://progress` events. Mount once at the
+ * app root (`App.tsx`) so multiple `useIndexingStatusQuery()` consumers never
+ * attach duplicate listeners or fire duplicate invalidations.
  */
-export function useIndexingStatusQuery() {
-  const api = useApi();
+export function useIndexingProgressListener(): void {
   const queryClient = useQueryClient();
 
   useEffect(() => onIndexingProgress((payload) => {
@@ -135,6 +126,16 @@ export function useIndexingStatusQuery() {
       invalidateViewsAfterIndexing(queryClient);
     }
   }), [queryClient]);
+}
+
+/**
+ * The index's live state. `useIndexingProgressListener` keeps the cache live
+ * via `indexing://progress`; the 2s poll is a safety net while a run is active
+ * in case a lagged broadcast drops an event, and stops completely when idle.
+ */
+export function useIndexingStatusQuery() {
+  const api = useApi();
+  const queryClient = useQueryClient();
 
   return useQuery<IndexingSnapshot>({
     queryKey: INDEXING_STATUS_QUERY_KEY,
@@ -241,17 +242,7 @@ export function useRetryIndexedFileMutation() {
       await clearFailureQuietly(path, api);
     },
     onSuccess: () => {
-      void Promise.all([
-        queryClient.invalidateQueries({ queryKey: INDEXING_STATUS_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: INDEXING_ACTIVITIES_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: INDEXED_FOLDERS_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: LIBRARY_DOCUMENTS_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: CORPUS_SHAPE_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: corpusKeys.all }),
-        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
-        queryClient.invalidateQueries({ queryKey: ['chat-empty-state-stats'] }),
-        queryClient.invalidateQueries({ queryKey: ['search'] }),
-      ]);
+      void invalidateAfterLibraryMutation(queryClient, { includeIndexingStatus: true });
     },
   });
 }
@@ -270,17 +261,7 @@ export function useRemoveIndexedFileMutation() {
       await clearFailureQuietly(path, api);
     },
     onSuccess: () => {
-      void Promise.all([
-        queryClient.invalidateQueries({ queryKey: INDEXING_STATUS_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: INDEXING_ACTIVITIES_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: INDEXED_FOLDERS_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: LIBRARY_DOCUMENTS_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: CORPUS_SHAPE_QUERY_KEY }),
-        queryClient.invalidateQueries({ queryKey: corpusKeys.all }),
-        queryClient.invalidateQueries({ queryKey: dashboardKeys.all }),
-        queryClient.invalidateQueries({ queryKey: ['chat-empty-state-stats'] }),
-        queryClient.invalidateQueries({ queryKey: ['search'] }),
-      ]);
+      void invalidateAfterLibraryMutation(queryClient, { includeIndexingStatus: true });
     },
   });
 }

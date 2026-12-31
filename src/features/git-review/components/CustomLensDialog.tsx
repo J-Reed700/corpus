@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/primitives/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/primitives/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/primitives/select';
 import { Textarea } from '@/components/ui/textarea';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { toast } from '@/stores/toastStore';
 
 import { useDeleteReviewLens, useSaveReviewLens } from '../api/lenses';
@@ -32,8 +33,6 @@ export interface CustomLensDialogProps {
   onSaved: (saved: SavedReviewLensDto) => void;
   onDeleted?: (id: string) => void;
 }
-
-const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 /**
  * Modal dialog for creating, editing, or deleting a reusable custom review
@@ -75,7 +74,7 @@ export function CustomLensDialog({ lens, onClose, onSaved, onDeleted }: CustomLe
       onSaved(saved);
       onClose();
     } catch (error) {
-      toast.error("Couldn't save the review lens", { message: errorMessage(error) });
+      toast.error("Couldn't save the review lens", { message: getErrorMessage(error) });
     }
   };
 
@@ -86,7 +85,7 @@ export function CustomLensDialog({ lens, onClose, onSaved, onDeleted }: CustomLe
       onDeleted?.(lens.id);
       onClose();
     } catch (error) {
-      toast.error("Couldn't delete the review lens", { message: errorMessage(error) });
+      toast.error("Couldn't delete the review lens", { message: getErrorMessage(error) });
     }
   };
 

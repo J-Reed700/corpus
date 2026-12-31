@@ -96,7 +96,11 @@ impl AllowedRoots {
         }
 
         let count = roots.len();
-        self.file_access_config.set_allowed_roots(roots)?;
+        let file_access_config = Arc::clone(&self.file_access_config);
+        sourcework_core::shared::runtime::try_blocking("canonicalize allowed roots", move || {
+            file_access_config.set_allowed_roots(roots)
+        })
+        .await?;
         tracing::info!(count, "recomputed file-access allowed roots");
         Ok(())
     }

@@ -69,13 +69,9 @@ impl HttpFailure {
     }
 }
 
-/// Parses an integer-seconds `Retry-After` response header.
+/// Parses an RFC 9110 `Retry-After` response header (delay-seconds or HTTP-date).
 pub(crate) fn retry_after(headers: &HeaderMap) -> Option<Duration> {
-    headers
-        .get(reqwest::header::RETRY_AFTER)
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.trim().parse::<u64>().ok())
-        .map(Duration::from_secs)
+    sourcework_core::shared::http::parse_retry_after_now(headers)
 }
 
 pub(crate) struct Resend<'a> {
@@ -243,4 +239,28 @@ fn wait(attempt: usize, asked: Option<Duration>) -> Duration {
     asked
         .unwrap_or_else(|| Duration::from_millis(ceiling_ms / 2 + jitter % (ceiling_ms / 2 + 1)))
         .min(LONGEST_WAIT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use reqwest::header::{HeaderValue, RETRY_AFTER};
+
+    #[test]
+    fn retry_after_parses_seconds_and_http_date() {
+        let mut seconds = HeaderMap::new();
+        seconds.insert(RETRY_AFTER, HeaderValue::from_static("12"));
+        assert_eq!(retry_after(&seconds), Some(Duration::from_secs(12)));
+
+        let future = (chrono::Utc::now() + chrono::Duration::seconds(30))
+            .format("%a, %d %b %Y %H:%M:%S GMT")
+            .to_string();
+        let mut http_date = HeaderMap::new();
+        http_date.insert(
+            RETRY_AFTER,
+            HeaderValue::from_str(&future).expect("valid header"),
+        );
+        let parsed = retry_after(&http_date).expect("http-date parsed");
+        assert!(parsed >= Duration::from_secs(20) && parsed <= Duration::from_secs(35));
+    }
 }

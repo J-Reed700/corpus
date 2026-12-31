@@ -5,9 +5,9 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { emptyPlan, entry, ok, planView, topics } from '@/features/learning/curriculum/coursePlan/coursePlanFixtures';
+import { emptyPlan, entry, ok, planView, topics } from '@/features/learning/curriculum/coursePlan/__tests__/coursePlanFixtures';
 import { ProgramWorkspace } from '@/features/learning/curriculum/ProgramWorkspace';
-import { quizOverview } from '@/features/learning/quizzes/quizTestData';
+import { quizOverview } from '@/features/learning/quizzes/__tests__/quizTestData';
 import type { LearningGenerationJob, LearningLessonDto, LearningProgramDto } from '@/lib/bindings';
 import { learningCoursePlanKey } from '@/shared/queryKeys/learningQueryKeys';
 

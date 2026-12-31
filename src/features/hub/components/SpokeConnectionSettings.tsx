@@ -15,6 +15,7 @@ import {
 } from '@/components/ui';
 import { useHubControlMutations } from '@/features/hub/api/queries';
 import type { HubPullSyncStatusDto, HubSpokeStatusDto } from '@/lib/bindings';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { toast } from '@/stores/toastStore';
 
 import { StopSyncDialog } from './StopSyncDialog';
@@ -23,8 +24,6 @@ type Forwarding = 'off' | 'propose_to_hub';
 
 export const asForwarding = (value: string): Forwarding =>
   value === 'propose_to_hub' ? 'propose_to_hub' : 'off';
-
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const IDLE_PULL_SYNC: HubPullSyncStatusDto = {
   state: 'idle',
@@ -99,7 +98,7 @@ export function SpokeConnectionSettings({ spoke }: { spoke: HubSpokeStatusDto })
       setDraft({});
       toast.success('Hub connection saved');
     } catch (error) {
-      toast.error('Could not save the Hub connection', { message: errorMessage(error) });
+      toast.error('Could not save the Hub connection', { message: getErrorMessage(error) });
     }
   };
 
@@ -117,7 +116,7 @@ export function SpokeConnectionSettings({ spoke }: { spoke: HubSpokeStatusDto })
         toast.error('Hub connection check failed', { message: res.message });
       }
     } catch (error) {
-      toast.error('Hub connection check failed', { message: errorMessage(error) });
+      toast.error('Hub connection check failed', { message: getErrorMessage(error) });
     }
   };
 
@@ -244,7 +243,7 @@ function PullSyncSettings({ sync }: { sync: HubPullSyncStatusDto }) {
         disconnect ? 'Copying everything before disconnecting' : 'Started syncing from the Hub',
       );
     } catch (error) {
-      toast.error('Could not start the sync', { message: errorMessage(error) });
+      toast.error('Could not start the sync', { message: getErrorMessage(error) });
     }
   };
 

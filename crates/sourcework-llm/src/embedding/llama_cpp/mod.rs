@@ -25,7 +25,7 @@ use sourcework_core::shared::error::{AppError, Result};
 
 use crate::embedding::input_policy::{InputPolicy, TokenCounter};
 use crate::embedding::prefixes::EmbeddingPrefixes;
-use crate::llama_server::{RunningLlamaServer, ServerTokenizer};
+use crate::llama_server::{InFlightGuard, RunningLlamaServer, ServerTokenizer};
 
 pub use facts::{EmbeddingHeader, EmbeddingModelFacts, Pooling};
 pub use identity::{resolve_prefixes, space_identity};
@@ -80,6 +80,8 @@ pub struct LlamaEmbeddingService {
     restart: Option<Restart>,
     http: reqwest::Client,
     facts: EmbeddingModelFacts,
+    /// Logical model id (e.g. `"qwen3-embedding-0.6b"`), when started from a model ref.
+    model_id: Option<String>,
     policy: InputPolicy,
     prefixes: &'static EmbeddingPrefixes,
     /// One permit per server slot: a batch takes one for its request.
@@ -107,6 +109,7 @@ impl LlamaEmbeddingService {
             restart: None,
             http,
             facts,
+            model_id: None,
             policy,
             prefixes,
             slots: tokio::sync::Semaphore::new(SERVER_SLOTS as usize),
@@ -173,6 +176,7 @@ impl LlamaEmbeddingService {
         );
         let server = starter.start(&launch).await?;
         let mut service = Self::connect(server, facts, prefixes)?;
+        service.model_id = Some(model_ref.to_owned());
         service.slots = tokio::sync::Semaphore::new(launch.slots as usize);
         service.restart = Some(Restart {
             starter,
@@ -202,6 +206,15 @@ impl LlamaEmbeddingService {
         Arc::clone(&self.live.lock())
     }
 
+    /// Snapshot the current live server and atomically acquire an in-flight
+    /// request guard BEFORE releasing `self.live`. Returns `None` for the guard
+    /// when the server has already been claimed for shutdown.
+    fn current_for_request(&self) -> (Arc<Live>, Option<InFlightGuard>) {
+        let live = Arc::clone(&self.live.lock());
+        let guard = live.process.try_request_owned();
+        (live, guard)
+    }
+
     /// Vectors for `inputs`, already prefixed, in input order. A server whose
     /// process died is started again once, for `work`, and the batch sent once
     /// more; an answer from a live server is final.
@@ -223,24 +236,30 @@ impl LlamaEmbeddingService {
     }
 
     /// `call` on the running server. A call that fails while the server's
-    /// process is dead starts the server again once, for `work`, and is made
-    /// once more; any other failure, and any answer, is final.
+    /// process is dead (or already claimed for shutdown) starts the server
+    /// again once, for `work`, and is made once more; any other failure, and
+    /// any answer, is final.
     async fn on_server<T, F, Fut>(&self, work: EmbeddingWork, call: F) -> Result<T>
     where
         F: Fn(Arc<Live>) -> Fut,
         Fut: std::future::Future<Output = Result<T>>,
     {
-        let live = self.current();
-        let error = match call(Arc::clone(&live)).await {
-            Ok(answer) => return Ok(answer),
-            Err(error) => error,
+        let (live, in_flight) = self.current_for_request();
+        let error = match in_flight {
+            Some(_guard) => match call(Arc::clone(&live)).await {
+                Ok(answer) => return Ok(answer),
+                Err(error) => error,
+            },
+            None => AppError::EmbeddingFailed {
+                reason: "The embedding server is stopping".into(),
+            },
         };
         let restart = match &self.restart {
             Some(restart) if !live.process.alive() => restart,
             _ => return Err(error),
         };
         tracing::warn!(endpoint = live.process.endpoint(), %error, "embedding.server.died; starting it again");
-        let live = self.restarted(restart, &live, work).await?;
+        let (live, _guard) = self.restarted(restart, &live, work).await?;
         match call(Arc::clone(&live)).await {
             Err(error) if !live.process.alive() => Err(AppError::EmbeddingFailed {
                 reason: format!(
@@ -253,26 +272,59 @@ impl LlamaEmbeddingService {
 
     /// A running server in place of `dead`: the one another caller already
     /// started, or a new one from the starter, which admits it and walks the
-    /// sidecar's fallback ladder as any start does.
+    /// sidecar's fallback ladder as any start does. Acquires an in-flight guard
+    /// before releasing `restart.gate` / `self.live`.
     async fn restarted(
         &self,
         restart: &Restart,
         dead: &Arc<Live>,
         work: EmbeddingWork,
-    ) -> Result<Arc<Live>> {
+    ) -> Result<(Arc<Live>, InFlightGuard)> {
         let _gate = restart.gate.lock().await;
-        let current = self.current();
-        if !Arc::ptr_eq(&current, dead) && current.process.alive() {
-            return Ok(current);
+        {
+            let current = self.current();
+            if !Arc::ptr_eq(&current, dead) && current.process.alive() {
+                if let Some(guard) = current.process.try_request_owned() {
+                    return Ok((current, guard));
+                }
+            }
         }
         let server = restart
             .starter
             .start(&restart.launch.for_work(work))
             .await?;
         let live = Live::new(&self.http, server);
+        let guard = live
+            .process
+            .try_request_owned()
+            .ok_or_else(|| AppError::EmbeddingFailed {
+                reason: "Newly started embedding server is already stopping".into(),
+            })?;
         *self.live.lock() = Arc::clone(&live);
         *restart.next_gpu_move_attempt.lock() = None;
-        Ok(live)
+        Ok((live, guard))
+    }
+
+    /// Atomically stop the backing GPU server if idle under `restart.gate` and
+    /// `self.live`, waiting for process exit before returning.
+    ///
+    /// Never waits for the gate: a restart holds it while its own admission
+    /// asks every idle server to make room, this one included, so waiting here
+    /// would be waiting for ourselves. A server being replaced is not idle.
+    pub async fn try_stop_if_idle(&self) -> Option<(String, u64)> {
+        let _gate = match &self.restart {
+            Some(restart) => Some(restart.gate.try_lock().ok()?),
+            None => None,
+        };
+        let (process, bytes) = {
+            let live = self.live.lock();
+            let bytes = live.process.try_begin_stop()?;
+            (Arc::clone(&live.process), bytes)
+        };
+        let name = self.facts.display_name.clone();
+        tracing::info!(model = %name, role = "embedding server", "Stopping an idle server to make room");
+        process.stop_and_wait().await;
+        Some((name, bytes))
     }
 
     /// Bring a server that was kept off the GPU onto it for indexing, when the
@@ -448,6 +500,18 @@ impl EmbeddingPort for LlamaEmbeddingService {
 
     fn model_identity(&self) -> String {
         space_identity(&self.facts.identity, self.prefixes)
+    }
+
+    fn model_id(&self) -> Option<&str> {
+        self.model_id.as_deref()
+    }
+
+    fn is_alive(&self) -> bool {
+        self.current().process.alive()
+    }
+
+    async fn try_stop_if_idle(&self) -> Option<(String, u64)> {
+        LlamaEmbeddingService::try_stop_if_idle(self).await
     }
 
     fn dimension(&self) -> usize {

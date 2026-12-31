@@ -20,7 +20,7 @@ import {
   useDownloadPhase,
   useDownloadState,
 } from '@/features/model';
-import type { DownloadedVisionDto, JsonValue } from '@/lib/bindings';
+import type { DownloadedVisionDto } from '@/lib/bindings';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
 import type { DownloadedModel } from '@/types/models/downloadedModels';
@@ -68,7 +68,7 @@ export function LocalVisionControl({ model, vision }: { model: DownloadedModel; 
         category: 'llm',
         updates: {
           localModelConfigs: { ...configs, [model.model_id]: { ...configs[model.model_id], vision: enabled } },
-        } as unknown as Record<string, JsonValue>,
+        },
       });
       await refresh();
     } catch (error) {

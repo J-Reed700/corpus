@@ -106,6 +106,7 @@ vi.mock('../../../shared/PracticeThread', () => ({
   ),
 }));
 
+const ok = <T,>(data: T) => ({ ok: true as const, data });
 const api = vi.mocked(sessionApi);
 const program = vi.mocked(programApi);
 const kinds = { program: programKind };
@@ -123,7 +124,7 @@ const passing = caseView({ caseId: 'c1', category: 'a pair at the ends' });
 const passingToo = caseView({ caseId: 'c2', category: 'an empty list', status: 'passed' });
 
 function renderSession(session: Wire.PracticeSessionDto) {
-  api.getSession.mockResolvedValue(session);
+  api.getSession.mockResolvedValue(ok(session));
   return render(
     <PracticeSession programId="program-1" sessionId={session.sessionId} kinds={kinds} onExit={vi.fn()} onTryInterview={vi.fn()} />,
     { wrapper: ({ children }) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider> },
@@ -138,8 +139,8 @@ describe('PracticeSession with the program kind', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     program.activityRevision.mockResolvedValue(2);
-    api.setClock.mockResolvedValue({ activeMs: 60_000, openSince: 1_700_000_000_000, budgetSeconds: null });
-    api.respond.mockImplementation(async () => programSession({ cuePending: false }));
+    api.setClock.mockResolvedValue(ok({ activeMs: 60_000, openSince: 1_700_000_000_000, budgetSeconds: null }));
+    api.respond.mockImplementation(async () => ok(programSession({ cuePending: false })));
   });
 
   it('reads the activity revision before it opens, and not for a finished session', async () => {
@@ -155,7 +156,7 @@ describe('PracticeSession with the program kind', () => {
   });
 
   it('names the panels Problem and Code and says it is reading the code while a reply is pending', async () => {
-    api.sendTurn.mockResolvedValue(programSession({ cuePending: true }));
+    api.sendTurn.mockResolvedValue(ok(programSession({ cuePending: true })));
     api.respond.mockImplementation(() => new Promise(() => undefined));
     const user = userEvent.setup();
     renderSession(programSession({ stage: 'make' }));
@@ -167,9 +168,9 @@ describe('PracticeSession with the program kind', () => {
   });
 
   it('keeps the editor, runs and examples usable while a reply is pending', async () => {
-    api.sendTurn.mockResolvedValue(programSession({ cuePending: true }));
+    api.sendTurn.mockResolvedValue(ok(programSession({ cuePending: true })));
     api.respond.mockImplementation(() => new Promise(() => undefined));
-    api.check.mockResolvedValue(programSession({}, { runs: [programRun([passing])] }));
+    api.check.mockResolvedValue(ok(programSession({}, { runs: [programRun([passing])] })));
     const user = userEvent.setup();
     renderSession(programSession({ stage: 'make' }));
 
@@ -184,12 +185,12 @@ describe('PracticeSession with the program kind', () => {
     const runButton = screen.getByRole('button', { name: /Run examples/ });
     expect(runButton).toBeEnabled();
     await user.click(runButton);
-    expect(api.check).toHaveBeenCalledWith(expect.objectContaining({ scope: 'shown' }));
+    expect(api.check).toHaveBeenCalledWith(expect.objectContaining({ scope: 'shown' }), expect.anything());
     expect(screen.getByLabelText('numbers')).toBeEnabled();
   });
 
   it('runs the examples on Ctrl+Enter and shows the shortcuts', async () => {
-    api.check.mockResolvedValue(programSession({}, { runs: [programRun([passing])] }));
+    api.check.mockResolvedValue(ok(programSession({}, { runs: [programRun([passing])] })));
     renderSession(programSession({ stage: 'make' }));
     const box = await editor();
 
@@ -205,23 +206,24 @@ describe('PracticeSession with the program kind', () => {
           scope: 'shown',
           piece: [expect.objectContaining({ path: 'solution.py' })],
         }),
+        expect.anything(),
       ),
     );
   });
 
   it('checks every case on Ctrl+Shift+Enter and on Submit', async () => {
-    api.check.mockResolvedValue(programSession({ stage: 'make' }));
+    api.check.mockResolvedValue(ok(programSession({ stage: 'make' })));
     const user = userEvent.setup();
     renderSession(programSession({ stage: 'make' }));
     const box = await editor();
 
     fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true, shiftKey: true });
-    await waitFor(() => expect(api.check).toHaveBeenCalledWith(expect.objectContaining({ scope: 'all' })));
+    await waitFor(() => expect(api.check).toHaveBeenCalledWith(expect.objectContaining({ scope: 'all' }), expect.anything()));
     await waitFor(() => expect(screen.getByRole('button', { name: /Submit/ })).toBeEnabled());
 
     api.check.mockClear();
     await user.click(screen.getByRole('button', { name: /Submit/ }));
-    expect(api.check).toHaveBeenCalledWith(expect.objectContaining({ scope: 'all' }));
+    expect(api.check).toHaveBeenCalledWith(expect.objectContaining({ scope: 'all' }), expect.anything());
   });
 
   it('lists failures first and announces the summary', async () => {
@@ -315,6 +317,7 @@ describe('PracticeSession with the program kind', () => {
         input: ['[1, 2]', '3'],
         files: [expect.objectContaining({ path: 'solution.py' })],
       }),
+      expect.anything(),
     );
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(program.runInput).toHaveBeenCalledTimes(2));
@@ -342,6 +345,7 @@ describe('PracticeSession with the program kind', () => {
         args: ['[3, 3]', '6'],
         expected: '[0, 1]',
       }),
+      expect.anything(),
     );
   });
 
@@ -398,12 +402,13 @@ describe('PracticeSession with the program kind', () => {
 
   it('finishes with the code and shows the debrief with the strong answer and every case', async () => {
     const user = userEvent.setup();
-    api.finish.mockResolvedValue(programSession({ finished: true, debrief: programDebrief() }));
+    api.finish.mockResolvedValue(ok(programSession({ finished: true, debrief: programDebrief() })));
     renderSession(programSession({ stage: 'review' }));
 
     await user.click(await screen.findByRole('button', { name: /^Finish/ }));
     expect(api.finish).toHaveBeenCalledWith(
       expect.objectContaining({ piece: [expect.objectContaining({ path: 'solution.py' })] }),
+      expect.anything(),
     );
     expect(await screen.findByRole('heading', { name: /Debrief/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'A strong answer' })).toBeInTheDocument();

@@ -5,8 +5,8 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { resetPracticalGenerationStore, usePracticalGenerationStore } from "@/features/learning/practice/practical/practicalGenerationStore";
 import { type ComposerRequest, PracticalWorkbenchPanel } from "@/features/learning/practice/practical/PracticalWorkbenchPanel";
+import { practicalGenerationMutationKey } from "@/features/learning/practice/practical/usePracticalGeneration";
 import type { LearningLessonDto, LearningProgramDto } from "@/lib/bindings";
 import { learningSourcesKey } from "@/shared/queryKeys/learningQueryKeys";
 import { deferred } from "@/tests/helpers/deferred";
@@ -218,7 +218,6 @@ function renderPractical(chosenLesson = lesson, extra: { activityId?: string | n
 describe("Learning Studio Labs & simulations", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    resetPracticalGenerationStore();
     mocks.workspace.mockResolvedValue(ok(workspace()));
     const drafts = new Map<string, { programId: string; activityId: string; activityRevision: number; draftRevision: number; files: Array<{ path: string; content: string }>; updatedAt: number | null }>();
     mocks.getDraft.mockImplementation(async (request) => ok(drafts.get(request.activityId) ?? { ...request, draftRevision: 0, files: [{ path: file.path, content: file.content }], updatedAt: null }));
@@ -1014,25 +1013,46 @@ describe("Learning Studio Labs & simulations", () => {
     const newer = activity({ id: "activity-new", title: "Leftover generated lab" });
     mocks.workspace.mockResolvedValue(ok(workspace({ activities: [newer, older] })));
 
-    usePracticalGenerationStore.setState({
-      generations: {
-        "program-1:lesson-1": {
-          key: "program-1:lesson-1",
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } },
+    });
+    client.getMutationCache().build(
+      client,
+      { mutationKey: practicalGenerationMutationKey("program-1", "lesson-1") },
+      {
+        context: undefined,
+        data: workspace({ activities: [newer, older] }),
+        error: null,
+        failureCount: 0,
+        failureReason: null,
+        isPaused: false,
+        status: "success",
+        submittedAt: Date.now(),
+        variables: {
+          operationId: "op-leftover",
+          activityId: "activity-new",
           programId: "program-1",
           lessonId: "lesson-1",
-          status: "succeeded",
           kind: "code_lab",
-          role: null,
-          company: null,
-          activityId: "activity-new",
-          error: null,
+          brief: null,
+          interviewTarget: null,
         },
       },
-    });
+    );
 
-    renderPractical(undefined, { activityId: "activity-old" });
+    render(
+      <QueryClientProvider client={client}>
+        <PracticalWorkbenchPanel program={program} lesson={lesson} activityId="activity-old" />
+      </QueryClientProvider>,
+    );
     expect(await screen.findByRole("heading", { name: "Explicitly opened lab" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Explicitly opened lab/ })).toHaveAttribute("aria-pressed", "true");
-    expect(usePracticalGenerationStore.getState().generations["program-1:lesson-1"]).toBeUndefined();
+    await waitFor(() =>
+      expect(
+        client.getMutationCache().findAll({
+          mutationKey: practicalGenerationMutationKey("program-1", "lesson-1"),
+        }),
+      ).toHaveLength(0),
+    );
   });
 });

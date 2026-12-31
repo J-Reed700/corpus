@@ -95,7 +95,7 @@ pub fn strict_tokenize(query: &str) -> Option<FtsQuery> {
 
     let match_expression = terms
         .iter()
-        .map(|term| quote(term))
+        .map(|term| quote_term(term))
         .collect::<Vec<_>>()
         .join(" OR ");
     Some(FtsQuery {
@@ -105,8 +105,72 @@ pub fn strict_tokenize(query: &str) -> Option<FtsQuery> {
 }
 
 /// An FTS5 string literal: the one form no user input can escape from.
-fn quote(term: &str) -> String {
+///
+/// Interior double quotes are doubled per SQLite FTS5 string-literal grammar
+/// so user text can never break out into `NEAR`, `*`, `:`, `AND`/`OR`/`NOT`,
+/// or parenthesis operators.
+pub fn quote_term(term: &str) -> String {
     format!("\"{}\"", term.replace('"', "\"\""))
+}
+
+/// An FTS5 prefix string literal (`"term"*`), safely escaped via [`quote_term`].
+pub fn quote_prefix_term(term: &str) -> String {
+    format!("{}*", quote_term(term))
+}
+
+/// Builds an `AND`-joined prefix FTS5 `MATCH` expression (e.g.
+/// `"alpha"* AND "beta"*`) for interactive conversation/bookmark search, with
+/// repeated terms dropped. Every distinct term counts: leaving one out would
+/// list conversations that do not match what was typed.
+pub fn and_prefix_query(raw: &str) -> Option<String> {
+    let mut seen = HashSet::new();
+    let terms: Vec<String> = raw
+        .split_whitespace()
+        .map(|term| term.trim_matches(|c: char| !c.is_alphanumeric()))
+        .filter(|term| !term.is_empty() && seen.insert(term.to_lowercase()))
+        .map(quote_prefix_term)
+        .collect();
+    (!terms.is_empty()).then(|| terms.join(" AND "))
+}
+
+/// Builds a bounded `OR`-joined quoted FTS5 `MATCH` expression from free text,
+/// preserving numeric tokens regardless of length and filtering shorter
+/// non-numeric terms below `min_term_chars`.
+///
+/// Deduplicates case-insensitively while preserving the first seen spelling and
+/// stops before exceeding `max_terms` or `max_bytes`.
+pub fn bounded_or_query(
+    raw: &str,
+    min_term_chars: usize,
+    max_terms: usize,
+    max_bytes: usize,
+) -> Option<String> {
+    let mut seen = HashSet::new();
+    let mut terms: Vec<String> = Vec::new();
+    let mut bytes = 0usize;
+    for raw_term in raw.split(char::is_whitespace) {
+        let term = raw_term.trim_matches(|c: char| !c.is_alphanumeric());
+        if term.is_empty() || !term.chars().any(char::is_alphanumeric) {
+            continue;
+        }
+        let is_short = term.chars().count() < min_term_chars;
+        let is_numeric = term.chars().all(|c| c.is_ascii_digit());
+        if is_short && !is_numeric {
+            continue;
+        }
+        if !seen.insert(term.to_lowercase()) {
+            continue;
+        }
+        let quoted = quote_term(term);
+        // `" OR "` between terms, counted so the cap bounds what is sent.
+        let added = quoted.len() + if terms.is_empty() { 0 } else { 4 };
+        if bytes + added > max_bytes || terms.len() >= max_terms {
+            break;
+        }
+        bytes += added;
+        terms.push(quoted);
+    }
+    (!terms.is_empty()).then(|| terms.join(" OR "))
 }
 
 /// Han, Kana, Hangul and the CJK extensions: the scripts `unicode61` runs
@@ -349,7 +413,39 @@ mod tests {
 
     #[test]
     fn an_embedded_quote_is_doubled_rather_than_closing_the_literal() {
-        assert_eq!(quote("say\"hi"), "\"say\"\"hi\"");
+        assert_eq!(quote_term("say\"hi"), "\"say\"\"hi\"");
+        assert_eq!(quote_prefix_term("say\"hi"), "\"say\"\"hi\"*");
+    }
+
+    #[test]
+    fn and_prefix_query_escapes_deduplicates_and_keeps_every_term() {
+        assert_eq!(
+            and_prefix_query("Alpha alpha a\"b NEAR*").as_deref(),
+            Some("\"Alpha\"* AND \"a\"\"b\"* AND \"NEAR\"*")
+        );
+        assert_eq!(and_prefix_query("  -- ,, "), None);
+
+        let many = (0..100)
+            .map(|i| format!("tok{i:03}"))
+            .collect::<Vec<_>>()
+            .join(" ");
+        let built = and_prefix_query(&many).unwrap();
+        assert_eq!(built.matches(" AND ").count(), 99);
+
+        // A pasted address or unspaced text is a filter like any other: with
+        // no query at all, the listing would show everything.
+        let long = "x".repeat(4096);
+        assert_eq!(and_prefix_query(&long), Some(format!("\"{long}\"*")));
+    }
+
+    #[test]
+    fn bounded_or_query_keeps_numerics_and_enforces_caps() {
+        assert_eq!(
+            bounded_or_query("Deploy deploy 429 a b staging", 3, 16, 1024).as_deref(),
+            Some("\"Deploy\" OR \"429\" OR \"staging\"")
+        );
+        let huge = "z".repeat(2048);
+        assert_eq!(bounded_or_query(&huge, 3, 16, 1024), None);
     }
 
     /// Character variety counts characters, not bytes: two terms with the same

@@ -296,6 +296,19 @@ impl Answered for PracticalActivity {
     }
 }
 
+/// Typed inputs for generating a practical learning activity.
+pub struct GenerateActivityRequest<'a> {
+    pub kind: LearningPracticalActivityKind,
+    pub learner_brief: &'a str,
+    pub lesson: &'a LearningLessonDto,
+    pub sources: &'a [LearningSourceVersionDto],
+    pub runtime: Option<&'a PracticalRuntimeContext>,
+    pub interview_target: Option<&'a LearningInterviewTargetDto>,
+    pub researched_source_version_ids: &'a [String],
+    pub prepared_plan: Option<LearningInterviewPlanDto>,
+}
+
+#[allow(clippy::too_many_arguments)]
 pub async fn generate_activity_with_plan(
     llm: &dyn LLMPort,
     kind: LearningPracticalActivityKind,
@@ -307,6 +320,36 @@ pub async fn generate_activity_with_plan(
     researched_source_version_ids: &[String],
     prepared_plan: Option<LearningInterviewPlanDto>,
 ) -> Result<GeneratedPracticalActivity> {
+    generate_activity_from_request(
+        llm,
+        GenerateActivityRequest {
+            kind,
+            learner_brief,
+            lesson,
+            sources,
+            runtime,
+            interview_target,
+            researched_source_version_ids,
+            prepared_plan,
+        },
+    )
+    .await
+}
+
+pub async fn generate_activity_from_request(
+    llm: &dyn LLMPort,
+    request: GenerateActivityRequest<'_>,
+) -> Result<GeneratedPracticalActivity> {
+    let GenerateActivityRequest {
+        kind,
+        learner_brief,
+        lesson,
+        sources,
+        runtime,
+        interview_target,
+        researched_source_version_ids,
+        prepared_plan,
+    } = request;
     validate_request(learner_brief)?;
     let available = sources
         .iter()

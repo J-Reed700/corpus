@@ -200,10 +200,12 @@ impl CodingSessions<'_> {
                     &request.program_id,
                     &request.session_id,
                     &operation,
-                    request.ordinal,
-                    &request.args,
-                    &request.expected,
-                    &check,
+                    crate::practical_repository::CodingExampleInput {
+                        ordinal: request.ordinal,
+                        args: &request.args,
+                        expected: &request.expected,
+                        check: &check,
+                    },
                     self.clock.now(),
                 )
                 .await?;

@@ -127,14 +127,25 @@ struct CachedKeys {
     complete: bool,
 }
 
+#[derive(Default)]
+struct CachedState {
+    /// Monotonically bumped on every `store` and `clear` so a concurrent
+    /// `key_for` miss can never install stale keys over a fresher write.
+    generation: u64,
+    entry: Option<CachedKeys>,
+}
+
 /// Loads, stores and clears the backup master key. Deliberately not a trait:
 /// there is exactly one implementation and the fallback is part of it.
 pub struct MasterKeyStore {
     app_data_dir: PathBuf,
     /// `None` keeps the key in the file alone, as tests do.
     keyring: Option<Box<dyn KeyringBackend>>,
+    /// Serializes backing-store mutations (`store`, `clear`) and cache-miss
+    /// refreshes so OS keyring / fallback file state and `cached` stay aligned.
+    op_lock: Mutex<()>,
     /// Every key found on this device, or `None` before they have been read.
-    cached: Mutex<Option<CachedKeys>>,
+    cached: Mutex<CachedState>,
 }
 
 impl MasterKeyStore {
@@ -167,7 +178,8 @@ impl MasterKeyStore {
         Self {
             app_data_dir,
             keyring,
-            cached: Mutex::new(None),
+            op_lock: Mutex::new(()),
+            cached: Mutex::new(CachedState::default()),
         }
     }
 
@@ -176,7 +188,8 @@ impl MasterKeyStore {
         Self {
             app_data_dir,
             keyring: Some(backend),
-            cached: Mutex::new(None),
+            op_lock: Mutex::new(()),
+            cached: Mutex::new(CachedState::default()),
         }
     }
 
@@ -194,15 +207,31 @@ impl MasterKeyStore {
     /// keyring), already-loaded keys remain cached for hits while misses
     /// re-read until every store has been inspected.
     pub fn key_for(&self, envelope: &KeyEnvelope) -> Result<Option<MasterKey>, ArchiveError> {
-        let mut cached = lock_unpoisoned(&self.cached);
-        if let Some(entry) = cached.as_ref() {
-            if let Some(found) = matching(&entry.keys, envelope)? {
-                return Ok(Some(found));
-            }
-            if entry.complete {
-                return Ok(None);
+        {
+            let cached = lock_unpoisoned(&self.cached);
+            if let Some(entry) = cached.entry.as_ref() {
+                if let Some(found) = matching(&entry.keys, envelope)? {
+                    return Ok(Some(found));
+                }
+                if entry.complete {
+                    return Ok(None);
+                }
             }
         }
+
+        let _op = lock_unpoisoned(&self.op_lock);
+        let observed_generation = {
+            let cached = lock_unpoisoned(&self.cached);
+            if let Some(entry) = cached.entry.as_ref() {
+                if let Some(found) = matching(&entry.keys, envelope)? {
+                    return Ok(Some(found));
+                }
+                if entry.complete {
+                    return Ok(None);
+                }
+            }
+            cached.generation
+        };
 
         let mut keys = Vec::new();
         let mut all_read = true;
@@ -221,9 +250,11 @@ impl MasterKeyStore {
                 warn_fallback_once(&err.to_string());
             }
         }
+
+        let mut cached = lock_unpoisoned(&self.cached);
         // Preserve any previously loaded keys that came from a store which
         // failed on this re-read, deduping by key bytes.
-        if let Some(previous) = cached.as_ref() {
+        if let Some(previous) = cached.entry.as_ref() {
             for key in &previous.keys {
                 push_unique_key(&mut keys, Some(clone_master_key(key)));
             }
@@ -231,8 +262,10 @@ impl MasterKeyStore {
 
         let found = matching(&keys, envelope)?;
         // A keyring that is locked now may hold another key once it is unlocked.
-        if all_read || found.is_some() || !keys.is_empty() {
-            *cached = Some(CachedKeys {
+        if cached.generation == observed_generation
+            && (all_read || found.is_some() || !keys.is_empty())
+        {
+            cached.entry = Some(CachedKeys {
                 keys,
                 complete: all_read,
             });
@@ -246,6 +279,7 @@ impl MasterKeyStore {
     /// Write to the keyring, or to `master.key` when the keyring will not take
     /// the key.
     pub fn store(&self, key: &MasterKey) -> Result<(), ArchiveError> {
+        let _op = lock_unpoisoned(&self.op_lock);
         let mut encoded = BASE64_STANDARD.encode(key.as_bytes());
         let (result, complete) = match self.keyring.as_ref().map(|backend| backend.set(&encoded)) {
             Some(Ok(())) => {
@@ -272,7 +306,9 @@ impl MasterKeyStore {
         };
         encoded.zeroize();
         // After a failure the next read finds what is actually there.
-        *lock_unpoisoned(&self.cached) = result.is_ok().then(|| CachedKeys {
+        let mut cached = lock_unpoisoned(&self.cached);
+        cached.generation = cached.generation.wrapping_add(1);
+        cached.entry = result.is_ok().then(|| CachedKeys {
             keys: vec![clone_master_key(key)],
             complete,
         });
@@ -281,6 +317,7 @@ impl MasterKeyStore {
 
     /// Remove the key from both homes. Missing entries are not an error.
     pub fn clear(&self) -> Result<(), ArchiveError> {
+        let _op = lock_unpoisoned(&self.op_lock);
         let mut keyring_cleared = true;
         if let Some(backend) = self.keyring.as_ref() {
             match backend.delete() {
@@ -295,11 +332,15 @@ impl MasterKeyStore {
             }
         }
         let file_result = self.remove_fallback_file();
+        let mut cached = lock_unpoisoned(&self.cached);
+        cached.generation = cached.generation.wrapping_add(1);
         if file_result.is_ok() {
-            *lock_unpoisoned(&self.cached) = keyring_cleared.then(|| CachedKeys {
+            cached.entry = keyring_cleared.then(|| CachedKeys {
                 keys: Vec::new(),
                 complete: true,
             });
+        } else {
+            cached.entry = None;
         }
         file_result
     }
@@ -453,7 +494,7 @@ mod tests {
 
     /// Whether a freshly started app would find `key` here.
     fn holds(store: &MasterKeyStore, key: &MasterKey) -> bool {
-        *lock_unpoisoned(&store.cached) = None;
+        *lock_unpoisoned(&store.cached) = CachedState::default();
         finds(store, key)
     }
 
@@ -817,5 +858,41 @@ mod tests {
         store.store(&key).unwrap();
 
         assert!(holds(&store, &key));
+    }
+
+    #[test]
+    fn concurrent_key_for_and_store_stay_consistent() {
+        use std::sync::Arc;
+
+        let dir = tempfile::tempdir().unwrap();
+        let (backend, _state) = MockKeyring::new(None);
+        let store = Arc::new(MasterKeyStore::with_backend(
+            dir.path().to_path_buf(),
+            Box::new(backend),
+        ));
+        let key_new = MasterKey::from_bytes([7u8; 32]);
+        let env_new = envelope_of(&key_new);
+
+        let reader_store = Arc::clone(&store);
+        let writer_store = Arc::clone(&store);
+        let env_clone = env_new.clone();
+
+        let writer = std::thread::spawn(move || {
+            writer_store
+                .store(&MasterKey::from_bytes([7u8; 32]))
+                .unwrap();
+        });
+        let reader = std::thread::spawn(move || {
+            let _ = reader_store.key_for(&env_clone).unwrap();
+        });
+        writer.join().unwrap();
+        reader.join().unwrap();
+
+        // Regardless of interleaving, after both complete the newly stored key
+        // must be visible (never poisoned by an earlier empty read).
+        assert_eq!(
+            store.key_for(&env_new).unwrap().map(|k| *k.as_bytes()),
+            Some(*key_new.as_bytes())
+        );
     }
 }

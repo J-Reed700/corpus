@@ -70,12 +70,13 @@ vi.mock('../../shared/PracticeThread', () => ({
   ),
 }));
 
+const ok = <T,>(data: T) => ({ ok: true as const, data });
 const api = vi.mocked(sessionApi);
 const ownCommand = vi.fn<() => Promise<Wire.PracticeSessionDto>>();
 const kinds = { fake: createFakeKind(() => ownCommand()) };
 
 function renderSession(session: Wire.PracticeSessionDto, registry = kinds) {
-  api.getSession.mockResolvedValue(session);
+  api.getSession.mockResolvedValue(ok(session));
   const onTryInterview = vi.fn();
   const onExit = vi.fn();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -107,8 +108,8 @@ async function workBox() {
 describe('PracticeSession', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    api.setClock.mockResolvedValue({ activeMs: 60_000, openSince: 1_700_000_000_000, budgetSeconds: null });
-    api.respond.mockImplementation(async () => practiceSession({ cuePending: false }));
+    api.setClock.mockResolvedValue(ok({ activeMs: 60_000, openSince: 1_700_000_000_000, budgetSeconds: null }));
+    api.respond.mockImplementation(async () => ok(practiceSession({ cuePending: false })));
   });
 
   afterEach(() => {
@@ -117,9 +118,9 @@ describe('PracticeSession', () => {
   });
 
   it('keeps the work, the checks and the kind\'s own commands usable while a reply is pending', async () => {
-    api.sendTurn.mockResolvedValue(practiceSession({ cuePending: true }));
+    api.sendTurn.mockResolvedValue(ok(practiceSession({ cuePending: true })));
     api.respond.mockImplementation(() => new Promise(() => undefined));
-    api.check.mockResolvedValue(practiceSession({ checks: [practiceCheck()] }));
+    api.check.mockResolvedValue(ok(practiceSession({ checks: [practiceCheck()] })));
     const user = userEvent.setup();
     renderSession(practiceSession({ stage: 'make' }));
 
@@ -134,32 +135,32 @@ describe('PracticeSession', () => {
     const checkButton = screen.getByRole('button', { name: 'Check shown' });
     expect(checkButton).toBeEnabled();
     await user.click(checkButton);
-    expect(api.check).toHaveBeenCalledWith(expect.objectContaining({ scope: 'shown' }));
+    expect(api.check).toHaveBeenCalledWith(expect.objectContaining({ scope: 'shown' }), expect.anything());
     expect(screen.getByRole('button', { name: /own thing/ })).toBeEnabled();
   });
 
   it('sends the work as it stands with every call that carries it', async () => {
     const user = userEvent.setup();
-    api.check.mockResolvedValue(practiceSession({ stage: 'make' }));
-    api.askHint.mockResolvedValue(practiceSession({ stage: 'make' }));
-    api.sendTurn.mockResolvedValue(practiceSession({ stage: 'make' }));
-    api.finish.mockResolvedValue(practiceSession({ stage: 'make' }));
+    api.check.mockResolvedValue(ok(practiceSession({ stage: 'make' })));
+    api.askHint.mockResolvedValue(ok(practiceSession({ stage: 'make' })));
+    api.sendTurn.mockResolvedValue(ok(practiceSession({ stage: 'make' })));
+    api.finish.mockResolvedValue(ok(practiceSession({ stage: 'make' })));
     renderSession(practiceSession({ stage: 'make' }));
 
     fireEvent.change(await workBox(), { target: { value: 'my work' } });
 
     await user.click(screen.getByRole('button', { name: 'Check all' }));
-    expect(api.check).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'all', piece: 'my work' }));
+    expect(api.check).toHaveBeenLastCalledWith(expect.objectContaining({ scope: 'all', piece: 'my work' }), expect.anything());
     await user.click(screen.getByRole('button', { name: /Get a nudge/ }));
-    expect(api.askHint).toHaveBeenLastCalledWith(expect.objectContaining({ piece: 'my work' }));
+    expect(api.askHint).toHaveBeenLastCalledWith(expect.objectContaining({ piece: 'my work' }), expect.anything());
     await user.click(screen.getByRole('button', { name: 'Send' }));
-    expect(api.sendTurn).toHaveBeenLastCalledWith(expect.objectContaining({ piece: 'my work' }));
+    expect(api.sendTurn).toHaveBeenLastCalledWith(expect.objectContaining({ piece: 'my work' }), expect.anything());
     await user.click(screen.getByRole('button', { name: /^Finish/ }));
-    expect(api.finish).toHaveBeenLastCalledWith(expect.objectContaining({ piece: 'my work' }));
+    expect(api.finish).toHaveBeenLastCalledWith(expect.objectContaining({ piece: 'my work' }), expect.anything());
   });
 
   it('checks the shown and the whole scope under the session ids', async () => {
-    api.check.mockResolvedValue(practiceSession({ stage: 'make' }));
+    api.check.mockResolvedValue(ok(practiceSession({ stage: 'make' })));
     const user = userEvent.setup();
     renderSession(practiceSession({ stage: 'make' }));
 
@@ -168,8 +169,9 @@ describe('PracticeSession', () => {
     expect(api.check).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({ programId: 'program-1', sessionId: 'session-1', scope: 'shown', piece: 'start' }),
+      expect.anything(),
     );
-    expect(api.check).toHaveBeenNthCalledWith(2, expect.objectContaining({ scope: 'all' }));
+    expect(api.check).toHaveBeenNthCalledWith(2, expect.objectContaining({ scope: 'all' }), expect.anything());
   });
 
   it('draws the stage rail from the labels the wire sent', async () => {
@@ -247,13 +249,13 @@ describe('PracticeSession', () => {
 
   it('shows one hint rung at a time, the next only after the current is read', async () => {
     const nudge = practiceHint({ stage: 'make' });
-    api.askHint.mockResolvedValue(practiceSession({ hints: [nudge], nextRung: 'idea', stage: 'make' }));
+    api.askHint.mockResolvedValue(ok(practiceSession({ hints: [nudge], nextRung: 'idea', stage: 'make' })));
     const user = userEvent.setup();
     renderSession(practiceSession({ stage: 'make' }));
 
     expect(screen.queryByRole('button', { name: /Get the idea/ })).not.toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: /Get a nudge/ }));
-    expect(api.askHint).toHaveBeenCalledWith(expect.objectContaining({ expectedRevision: 4 }));
+    expect(api.askHint).toHaveBeenCalledWith(expect.objectContaining({ expectedRevision: 4 }), expect.anything());
 
     expect(await screen.findByText(nudge.text)).toBeInTheDocument();
     expect(screen.getByText(/It points at what to look at/)).toBeInTheDocument();
@@ -272,7 +274,7 @@ describe('PracticeSession', () => {
 
   it('offers the worked solution only when it is available and not yet open, and says why not', async () => {
     const user = userEvent.setup();
-    api.revealSolution.mockResolvedValue(practiceSession({ solutionAvailable: true, solutionShown: true }));
+    api.revealSolution.mockResolvedValue(ok(practiceSession({ solutionAvailable: true, solutionShown: true })));
     const closed = renderSession(practiceSession());
     const button = await screen.findByRole('button', { name: 'Show the worked solution' });
     expect(button).toBeDisabled();
@@ -301,7 +303,7 @@ describe('PracticeSession', () => {
     const view = renderSession(practiceSession());
     await workBox();
     await waitFor(() =>
-      expect(api.setClock).toHaveBeenCalledWith({ programId: 'program-1', sessionId: 'session-1', open: true }),
+      expect(api.setClock).toHaveBeenCalledWith({ programId: 'program-1', sessionId: 'session-1', open: true }, expect.anything()),
     );
 
     api.setClock.mockClear();
@@ -310,7 +312,7 @@ describe('PracticeSession', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await waitFor(() =>
-      expect(api.setClock).toHaveBeenCalledWith({ programId: 'program-1', sessionId: 'session-1', open: false }),
+      expect(api.setClock).toHaveBeenCalledWith({ programId: 'program-1', sessionId: 'session-1', open: false }, expect.anything()),
     );
 
     api.setClock.mockClear();
@@ -319,19 +321,19 @@ describe('PracticeSession', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     await waitFor(() =>
-      expect(api.setClock).toHaveBeenCalledWith({ programId: 'program-1', sessionId: 'session-1', open: true }),
+      expect(api.setClock).toHaveBeenCalledWith({ programId: 'program-1', sessionId: 'session-1', open: true }, expect.anything()),
     );
 
     api.setClock.mockClear();
     view.unmount();
-    expect(api.setClock).toHaveBeenCalledWith({ programId: 'program-1', sessionId: 'session-1', open: false });
+    expect(api.setClock).toHaveBeenCalledWith({ programId: 'program-1', sessionId: 'session-1', open: false }, expect.anything());
   });
 
   it('calls respond once for a pending cue and not at all without one', async () => {
     renderSession(practiceSession({ cuePending: true }));
     await workBox();
     await waitFor(() => expect(api.respond).toHaveBeenCalledTimes(1));
-    expect(api.respond).toHaveBeenCalledWith({ programId: 'program-1', sessionId: 'session-1' });
+    expect(api.respond).toHaveBeenCalledWith({ programId: 'program-1', sessionId: 'session-1' }, expect.anything());
     await act(async () => {
       await Promise.resolve();
     });
@@ -349,32 +351,33 @@ describe('PracticeSession', () => {
 
   it('calls respond again only while the result still holds a cue', async () => {
     api.respond
-      .mockResolvedValueOnce(practiceSession({ cuePending: true }))
-      .mockResolvedValueOnce(practiceSession({ cuePending: false }));
+      .mockResolvedValueOnce(ok(practiceSession({ cuePending: true })))
+      .mockResolvedValueOnce(ok(practiceSession({ cuePending: false })));
     renderSession(practiceSession({ cuePending: true }));
     await waitFor(() => expect(api.respond).toHaveBeenCalledTimes(2));
   });
 
   it('offers Try again in the thread when a reply fails, and respond runs again on it', async () => {
-    api.respond.mockRejectedValueOnce(new Error('The model did not answer.'));
+    api.respond.mockResolvedValueOnce({ ok: false, error: 'The model did not answer.' });
     const user = userEvent.setup();
     renderSession(practiceSession({ cuePending: true }));
 
     expect(await screen.findByText('The model did not answer.')).toBeInTheDocument();
     expect(await workBox()).not.toHaveAttribute('readonly');
-    api.respond.mockResolvedValueOnce(practiceSession({ cuePending: false }));
+    api.respond.mockResolvedValueOnce(ok(practiceSession({ cuePending: false })));
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(api.respond).toHaveBeenCalledTimes(2));
   });
 
   it('moves to the next stage with the session revision', async () => {
-    api.moveStage.mockResolvedValue(practiceSession({ stage: 'examples', revision: 5 }));
+    api.moveStage.mockResolvedValue(ok(practiceSession({ stage: 'examples', revision: 5 })));
     const user = userEvent.setup();
     renderSession(practiceSession());
 
     await user.click(await screen.findByRole('button', { name: /^Next/ }));
     expect(api.moveStage).toHaveBeenCalledWith(
       expect.objectContaining({ stage: 'examples', expectedRevision: 4, sessionId: 'session-1' }),
+      expect.anything(),
     );
   });
 
@@ -410,12 +413,12 @@ describe('PracticeSession', () => {
 
   it('saves the draft, then finishes with the work and shows the debrief', async () => {
     const user = userEvent.setup();
-    api.finish.mockResolvedValue(practiceSession({ finished: true, debrief: practiceDebrief() }));
+    api.finish.mockResolvedValue(ok(practiceSession({ finished: true, debrief: practiceDebrief() })));
     renderSession(practiceSession({ stage: 'review' }));
 
     await user.click(await screen.findByRole('button', { name: /^Finish/ }));
     expect(flushDraft).toHaveBeenCalledTimes(1);
-    expect(api.finish).toHaveBeenCalledWith(expect.objectContaining({ piece: 'start' }));
+    expect(api.finish).toHaveBeenCalledWith(expect.objectContaining({ piece: 'start' }), expect.anything());
     expect(await screen.findByRole('heading', { name: /Debrief/ })).toBeInTheDocument();
     expect(screen.getByText('Kind debrief text.')).toBeInTheDocument();
     expect(within(document.body).queryByRole('button', { name: 'Check shown' })).not.toBeInTheDocument();
@@ -423,7 +426,7 @@ describe('PracticeSession', () => {
 
   it('reads the course’s sessions and what is due again once a session finishes, and not its practice fit', async () => {
     const user = userEvent.setup();
-    api.finish.mockResolvedValue(practiceSession({ finished: true, debrief: practiceDebrief() }));
+    api.finish.mockResolvedValue(ok(practiceSession({ finished: true, debrief: practiceDebrief() })));
     const { client } = renderSession(practiceSession({ stage: 'review' }));
     const readAgain = practiceHomeReads(client);
 
@@ -435,8 +438,8 @@ describe('PracticeSession', () => {
 
   it('reads nothing of the course again for a change of setting or a finish that failed', async () => {
     const user = userEvent.setup();
-    api.setSetting.mockResolvedValue(practiceSession({ setting: 'watched', settingsUsed: ['coached', 'watched'], stage: 'make' }));
-    api.finish.mockRejectedValue(new Error('timed out'));
+    api.setSetting.mockResolvedValue(ok(practiceSession({ setting: 'watched', settingsUsed: ['coached', 'watched'], stage: 'make' })));
+    api.finish.mockResolvedValue({ ok: false, error: 'timed out' });
     const { client } = renderSession(practiceSession({ stage: 'make' }));
     const readAgain = practiceHomeReads(client);
 
@@ -454,7 +457,7 @@ describe('PracticeSession', () => {
     }
 
     it('repeats a failed check under the same operation and check ids', async () => {
-      api.check.mockRejectedValueOnce(new Error('timed out')).mockResolvedValue(practiceSession({ stage: 'make' }));
+      api.check.mockResolvedValueOnce({ ok: false, error: 'timed out' }).mockResolvedValue(ok(practiceSession({ stage: 'make' })));
       const user = userEvent.setup();
       renderSession(practiceSession({ stage: 'make' }));
 
@@ -467,7 +470,7 @@ describe('PracticeSession', () => {
     });
 
     it('repeats a failed hint under the same operation id', async () => {
-      api.askHint.mockRejectedValueOnce(new Error('timed out')).mockResolvedValue(practiceSession({ stage: 'make' }));
+      api.askHint.mockResolvedValueOnce({ ok: false, error: 'timed out' }).mockResolvedValue(ok(practiceSession({ stage: 'make' })));
       const user = userEvent.setup();
       renderSession(practiceSession({ stage: 'make' }));
 
@@ -479,7 +482,7 @@ describe('PracticeSession', () => {
     });
 
     it('repeats a failed message under the same operation id', async () => {
-      api.sendTurn.mockRejectedValueOnce(new Error('timed out')).mockResolvedValue(practiceSession());
+      api.sendTurn.mockResolvedValueOnce({ ok: false, error: 'timed out' }).mockResolvedValue(ok(practiceSession()));
       const user = userEvent.setup();
       renderSession(practiceSession());
 
@@ -491,7 +494,7 @@ describe('PracticeSession', () => {
     });
 
     it('repeats a failed finish under the same operation id', async () => {
-      api.finish.mockRejectedValueOnce(new Error('timed out')).mockResolvedValue(practiceSession());
+      api.finish.mockResolvedValueOnce({ ok: false, error: 'timed out' }).mockResolvedValue(ok(practiceSession()));
       const user = userEvent.setup();
       renderSession(practiceSession({ stage: 'review' }));
 
@@ -503,7 +506,7 @@ describe('PracticeSession', () => {
     });
 
     it('gives each fresh click new ids', async () => {
-      api.check.mockResolvedValue(practiceSession({ stage: 'make' }));
+      api.check.mockResolvedValue(ok(practiceSession({ stage: 'make' })));
       const user = userEvent.setup();
       renderSession(practiceSession({ stage: 'make' }));
 
@@ -539,7 +542,7 @@ describe('PracticeSession', () => {
 
     let resolveFlush!: (ok: boolean) => void;
     flushDraft.mockImplementationOnce(() => new Promise<boolean>((resolve) => { resolveFlush = resolve; }));
-    api.finish.mockResolvedValue(practiceSession({ finished: true, debrief: practiceDebrief() }));
+    api.finish.mockResolvedValue(ok(practiceSession({ finished: true, debrief: practiceDebrief() })));
 
     const finishButton = screen.getByRole('button', { name: /^Finish/ });
     const clickOne = user.click(finishButton);

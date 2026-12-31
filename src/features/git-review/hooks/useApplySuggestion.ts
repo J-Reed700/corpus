@@ -3,6 +3,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { dirtyPaths, isEditable, useFileBuffer, useSaveFile, type FileVersion } from '@/features/file-edit';
 import type * as Wire from '@/lib/bindings';
 import { toast } from '@/stores/toastStore';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
 import { useAcceptDrafts } from '../api/discussions';
 import { useReadForEdit } from '../api/readForEdit';
@@ -120,7 +121,14 @@ export function useApplySuggestion({ root, reviewId, discussion, comment }: UseA
     });
     // The suggestion is in the file, so the model's draft is the reader's comment now, by the path that accepts drafts.
     // A failure is told to the reader there; the file stays as it is, and the draft can be accepted from where it is.
-    if (given.status === 'draft') await acceptDrafts.mutateAsync({ reviewId, commentIds: [given.id] }).catch(() => undefined);
+    if (given.status === 'draft') {
+      await acceptDrafts.mutateAsync({ reviewId, commentIds: [given.id] }).catch((error: unknown) => {
+        diagnostics.capture(error, 'Accept draft after applying suggestion', {
+          reviewId,
+          commentId: given.id,
+        });
+      });
+    }
   }, [path, reviewId, root, undo, write]);
 
   const apply = useCallback(() => {

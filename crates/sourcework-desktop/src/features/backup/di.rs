@@ -22,7 +22,6 @@ use sourcework_core::shared::persistence::Database;
 #[derive(Clone)]
 pub struct BackupDi {
     pub backup: Arc<dyn BackupPort>,
-    pub backup_scheduler: Arc<BackupScheduler>,
     pub create_backup_use_case: Arc<CreateBackupUseCase>,
     pub restore_backup_use_case: Arc<RestoreBackupUseCase>,
     pub start_auto_backup_use_case: Arc<StartAutoBackupUseCase>,
@@ -78,13 +77,12 @@ pub fn build(
     ));
 
     let create_backup_use_case = Arc::new(CreateBackupUseCase::new(backup.clone()));
-    let backup_scheduler = Arc::new(BackupScheduler::new(
+    let scheduler_port: Arc<dyn BackupSchedulerPort> = Arc::new(BackupScheduler::new(
         create_backup_use_case.clone(),
         settings_repo.clone(),
         archive_service.clone(),
         background,
     ));
-    let scheduler_port: Arc<dyn BackupSchedulerPort> = backup_scheduler.clone();
 
     BackupDi {
         restore_backup_use_case: Arc::new(RestoreBackupUseCase::new(backup.clone())),
@@ -103,7 +101,6 @@ pub fn build(
             archive_service.clone(),
         )),
         create_backup_use_case,
-        backup_scheduler,
         archive_service,
         backup,
     }

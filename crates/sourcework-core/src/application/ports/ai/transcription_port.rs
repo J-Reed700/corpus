@@ -89,4 +89,8 @@ pub trait TranscriptionPort: Send + Sync {
 
     /// The model that would be used, if one is downloaded.
     async fn active_model(&self) -> Result<Option<ActiveTranscriptionModel>, AppError>;
+
+    /// Unload any cached in-memory model weights so disk files can be deleted
+    /// cleanly and memory reclaimed immediately.
+    async fn unload(&self) {}
 }

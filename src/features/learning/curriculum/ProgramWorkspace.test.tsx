@@ -6,11 +6,18 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProgramWorkspace } from '@/features/learning/curriculum/ProgramWorkspace';
-import { review, unsupportedItem } from '@/features/learning/lessons/review/claimReviewTestData';
-import { resetPortabilityRunStore, usePortabilityRunStore } from '@/features/learning/portability/portabilityRunStore';
+import { review, unsupportedItem } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
+import { applyLearningPackImportWorkflow } from '@/features/learning/portability/usePortabilityOperations';
 import { PROGRAM_KIND_ID } from '@/features/learning/practice/kinds';
-import { quizOverview } from '@/features/learning/quizzes/quizTestData';
-import type { LearningGenerationJob, LearningLessonDto, LearningModuleDto, LearningProgramDto } from '@/lib/bindings';
+import { quizOverview } from '@/features/learning/quizzes/__tests__/quizTestData';
+import type { ApiClient } from '@/lib/api/api';
+import type {
+  LearningGenerationJob,
+  LearningLessonDto,
+  LearningModuleDto,
+  LearningPackImportPreviewDto,
+  LearningProgramDto,
+} from '@/lib/bindings';
 import type { StudyDestination } from '@/lib/lifecycle/studyActivity';
 import { learningPlanKey } from '@/shared/queryKeys/learningQueryKeys';
 
@@ -136,7 +143,6 @@ function show(course: LearningProgramDto, onReview = vi.fn(), destination?: Stud
 describe('Course page', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    resetPortabilityRunStore();
     drills.mounts = 0;
     // One lesson held for review by a finished attempt, another being prepared now.
     api.plan.mockResolvedValue({ ok: true, data: { programId: 'program-1', jobs: [
@@ -803,16 +809,13 @@ describe('The course progress line', () => {
         preparation={{ onPrepare: vi.fn(), pending: false }} completion={{ onComplete: vi.fn(), pending: false }} />
     </QueryClientProvider>);
 
-    act(() => {
-      usePortabilityRunStore.setState((state) => ({
-        importFlow: {
-          ...state.importFlow,
-          mountedCount: 0,
-          importSeq: state.importFlow.importSeq + 1,
-          lastImported: { programId: 'imported-copy', title: 'Imported copy' },
-        },
-      }));
-    });
+    const importApi = {
+      applyLearningPackImport: async () => ({ ok: true, data: { programId: 'imported-copy', importPreviews: [] } }),
+    } as unknown as ApiClient;
+    const preview = {
+      id: 'preview-1', canApply: true, incomingProgramTitle: 'Imported copy', manifest: { rootSha256: 'root' },
+    } as LearningPackImportPreviewDto;
+    await act(async () => { await applyLearningPackImportWorkflow(importApi, client, preview); });
 
     await waitFor(() => expect(onOpenProgram).toHaveBeenCalledWith('imported-copy'));
   });

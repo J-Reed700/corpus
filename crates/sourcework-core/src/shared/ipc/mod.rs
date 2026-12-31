@@ -276,6 +276,8 @@ pub enum ErrorCode {
     BackupRestoreFailed,
     /// Backup file is corrupted
     BackupCorrupted,
+    /// Database pool was closed during restore; the app must restart
+    RestartRequired,
 
     // Generic Errors
     /// Internal server error

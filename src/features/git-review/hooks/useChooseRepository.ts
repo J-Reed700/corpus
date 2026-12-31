@@ -23,7 +23,12 @@ export function useChooseRepository() {
   const choose = useCallback(async (): Promise<void> => {
     setChoosing(true);
     try {
-      const picked = await api.selectFolder();
+      const pickedResult = await api.gitReviewPickFolder();
+      if (!pickedResult.ok) {
+        toast.error("Couldn't open that folder", { message: pickedResult.error });
+        return;
+      }
+      const picked = pickedResult.data;
       if (!picked) return;
       try {
         const repository = await queryClient.fetchQuery(repositoryQueryOptions(picked, api));

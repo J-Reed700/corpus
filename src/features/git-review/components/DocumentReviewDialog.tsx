@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/primitives/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/primitives/dialog';
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { cn } from '@/lib/dom/utils';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import type { DocumentMetadata } from '@/types';
 
 import { LensPicker } from './LensPicker';
@@ -197,8 +198,6 @@ export interface DocumentReviewDialogProps {
   onClose: () => void;
 }
 
-const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-
 /**
  * Start a review of a single document (calm reading & annotation) or compare
  * two versions side by side / in editorial redline, picking from disk or the
@@ -257,7 +256,7 @@ export function DocumentReviewDialog({ onClose }: DocumentReviewDialogProps) {
       onClose();
       navigate(reviewPath(created.id));
     } catch (error) {
-      setSubmitError(errorMessage(error));
+      setSubmitError(getErrorMessage(error));
     }
   };
 

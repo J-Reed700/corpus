@@ -5,7 +5,7 @@ import type * as Wire from '@/lib/bindings';
 import { describeColumn, indexAtOffset, lastIndex, stepIndex } from '../model/columns';
 import { useReviewViewStore } from '../stores/reviewViewStore';
 
-import type { DiffViewHandle } from '../components/DiffView';
+import type { DiffViewHandle } from '../components/columnTypes';
 import type { ReviewAction } from '../model/keymap';
 
 /** A scroll that has been quiet this long has landed. */

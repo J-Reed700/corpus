@@ -1,5 +1,6 @@
-//! Starts the backup ticker at launch (and after archive setup) when either
-//! the local auto-backup or the off-device archive is switched on.
+//! Runs the backup ticker as the settings ask: at launch, after archive setup
+//! and whenever the backup settings change. One ticker drives the local
+//! auto-backup and the off-device archive, so it stops only with both off.
 
 use crate::archive::service::ArchiveService;
 use sourcework_core::application::ports::{BackupSchedulerPort, SettingsRepositoryPort};
@@ -29,7 +30,7 @@ impl StartupAutoBackupUseCase {
         let settings = self.settings_repo.get_all().await?;
         let archive_active = self.archive_service.is_active().await;
         if !settings.backup.auto_backup_enabled && !archive_active {
-            return Ok(());
+            return self.backup_scheduler.stop().await;
         }
 
         // The archive shares the local schedule; when only the archive is on

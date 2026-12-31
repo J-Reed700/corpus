@@ -115,11 +115,19 @@ export const useFocusTimer = create<TimerState & TimerActions>((set) => ({
 
 // The clock ticks only while the timer runs.
 let ticker: number | undefined;
-useFocusTimer.subscribe((state) => {
+const unsubscribeTimer = useFocusTimer.subscribe((state) => {
   const running = state.endsAt !== null;
   if (running && ticker === undefined) {
     ticker = window.setInterval(() => useFocusTimer.setState((current) => advanced(current, Date.now())), MS_PER_SECOND);
   } else if (!running && ticker !== undefined) {
+    window.clearInterval(ticker);
+    ticker = undefined;
+  }
+});
+
+import.meta.hot?.dispose(() => {
+  unsubscribeTimer();
+  if (ticker !== undefined) {
     window.clearInterval(ticker);
     ticker = undefined;
   }

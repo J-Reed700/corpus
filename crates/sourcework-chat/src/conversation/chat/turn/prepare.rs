@@ -117,21 +117,34 @@ pub(super) fn cancelled() -> AppError {
     cancellation::cancelled_error()
 }
 
-/// `parent` is the stop of the job running the turn, if one is.
-/// `request_override` answers this request with another model than the
-/// chat's own choice.
+/// Request parameters passed into [`prepare_turn`].
+pub(super) struct PrepareTurnInput<'a> {
+    pub(super) conversation_id: Option<String>,
+    pub(super) message: &'a str,
+    pub(super) request_id: Option<String>,
+    /// Answers this request with another model than the chat's own choice.
+    pub(super) request_override: Option<&'a ModelRef>,
+    pub(super) image_ids: &'a [String],
+    pub(super) tool_preferences: Option<&'a ToolPreferences>,
+    /// The stop of the job running the turn, if one is.
+    pub(super) parent: Option<&'a CancellationToken>,
+}
+
 pub(super) async fn prepare_turn(
     container: &dyn ChatRuntime,
-    conversation_id: Option<String>,
-    message: &str,
-    request_id: Option<String>,
-    request_override: Option<&ModelRef>,
-    image_ids: &[String],
-    tool_preferences: Option<&ToolPreferences>,
-    parent: Option<&CancellationToken>,
+    input: PrepareTurnInput<'_>,
     emit: &ChatEventSink,
     metrics: &mut ConversationFlowTimingMetrics,
 ) -> Result<PreparedTurn> {
+    let PrepareTurnInput {
+        conversation_id,
+        message,
+        request_id,
+        request_override,
+        image_ids,
+        tool_preferences,
+        parent,
+    } = input;
     let turn_id = request_id
         .filter(|id| !id.trim().is_empty())
         .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());

@@ -23,10 +23,10 @@ import { Archive, Download, Upload } from 'lucide-react';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
 import { Button, SettingsRow, SettingsSection } from '@/components/ui';
-import { useRestoreLockoutStore } from '@/features/backup/restoreLockoutStore';
 import { isIndexingActive, useIndexingStatusQuery } from '@/features/files';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
+import { useRestoreLockoutStore } from '@/shared/stores/restoreLockoutStore';
 import { toast } from '@/stores/toastStore';
 import type { BackupInfo } from '@/types/api/backup';
 

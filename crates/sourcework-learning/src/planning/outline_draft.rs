@@ -606,7 +606,21 @@ pub(crate) async fn finish(
                 break;
             }
             progress.stage(OutlineStage::Repairing);
-            let outcome = crate::outline_repair::repair(repo, llm, &mut program, &mut draft, &mut sources, web, &mut budgets, progress).await?;
+            let outcome = crate::outline_repair::repair(
+                crate::outline_repair::RepairServices {
+                    repo,
+                    llm,
+                    web,
+                    progress,
+                },
+                crate::outline_repair::RepairState {
+                    program: &mut program,
+                    draft: &mut draft,
+                    sources: &mut sources,
+                },
+                &mut budgets,
+            )
+            .await?;
             if !outcome.changed && !outcome.evidence_added {
                 // Plan findings an unchanged last attempt exhausted do not block; only a
                 // blocking finding left uncorrected stops here.

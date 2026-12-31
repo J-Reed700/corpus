@@ -5,8 +5,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiProvider, type ApiClient } from '@/contexts/ApiContext';
+import { criterion, rationale } from '@/features/learning/quizzes/__tests__/quizTestData';
 import { GradeRationale } from '@/features/learning/quizzes/GradeRationale';
-import { criterion, rationale } from '@/features/learning/quizzes/quizTestData';
 import { listNumbers, numberQuotes } from '@/features/learning/quizzes/rationaleHighlights';
 import { useCitationDisplayStore } from '@/features/reading/stores/citationDisplayStore';
 import { useReaderStore } from '@/features/reading/stores/readerStore';

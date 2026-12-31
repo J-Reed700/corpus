@@ -246,6 +246,9 @@ pub(crate) struct Observation {
 }
 
 const EXECUTION_KEYS: Protocol = sourcework_core::protocol!("example-execution", 1);
+/// Hardware concurrency guard: bounds concurrent sandboxed code-example
+/// verification runs to 4 workers so lesson auditing does not saturate local
+/// CPU cores or spawn unbounded guest runtimes.
 const MAX_CONCURRENT_EXAMPLE_RUNS: usize = 4;
 
 fn example_run_limits() -> LearningLabLimits {

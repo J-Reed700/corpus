@@ -110,9 +110,12 @@ impl ConversationRepository {
         .await?;
         let raw: Option<String> = sqlx::query_scalar("SELECT json_extract(metadata,'$.memory.items') FROM conversation_messages WHERE conversation_id=? AND role='assistant' AND status='completed' ORDER BY sequence DESC LIMIT 1")
             .bind(conversation).fetch_optional(&mut *conn).await?.flatten();
-        let last_answer_memory_ids = raw
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default();
+        let last_answer_memory_ids = match raw {
+            Some(serialized) => serde_json::from_str(&serialized).map_err(|error| {
+                AppError::Database(format!("Corrupt last-answer memory item ids JSON: {error}"))
+            })?,
+            None => Vec::new(),
+        };
         Ok(KnowledgeResponseDto {
             items,
             has_more,
@@ -264,15 +267,17 @@ impl ConversationRepository {
                     find_target_owner(&mut tx, &memory_id, false, conversation_id, &chat_pool)
                         .await?;
                 let (scope_kind, scope_key) = resolve_scope(&scope, &chat_pool);
-                memory_ledger::set_scope_tx(
+                memory_ledger::update_scope_tx(
                     &mut tx,
                     &memory_id,
                     scope_kind,
                     scope_key,
-                    &[conversation_id, owner.as_str()],
-                    &now,
-                    "user_scope",
-                    None,
+                    memory_ledger::MemoryAudit {
+                        touch_conv_ids: &[conversation_id, owner.as_str()],
+                        now: &now,
+                        operation: "user_scope",
+                        event_operation_id: None,
+                    },
                 )
                 .await?;
             }
@@ -286,15 +291,17 @@ impl ConversationRepository {
                 let owner =
                     find_target_owner(&mut tx, &memory_id, false, conversation_id, &chat_pool)
                         .await?;
-                memory_ledger::set_dates_tx(
+                memory_ledger::update_dates_tx(
                     &mut tx,
                     &memory_id,
                     valid_from.as_deref(),
                     valid_until.as_deref(),
-                    &[conversation_id, owner.as_str()],
-                    &now,
-                    "user_dates",
-                    None,
+                    memory_ledger::MemoryAudit {
+                        touch_conv_ids: &[conversation_id, owner.as_str()],
+                        now: &now,
+                        operation: "user_dates",
+                        event_operation_id: None,
+                    },
                 )
                 .await?;
             }

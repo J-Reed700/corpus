@@ -224,4 +224,18 @@ describe('useSavedSourceReader', () => {
     expect(result.current.titleOf('')).toBeNull();
     expect(result.current.titleOf(null)).toBeNull();
   });
+
+  it('surfaces the real IPC failure instead of falsely claiming the source was removed', async () => {
+    mocks.workspace.mockResolvedValue(fail('database connection lost'));
+    const { result } = renderHook(() => useSavedSourceReader('program-1'), { wrapper });
+    await act(() => result.current.open('owner-1', [{ versionId: 'va' }]));
+    expect(useReaderStore.getState().session).toBeNull();
+    expect(toasts()).toEqual([
+      expect.objectContaining({
+        type: 'error',
+        title: 'The saved source could not be opened',
+        message: 'database connection lost',
+      }),
+    ]);
+  });
 });

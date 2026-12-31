@@ -8,6 +8,7 @@ import { toast } from '@/stores/toastStore';
 import './columns.css';
 import { createColumnKeep, type ColumnKeep } from './columnKeep';
 import { ColumnStripSlot } from './ColumnStripSlot';
+import { ReviewColumnProvider, type ReviewColumnContextValue } from './ReviewColumnContext';
 import { useDiscussions } from '../api/discussions';
 import { usePrefetchFileDiff } from '../api/queries';
 import { useColumnNavigation } from '../hooks/useColumnNavigation';
@@ -20,26 +21,10 @@ import { focusColumnPx, opensUnchangedLines, type ZoomLevel } from '../model/zoo
 import { useDiscussionViewStore } from '../stores/discussionViewStore';
 import { MIN_COLUMN_PX, useReviewViewStore } from '../stores/reviewViewStore';
 
-import type { DiffViewHandle } from './DiffView';
+import type { AskChatFocus, ColumnStripHandle, DiffViewHandle } from './columnTypes';
 import type { DomainComparisonSpecDto } from '../api/reviewTypes';
-import type { ReviewAction } from '../model/keymap';
 
-/** What the page asks of the strip (design §12.8). */
-export interface ColumnStripHandle {
-  /** Runs a strip action (column and change navigation, viewed, collapse, width, first and last). `false` if the strip doesn't handle it. */
-  handle: (action: ReviewAction) => boolean;
-  /** Scrolls to a column; it glides unless `smooth` is `false`, as the strip's own scrubbing and a first arrival ask. */
-  scrollToPath: (path: string, smooth?: boolean) => void;
-  /** Picks lines of a column, brings them to the middle and opens the run of unchanged lines that holds them. */
-  revealLines: (path: string, side: 'base' | 'head', startLine: number, lineCount: number) => void;
-}
-
-/** What "ask the chat" is about: the file the reader is in and, if they picked lines, which (design §12.8, §10.3). */
-export interface AskChatFocus {
-  path: string;
-  side: 'base' | 'head';
-  selection: { start: number; count: number } | null;
-}
+export type { AskChatFocus, ColumnStripHandle } from './columnTypes';
 
 export interface ColumnStripProps {
   /** `review.snapshot.id` is the snapshot the files belong to. */
@@ -280,80 +265,106 @@ export function ColumnStrip({ review, files, onAskChat, zoom = 'strip', changeRe
   }), [actions.handle, actions.revealLines, navigation.goToPath]);
 
   const openUnchanged = opensUnchangedLines(zoom);
+  const columnContext = useMemo<ReviewColumnContextValue>(
+    () => ({
+      reviewId,
+      snapshotId,
+      root: review.root,
+      round: review.snapshot,
+      openUnchanged,
+      mode,
+      wrap,
+      options,
+      load: !navigation.scrolling,
+      latestRound,
+      onAction: actions.onAction,
+      onSelect: actions.onSelect,
+      onMemory: actions.onMemory,
+      onChoices: actions.onChoices,
+      onToggleViewed: actions.onToggleViewed,
+      onToggleCollapse: actions.onToggleCollapse,
+      onResize: actions.onResize,
+      onFocus: actions.onFocus,
+      onDiffHandle: actions.onDiffHandle,
+    }),
+    [
+      actions.onAction,
+      actions.onChoices,
+      actions.onDiffHandle,
+      actions.onFocus,
+      actions.onMemory,
+      actions.onResize,
+      actions.onSelect,
+      actions.onToggleCollapse,
+      actions.onToggleViewed,
+      latestRound,
+      mode,
+      navigation.scrolling,
+      openUnchanged,
+      options,
+      review.root,
+      review.snapshot,
+      reviewId,
+      snapshotId,
+      wrap,
+    ],
+  );
 
   return (
-    <div className="review-strip" data-zoom={zoom}>
-      <div
-        ref={scrollerRef}
-        role="region"
-        aria-label="Changed files"
-        className="review-strip__scroller"
-        style={stripPx > 0 ? ({ '--review-strip-width': `${stripPx}px` } as CSSProperties) : undefined}
-        onScroll={navigation.onScroll}
-        onWheel={navigation.onUserScroll}
-        // A press on the scrollbar is the reader scrolling; a press in a column is not.
-        onPointerDown={(event) => {
-          if (event.target === event.currentTarget) navigation.onUserScroll();
-        }}
-        onTouchStart={navigation.onUserScroll}
-      >
-        <div className="review-strip__track" style={{ width: layout.total }}>
-          {virtualItems.map(({ index }) => {
-            const file = columns[index];
-            if (!file) return null;
-            const path = file.path;
-            const choiceKey = `${snapshotId}|${path}`;
-            const viewMode =
-              effectiveReviewMode ??
-              defaultViewModeFor({
-                comparison: comparisonSpec,
-                path,
-                storedDiffMode: mode,
-              });
-            return (
-              <ColumnStripSlot
-                key={path}
-                index={index}
-                file={file}
-                reviewId={reviewId}
-                snapshotId={snapshotId}
-                root={review.root}
-                round={review.snapshot}
-                openUnchanged={openUnchanged}
-                left={layout.offsets[index] ?? 0}
-                slotWidth={layout.sizes[index] ?? MIN_COLUMN_PX}
-                columnWidth={layout.widths[index] ?? MIN_COLUMN_PX}
-                divider={layout.dividers[index] === true}
-                collapsed={shownFolded.has(path)}
-                focused={path === focusedPath}
-                mode={mode}
-                viewMode={viewMode}
-                wrap={wrap}
-                options={options}
-                selection={selection?.path === path ? selection : null}
-                load={!navigation.scrolling}
-                choiceKey={choiceKey}
-                memory={memories.get(choiceKey) ?? null}
-                choices={choices.get(choiceKey)}
-                discussions={byColumn.get(path)}
-                latestRound={latestRound}
-                onAction={actions.onAction}
-                onSelect={actions.onSelect}
-                onMemory={actions.onMemory}
-                onChoices={actions.onChoices}
-                onToggleViewed={actions.onToggleViewed}
-                onToggleCollapse={actions.onToggleCollapse}
-                onResize={actions.onResize}
-                onFocus={actions.onFocus}
-                onDiffHandle={actions.onDiffHandle}
-              />
-            );
-          })}
+    <ReviewColumnProvider value={columnContext}>
+      <div className="review-strip" data-zoom={zoom}>
+        <div
+          ref={scrollerRef}
+          role="region"
+          aria-label="Changed files"
+          className="review-strip__scroller"
+          style={stripPx > 0 ? ({ '--review-strip-width': `${stripPx}px` } as CSSProperties) : undefined}
+          onScroll={navigation.onScroll}
+          onWheel={navigation.onUserScroll}
+          // A press on the scrollbar is the reader scrolling; a press in a column is not.
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget) navigation.onUserScroll();
+          }}
+          onTouchStart={navigation.onUserScroll}
+        >
+          <div className="review-strip__track" style={{ width: layout.total }}>
+            {virtualItems.map(({ index }) => {
+              const file = columns[index];
+              if (!file) return null;
+              const path = file.path;
+              const choiceKey = `${snapshotId}|${path}`;
+              const viewMode =
+                effectiveReviewMode ??
+                defaultViewModeFor({
+                  comparison: comparisonSpec,
+                  path,
+                  storedDiffMode: mode,
+                });
+              return (
+                <ColumnStripSlot
+                  key={path}
+                  index={index}
+                  file={file}
+                  left={layout.offsets[index] ?? 0}
+                  slotWidth={layout.sizes[index] ?? MIN_COLUMN_PX}
+                  columnWidth={layout.widths[index] ?? MIN_COLUMN_PX}
+                  divider={layout.dividers[index] === true}
+                  collapsed={shownFolded.has(path)}
+                  focused={path === focusedPath}
+                  viewMode={viewMode}
+                  selection={selection?.path === path ? selection : null}
+                  memory={memories.get(choiceKey) ?? null}
+                  choices={choices.get(choiceKey)}
+                  discussions={byColumn.get(path)}
+                />
+              );
+            })}
+          </div>
         </div>
+        <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+          {navigation.announcement}
+        </p>
       </div>
-      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">
-        {navigation.announcement}
-      </p>
-    </div>
+    </ReviewColumnProvider>
   );
 }

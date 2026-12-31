@@ -1,7 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { formItem, quizForm } from '@/features/learning/quizzes/quizTestData';
+import { formItem, quizForm } from '@/features/learning/quizzes/__tests__/quizTestData';
 import { useQuizAutosave } from '@/features/learning/quizzes/useQuizAutosave';
 import type { LearningAssessmentFormDto } from '@/lib/bindings';
 

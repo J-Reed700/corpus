@@ -9,17 +9,24 @@ import { z } from 'zod';
 import type { CorpusSourceRef } from './corpus';
 import type { SearchResult } from './searchResult';
 import type {
+  ChatImageDto,
   CompactionRecordDto,
   ConversationDto,
   ConversationMessageBookmarkDto,
   CreateConversationRequestDto,
-  ExplorerFocusDto,
-  GitReviewFocusDto,
   ModelOrigin,
+  ModelRef,
   QuoteDto,
   Relation,
   ReplyPieceDto,
+  RetrievalTraceDto,
   SpaceDocumentDto,
+  ToolPreferences as WireToolPreferences,
+  TurnModelDto,
+  TurnRecordDto,
+  TurnStepDto,
+  TurnStepKind as WireTurnStepKind,
+  TurnStepLinkDto,
 } from '../../lib/bindings';
 
 /** How one chip of a reply uses its source: the chip's place among its source's chips, the relation, and the sentences it rests on. */
@@ -206,7 +213,7 @@ export const ChatImageSchema = z.object({
   attribution: z.string().nullable(),
   /** The file name the reader attached; absent for a found picture. */
   originalName: z.string().nullable().optional(),
-});
+}) satisfies z.ZodType<Omit<ChatImageDto, 'originalName'> & { originalName?: ChatImageDto['originalName'] }>;
 
 export type ChatImage = z.infer<typeof ChatImageSchema>;
 
@@ -282,36 +289,18 @@ export type MessageStatus = 'pending' | 'processing' | 'completed' | 'failed';
 
 export type TurnMode = 'auto' | 'followup' | 'query';
 
-export interface ToolPreferences {
+export type ToolPreferences = Omit<
+  WireToolPreferences,
+  'knowledgeBase' | 'webSearch' | 'turnMode' | 'enabledTools' | 'focusDocumentIds'
+> & {
   knowledgeBase: boolean;
   webSearch: boolean;
-  strictSources?: boolean;
-  deepResearchMode?: boolean;
-  followupMode?: boolean;
   turnMode?: TurnMode;
   enabledTools?: string[];
-  /**
-   * Documents this chat is pinned to; `[]` or absent means the whole space.
-   *
-   * The backend intersects these with the conversation's space scope before
-   * anything reads them, so naming a document from another space narrows the
-   * turn to nothing rather than reaching outside. A request can only ever
-   * narrow what a chat may read.
-   */
   focusDocumentIds?: string[];
-  /**
-   * What the Explorer has open: the file and the selected lines. Sent only by
-   * a conversation bound to a folder; the backend checks it against that
-   * conversation's stored root and ignores it otherwise.
-   */
-  explorerFocus?: ExplorerFocusDto | null;
-  /**
-   * What Review has on screen: the column in focus, the lines picked and the
-   * columns shown. Sent only by a conversation bound to a review; the backend
-   * drops it when it names a round other than the latest.
-   */
-  gitReviewFocus?: GitReviewFocusDto | null;
-}
+};
+
+export type AssertToolPreferencesAssignableToWire = AssertExtends<ToolPreferences, WireToolPreferences>;
 
 /**
  * One document a chat in a space may read — what `@` offers in the composer.
@@ -479,7 +468,19 @@ export const RetrievalTraceSchema = z.object({
   kbPlannerSkipped: z.boolean().optional(),
   sufficiencyReasons: z.array(z.string()).optional(),
   focusedDocuments: z.number().int().min(0).optional(),
-}).strip();
+}).strip() satisfies z.ZodType<
+  Omit<
+    RetrievalTraceDto,
+    'scope' | 'unavailableReason' | 'kbSufficient' | 'kbCorrectiveRetries' | 'kbPlannerSkipped' | 'focusedDocuments'
+  > & {
+    scope: 'vault' | 'linked';
+    unavailableReason?: string;
+    kbSufficient?: boolean;
+    kbCorrectiveRetries?: number;
+    kbPlannerSkipped?: boolean;
+    focusedDocuments?: number;
+  }
+>;
 
 /**
  * What a turn did, step by step.
@@ -506,14 +507,14 @@ export const TurnStepKindSchema = z.enum([
   'generate',
   'verify',
   'retry',
-]);
+]) satisfies z.ZodType<WireTurnStepKind>;
 
 export type TurnStepKind = z.infer<typeof TurnStepKindSchema>;
 
 export const TurnStepLinkSchema = z.object({
   url: z.string().min(1),
   title: z.string().nullable().optional(),
-}).strip();
+}).strip() satisfies z.ZodType<TurnStepLinkDto>;
 
 export type TurnStepLink = z.infer<typeof TurnStepLinkSchema>;
 
@@ -540,7 +541,7 @@ export const TurnStepSchema = z.object({
    * may carry it. Absent on every step that went nowhere on the web.
    */
   links: z.array(TurnStepLinkSchema).optional(),
-}).strip();
+}).strip() satisfies z.ZodType<Omit<TurnStepDto, 'links'> & { links?: TurnStepDto['links'] }>;
 
 export type TurnStep = z.infer<typeof TurnStepSchema>;
 
@@ -554,7 +555,7 @@ export const ModelRefSchema = z.discriminatedUnion('kind', [
     provider: z.enum(['openai', 'anthropic', 'google']),
     model: z.string(),
   }).strip(),
-]);
+]) satisfies z.ZodType<ModelRef>;
 
 /**
  * The model a turn was pinned to; mirrors the generated `TurnModelDto`.
@@ -574,7 +575,7 @@ export const TurnModelSchema = z.object({
   degraded: z.string().nullable().optional(),
   /** Whether the model was shown the turn's pictures; absent on older records. */
   seesImages: z.boolean().optional(),
-}).strip();
+}).strip() satisfies z.ZodType<Omit<TurnModelDto, 'seesImages'> & { seesImages?: TurnModelDto['seesImages'] }>;
 
 export type TurnModel = z.infer<typeof TurnModelSchema>;
 
@@ -610,7 +611,7 @@ export const TurnRecordSchema = z.object({
     confidence: z.number().min(0).max(1),
     rationale: z.string().nullable(),
   }).strip().nullable(),
-}).strip();
+}).strip() satisfies z.ZodType<Omit<TurnRecordDto, 'model' | 'steps'> & { model: TurnModel | null; steps: TurnStep[] }>;
 
 export type TurnRecord = z.infer<typeof TurnRecordSchema>;
 

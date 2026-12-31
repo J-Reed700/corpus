@@ -1,8 +1,12 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useContext, useRef } from 'react';
+
+import { QueryClientContext } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
 import type { FileIndexingOptionsDto } from '@/lib/bindings';
+import { queryClient as defaultQueryClient } from '@/lib/query/queryClient';
 import { useJobStatus } from '@/shared/jobs/jobs';
+import { invalidateAfterLibraryMutation } from '@/shared/queryKeys/libraryKeys';
 import type { ApiResult, BatchJobItem, BatchJobStatus } from '@/types';
 import { listAllBatchJobs } from '@/utils/files/batchHistory';
 
@@ -48,17 +52,19 @@ interface UseIndexingReturn {
 
 export function useIndexing(): UseIndexingReturn {
   const api = useApi();
+  const queryClient = useContext(QueryClientContext) ?? defaultQueryClient;
   const [historyError, setHistoryError] = useState<string>();
   const [operations, setOperations] = useState<Map<string, IndexingOperation>>(new Map());
   const operationsRef = useRef<Map<string, IndexingOperation>>(operations);
+  const invalidatedJobsRef = useRef(new Set<string>());
 
   const updateOperations = useCallback(
     (updater: (prev: Map<string, IndexingOperation>) => Map<string, IndexingOperation>) => {
-      setOperations((prev) => {
-        const next = updater(prev);
-        operationsRef.current = next;
-        return next;
-      });
+      // Run now rather than when React next renders: callers read what the
+      // updater decided, and the next update builds on this one.
+      const next = updater(operationsRef.current);
+      operationsRef.current = next;
+      setOperations(next);
     },
     []
   );
@@ -100,6 +106,7 @@ export function useIndexing(): UseIndexingReturn {
         retryLater(result.error);
         return;
       }
+      let shouldInvalidate = false;
       updateOperations((prev) => {
         const next = new Map(prev);
         const existing = next.get(id);
@@ -108,27 +115,46 @@ export function useIndexing(): UseIndexingReturn {
         const currentItem = result.data.items?.find((item) =>
           ['running', 'processing'].includes(item.status.toLowerCase())
         );
-        next.set(id, {
+        const nextStatus = mapBatchStatus(result.data);
+        const nextOperation: IndexingOperation = {
           id,
           totalFiles: result.data.totalItems ?? result.data.total_items ?? 0,
           processedFiles: completedItems + failedItems,
           successfulFiles: completedItems,
           failedFiles: failedItems,
-          status: mapBatchStatus(result.data),
+          status: nextStatus,
           error: undefined,
           items: result.data.items || existing?.items,
           currentFile: currentItem?.target || currentItem?.url,
           restoredFromHistory: existing?.restoredFromHistory,
-        });
+        };
+        next.set(id, nextOperation);
+
+        const isSettled =
+          nextStatus === 'completed' ||
+          nextStatus === 'error' ||
+          (nextStatus === 'cancelled' && !hasUnsettledItems(nextOperation));
+        if (
+          isSettled &&
+          !existing?.restoredFromHistory &&
+          !invalidatedJobsRef.current.has(id) &&
+          (nextStatus === 'completed' || completedItems > 0)
+        ) {
+          invalidatedJobsRef.current.add(id);
+          shouldInvalidate = true;
+        }
         return next;
       });
+      if (shouldInvalidate) {
+        void invalidateAfterLibraryMutation(queryClient, { includeSpaces: true });
+      }
     } catch (error) {
       if (mounted.current) retryLater(error instanceof Error ? error.message : 'Failed to fetch batch status');
     } finally {
       inFlight.current.delete(id);
       if (again.current.delete(id) && mounted.current) void refresh(id);
     }
-  }, [api, updateOperations]);
+  }, [api, queryClient, updateOperations]);
 
   // Each file an import settles is reported as a job status; read the import
   // again when one of ours moves.

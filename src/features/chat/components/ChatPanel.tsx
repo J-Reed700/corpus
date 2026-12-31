@@ -1,79 +1,39 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { motion, useReducedMotion } from 'framer-motion';
-import { AlertCircle, X } from 'lucide-react';
+import { useReducedMotion } from 'framer-motion';
 
-import { ChatEmptyStateIngestDelta } from '@/features/chat/components/ChatEmptyStateIngestDelta';
+import { ChatErrorBanner } from '@/features/chat/components/ChatErrorBanner';
 import { chatPaletteCommands } from '@/features/chat/components/chatPaletteCommands';
-import { ChatStarters } from '@/features/chat/components/ChatStarters';
-import { CompactionStatus } from '@/features/chat/components/CompactionStatus';
+import { ChatThreadRegion } from '@/features/chat/components/ChatThreadRegion';
 import { Composer } from '@/features/chat/components/composer/Composer';
-import { ConversationLinkedDocumentsPanel } from '@/features/chat/components/ConversationLinkedDocumentsPanel';
 import { ConversationMemoryPanel } from '@/features/chat/components/ConversationMemoryPanel';
-import { ConversationNavigator } from '@/features/chat/components/ConversationNavigator';
 import { ImportFailuresNotice } from '@/features/chat/components/ImportFailuresNotice';
-import { Message } from '@/features/chat/components/Message';
 import { NoConversationOpen } from '@/features/chat/components/NoConversationOpen';
-import { StarterList } from '@/features/chat/components/StarterList';
 import { ConversationTangents } from '@/features/chat/components/tangents/ConversationTangents';
+import type { ChatPanelProps } from '@/features/chat/components/tangents/types';
 import { UtilityModelNotice } from '@/features/chat/components/UtilityModelNotice';
-import { VirtualizedMessageList } from '@/features/chat/components/VirtualizedMessageList';
 import { useAttachmentImport } from '@/features/chat/hooks/useAttachmentImport';
 import { useChatCompaction } from '@/features/chat/hooks/useChatCompaction';
+import { useChatModelState } from '@/features/chat/hooks/useChatModelState';
 import { useChatSwitchActions } from '@/features/chat/hooks/useChatSwitchActions';
 import { useComposer } from '@/features/chat/hooks/useComposer';
 import { useOpenConversation } from '@/features/chat/hooks/useOpenConversation';
 import { useThreadMessages } from '@/features/chat/hooks/useThreadMessages';
 import { useThreadScroll } from '@/features/chat/hooks/useThreadScroll';
-import {
-  degradedReasonFor,
-  selectIsChatWarming,
-  useActiveModels,
-  useCloudModelCatalogs,
-  useDownloadedModels,
-  useLoadedModels,
-  useModelWarmupStore,
-} from '@/features/model';
 import { GENERAL_SPACE_ID, useOpenSpaces } from '@/features/spaces';
-import type { ChatModelChoice } from '@/lib/bindings';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
 import { isBoundChat } from '@/shared/conversations/boundChats';
 import { useConversationsStore, useThreadStartsAfter } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
-import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
 import type { OptimisticMessage } from '@/types/domain/conversation';
-import {
-  buildChatModelOptions,
-  isUnavailableChatModel,
-  resolveDefaultChatOption,
-  resolveEffectiveChatOption,
-  sameModelRef,
-} from '@/utils/chat/chatModelSelection';
+import { isUnavailableChatModel } from '@/utils/chat/chatModelSelection';
 import { createDefaultConversationTitle } from '@/utils/chat/conversationTitles';
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
-export interface ChatPanelProps {
-  /** A line above the composer from the surface hosting this chat. */
-  composerNotice?: ReactNode;
-  /** Chips at the top of the composer for what the host sends with the next turn. */
-  composerChips?: ReactNode;
-  /** What an empty thread suggests, in place of the library's questions. */
-  starters?: string[];
-  /** A line an empty thread opens with, above the starters or alone when there are none. It too replaces the library's questions. */
-  startersNote?: string;
-  /** A chat inside another panel, a tangent: no tangents, palette verbs or app-wide notices of its own. */
-  embedded?: boolean;
-  /** Focus the composer when the chat opens. */
-  autoFocus?: boolean;
-  /** Render the store error banner inside this panel (e.g. when the sidebar is collapsed or absent). */
-  showErrorBanner?: boolean;
-  /** Show the active conversation's editable title in the chat's top bar (for surfaces without their own chat header). */
-  showHeaderTitle?: boolean;
-}
+export type { ChatPanelProps } from '@/features/chat/components/tangents/types';
 
-const DEFAULT_CHOICE: ChatModelChoice = { kind: 'default' };
 const NO_COMMANDS: PaletteCommand[] = [];
 const EMPTY_OPTIMISTIC: readonly OptimisticMessage[] = [];
 
@@ -87,10 +47,6 @@ export function ChatPanel({
   showErrorBanner,
   showHeaderTitle = false,
 }: ChatPanelProps = {}) {
-  const { downloadedModels } = useDownloadedModels();
-  const { activeModels } = useActiveModels();
-  const { catalogs } = useCloudModelCatalogs();
-  const loadedModels = useLoadedModels();
   const activeConversationId = useConversationsStore((state) => state.activeConversationId);
   const conversations = useConversationsStore((state) => state.conversations);
   const conversationsById = useConversationsStore((state) => state.conversationsById);
@@ -143,7 +99,6 @@ export function ChatPanel({
   const regenerateResponse = useConversationsStore((state) => state.regenerateResponse);
   const forkConversation = useConversationsStore((state) => state.forkConversation);
   const openConversation = useOpenConversation();
-  const settings = useSettingsQuery().data;
   const threadStartsAfter = useThreadStartsAfter();
 
   const [isCreatingConversation, setIsCreatingConversation] = useState(false);
@@ -157,7 +112,7 @@ export function ChatPanel({
   const { messages, messageContentById, getMessageKey, getPersistedMessageId } = useThreadMessages(
     activeConversationId,
     conversations,
-    optimisticMessages
+    optimisticMessages,
   );
   const {
     scrollContainerRef,
@@ -195,11 +150,11 @@ export function ChatPanel({
         ?? conversations.find((conversation) => conversation.id === activeConversationId)
         ?? null)
       : null),
-    [conversations, conversationsById, activeConversationId]
+    [conversations, conversationsById, activeConversationId],
   );
   const conversationSpaceId = activeConversation?.spaceId ?? null;
   const isScopedToLinkedFiles = Boolean(
-    conversationSpaceId && conversationSpaceId !== GENERAL_SPACE_ID
+    conversationSpaceId && conversationSpaceId !== GENERAL_SPACE_ID,
   );
   /**
    * Which space the empty state's suggested questions come from. The chat being
@@ -219,47 +174,25 @@ export function ChatPanel({
     spaces.find((space) => space.id === conversationSpaceId)?.name ?? null;
   // With General alone there is nothing to choose and nothing to explain.
   const showSpacePicker = Boolean(
-    activeConversationId && conversationSpaceName && (openSpaces.length > 1 || isScopedToLinkedFiles)
+    activeConversationId && conversationSpaceName && (openSpaces.length > 1 || isScopedToLinkedFiles),
   );
 
-  // This chat's model: its own choice, or the Settings default it follows.
-  const llmSettings = settings?.llm;
-  const modelChoice = activeConversation?.modelChoice ?? DEFAULT_CHOICE;
-  const onDefaultModel = modelChoice.kind === 'default';
-  const effectiveModel = useMemo(
-    () => resolveEffectiveChatOption(modelChoice, llmSettings, downloadedModels, catalogs, activeModels),
-    [modelChoice, llmSettings, downloadedModels, catalogs, activeModels]
-  );
-  const defaultModelOption = useMemo(
-    () => resolveDefaultChatOption(llmSettings, downloadedModels, catalogs, activeModels),
-    [llmSettings, downloadedModels, catalogs, activeModels]
-  );
-  const chatModelOptions = useMemo(
-    () => buildChatModelOptions(llmSettings, downloadedModels, catalogs, activeModels),
-    [llmSettings, downloadedModels, catalogs, activeModels]
-  );
-  const effectiveRef = effectiveModel && !isUnavailableChatModel(effectiveModel) ? effectiveModel.ref : null;
-  // While a turn runs, the model it is pinned to says whether it fell back to
-  // the CPU; otherwise the loaded models do. A choice changed mid-turn is not
-  // the pinned model, so only a match counts.
-  const degradedReason = pinnedModel && sameModelRef(pinnedModel.model, effectiveRef)
-    ? pinnedModel.degraded ?? null
-    : degradedReasonFor(effectiveRef, loadedModels);
-  const activeModelLabel = effectiveModel?.label ?? null;
-  const hasChatModel = effectiveModel !== null;
-  // Showing a picture again only helps a model that can see it.
-  const chatModelSeesImages = Boolean(
-    effectiveModel && !isUnavailableChatModel(effectiveModel) && effectiveModel.seesImages === true,
-  );
-
-  // Mask the input while the default model warms up, and while there is no
-  // model to answer with. Warm-up is the default model's: a chat on a model
-  // of its own neither waits for it nor fails with it.
-  const isDefaultWarming = useModelWarmupStore(selectIsChatWarming);
-  const defaultWarmupPhase = useModelWarmupStore((state) => state.chat.phase);
-  const isChatWarming = onDefaultModel && isDefaultWarming;
-  const chatWarmupPhase = onDefaultModel ? defaultWarmupPhase : 'idle';
-  const isChatUnavailable = isChatWarming || !hasChatModel;
+  const {
+    downloadedModels,
+    modelChoice,
+    effectiveModel,
+    defaultModelOption,
+    chatModelOptions,
+    degradedReason,
+    activeModelLabel,
+    hasChatModel,
+    chatModelSeesImages,
+    chatWarmupPhase,
+    isChatUnavailable,
+  } = useChatModelState({
+    conversationModelChoice: activeConversation?.modelChoice,
+    pinnedModel,
+  });
 
   // Report the completed turn. Initial retrieval can fail and a later tool
   // search can recover while generation is still running.
@@ -303,12 +236,12 @@ export function ChatPanel({
     setIsCreatingConversation(true);
     try {
       await createConversation(createDefaultConversationTitle());
-    } catch (error) {
+    } catch (createError) {
       // The controller's message names the actual fix (an unavailable space,
       // a database error); swallowing it left a dead button. A missing model
       // no longer stops a chat being made: its first turn says so.
       toast.error("Couldn't start a conversation", {
-        message: error instanceof Error ? error.message : String(error),
+        message: createError instanceof Error ? createError.message : String(createError),
       });
     } finally {
       setIsCreatingConversation(false);
@@ -317,7 +250,7 @@ export function ChatPanel({
 
   const lastMessage = messages.length > 0 ? messages[messages.length - 1] : null;
   const canRegenerate = Boolean(
-    activeConversationId && !isSending && lastMessage?.role === 'assistant'
+    activeConversationId && !isSending && lastMessage?.role === 'assistant',
   );
   const paletteCommands = useMemo(
     () =>
@@ -356,76 +289,11 @@ export function ChatPanel({
       messages.length,
       regenerateResponse,
       resolveEffectiveToolPreferences,
-    ]
+    ],
   );
   useRegisterPaletteCommands(embedded ? NO_COMMANDS : paletteCommands);
 
-  const shouldShowErrorBanner = (showErrorBanner ?? !embedded) && Boolean(error);
-  const errorBanner = shouldShowErrorBanner && error ? (
-    <div
-      role="alert"
-      className="mx-3.5 mt-3 flex shrink-0 items-center justify-between gap-3 rounded-lg border border-danger-muted bg-danger-muted px-3 py-2 @md:mx-6"
-    >
-      <div className="flex min-w-0 items-center gap-2">
-        <AlertCircle className="h-4 w-4 shrink-0 text-danger-fg" />
-        <p className="break-words text-xs text-danger-fg">{error}</p>
-      </div>
-      <button
-        type="button"
-        onClick={() => clearError?.()}
-        className="shrink-0 text-danger-fg opacity-70 transition-opacity hover:opacity-100"
-        aria-label="Dismiss error"
-        title="Dismiss"
-      >
-        <X className="h-3 w-3" />
-      </button>
-    </div>
-  ) : null;
-
-  const renderMessageItem = useCallback((message: typeof messages[number], index: number) => {
-    const key = getMessageKey(message);
-    const previous = index > 0 ? messages[index - 1] : null;
-    const next = index < messages.length - 1 ? messages[index + 1] : null;
-    const showCompactionDivider =
-      Boolean(compactionRecord) &&
-      'id' in message &&
-      message.id === compactionRecord?.upToMessageId;
-    return (
-      <>
-        <Message
-          message={message}
-          isFresh={!prefersReducedMotion && freshMessageKeys.has(key)}
-          isLastTurn={index === messages.length - 1}
-          previousMessageId={
-            previous ? ('id' in previous ? previous.id : undefined) : threadStartsAfter
-          }
-          nextMessageId={next && 'id' in next ? next.id : undefined}
-          chatModelSeesImages={chatModelSeesImages}
-        />
-        {showCompactionDivider && compactionRecord && (
-          <div
-            className="chat-column mx-auto flex w-full items-center gap-3 px-3.5 py-2 @md:px-6"
-            role="separator"
-            aria-label="Context compacted"
-          >
-            <div className="h-px flex-1 bg-[hsl(var(--border-default))]" />
-            <span className="text-xxs uppercase tracking-wide text-[hsl(var(--text-muted))]">
-              Context compacted
-            </span>
-            <div className="h-px flex-1 bg-[hsl(var(--border-default))]" />
-          </div>
-        )}
-      </>
-    );
-  }, [
-    chatModelSeesImages,
-    compactionRecord,
-    freshMessageKeys,
-    getMessageKey,
-    messages,
-    prefersReducedMotion,
-    threadStartsAfter,
-  ]);
+  const visibleError = (showErrorBanner ?? !embedded) ? error : null;
 
   const latestContextUsed = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i -= 1) {
@@ -440,7 +308,7 @@ export function ChatPanel({
   if (!activeConversationId) {
     return (
       <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-bg">
-        {errorBanner}
+        <ChatErrorBanner error={visibleError} onDismiss={clearError} />
         <NoConversationOpen
           hasConversations={conversations.some((conversation) => !isBoundChat(conversation))}
           isCreatingConversation={isCreatingConversation}
@@ -479,93 +347,44 @@ export function ChatPanel({
           <UtilityModelNotice />
         </>
       )}
-      {errorBanner}
+      <ChatErrorBanner error={visibleError} onDismiss={clearError} />
       <ConversationMemoryPanel
         conversationId={activeConversationId}
         isOpen={isMemoryOpen}
         onClose={() => setIsMemoryOpen(false)}
         messageContentById={messageContentById}
-        onOpenConversation={(id) => { setIsMemoryOpen(false); void openConversation(id); }}
-      />
-      {/* Thread scroll region */}
-      <div className="relative flex min-h-0 flex-1">
-      <div
-        ref={scrollContainerRef}
-        className={`min-h-0 min-w-0 flex-1 overflow-y-auto ${messages.length >= 2 ? '@md:px-8' : ''}`}
-        onScroll={(event) => {
-          const container = event.currentTarget;
-          const distanceFromBottom =
-            container.scrollHeight - container.scrollTop - container.clientHeight;
-          shouldAutoScrollRef.current = distanceFromBottom <= 96;
+        onOpenConversation={(id) => {
+          setIsMemoryOpen(false);
+          void openConversation(id);
         }}
-      >
-        <div className="chat-column chat-thread-column mx-auto w-full">
-          {messages.length === 0 ? (
-            <div className="flex min-h-[50vh] flex-col items-center justify-center px-3.5 @md:px-6">
-              <div className="w-full max-w-[520px]">
-                {starters || effectiveStartersNote ? (
-                  <StarterList starters={starters ?? []} note={effectiveStartersNote} onPick={composer.fill} />
-                ) : (
-                  <>
-                    <ChatStarters
-                      spaceId={startersSpaceId}
-                      onPick={composer.fill}
-                    />
-                    <ChatEmptyStateIngestDelta />
-                  </>
-                )}
-              </div>
-            </div>
-          ) : (
-            <motion.div
-              key={activeConversationId ?? 'empty'}
-              initial={prefersReducedMotion ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <VirtualizedMessageList
-                ref={messageListRef}
-                items={messages}
-                scrollElementRef={scrollContainerRef}
-                getKey={getMessageKey}
-                getMessageId={getPersistedMessageId}
-                onVisibleIndexChange={handleVisibleMessage}
-                renderItem={renderMessageItem}
-              />
-            </motion.div>
-          )}
-
-          {/* Where a /compact stands: running, then what it did or why not. */}
-          {compactionRun && activeConversationId && (
-            <CompactionStatus
-              key={`${activeConversationId}-${compactionRun.startedAt}`}
-              run={compactionRun}
-              onCancel={() => void handleCancelCompaction(activeConversationId)}
-              onDismiss={() => dismissCompaction(activeConversationId)}
-            />
-          )}
-
-          {/* Sticky sources-in-this-conversation footer, above the composer */}
-          <div className="chat-column mx-auto w-full px-3.5 @md:px-6">
-            <ConversationLinkedDocumentsPanel
-              conversationId={activeConversationId}
-              scopedSpaceName={isScopedToLinkedFiles ? conversationSpaceName : null}
-              onMoveToGeneral={() => void handleSearchGeneral()}
-            />
-          </div>
-        </div>
-      </div>
-
-        <ConversationNavigator
-          key={activeConversationId}
-          messages={messages}
-          activeIndex={visibleMessage.conversationId === activeConversationId ? visibleMessage.index : messages.length - 1}
-          getKey={getMessageKey}
-          onNavigate={navigateToMessage}
-          onLatest={navigateToLatest}
-        />
-      </div>
-
+      />
+      <ChatThreadRegion
+        activeConversationId={activeConversationId}
+        messages={messages}
+        scrollContainerRef={scrollContainerRef}
+        messageListRef={messageListRef}
+        shouldAutoScrollRef={shouldAutoScrollRef}
+        visibleMessage={visibleMessage}
+        freshMessageKeys={freshMessageKeys}
+        getMessageKey={getMessageKey}
+        getPersistedMessageId={getPersistedMessageId}
+        onVisibleIndexChange={handleVisibleMessage}
+        onNavigateToMessage={navigateToMessage}
+        onNavigateToLatest={navigateToLatest}
+        prefersReducedMotion={prefersReducedMotion}
+        threadStartsAfter={threadStartsAfter}
+        chatModelSeesImages={chatModelSeesImages}
+        starters={starters}
+        effectiveStartersNote={effectiveStartersNote}
+        startersSpaceId={startersSpaceId}
+        onPickStarter={composer.fill}
+        compactionRecord={compactionRecord}
+        compactionRun={compactionRun}
+        onCancelCompaction={(conversationId) => void handleCancelCompaction(conversationId)}
+        onDismissCompaction={dismissCompaction}
+        scopedSpaceName={isScopedToLinkedFiles ? conversationSpaceName : null}
+        onMoveToGeneral={() => void handleSearchGeneral()}
+      />
       <Composer
         composer={composer}
         attachments={attachments}

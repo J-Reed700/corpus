@@ -60,41 +60,62 @@ interface TextOptions {
   strokeColor?: string;
 }
 
+type ShapeElement = Extract<ExcalidrawElement, { type: 'rectangle' | 'ellipse' | 'diamond' }>;
+type TextElement = Extract<ExcalidrawElement, { type: 'text' }>;
+type StraightArrowElement = Exclude<Extract<ExcalidrawElement, { type: 'arrow' }>, { elbowed: true }>;
+type ArrowPoint = StraightArrowElement['points'][number];
+
+const ZERO_ANGLE = 0 as ExcalidrawElement['angle'];
+const DEFAULT_LINE_HEIGHT = 1.25 as TextElement['lineHeight'];
+
+function toArrowPoint(x: number, y: number): ArrowPoint {
+  const point: [number, number] = [x, y];
+  return point as ArrowPoint;
+}
+
 function makeId(prefix = 'elem'): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-function createShape(options: ShapeOptions): ExcalidrawElement {
-  return {
+function createShape(options: ShapeOptions): ShapeElement {
+  const base = {
     id: options.id ?? makeId(options.type),
-    type: options.type,
     x: options.x,
     y: options.y,
     width: options.width,
     height: options.height,
-    angle: 0,
+    angle: ZERO_ANGLE,
     strokeColor: options.strokeColor ?? '#343a40',
     backgroundColor: options.backgroundColor ?? '#f8f9fa',
-    fillStyle: 'solid',
+    fillStyle: 'solid' as const,
     strokeWidth: 2,
     strokeStyle: options.strokeStyle ?? 'solid',
-    roundness: options.type === 'rectangle' ? { type: 3 } : null,
+    roundness: options.type === 'rectangle' ? { type: 3 as const } : null,
     roughness: 1,
     opacity: 100,
     seed: Math.floor(Math.random() * 2_000_000_000),
     version: 1,
     versionNonce: Math.floor(Math.random() * 2_000_000_000),
+    index: null,
     isDeleted: false,
-    groupIds: [],
+    groupIds: [] as readonly string[],
     frameId: null,
     boundElements: null,
     updated: Date.now(),
     link: null,
     locked: false,
-  } as unknown as ExcalidrawElement;
+  };
+  switch (options.type) {
+    case 'rectangle':
+      return { ...base, type: 'rectangle' };
+    case 'ellipse':
+      return { ...base, type: 'ellipse' };
+    case 'diamond':
+      return { ...base, type: 'diamond' };
+  }
 }
 
-function createText(options: TextOptions): ExcalidrawElement {
+function createText(options: TextOptions): TextElement {
   const fontSize = options.fontSize ?? 16;
   return {
     id: options.id ?? makeId('text'),
@@ -103,7 +124,7 @@ function createText(options: TextOptions): ExcalidrawElement {
     y: options.y,
     width: options.width ?? Math.max(100, options.text.length * 8),
     height: options.height ?? Math.round(fontSize * 1.5),
-    angle: 0,
+    angle: ZERO_ANGLE,
     strokeColor: options.strokeColor ?? '#212529',
     backgroundColor: 'transparent',
     fillStyle: 'solid',
@@ -115,6 +136,7 @@ function createText(options: TextOptions): ExcalidrawElement {
     seed: Math.floor(Math.random() * 2_000_000_000),
     version: 1,
     versionNonce: Math.floor(Math.random() * 2_000_000_000),
+    index: null,
     isDeleted: false,
     groupIds: [],
     frameId: null,
@@ -130,11 +152,11 @@ function createText(options: TextOptions): ExcalidrawElement {
     containerId: null,
     originalText: options.text,
     autoResize: true,
-    lineHeight: 1.25,
-  } as unknown as ExcalidrawElement;
+    lineHeight: DEFAULT_LINE_HEIGHT,
+  };
 }
 
-function createArrow(startX: number, startY: number, endX: number, endY: number, strokeColor = '#6c757d'): ExcalidrawElement {
+function createArrow(startX: number, startY: number, endX: number, endY: number, strokeColor = '#6c757d'): StraightArrowElement {
   const dx = endX - startX;
   const dy = endY - startY;
   return {
@@ -144,7 +166,7 @@ function createArrow(startX: number, startY: number, endX: number, endY: number,
     y: startY,
     width: Math.max(1, Math.abs(dx)),
     height: Math.max(1, Math.abs(dy)),
-    angle: 0,
+    angle: ZERO_ANGLE,
     strokeColor,
     backgroundColor: 'transparent',
     fillStyle: 'solid',
@@ -156,6 +178,7 @@ function createArrow(startX: number, startY: number, endX: number, endY: number,
     seed: Math.floor(Math.random() * 2_000_000_000),
     version: 1,
     versionNonce: Math.floor(Math.random() * 2_000_000_000),
+    index: null,
     isDeleted: false,
     groupIds: [],
     frameId: null,
@@ -163,14 +186,14 @@ function createArrow(startX: number, startY: number, endX: number, endY: number,
     updated: Date.now(),
     link: null,
     locked: false,
-    points: [[0, 0], [dx, dy]],
+    points: [toArrowPoint(0, 0), toArrowPoint(dx, dy)],
     lastCommittedPoint: null,
     startBinding: null,
     endBinding: null,
     startArrowhead: null,
     endArrowhead: 'arrow',
     elbowed: false,
-  } as unknown as ExcalidrawElement;
+  };
 }
 
 interface LabeledBoxOptions {

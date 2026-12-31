@@ -2,9 +2,9 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { entryOf, trustOf } from '@/features/learning/sources/trust/__tests__/trustTestData';
 import { TrustBadge, TrustLevelChip } from '@/features/learning/sources/trust/TrustBadge';
 import { TRUST_LEVELS } from '@/features/learning/sources/trust/trustPresentation';
-import { entryOf, trustOf } from '@/features/learning/sources/trust/trustTestData';
 
 describe('Trust badge', () => {
   it('renders every level as words and a shape, never colour alone', () => {

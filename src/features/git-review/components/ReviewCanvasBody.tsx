@@ -3,16 +3,17 @@ import type { ReactNode, RefObject } from 'react';
 import { SectionLoading } from '@/components/LoadingState';
 import type * as Wire from '@/lib/bindings';
 
-import { ColumnStrip, type AskChatFocus, type ColumnStripHandle } from './ColumnStrip';
+import { ColumnStrip } from './ColumnStrip';
 import { FileRail } from './FileRail';
 import { OverviewColumn } from './forge/OverviewColumn';
 import { MapGrid } from './MapGrid';
 import { ReferenceColumn } from './ReferenceColumn';
 import { describeNoChanges } from '../model/comparison';
+import { useReviewViewStore } from '../stores/reviewViewStore';
 
 import type { ColumnKeep } from './columnKeep';
+import type { AskChatFocus, ColumnStripHandle } from './columnTypes';
 import type { ReferenceRequest } from '../model/reference';
-import type { ZoomLevel } from '../model/zoom';
 
 /** A sentence in the middle of the page, for a list that shows nothing. */
 function Notice({
@@ -43,56 +44,60 @@ function Notice({
   );
 }
 
-export interface ReviewCanvasBodyProps {
-  reviewId: string;
-  review: Wire.GitReviewDto;
-  root: string | null;
+export interface ReviewCanvasFiles {
   list: Wire.FileChangeListDto | undefined;
-  filesError: { message: string } | null;
   shown: Wire.FileChangeDto[];
-  focusedPath: string | null;
-  zoom: ZoomLevel;
+  error: { message: string } | null;
+  onClearFilter: () => void;
+}
+
+export interface ReviewCanvasLayout {
   wideChat: boolean;
   fileListShown: boolean;
   columnKeep: ColumnKeep;
   changeRequestUrl: string | null;
-  reference: ReferenceRequest | null;
+}
+
+export interface ReviewCanvasReference {
+  active: ReferenceRequest | null;
+  onClose: () => void;
+}
+
+export interface ReviewCanvasRefs {
   stripRef: RefObject<ColumnStripHandle | null>;
   overviewRef: RefObject<HTMLElement | null>;
   onBodyElement: (el: HTMLDivElement | null) => void;
-  onClearFilter: () => void;
+}
+
+export interface ReviewCanvasActions {
   onOpenFromMap: (path: string) => void;
   onSelectRailFile: (path: string) => void;
   onScrubRailFile: (path: string) => void;
   onAskChat: (focus: AskChatFocus) => void;
-  onCloseReference: () => void;
+}
+
+export interface ReviewCanvasBodyProps {
+  review: Wire.GitReviewDto;
+  files: ReviewCanvasFiles;
+  layout: ReviewCanvasLayout;
+  reference: ReviewCanvasReference;
+  refs: ReviewCanvasRefs;
+  actions: ReviewCanvasActions;
 }
 
 /** Renders the review file rail, overview column, active strip/map body, and reference column. */
 export function ReviewCanvasBody({
-  reviewId,
   review,
-  root,
-  list,
-  filesError,
-  shown,
-  focusedPath,
-  zoom,
-  wideChat,
-  fileListShown,
-  columnKeep,
-  changeRequestUrl,
-  reference,
-  stripRef,
-  overviewRef,
-  onBodyElement,
-  onClearFilter,
-  onOpenFromMap,
-  onSelectRailFile,
-  onScrubRailFile,
-  onAskChat,
-  onCloseReference,
+  files: { list, shown, error: filesError, onClearFilter },
+  layout: { wideChat, fileListShown, columnKeep, changeRequestUrl },
+  reference: { active: reference, onClose: onCloseReference },
+  refs: { stripRef, overviewRef, onBodyElement },
+  actions: { onOpenFromMap, onSelectRailFile, onScrubRailFile, onAskChat },
 }: ReviewCanvasBodyProps) {
+  const focusedPath = useReviewViewStore((state) => state.focusedPath);
+  const zoom = useReviewViewStore((state) => state.zoom);
+  const reviewId = review.id;
+  const root = review.root;
   const clearFilter = { label: 'Clear filter', onClick: onClearFilter };
 
   let body: ReactNode;

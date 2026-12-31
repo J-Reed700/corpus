@@ -63,17 +63,30 @@ function scheduleWrite(): void {
   }, WRITE_DEBOUNCE_MS);
 }
 
+const onVisibilityChange = () => {
+  if (document.visibilityState === 'hidden') flushDrafts();
+};
+
 if (typeof document !== 'undefined') {
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') flushDrafts();
-  });
+  document.addEventListener('visibilitychange', onVisibilityChange);
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', flushDrafts);
 }
-registerPendingSave(() => {
+const unregisterPendingSave = registerPendingSave(() => {
   flushDrafts();
   return Promise.resolve(true);
+});
+
+import.meta.hot?.dispose(() => {
+  flushDrafts();
+  if (typeof document !== 'undefined') {
+    document.removeEventListener('visibilitychange', onVisibilityChange);
+  }
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('pagehide', flushDrafts);
+  }
+  unregisterPendingSave();
 });
 
 export const useDraftStore = create<{ drafts: Drafts }>(() => ({ drafts: readStored() }));

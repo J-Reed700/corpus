@@ -29,7 +29,7 @@ export type { SourceProvenance } from '@/features/chat/model/sourceProvenance';
 
 // What a tangent on code reuses (src/features/code-tangents): the tangent's own conversation, the dock and panel
 // it opens in, the chat inside it, and the list a parent thread is found in.
-export type { ChatPanelProps } from '@/features/chat/components/ChatPanel';
+export type { ChatPanelProps } from '@/features/chat/components/tangents/types';
 export {
   ScopedConversationProvider,
   TangentConversation,
@@ -55,3 +55,13 @@ export {
   reviewFocusFor,
   setReviewThreadHost,
 } from '@/features/chat/model/reviewThreadHost';
+
+// Hub proposal queue queries & decisions (reused by Memory proposal inbox)
+export {
+  DEFAULT_HUB_PROPOSALS_PAGE_SIZE,
+  fetchHubProposalsPage,
+  hubProposalKeys,
+  useHubProposalDecisions,
+  useHubProposalsQuery,
+} from '@/features/chat/hooks/useHubProposals';
+export type { HubProposalAction } from '@/features/chat/hooks/useHubProposals';

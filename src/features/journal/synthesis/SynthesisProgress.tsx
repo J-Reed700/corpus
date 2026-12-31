@@ -142,7 +142,7 @@ export function SynthesisProgress() {
     }
     if (view.kind === 'failed') {
       const jobId = view.synthesis.job.id;
-      void dismissSynthesis(jobId)
+      void dismissSynthesis(jobId, api)
         .then(() =>
           client.setQueryData<JournalSynthesisDto[]>(synthesisKeys.list, list => list?.filter(item => item.job.id !== jobId)))
         .catch((error: unknown) => {
@@ -155,7 +155,7 @@ export function SynthesisProgress() {
       setSaving(view.synthesis.job.id, null);
       void applySynthesis(view.synthesis, client, api);
     } else if (view.kind === 'failed') {
-      void retrySynthesis(view.synthesis.job.id)
+      void retrySynthesis(view.synthesis.job.id, api)
         .then((attempt) => {
           useSynthesisPanel.setState(panel => ({ autoSave: [...panel.autoSave, attempt.job.id] }));
           client.setQueryData<JournalSynthesisDto[]>(synthesisKeys.list, list => rememberSynthesis(list, attempt));

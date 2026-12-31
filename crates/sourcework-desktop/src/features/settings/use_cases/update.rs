@@ -7,6 +7,7 @@ use sourcework_core::application::ports::{
 };
 use sourcework_core::domain::models::model_ref::ModelRef;
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_core::shared::http::public_only::validate_instance_endpoint_url;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use url::Url;
@@ -44,14 +45,20 @@ impl UpdateSettingsUseCase {
 
     pub async fn execute(&self, request: UpdateSettingsRequestDto) -> Result<SettingsDto> {
         // Validate before merge so hostile values never reach the repository.
-        validate_security_constraints(&request, self.app_data_dir.as_deref())?;
+        let preflight_previous = self.repository.get_all().await.ok();
+        let known_folders = preflight_previous
+            .as_ref()
+            .map_or(&[][..], |settings| &settings.indexing.indexed_paths);
+        validate_security_constraints(&request, self.app_data_dir.as_deref(), known_folders)?;
 
-        let previous = self.repository.get_all().await.ok();
-        let previous_vault_enabled = previous.as_ref().map(|s| s.vault.enabled).unwrap_or(false);
+        let preflight_vault_enabled = preflight_previous
+            .as_ref()
+            .map(|s| s.vault.enabled)
+            .unwrap_or(false);
 
         // Pre-flight vault writability and sensitive-root confinement on enable flip.
-        if let Some(proposed) = compute_proposed_vault(&request, previous.as_ref()) {
-            if !previous_vault_enabled && proposed.enabled {
+        if let Some(proposed) = compute_proposed_vault(&request, preflight_previous.as_ref()) {
+            if !preflight_vault_enabled && proposed.enabled {
                 if !proposed.vault_path.trim().is_empty() {
                     InputValidator::new()
                         .validate_directory_path_with_app_data(
@@ -67,29 +74,21 @@ impl UpdateSettingsUseCase {
             }
         }
 
-        let updated_settings = self
+        // `update_with_previous()` merges, validates, and atomically persists
+        // under the repository write lock, returning the exact `(previous, updated)`
+        // transition so invalid settings never touch disk and side effects never
+        // observe a stale pre-read.
+        let (previous, updated_settings) = self
             .repository
-            .update(request.category, request.updates.clone())
+            .update_with_previous(request.category, request.updates.clone())
             .await?;
-
-        let validation = updated_settings.validate();
-        if !validation.valid {
-            return Err(AppError::InvalidInput(format!(
-                "Settings validation failed: {:?}",
-                validation.errors
-            )));
-        }
-
-        // `repository.update()` already persisted, under its write lock.
-        // Saving again here re-ran the whole write outside that lock, which
-        // widened the window for a concurrent update to be lost.
 
         // Side effects after persist. Best-effort — failures don't roll
         // back already-committed settings.
         let hints =
             sourcework_core::application::ports::settings_side_effects_port::SettingsTransitionHints {
-                vault_just_enabled: !previous_vault_enabled && updated_settings.vault.enabled,
-                previous_llm: previous.map(|settings| settings.llm),
+                vault_just_enabled: !previous.vault.enabled && updated_settings.vault.enabled,
+                previous_llm: Some(previous.llm),
             };
         self.side_effects
             .on_settings_updated(request.category, hints)
@@ -125,6 +124,7 @@ impl UpdateSettingsUseCase {
 fn validate_security_constraints(
     request: &UpdateSettingsRequestDto,
     app_data_dir: Option<&Path>,
+    known_folders: &[String],
 ) -> Result<()> {
     match request.category {
         Some(SettingsCategory::Llm) => {
@@ -141,6 +141,9 @@ fn validate_security_constraints(
                     validate_http_url(url).map_err(AppError::InvalidInput)?;
                 }
             }
+            if let Some(custom_tools) = request.updates.get("customTools") {
+                validate_custom_tools_endpoints(custom_tools)?;
+            }
             // Shape only: whether the model still exists (or, for a cloud
             // Verifier, has a key) is answered when a job asks for it, with
             // the real state.
@@ -154,7 +157,7 @@ fn validate_security_constraints(
         }
         Some(SettingsCategory::Indexing) => {
             if let Some(value) = request.updates.get("indexedPaths") {
-                validate_indexed_paths_payload(value, app_data_dir)?;
+                validate_indexed_paths_payload(value, app_data_dir, known_folders)?;
             }
         }
         Some(SettingsCategory::Vault) => {
@@ -174,10 +177,13 @@ fn validate_security_constraints(
                 if let Some(url) = llm.get("ollamaUrl").and_then(|v| v.as_str()) {
                     validate_http_url(url).map_err(AppError::InvalidInput)?;
                 }
+                if let Some(custom_tools) = llm.get("customTools") {
+                    validate_custom_tools_endpoints(custom_tools)?;
+                }
             }
             if let Some(indexing) = request.updates.get("indexing") {
                 if let Some(paths) = indexing.get("indexedPaths") {
-                    validate_indexed_paths_payload(paths, app_data_dir)?;
+                    validate_indexed_paths_payload(paths, app_data_dir, known_folders)?;
                 }
             }
             if let Some(vault) = request.updates.get("vault") {
@@ -264,9 +270,13 @@ fn validate_vault_path_payload(
     Ok(())
 }
 
+/// Checks the folders an update adds. One already in the settings passes:
+/// refusing it would block every other change to the list. A protected folder
+/// stays closed either way, because the allowed roots leave it out.
 fn validate_indexed_paths_payload(
     value: &serde_json::Value,
     app_data_dir: Option<&Path>,
+    known_folders: &[String],
 ) -> Result<()> {
     let arr = value.as_array().ok_or_else(|| {
         AppError::InvalidInput("indexedPaths must be an array of absolute path strings".to_string())
@@ -277,6 +287,9 @@ fn validate_indexed_paths_payload(
         let path_str = entry.as_str().ok_or_else(|| {
             AppError::InvalidInput("indexedPaths entries must be strings".to_string())
         })?;
+        if known_folders.iter().any(|known| known == path_str) {
+            continue;
+        }
         validator
             .validate_directory_path_with_app_data(path_str, false, app_data_dir)
             .map_err(|e| AppError::InvalidInput(format!("Invalid path in indexedPaths: {e}")))?;
@@ -307,6 +320,28 @@ fn validate_http_url(url_str: &str) -> std::result::Result<(), String> {
         }
     }
 
+    Ok(())
+}
+
+/// Validate `llm.customTools[].endpoint`: enforce `http(s)://`, reject
+/// embedded credentials, and block cloud metadata / link-local / unspecified
+/// hosts (SSRF defense-in-depth).
+fn validate_custom_tools_endpoints(value: &serde_json::Value) -> Result<()> {
+    let Some(tools) = value.as_array() else {
+        return Ok(());
+    };
+    for tool in tools {
+        let Some(endpoint) = tool.get("endpoint").and_then(|v| v.as_str()) else {
+            continue;
+        };
+        let trimmed = endpoint.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let url =
+            Url::parse(trimmed).map_err(|e| AppError::InvalidInput(format!("Invalid URL: {e}")))?;
+        validate_instance_endpoint_url(&url)?;
+    }
     Ok(())
 }
 
@@ -823,5 +858,92 @@ mod tests {
             .update_category(SettingsCategory::Vault, good_updates)
             .await
             .is_ok());
+    }
+
+    #[tokio::test]
+    async fn invalid_settings_fail_before_persisting() {
+        let repository = Arc::new(MockSettingsRepository::new());
+        let use_case = UpdateSettingsUseCase::new(repository.clone());
+
+        let before = repository.get_all().await.unwrap();
+        assert_eq!(before.search.max_results, 10);
+
+        let result = use_case
+            .update_category(
+                SettingsCategory::Search,
+                HashMap::from([("maxResults".to_string(), json!(0))]),
+            )
+            .await;
+        assert!(result.is_err(), "maxResults=0 must fail validation");
+
+        let after = repository.get_all().await.unwrap();
+        assert_eq!(
+            after.search.max_results, 10,
+            "failed validation must not leave invalid settings persisted"
+        );
+    }
+
+    #[tokio::test]
+    async fn custom_tool_endpoints_reject_ssrf_targets_in_category_and_global_updates() {
+        let repository = Arc::new(MockSettingsRepository::new());
+        let use_case = UpdateSettingsUseCase::new(repository);
+
+        for bad_endpoint in [
+            "file:///etc/passwd",
+            "http://user:pass@example.com/tool",
+            "http://169.254.169.254/latest/meta-data/",
+            "http://0.0.0.0:8080/hook",
+            "http://[fe80::1]/hook",
+            "http://[fd00:ec2::254]/latest/meta-data/",
+            "http://metadata.google.internal/computeMetadata/v1/",
+        ] {
+            let tool = json!([{
+                "name": "probe",
+                "description": "test",
+                "endpoint": bad_endpoint,
+                "enabled": true
+            }]);
+            assert!(
+                use_case
+                    .update_category(
+                        SettingsCategory::Llm,
+                        HashMap::from([("customTools".to_string(), tool.clone())]),
+                    )
+                    .await
+                    .is_err(),
+                "category LLM update must reject customTools endpoint: {bad_endpoint}"
+            );
+            assert!(
+                use_case
+                    .update_global(HashMap::from([(
+                        "llm".to_string(),
+                        json!({ "customTools": tool }),
+                    )]))
+                    .await
+                    .is_err(),
+                "global update must reject customTools endpoint: {bad_endpoint}"
+            );
+        }
+    }
+
+    /// The page sends the whole list, so a folder an older version accepted
+    /// must not stop the user adding or removing another one.
+    #[tokio::test]
+    async fn a_folder_already_in_the_list_is_not_judged_again() {
+        let mut settings = SettingsDto::default();
+        settings.indexing.indexed_paths = vec!["Documents/old".to_string()];
+        let use_case =
+            UpdateSettingsUseCase::new(Arc::new(MockSettingsRepository::with_settings(settings)));
+        let save = |folders: serde_json::Value| {
+            let updates = HashMap::from([("indexedPaths".to_string(), folders)]);
+            use_case.update_category(SettingsCategory::Indexing, updates)
+        };
+
+        let added = test_paths::abs_str("Users/example/Documents");
+        let saved = save(json!(["Documents/old", added])).await.unwrap();
+        assert_eq!(saved.indexing.indexed_paths.len(), 2);
+        assert!(save(json!(["Documents/old", "Documents/new"]))
+            .await
+            .is_err());
     }
 }

@@ -173,7 +173,13 @@ impl USearchVectorIndex {
 
         if let Err(e) = self.index.add(key, stored.as_ref()) {
             if let Some(store) = self.rescore.as_ref() {
-                let _ = store.remove(key);
+                if let Err(rollback_err) = store.remove(key) {
+                    tracing::warn!(
+                        key,
+                        error = %rollback_err,
+                        "Failed to roll back rescore vector after USearch insert failure"
+                    );
+                }
             }
             return Err(AppError::InternalError(format!(
                 "Failed to add embedding to USearch: {}",

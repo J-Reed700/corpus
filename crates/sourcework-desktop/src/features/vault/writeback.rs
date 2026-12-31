@@ -200,9 +200,6 @@ async fn run_worker(
                                 continue;
                             }
                             let target = root.join("notes").join(format!("{}.md", write.note_id));
-                            if !write.mirror_complete {
-                                suppression.mark_written(target.clone()).await;
-                            }
                             let result = match repository.get(&write.note_id).await {
                                 Ok(note) => {
                                     let mirror_outcome = if write.mirror_complete {
@@ -553,10 +550,18 @@ async fn mirror_note_to_disk(
     )
     .await
     .map_err(|error| error.to_string())?;
+    // Record `(filename, new_sha256)` BEFORE and AFTER the atomic write so
+    // watcher echoes of our exact bytes are suppressed while any external edit
+    // within the 5s window (which has a different SHA-256) is imported immediately.
+    suppression
+        .mark_written_hash(target.to_path_buf(), new_sha256.clone())
+        .await;
     atomic_write(target, &document)
         .await
         .map_err(|error| error.to_string())?;
-    suppression.mark_written(target.to_path_buf()).await;
+    suppression
+        .mark_written_hash(target.to_path_buf(), new_sha256.clone())
+        .await;
     super::repository::mark_mirrored_with_conflict(
         database,
         write,

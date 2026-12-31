@@ -25,6 +25,7 @@ use sourcework_core::domain::git_review::{
 use sourcework_core::shared::persistence::Database;
 use sourcework_core::shared::{AppError, Result};
 use std::collections::HashSet;
+use std::path::Path;
 use std::sync::Arc;
 
 /// Physical memory guard for a single file read during a folder review (16 MiB).
@@ -89,6 +90,7 @@ pub async fn capture_non_git(
     diff: Arc<dyn TextDiffPort>,
     previous_baseline: Option<FolderBaselineInput<'_>>,
     sink: BlobSink,
+    app_data_dir: Option<&Path>,
 ) -> Result<NonGitCapture> {
     match spec {
         ComparisonSpec::Document { head } => document::capture_single(head, documents, diff).await,
@@ -96,12 +98,16 @@ pub async fn capture_non_git(
             document::capture_comparison(base, head, documents, diff).await
         }
         ComparisonSpec::FolderBaseline { root } => {
-            folder::capture_baseline(root, documents, diff, previous_baseline, sink).await
+            folder::capture_baseline(root, documents, diff, previous_baseline, sink, app_data_dir)
+                .await
         }
         ComparisonSpec::FolderComparison {
             base_root,
             head_root,
-        } => folder::capture_comparison(base_root, head_root, documents, diff, sink).await,
+        } => {
+            folder::capture_comparison(base_root, head_root, documents, diff, sink, app_data_dir)
+                .await
+        }
         _ => Err(AppError::InternalError(
             "capture_non_git was called with a Git comparison.".to_owned(),
         )),

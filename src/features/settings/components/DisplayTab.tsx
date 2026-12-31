@@ -12,7 +12,7 @@ import { useMemo } from 'react';
 import { Check, Layers, Monitor, Moon, Palette, RefreshCw, Sun } from 'lucide-react';
 
 import { Button, PageHeader, SettingsRow, SettingsSection, Switch } from '@/components/ui';
-import { useIrisStore } from '@/features/iris/stores/irisStore';
+import { useIrisStore } from '@/features/iris';
 import { cn } from '@/lib/dom/utils';
 import { hasWindowMaterial } from '@/lib/dom/windowMaterial';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';

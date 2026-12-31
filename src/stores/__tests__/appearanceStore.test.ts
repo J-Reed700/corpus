@@ -37,4 +37,14 @@ describe('appearanceStore', () => {
     expect(useAppearanceStore.getState().vibrancy).toBe(true);
     expect(localStorage.getItem(VIBRANCY_STORAGE_KEY)).toBe('1');
   });
+
+  it('resets preset and vibrancy back to defaults and clears localStorage', () => {
+    useAppearanceStore.getState().setPreset('rosewood');
+    useAppearanceStore.getState().setVibrancy(false);
+    useAppearanceStore.getState().reset();
+    expect(useAppearanceStore.getState().preset).toBe('copper');
+    expect(useAppearanceStore.getState().vibrancy).toBe(true);
+    expect(localStorage.getItem(PRESET_STORAGE_KEY)).toBeNull();
+    expect(localStorage.getItem(VIBRANCY_STORAGE_KEY)).toBeNull();
+  });
 });

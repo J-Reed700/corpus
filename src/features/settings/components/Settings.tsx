@@ -3,7 +3,7 @@
  * `?tab=` deep-link support, and export/import/reset actions.
  */
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useMemo, useRef, useState } from 'react';
 
 import {
   SidebarHeader,
@@ -13,7 +13,7 @@ import {
 } from '@/components/ui';
 import { cn } from '@/lib/dom/utils';
 
-import { LlmSettingsProvider } from './AITab';
+import { LlmSettingsProvider } from './AITab/LlmSettingsProvider';
 import {
   searchSettings,
   SETTINGS_DOMAINS,
@@ -188,7 +188,9 @@ export function Settings() {
               {/* Every pane starts at the same left edge, so the tabs hold still. */}
               <div className={cn(!isWideContentTab && 'max-w-[696px]')}>
                 <LlmSettingsProvider>
-                  <ActiveTabComponent innerTab={innerTab} />
+                  <Suspense fallback={<div className="py-8 text-sm text-text-muted">Loading section…</div>}>
+                    <ActiveTabComponent innerTab={innerTab} />
+                  </Suspense>
                 </LlmSettingsProvider>
               </div>
             </>

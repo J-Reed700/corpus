@@ -15,7 +15,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 
 import { useApi } from '@/contexts/ApiContext';
 import { NO_REMOTE_AUTH, useRemoteAuthStatus } from '@/features/settings/hooks/useRemoteAuthStatus';
-import type { JsonValue, RemoteAuthStatusDto, RemoteServer } from '@/lib/bindings';
+import type { RemoteAuthStatusDto, RemoteServer } from '@/lib/bindings';
 import { REMOTE_AUTH_STATUS_QUERY_KEY } from '@/shared/queryKeys/modelKeys';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
@@ -78,7 +78,7 @@ export function useLlmSettingsProvider(): LlmSettingsContextValue {
       try {
         await mutateAsync({
           category: 'llm',
-          updates: updates as unknown as Record<string, JsonValue>,
+          updates,
         });
         return true;
       } catch (mutationError) {

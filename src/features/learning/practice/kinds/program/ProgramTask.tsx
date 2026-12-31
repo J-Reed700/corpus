@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { useApi } from '@/contexts/ApiContext';
 import { newId } from '@/lib/contracts/apiResult';
 
 import { ExamplesTable } from './ExamplesTable';
@@ -10,6 +11,7 @@ import { programWork } from './work';
 import type { KindTaskProps } from '../../session/kind';
 
 export function ProgramTask({ programId, session, own, touch, solutionControl }: KindTaskProps) {
+  const api = useApi();
   const work = programWork(session);
   const { sessionId } = session;
   const [checkingExample, setCheckingExample] = useState(false);
@@ -19,7 +21,7 @@ export function ProgramTask({ programId, session, own, touch, solutionControl }:
     setCheckingExample(true);
     let ok: boolean;
     try {
-      ok = await own(() => programApi.checkExample({ operationId: newId(), programId, sessionId, ...example }));
+      ok = await own(() => programApi.checkExample({ operationId: newId(), programId, sessionId, ...example }, api));
     } finally {
       setCheckingExample(false);
     }
@@ -27,7 +29,7 @@ export function ProgramTask({ programId, session, own, touch, solutionControl }:
   };
 
   const removeExample = async (ordinal: number) => {
-    await own(() => programApi.removeExample({ operationId: newId(), programId, sessionId, ordinal }));
+    await own(() => programApi.removeExample({ operationId: newId(), programId, sessionId, ordinal }, api));
   };
 
   return (

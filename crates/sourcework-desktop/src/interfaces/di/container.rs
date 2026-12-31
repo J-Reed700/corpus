@@ -150,13 +150,16 @@ impl Container {
             super::modules::SearchModule::new(
                 database.clone(),
                 core.clone(),
-                system.settings_repo().as_ref(),
+                Arc::clone(system.settings_repo()),
                 Arc::clone(&boot.embedding_service),
                 boot.embedding_starter.clone(),
                 boot.rerank_starter,
             )
             .await?,
         );
+        boot.llm_instances.register_evictable(Arc::new(
+            super::modules::reranking::RerankerIdleServer(Arc::clone(search.reranker())),
+        ));
         tracing::debug!("SearchModule initialized");
 
         let tag_service = crate::features::tags::di::build_service(database.clone());
@@ -255,6 +258,7 @@ impl Container {
         ));
         let settings_side_effects: Arc<dyn SettingsSideEffectsPort> =
             Arc::new(ContainerSettingsSideEffects {
+                apply_lock: tokio::sync::Mutex::new(()),
                 allowed_roots: Arc::clone(&allowed_roots),
                 llm_instances: boot.llm_instances.clone(),
                 function_executor: function_executor.clone(),
@@ -265,6 +269,13 @@ impl Container {
                 watched_folders: Arc::clone(&vault.watched_folders),
                 web_service: Arc::clone(&web_service),
                 credentials: Arc::clone(modules.core.credentials()),
+                runtime_index: modules.search.runtime_index(),
+                query_cache: Arc::clone(&boot.query_cache),
+                summary_tier: Arc::clone(&boot.summary_tier),
+                app_handle: app_handle.clone(),
+                backup_schedule: Arc::clone(modules.system.startup_auto_backup_use_case()),
+                background: Arc::clone(modules.core.background()),
+                compression_turn: Arc::default(),
             });
 
         let jobs = sourcework_core::shared::runtime::jobs::JobRuntime::new(

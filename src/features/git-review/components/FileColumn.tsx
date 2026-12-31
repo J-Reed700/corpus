@@ -4,9 +4,11 @@ import { History } from 'lucide-react';
 
 import type * as Wire from '@/lib/bindings';
 
-import { FileColumnBody, NO_CHOICES, type ColumnChoices, type InlineDiffProps } from './FileColumnBody';
+import { NO_CHOICES, type ColumnChoices, type DiffViewHandle } from './columnTypes';
+import { FileColumnBody, type InlineDiffProps } from './FileColumnBody';
 import { explorerLink, FileColumnHeader, type ColumnFlag } from './FileColumnHeader';
 import { OutdatedBand } from './OutdatedBand';
+import { useReviewColumnContext } from './ReviewColumnContext';
 import { useInterdiff } from '../api/discussions';
 import { useFileDiff } from '../api/queries';
 import { useColumnDiscussions } from '../hooks/useColumnDiscussions';
@@ -18,11 +20,9 @@ import { columnEditBlock } from '../model/editability';
 import { statusLabel } from '../model/filter';
 import { useDiscussionViewStore } from '../stores/discussionViewStore';
 import { useEditViewStore } from '../stores/editViewStore';
-import { MAX_COLUMN_PX, MIN_COLUMN_PX, type ColumnViewMode, type DiffMode, type LineSelection } from '../stores/reviewViewStore';
+import { MAX_COLUMN_PX, MIN_COLUMN_PX, type ColumnViewMode, type LineSelection } from '../stores/reviewViewStore';
 
-import type { DiffViewHandle, DiffViewMemory } from './DiffView';
-import type { SelectionAction } from '../model/selectionActions';
-import type { RoundRevisions } from '../model/tangents';
+import type { DiffViewMemory } from './diffViewBuilder';
 
 export { explorerLink, type ColumnChoices };
 
@@ -32,43 +32,19 @@ const IGNORE = (): void => undefined;
 
 export interface FileColumnProps {
   file: Wire.FileChangeDto;
-  reviewId: string;
-  snapshotId: string;
-  /** The repository's folder, for opening it in Explorer and for the tangents asked about its files. */
-  root: string | null;
-  /** The round's two commits: the version of a file a tangent is about. */
-  round: RoundRevisions;
-  /** Focus reads the file whole, with its runs of unchanged lines open. */
-  openUnchanged?: boolean;
-  /** One of the actions on the picked lines was chosen from the bar that floats against them. */
-  onAction?: (action: SelectionAction) => void;
+  /** Position in the ordered column strip, used when advancing after marking viewed. */
+  index?: number;
   /** The column's own width, in pixels. */
   width: number;
   collapsed: boolean;
   focused: boolean;
-  mode: DiffMode;
   viewMode?: ColumnViewMode;
-  wrap: boolean;
-  options: Wire.DiffOptionsDto;
   selection: LineSelection | null;
   memory?: DiffViewMemory | null;
-  onMemory?: (memory: DiffViewMemory) => void;
-  /** The strip is at rest, so this column may read its diff; while it moves, a column it passes does not. */
-  load?: boolean;
   /** What the reader chose here before, if this column was mounted before. */
   choices?: ColumnChoices;
-  onChoices?: (choices: ColumnChoices) => void;
   /** The discussions on this file, in reading order. */
   discussions?: readonly Wire.DiscussionDto[];
-  /** The latest round's number, when the file can be compared with an earlier round of the review (more than one round, whatever the heads). */
-  latestRound?: number;
-  onSelect: (selection: LineSelection | null) => void;
-  onToggleViewed: () => void;
-  onToggleCollapse: () => void;
-  /** The width while the edge is dragged, and once more with `commit` when it is let go. */
-  onResize: (px: number, commit: boolean) => void;
-  /** The reader worked in this column. */
-  onFocus: () => void;
   diffRef?: Ref<DiffViewHandle>;
 }
 
@@ -83,34 +59,39 @@ export interface FileColumnProps {
  */
 function FileColumnView({
   file,
-  reviewId,
-  snapshotId,
-  root,
-  round,
-  openUnchanged = false,
-  onAction,
+  index = 0,
   width,
   collapsed,
   focused,
-  mode,
   viewMode,
-  wrap,
-  options,
   selection,
-  load = true,
   choices: remembered,
-  onChoices,
   discussions = NO_DISCUSSIONS,
-  latestRound,
   memory,
-  onMemory,
-  onSelect,
-  onToggleViewed,
-  onToggleCollapse,
-  onResize,
-  onFocus,
   diffRef,
 }: FileColumnProps) {
+  const {
+    reviewId,
+    snapshotId,
+    root,
+    round,
+    openUnchanged,
+    mode,
+    options,
+    load,
+    latestRound,
+    onAction,
+    onSelect,
+    onMemory,
+    onChoices,
+    onToggleViewed,
+    onToggleCollapse,
+    onResize,
+    onFocus,
+    onDiffHandle,
+  } = useReviewColumnContext();
+
+  const choiceKey = `${snapshotId}|${file.path}`;
   // "Load anyway" reads past the usual limit, once; "Show whole file" opens the folded runs. They are about
   // one round's text: a column that outlives a refresh starts the new round with what the strip kept for it.
   const [held, setHeld] = useState({ snapshotId, choices: remembered ?? NO_CHOICES });
@@ -120,9 +101,28 @@ function FileColumnView({
     (choice: Partial<ColumnChoices>) => {
       const next = { ...choices, ...choice };
       setHeld({ snapshotId, choices: next });
-      onChoices?.(next);
+      onChoices?.(choiceKey, next);
     },
-    [choices, onChoices, snapshotId],
+    [choiceKey, choices, onChoices, snapshotId],
+  );
+  const handleMemory = useCallback(
+    (next: DiffViewMemory) => {
+      onMemory?.(choiceKey, next);
+    },
+    [choiceKey, onMemory],
+  );
+  const handleToggleViewed = useCallback(() => onToggleViewed(file, index), [file, index, onToggleViewed]);
+  const handleToggleCollapse = useCallback(() => onToggleCollapse(file), [file, onToggleCollapse]);
+  const handleFocus = useCallback(() => onFocus(file.path), [file.path, onFocus]);
+  const handleDiffRef = useCallback(
+    (diff: DiffViewHandle | null) => {
+      onDiffHandle?.(file.path, diff);
+      if (typeof diffRef === 'function') diffRef(diff);
+      else if (diffRef && 'current' in diffRef) {
+        (diffRef as { current: DiffViewHandle | null }).current = diff;
+      }
+    },
+    [diffRef, file.path, onDiffHandle],
   );
   const drag = useRef<{ x: number; width: number; moved: boolean } | null>(null);
   const query = useFileDiff({
@@ -209,8 +209,8 @@ function FileColumnView({
         data-focused={focused || undefined}
         className="review-column review-column--collapsed"
         style={{ width }}
-        onPointerDownCapture={onFocus}
-        onFocusCapture={onFocus}
+        onPointerDownCapture={handleFocus}
+        onFocusCapture={handleFocus}
       >
         <button
           type="button"
@@ -218,7 +218,7 @@ function FileColumnView({
           aria-label={`Expand ${file.path}`}
           aria-expanded={false}
           title={file.path}
-          onClick={onToggleCollapse}
+          onClick={handleToggleCollapse}
         >
           <span className="review-column__tab-name">{name}</span>
           {columnEdit.dirty && (
@@ -269,19 +269,19 @@ function FileColumnView({
     const dragging = drag.current;
     if (!dragging) return;
     if (event.clientX !== dragging.x) dragging.moved = true;
-    if (dragging.moved) onResize(clampWidth(dragging.width + event.clientX - dragging.x), false);
+    if (dragging.moved) onResize(file.path, clampWidth(dragging.width + event.clientX - dragging.x), false);
   };
   // A press on the edge that never moved is a click, and a click does not pin the width.
   const endDrag = (event: PointerEvent<HTMLDivElement>) => {
     const dragging = drag.current;
     drag.current = null;
-    if (dragging?.moved) onResize(clampWidth(dragging.width + event.clientX - dragging.x), true);
+    if (dragging?.moved) onResize(file.path, clampWidth(dragging.width + event.clientX - dragging.x), true);
   };
   const keyResize = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.key === 'ArrowRight' ? WIDTH_STEP_PX : event.key === 'ArrowLeft' ? -WIDTH_STEP_PX : 0;
     if (step === 0) return;
     event.preventDefault();
-    onResize(clampWidth(width + step), true);
+    onResize(file.path, clampWidth(width + step), true);
   };
 
   return (
@@ -292,26 +292,16 @@ function FileColumnView({
       data-focused={focused || undefined}
       className="review-column"
       style={{ width }}
-      onPointerDownCapture={onFocus}
-      onFocusCapture={onFocus}
+      onPointerDownCapture={handleFocus}
+      onFocusCapture={handleFocus}
     >
       <FileColumnHeader
         file={file}
-        root={root}
-        added={added}
-        removed={removed}
-        tangentCount={tangents.length}
-        dirty={columnEdit.dirty}
-        saving={columnEdit.saving}
-        onSave={columnEdit.save}
-        hasText={hasText}
-        oneSided={oneSided}
-        wholeFile={wholeFile}
-        comparing={comparing}
-        earlierRounds={earlierRounds}
-        flags={flags}
-        onToggleViewed={onToggleViewed}
-        onToggleCollapse={onToggleCollapse}
+        stats={{ added, removed, tangentCount: tangents.length }}
+        edit={{ dirty: columnEdit.dirty, saving: columnEdit.saving, onSave: columnEdit.save }}
+        view={{ hasText, oneSided, wholeFile, comparing, earlierRounds, flags }}
+        onToggleViewed={handleToggleViewed}
+        onToggleCollapse={handleToggleCollapse}
         onChoose={choose}
       />
       <div className="review-column__body flex flex-col">
@@ -343,21 +333,19 @@ function FileColumnView({
         <div className="relative min-h-0 flex-1">
           <FileColumnBody
             file={file}
-            isPending={view.isPending}
-            errorMessage={view.isError ? view.error.message : null}
-            onRetry={() => void view.refetch()}
-            data={view.data}
-            mode={mode}
+            query={{
+              isPending: view.isPending,
+              errorMessage: view.isError ? view.error.message : null,
+              onRetry: () => void view.refetch(),
+              data: view.data,
+            }}
             viewMode={effectiveViewMode}
-            wrap={wrap}
             // A pick is lines of the round, which a comparison's lines are not.
             selection={comparing ? null : selection}
             onSelect={comparing ? IGNORE : onSelect}
-            memory={memory}
-            onMemory={onMemory}
-            diffRef={diffRef}
+            persistence={{ memoryKey, memory, onMemory: onMemory ? handleMemory : undefined }}
+            diffRef={handleDiffRef}
             choices={{ ...choices, wholeFile: whole, since: comparing ? choices.since : null }}
-            memoryKey={memoryKey}
             onChoose={choose}
             inline={
               comparing

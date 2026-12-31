@@ -31,7 +31,7 @@ use async_trait::async_trait;
 use sourcework_core::application::ports::IngestedDocumentStorePort;
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
 use sourcework_core::domain::value_objects::ContextualizedChunk;
-use sourcework_core::shared::persistence::{Database, WriteTx};
+use sourcework_core::shared::persistence::Database;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -122,39 +122,23 @@ impl IndexStorage {
         .await
     }
 
-    /// Store document with context and file ID.
-    pub async fn store_document_with_context_and_file(
+    /// Store document with contextualized chunks under an explicit embedding model identity.
+    pub async fn store_document_with_context_for_model(
         &self,
         path: &Path,
-        file_id: &str,
         mime_type: &str,
         chunks: Vec<ContextualizedChunk>,
         embeddings: Vec<Vec<f32>>,
+        model_identity: &str,
     ) -> Result<String> {
-        context::store_document_with_context_and_file(
+        context::store_document_with_context_for_model(
             &self.db,
             self.archive.as_ref(),
             path,
-            file_id,
             mime_type,
             chunks,
             embeddings,
-        )
-        .await
-    }
-
-    /// Store document with context using external transaction.
-    pub async fn store_document_with_context_and_file_tx(
-        &self,
-        tx: &mut WriteTx,
-        facts: &context::DocumentFacts,
-        file_id: &str,
-        mime_type: &str,
-        chunks: Vec<ContextualizedChunk>,
-        embeddings: Vec<Vec<f32>>,
-    ) -> Result<String> {
-        context::store_document_with_context_and_file_tx(
-            tx, facts, file_id, mime_type, chunks, embeddings,
+            model_identity,
         )
         .await
     }
@@ -224,16 +208,15 @@ impl IndexStorageTrait for IndexStorage {
         embeddings: Vec<Vec<f32>>,
         model_identity: &str,
     ) -> Result<String> {
-        let facts = context::read_document_facts(self.archive.as_ref(), path).await?;
-        let mut tx = self.db.begin_write().await?;
-        let id = context::store_document_with_context_and_file_tx(
-            &mut tx, &facts, "", mime_type, chunks, embeddings,
+        IndexStorage::store_document_with_context_for_model(
+            self,
+            path,
+            mime_type,
+            chunks,
+            embeddings,
+            model_identity,
         )
-        .await?;
-        sqlx::query("UPDATE text_embeddings SET model_name = ? WHERE chunk_id IN (SELECT id FROM text_chunks WHERE document_id = ?)")
-            .bind(model_identity).bind(&id).execute(&mut *tx).await?;
-        tx.commit().await?;
-        Ok(id)
+        .await
     }
 
     async fn store_document_with_context(
@@ -244,18 +227,6 @@ impl IndexStorageTrait for IndexStorage {
         embeddings: Vec<Vec<f32>>,
     ) -> Result<String> {
         self.store_document_with_context(path, mime_type, chunks, embeddings)
-            .await
-    }
-
-    async fn store_document_with_context_and_file(
-        &self,
-        path: &Path,
-        file_id: &str,
-        mime_type: &str,
-        chunks: Vec<ContextualizedChunk>,
-        embeddings: Vec<Vec<f32>>,
-    ) -> Result<String> {
-        self.store_document_with_context_and_file(path, file_id, mime_type, chunks, embeddings)
             .await
     }
 }

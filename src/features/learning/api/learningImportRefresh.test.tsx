@@ -1,8 +1,11 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 
-import { resetPortabilityRunStore, usePortabilityRunStore } from '@/features/learning/portability/portabilityRunStore';
+import {
+  applyLearningPackImportWorkflow,
+  IMPORT_APPLY_MUTATION_KEY,
+} from '@/features/learning/portability/usePortabilityOperations';
 import type { LearningPackImportPreviewDto } from '@/lib/bindings';
 import { registerPendingSave } from '@/lib/lifecycle/pendingSaves';
 import {
@@ -46,9 +49,7 @@ const previewed = { id: 'preview', canApply: true, incomingProgramTitle: 'Glazin
 
 beforeEach(() => {
   applyLearningPackImport.mockReset().mockResolvedValue(imported('course'));
-  usePortabilityRunStore.setState((state) => ({ importFlow: { ...state.importFlow, preview: previewed } }));
 });
-afterEach(() => resetPortabilityRunStore());
 
 const workspaceKeys = [
   learningMemoryKey,
@@ -68,7 +69,7 @@ const workspaceKeys = [
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
 
 /** Applies the previewed pack as the Import screen does. */
-const applyImport = (client: QueryClient) => usePortabilityRunStore.getState().applyImport(api, client);
+const applyImport = (client: QueryClient) => applyLearningPackImportWorkflow(api, client, previewed);
 
 it.each([true, false])('refreshes all imported workspaces (mounted: %s) without resetting another course', async (mounted) => {
   const client = newClient();
@@ -166,7 +167,8 @@ it('waits for pending saves and refuses to import when a save fails', async () =
     expect(applyLearningPackImport).not.toHaveBeenCalled();
     save.resolve(false);
     expect(await importing).toBeNull();
-    expect(usePortabilityRunStore.getState().importFlow.failure?.message).toContain('could not be saved before importing');
+    const failedApply = client.getMutationCache().find({ mutationKey: IMPORT_APPLY_MUTATION_KEY, exact: true });
+    expect((failedApply?.state.error as Error | null)?.message).toContain('could not be saved before importing');
     expect(applyLearningPackImport).not.toHaveBeenCalled();
   } finally {
     unregister(); client.clear();

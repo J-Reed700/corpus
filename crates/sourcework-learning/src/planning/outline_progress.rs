@@ -12,6 +12,8 @@ use std::{
 };
 use tokio_util::sync::CancellationToken;
 
+/// Live UI progress ring-buffer size: retains the 8 most recent outline stage
+/// outcomes for display without unbounded growth across multi-pass runs.
 const MAX_RECENT_OUTCOMES: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]

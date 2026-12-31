@@ -6,8 +6,8 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LessonPreparationControlCenter } from '@/features/learning/lessons/LessonPreparationControlCenter';
+import { quizForm, submission } from '@/features/learning/quizzes/__tests__/quizTestData';
 import { resetQuizStopStore, useQuizStopStore } from '@/features/learning/quizzes/quizStopStore';
-import { quizForm, submission } from '@/features/learning/quizzes/quizTestData';
 import type {
   LearningAssessmentFormDto,
   LearningGenerationActivity,

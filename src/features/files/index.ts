@@ -10,7 +10,11 @@ export { IndexingStatusRail } from './components/IndexingStatus/IndexingStatusRa
 export { chooseFiles, chooseFolder } from './hooks/filePickers';
 export { useAddToLibrary } from './hooks/useAddToLibrary';
 export { useIndexedFoldersActions } from './hooks/useIndexedFoldersQuery';
-export { isIndexingActive, useIndexingStatusQuery } from './hooks/useIndexingStatusQuery';
+export {
+  isIndexingActive,
+  useIndexingProgressListener,
+  useIndexingStatusQuery,
+} from './hooks/useIndexingStatusQuery';
 export {
   fetchDocument,
   openDocumentFile,

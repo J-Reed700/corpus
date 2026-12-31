@@ -11,7 +11,21 @@ use crate::sync::types::{
     SyncStatusResponse,
 };
 
+/// Single-transaction & HTTP-payload batch ceiling for `/v1/sync/push`.
+///
+/// Resource & lock-duration guard: all operations in one push execute inside a
+/// single PostgreSQL transaction holding the per-user `pg_advisory_xact_lock`.
+/// Capping each request to 1,000 changes bounds transaction duration, lock hold
+/// time, and HTTP JSON payload size; clients with larger offline queues batch
+/// across consecutive idempotent push requests using `client_op_id`.
 const MAX_PUSH_CHANGES: usize = 1000;
+
+/// Single-page response ceiling for `/v1/sync/pull`.
+///
+/// HTTP payload & memory guard: clients paginate forward with `since_seq` /
+/// `next_seq` until caught up, so bounding each page to 1,000 rows keeps pull
+/// response payloads and DB query buffers predictable.
+const MAX_PULL_PAGE_LIMIT: i64 = 1000;
 
 #[async_trait]
 pub trait SyncService: Send + Sync {
@@ -132,7 +146,7 @@ impl<R: SyncRepository> SyncService for SyncServiceImpl<R> {
     ) -> AppResult<PullChangesResponse> {
         let since_seq = request.since_seq.unwrap_or(0).max(0);
         let requested_limit = request.limit.unwrap_or(200);
-        let limit = requested_limit.clamp(1, 1000);
+        let limit = requested_limit.clamp(1, MAX_PULL_PAGE_LIMIT);
 
         let batch = self
             .repository
@@ -183,11 +197,8 @@ impl<R: SyncRepository> SyncService for SyncServiceImpl<R> {
             ));
         }
 
-        let _ = self
-            .repository
-            .get_device(user_id, request.device_id)
-            .await?;
-
+        // Device membership is verified atomically inside the repository's
+        // transaction (`get_device_tx`), avoiding a redundant pre-check round-trip.
         self.repository
             .resolve_conflict(
                 user_id,
@@ -300,6 +311,9 @@ mod tests {
             content: Option<String>,
             _: Option<i64>,
         ) -> AppResult<()> {
+            if self.deny_device {
+                return Err(AppError::NotFound("unregistered".into()));
+            }
             self.record(format!(
                 "resolve:{user}:{device}:{id}:{}",
                 content.unwrap_or_default()
@@ -496,7 +510,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn conflict_resolution_checks_device_before_mutation() {
+    async fn conflict_resolution_delegates_device_check_into_repository_transaction() {
         let device_id = Uuid::new_v4();
         for deny in [false, true] {
             let repo = Arc::new(Repository {
@@ -517,13 +531,18 @@ mod tests {
                 )
                 .await;
             let calls = repo.calls.lock().unwrap();
-            assert_eq!(calls[0], format!("device:42:{device_id}"));
             if deny {
                 assert!(matches!(result, Err(AppError::NotFound(_))));
-                assert_eq!(calls.len(), 1);
+                assert!(
+                    calls.is_empty(),
+                    "must not perform redundant get_device pre-check: {calls:?}"
+                );
             } else {
                 result.unwrap();
-                assert_eq!(calls[1], format!("resolve:42:{device_id}:1:merged"));
+                assert_eq!(
+                    calls.as_slice(),
+                    &[format!("resolve:42:{device_id}:1:merged")]
+                );
             }
         }
     }

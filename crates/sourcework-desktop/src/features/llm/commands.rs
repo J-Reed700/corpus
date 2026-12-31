@@ -6,9 +6,7 @@ use tauri::State;
 
 mod installed;
 
-pub use installed::{
-    delete_model, get_model_download_path, get_model_path, is_model_downloaded, list_models,
-};
+pub use installed::{get_model_download_path, get_model_path, is_model_downloaded, list_models};
 
 /// The system's CPU, RAM, GPU and OS capabilities, to suggest local models it
 /// can run.

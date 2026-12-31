@@ -17,6 +17,14 @@ import type { DomainComparisonSpecDto, ReviewLensDto } from './reviewTypes';
  * comparison, the diffs and the filters.
  */
 export const gitReviewApi = {
+  /** Opens the native OS file picker from Rust and authorizes the chosen file for Review. */
+  gitReviewPickFile: (): Promise<ApiResult<string | null>> =>
+    apiCall('git_review_pick_file'),
+
+  /** Opens the native OS folder picker from Rust and authorizes the chosen folder for Review. */
+  gitReviewPickFolder: (): Promise<ApiResult<string | null>> =>
+    apiCall('git_review_pick_folder'),
+
   /** The repository containing `path`, the worktree root or any folder in it; a folder in none is an error. */
   gitReviewOpenRepository: (path: string): Promise<ApiResult<Wire.GitRepositoryDto>> =>
     apiCall('git_review_open_repository', { path }),

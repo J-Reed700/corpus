@@ -7,7 +7,7 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LessonCard } from '@/features/learning/lessons/LessonCard';
-import { review, teachingFinding, unsupportedItem } from '@/features/learning/lessons/review/claimReviewTestData';
+import { review, teachingFinding, unsupportedItem } from '@/features/learning/lessons/review/__tests__/claimReviewTestData';
 import type { LearningGenerationJob, LearningLessonDto, LearningProgramDto } from '@/lib/bindings';
 import { block, lesson as lessonFixture, program as programFixture, programSummary } from '@/tests/fixtures/learningStudioFixtures';
 

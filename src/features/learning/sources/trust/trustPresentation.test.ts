@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { SPECIFICATION_BAR, trustOf } from '@/features/learning/sources/trust/__tests__/trustTestData';
 import {
   badgeText,
   barLine,
@@ -11,7 +12,6 @@ import {
   TRUST_LEVELS,
   verifiedByLevel,
 } from '@/features/learning/sources/trust/trustPresentation';
-import { SPECIFICATION_BAR, trustOf } from '@/features/learning/sources/trust/trustTestData';
 import type { LearningClaimEvidenceDto } from '@/lib/bindings';
 
 describe('trust presentation', () => {

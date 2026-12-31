@@ -17,6 +17,12 @@ const events = vi.hoisted(() => ({
   invoke: vi.fn(),
 }));
 
+// The real client over a mocked bridge, so these tests see the command each call sends.
+// Handed over directly: the facade loads it on first use, which would delay each read.
+vi.mock('@/lib/api/api', async () => {
+  const { activityApi } = await import('./api/client');
+  return { default: activityApi, VaultAPI: activityApi };
+});
 vi.mock('@tauri-apps/api/core', () => ({ invoke: events.invoke }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn((name: string, handler: () => void) => {

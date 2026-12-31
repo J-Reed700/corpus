@@ -5,7 +5,7 @@ import { Maximize2, Minimize2 } from 'lucide-react';
 import { IconButton } from '@/components/ui/controls/IconButton';
 import { SplitHandle } from '@/components/ui/layout/SplitHandle';
 
-import './tangents.css';
+import '@/shared/styles/tangents.css';
 
 const WIDTH_KEY = 'tangents.width';
 const TANGENT_DEFAULT = 420;

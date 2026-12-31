@@ -184,8 +184,8 @@ export function useRefreshCorpusQueries() {
       await queryClient.invalidateQueries({ queryKey: corpusKeys.sources });
       if (sourceId) {
         await queryClient.invalidateQueries({ queryKey: corpusKeys.sourceEntries(sourceId) });
-        await queryClient.invalidateQueries({ queryKey: ['corpus', 'dir', sourceId] });
-        await queryClient.invalidateQueries({ queryKey: ['corpus', 'search', sourceId] });
+        await queryClient.invalidateQueries({ queryKey: corpusKeys.dirRoot(sourceId) });
+        await queryClient.invalidateQueries({ queryKey: corpusKeys.searchRoot(sourceId) });
       }
     },
     [queryClient],

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { useApi } from '@/contexts/ApiContext';
 import type { LearningLabFile, LearningPracticalDraftDto, SaveLearningPracticalDraftRequestDto } from '@/lib/bindings';
 import { isConflict, newId, unwrap } from '@/lib/contracts/apiResult';
+import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { registerPendingSave } from '@/lib/lifecycle/pendingSaves';
 
 const AUTOSAVE_DELAY_MS = 550;
@@ -30,9 +31,6 @@ type DraftContext = {
   timer: number | null;
 };
 
-function errorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'The lab draft could not be saved.';
-}
 function sameFiles(a: LearningLabFile[] | null, b: LearningLabFile[]) {
   return Boolean(a?.length === b.length && a?.every((file, index) => file.path === b[index]?.path && file.content === b[index]?.content));
 }
@@ -105,7 +103,7 @@ export function useLearningLabDraft({
           context.error = null;
         }
       } catch (error) {
-        if (context.loadToken === token) { context.loadState = 'error'; context.saveState = 'error'; context.error = errorMessage(error); }
+        if (context.loadToken === token) { context.loadState = 'error'; context.saveState = 'error'; context.error = getErrorMessage(error, 'The lab draft could not be saved.'); }
       } finally {
         if (context.loadToken === token) context.loadPromise = null;
         refresh();
@@ -160,7 +158,7 @@ export function useLearningLabDraft({
           context.saveState = 'saved'; context.error = null; refresh(); return true;
         } catch (error) {
           context.saveState = isConflict(error) ? 'conflict' : 'error';
-          context.error = errorMessage(error); refresh(); return false;
+          context.error = getErrorMessage(error, 'The lab draft could not be saved.'); refresh(); return false;
         }
       }
     })();
@@ -263,7 +261,7 @@ export function useLearningLabDraft({
       current.error = null; refresh();
       return true;
     } catch (error) {
-      current.saveState = 'conflict'; current.error = errorMessage(error); refresh();
+      current.saveState = 'conflict'; current.error = getErrorMessage(error, 'The lab draft could not be saved.'); refresh();
       return false;
     }
   }, [current, fetchLatest, refresh]);
@@ -285,7 +283,7 @@ export function useLearningLabDraft({
       current.error = null; refresh();
       return true;
     } catch (error) {
-      current.saveState = 'conflict'; current.error = errorMessage(error); refresh();
+      current.saveState = 'conflict'; current.error = getErrorMessage(error, 'The lab draft could not be saved.'); refresh();
       return false;
     }
   }, [current, fetchLatest, refresh]);

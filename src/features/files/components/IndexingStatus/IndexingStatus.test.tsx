@@ -8,6 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import {
   INDEXING_STATUS_QUERY_KEY,
+  useIndexingProgressListener,
   useIndexingStatusQuery,
 } from '@/features/files/hooks/useIndexingStatusQuery';
 import { useToastStore } from '@/stores/toastStore';
@@ -295,6 +296,7 @@ describe('indexing://progress merge', () => {
 
     const client = makeClient();
     function Probe() {
+      useIndexingProgressListener();
       const { data } = useIndexingStatusQuery();
       return <span data-testid="count">{data ? data.failures.length : -1}</span>;
     }

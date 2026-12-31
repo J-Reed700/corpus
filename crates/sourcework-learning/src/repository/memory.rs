@@ -187,47 +187,88 @@ impl LearningRepository {
         let source_ids: Vec<String> = decode(row.get("source_ids_json"))?;
         let generated = row.get::<String, _>("origin") == "generated";
         validate_draft_sources(&mut tx, program_id, &lesson_id, &source_ids, generated).await?;
-        let mut citations = Vec::new();
-        for source_id in &source_ids {
-            let source = sqlx::query(
-                "SELECT id,title,url,excerpt FROM learning_sources WHERE program_id=? AND id=?",
-            )
-            .bind(program_id)
-            .bind(source_id)
-            .fetch_optional(&mut *tx)
-            .await?
-            .ok_or_else(|| {
-                AppError::InvalidInput("Learning card refers to a missing source snapshot.".into())
-            })?;
-            let source_id: String = source.get("id");
-            let url: Option<String> = source.get("url");
-            let (document_id, chunk_id) = if url.is_none() {
-                source_id
-                    .split_once(':')
-                    .map(|(doc, chunk)| (doc.to_owned(), chunk.to_owned()))
-                    .unwrap_or_default()
-            } else {
-                (String::new(), source_id.clone())
-            };
-            let file_path = if !document_id.is_empty() {
-                sqlx::query_scalar::<_, String>("SELECT file_path FROM documents WHERE id=?")
-                    .bind(&document_id)
-                    .fetch_optional(&mut *tx)
-                    .await?
-                    .unwrap_or_default()
-            } else {
-                String::new()
-            };
-            let excerpt: String = source.get("excerpt");
-            citations.push(StudySourceDto::cited(
-                chunk_id,
-                document_id,
-                source.get::<String, _>("title"),
-                file_path,
-                excerpt,
-                url,
-                None,
-            ));
+        let mut citations = Vec::with_capacity(source_ids.len());
+        if !source_ids.is_empty() {
+            let source_batch_size =
+                sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
+            let mut sources_by_id: std::collections::HashMap<
+                String,
+                (String, Option<String>, String),
+            > = std::collections::HashMap::with_capacity(source_ids.len());
+            for batch in source_ids.chunks(source_batch_size) {
+                let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+                    "SELECT id,title,url,excerpt FROM learning_sources WHERE program_id=",
+                );
+                qb.push_bind(program_id);
+                qb.push(" AND id IN (");
+                let mut separated = qb.separated(", ");
+                for source_id in batch {
+                    separated.push_bind(source_id);
+                }
+                qb.push(")");
+                for source in qb.build().fetch_all(&mut *tx).await? {
+                    let id: String = source.get("id");
+                    sources_by_id.insert(
+                        id,
+                        (
+                            source.get::<String, _>("title"),
+                            source.get::<Option<String>, _>("url"),
+                            source.get::<String, _>("excerpt"),
+                        ),
+                    );
+                }
+            }
+            let mut resolved = Vec::with_capacity(source_ids.len());
+            let mut doc_ids_seen = std::collections::HashSet::new();
+            let mut doc_ids: Vec<String> = Vec::new();
+            for source_id in &source_ids {
+                let (title, url, excerpt) = sources_by_id.remove(source_id).ok_or_else(|| {
+                    AppError::InvalidInput(
+                        "Learning card refers to a missing source snapshot.".into(),
+                    )
+                })?;
+                let (document_id, chunk_id) = if url.is_none() {
+                    source_id
+                        .split_once(':')
+                        .map(|(doc, chunk)| (doc.to_owned(), chunk.to_owned()))
+                        .unwrap_or_default()
+                } else {
+                    (String::new(), source_id.clone())
+                };
+                if !document_id.is_empty() && doc_ids_seen.insert(document_id.clone()) {
+                    doc_ids.push(document_id.clone());
+                }
+                resolved.push((chunk_id, document_id, title, excerpt, url));
+            }
+            let mut file_paths: std::collections::HashMap<String, String> =
+                std::collections::HashMap::with_capacity(doc_ids.len());
+            let doc_batch_size =
+                sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 0);
+            for batch in doc_ids.chunks(doc_batch_size) {
+                let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+                    "SELECT id,file_path FROM documents WHERE id IN (",
+                );
+                let mut separated = qb.separated(", ");
+                for doc_id in batch {
+                    separated.push_bind(doc_id);
+                }
+                qb.push(")");
+                for doc in qb.build().fetch_all(&mut *tx).await? {
+                    file_paths.insert(doc.get("id"), doc.get("file_path"));
+                }
+            }
+            for (chunk_id, document_id, title, excerpt, url) in resolved {
+                let file_path = file_paths.get(&document_id).cloned().unwrap_or_default();
+                citations.push(StudySourceDto::cited(
+                    chunk_id,
+                    document_id,
+                    title,
+                    file_path,
+                    excerpt,
+                    url,
+                    None,
+                ));
+            }
         }
         if citations.is_empty() {
             let excerpt = if generated {
@@ -380,32 +421,63 @@ async fn validate_draft_sources(
             "Generated card drafts must cite lesson sources.".into(),
         ));
     }
-    let mut unique = std::collections::HashSet::new();
+    let mut unique = std::collections::HashSet::with_capacity(source_ids.len());
     for source_id in source_ids {
         if !unique.insert(source_id) {
             return Err(AppError::InvalidInput(
                 "A learning card cannot cite a source more than once.".into(),
             ));
         }
-        let exists: i64 =
-            sqlx::query_scalar("SELECT count(*) FROM learning_sources WHERE program_id=? AND id=?")
-                .bind(program_id)
-                .bind(source_id)
-                .fetch_one(&mut *tx)
-                .await?;
-        if exists == 0 {
-            return Err(AppError::InvalidInput(
-                "Learning card cites a source outside this program.".into(),
-            ));
+    }
+    if source_ids.is_empty() {
+        return Ok(());
+    }
+    let exists_batch_size =
+        sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 1);
+    let mut existing = std::collections::HashSet::with_capacity(source_ids.len());
+    for batch in source_ids.chunks(exists_batch_size) {
+        let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+            "SELECT id FROM learning_sources WHERE program_id=",
+        );
+        qb.push_bind(program_id);
+        qb.push(" AND id IN (");
+        let mut separated = qb.separated(", ");
+        for source_id in batch {
+            separated.push_bind(source_id);
         }
-        if generated {
-            let references: i64 = sqlx::query_scalar("SELECT (SELECT count(*) FROM learning_blocks WHERE lesson_id=? AND EXISTS (SELECT 1 FROM json_each(learning_blocks.source_ids_json) WHERE value=?)) + (SELECT count(*) FROM learning_assessment_candidates WHERE lesson_id=? AND review_status<>'dropped' AND EXISTS (SELECT 1 FROM json_each(learning_assessment_candidates.source_version_ids_json) WHERE value=?))")
-                .bind(lesson_id).bind(source_id).bind(lesson_id).bind(source_id).fetch_one(&mut *tx).await?;
-            if references == 0 {
-                return Err(AppError::InvalidInput(
-                    "Generated card sources must be referenced by its lesson.".into(),
-                ));
+        qb.push(")");
+        let found: Vec<String> = qb.build_query_scalar().fetch_all(&mut *tx).await?;
+        existing.extend(found);
+    }
+    if existing.len() != source_ids.len() {
+        return Err(AppError::InvalidInput(
+            "Learning card cites a source outside this program.".into(),
+        ));
+    }
+    if generated {
+        let ref_batch_size =
+            sourcework_core::shared::persistence::bind_limit::rows_per_statement(1, 2);
+        let mut referenced = std::collections::HashSet::with_capacity(source_ids.len());
+        for batch in source_ids.chunks(ref_batch_size) {
+            let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+                "SELECT DISTINCT value FROM (SELECT je.value AS value FROM learning_blocks b, json_each(b.source_ids_json) je WHERE b.lesson_id=",
+            );
+            qb.push_bind(lesson_id);
+            qb.push(" UNION SELECT je.value AS value FROM learning_assessment_candidates c, json_each(c.source_version_ids_json) je WHERE c.lesson_id=");
+            qb.push_bind(lesson_id);
+            qb.push(" AND c.review_status<>'dropped') WHERE value IN (");
+            let mut separated = qb.separated(", ");
+            for source_id in batch {
+                separated.push_bind(source_id);
             }
+            qb.push(")");
+            let found: Vec<String> = qb.build_query_scalar().fetch_all(&mut *tx).await?;
+            referenced.extend(found);
+        }
+        if referenced.len() != source_ids.len() {
+            return Err(AppError::InvalidInput(
+                "Generated card sources must be referenced by its lesson.".into(),
+            ));
         }
     }
     Ok(())

@@ -233,6 +233,15 @@ impl KokoroSpeech {
         })
     }
 
+    /// Drop any loaded Kokoro weights off the Tokio async executor so disk
+    /// files can be removed cleanly and memory reclaimed immediately.
+    pub async fn unload(&self) {
+        let old = self.loaded.lock().await.take();
+        if let Some(old) = old {
+            let _ = tokio::task::spawn_blocking(move || drop(old)).await;
+        }
+    }
+
     async fn model(&self) -> Result<Arc<Loaded>, AppError> {
         let dir = self.model_dir().await?.ok_or_else(|| {
             AppError::ServiceNotAvailable("The read-aloud voices are not downloaded.".to_string())

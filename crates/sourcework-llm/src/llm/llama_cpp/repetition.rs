@@ -219,10 +219,7 @@ pub(super) fn has_repetition_loop_streaming(text: &str, check_phrases: bool) -> 
         }
         if check_phrases {
             // Align `window` to a UTF-8 char boundary before phrase analysis.
-            let mut utf8_start = start;
-            while utf8_start < bytes.len() && !text.is_char_boundary(utf8_start) {
-                utf8_start += 1;
-            }
+            let utf8_start = text.ceil_char_boundary(start);
             if let Some(utf8_window) = bytes.get(utf8_start..) {
                 if has_repeated_phrases(utf8_window) {
                     return true;

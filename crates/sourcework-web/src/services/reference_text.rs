@@ -4,6 +4,8 @@ use scraper::{ElementRef, Html, Selector};
 use sourcework_core::shared::error::{AppError, Result};
 use url::Url;
 
+/// Stack-overflow guard against maliciously deeply nested untrusted HTML DOM
+/// trees during recursive Markdown extraction.
 const MAX_NESTING_DEPTH: usize = 256;
 
 fn invalid_depth() -> AppError {

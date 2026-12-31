@@ -13,6 +13,26 @@ use tokio::fs::{File, OpenOptions};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tracing::{debug, error, info, warn};
 
+/// Parameters for a resumable HTTP transfer with retry and URL re-resolution.
+pub(super) struct TransferRequest<'a> {
+    pub source_url: &'a str,
+    pub initial_resolved_url: &'a str,
+    pub destination: &'a PathBuf,
+    pub initial_resume_from: Option<u64>,
+    pub progress_callback: Option<ProgressCallback>,
+    pub source_auth_token: Option<&'a str>,
+    pub expected_total_bytes: Option<u64>,
+}
+
+/// Parameters for a single HTTP transfer attempt.
+struct AttemptRequest<'a> {
+    url: &'a str,
+    destination: &'a PathBuf,
+    resume_from: Option<u64>,
+    progress_callback: Option<ProgressCallback>,
+    auth_token: Option<&'a String>,
+}
+
 /// What the transfer knows of the file it is fetching. Each answer from the
 /// server can correct it, since the file can be replaced between two requests.
 #[derive(Debug, Default)]
@@ -133,29 +153,31 @@ impl HttpDownloadEngine {
         auth_token: Option<&String>,
         expected_total_bytes: Option<u64>,
     ) -> Result<DownloadResult, DownloadError> {
-        self.download_with_retry_from_source(
-            url,
-            url,
+        self.download_with_retry_from_source(TransferRequest {
+            source_url: url,
+            initial_resolved_url: url,
             destination,
             initial_resume_from,
             progress_callback,
-            auth_token.map(String::as_str),
+            source_auth_token: auth_token.map(String::as_str),
             expected_total_bytes,
-        )
+        })
         .await
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(super) async fn download_with_retry_from_source(
         &self,
-        source_url: &str,
-        initial_resolved_url: &str,
-        destination: &PathBuf,
-        initial_resume_from: Option<u64>,
-        progress_callback: Option<ProgressCallback>,
-        source_auth_token: Option<&str>,
-        expected_total_bytes: Option<u64>,
+        request: TransferRequest<'_>,
     ) -> Result<DownloadResult, DownloadError> {
+        let TransferRequest {
+            source_url,
+            initial_resolved_url,
+            destination,
+            initial_resume_from,
+            progress_callback,
+            source_auth_token,
+            expected_total_bytes,
+        } = request;
         // Remote model hosts occasionally terminate long streams mid-transfer.
         // A few extra resume attempts drastically improves completion rates.
         const MAX_RETRIES: u32 = 6;
@@ -201,11 +223,13 @@ impl HttpDownloadEngine {
 
             match self
                 .download_impl_with_etag(
-                    &current_url,
-                    destination,
-                    resume_from,
-                    progress_callback.clone(),
-                    attempt_auth_token.as_ref(),
+                    AttemptRequest {
+                        url: &current_url,
+                        destination,
+                        resume_from,
+                        progress_callback: progress_callback.clone(),
+                        auth_token: attempt_auth_token.as_ref(),
+                    },
                     &mut remote,
                 )
                 .await
@@ -379,11 +403,13 @@ impl HttpDownloadEngine {
             total: expected_total_bytes,
         };
         self.download_impl_with_etag(
-            url,
-            destination,
-            resume_from,
-            progress_callback,
-            auth_token,
+            AttemptRequest {
+                url,
+                destination,
+                resume_from,
+                progress_callback,
+                auth_token,
+            },
             &mut remote,
         )
         .await
@@ -399,16 +425,18 @@ impl HttpDownloadEngine {
         })
     }
 
-    #[allow(clippy::too_many_arguments)]
     async fn download_impl_with_etag(
         &self,
-        url: &str,
-        destination: &PathBuf,
-        resume_from: Option<u64>,
-        progress_callback: Option<ProgressCallback>,
-        auth_token: Option<&String>,
+        attempt: AttemptRequest<'_>,
         remote: &mut RemoteFile,
     ) -> Result<DownloadResult, TransferAttemptError> {
+        let AttemptRequest {
+            url,
+            destination,
+            resume_from,
+            progress_callback,
+            auth_token,
+        } = attempt;
         let start_time = Instant::now();
 
         info!(url = %url, "Starting download");

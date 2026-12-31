@@ -584,7 +584,7 @@ fn summary_of(cr: ChangeRequestRef, mr: &MergeRequest, me: &str) -> ChangeReques
 /// (or empty) while it prepares a new merge request.
 pub(super) fn revisions_of(refs: Option<&DiffRefs>) -> Result<CrRevisions> {
     let preparing = || {
-        AppError::Other(
+        AppError::ForUser(
             "GitLab is still preparing this merge request. Try again in a moment.".into(),
         )
     };

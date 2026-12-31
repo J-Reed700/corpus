@@ -47,7 +47,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
-use reqwest::header::{HeaderMap, RETRY_AFTER};
+use reqwest::header::HeaderMap;
 use reqwest::Client;
 use sourcework_core::application::contracts::settings::SourcingSettingsDto;
 use sourcework_core::application::ports::SourceFinder;
@@ -60,6 +60,17 @@ use url::Url;
 
 use super::web::{check_public_url, parse_html, read_text_bounded, SitePacer};
 use sourcework_core::shared::error::WithCauses;
+
+/// Physical OOM & untrusted-upstream-payload guard (1 MiB) for compact
+/// registry/index APIs (package registries, RFC/IETF indexes, Wikidata,
+/// MediaWiki, site discovery) to prevent runaway or hostile upstream responses
+/// from exhausting memory.
+pub(crate) const COMPACT_FINDER_BODY_BYTES: usize = 1024 * 1024;
+
+/// Physical OOM & untrusted-upstream-payload guard (2 MiB) for richer search,
+/// scholarly, legislation, and HTML SERP API responses to prevent runaway or
+/// hostile upstream responses from exhausting memory.
+pub(crate) const STANDARD_FINDER_BODY_BYTES: usize = 2 * 1024 * 1024;
 
 /// What every finder shares with the page reader: the guarded public client,
 /// the per-host pacer, the HTML parser admission, and the user's optional
@@ -167,14 +178,7 @@ impl FinderHttp {
 /// default and no ceiling: the breaker holds the finder for exactly what the
 /// host asked, and the caller's deadline decides whether to wait for it.
 pub(crate) fn retry_after(headers: &HeaderMap, now: DateTime<Utc>) -> Option<Duration> {
-    let value = headers.get(RETRY_AFTER)?.to_str().ok()?.trim();
-    if let Ok(seconds) = value.parse::<u64>() {
-        return Some(Duration::from_secs(seconds));
-    }
-    let date = DateTime::parse_from_rfc2822(value)
-        .ok()?
-        .with_timezone(&Utc);
-    Some((date - now).to_std().unwrap_or(Duration::ZERO))
+    sourcework_core::shared::http::parse_retry_after(headers, now)
 }
 
 /// The wait a host's spent allowance names: `X-RateLimit-Reset` seconds when

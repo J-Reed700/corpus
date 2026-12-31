@@ -135,7 +135,12 @@ fn resolve_for_policy(path: &Path) -> Result<PathBuf, AppError> {
 
 /// Opens `path` read-only without following a final symlink and without
 /// blocking on FIFOs or device nodes (`O_NOFOLLOW | O_NONBLOCK` on Unix), and
-/// verifies on the opened descriptor that it refers to a regular file.
+/// verifies on the opened descriptor that it refers to a regular file. Anything
+/// else is `InvalidInput`.
+///
+/// Windows checks for the link before it opens the file, not in one step: the
+/// flag that opens a link itself also opens a cloud or deduplicated file
+/// without its contents.
 pub fn open_regular_file_nofollow(path: &Path) -> std::io::Result<std::fs::File> {
     let mut options = std::fs::OpenOptions::new();
     options.read(true);
@@ -144,15 +149,29 @@ pub fn open_regular_file_nofollow(path: &Path) -> std::io::Result<std::fs::File>
         use std::os::unix::fs::OpenOptionsExt;
         options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
     }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // Without it Windows cannot open a folder at all, and a folder would be
+        // "Access is denied" instead of not a file.
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        options.custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+        if std::fs::symlink_metadata(path)?.is_symlink() {
+            return Err(not_a_regular_file());
+        }
+    }
     let file = options.open(path)?;
-    let meta = file.metadata()?;
-    if !meta.is_file() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "path is not a regular file",
-        ));
+    if !file.metadata()?.is_file() {
+        return Err(not_a_regular_file());
     }
     Ok(file)
+}
+
+fn not_a_regular_file() -> std::io::Error {
+    std::io::Error::new(
+        std::io::ErrorKind::InvalidInput,
+        "path is not a regular file",
+    )
 }
 
 /// macOS shows its writable volume twice: `/Users/me` is also
@@ -295,7 +314,12 @@ fn credential_dirs() -> Vec<PathBuf> {
         ".docker",
         ".azure",
         ".config/gcloud",
+        ".config/gh",
+        ".config/op",
+        ".config/git",
         "Library/Keychains",
+        "Library/LaunchAgents",
+        "Library/Application Support",
     ]
     .iter()
     .map(|relative| protected(home.join(relative)))
@@ -537,6 +561,28 @@ mod tests {
                 Some(app_data.path())
             )
             .is_err());
+            for rel in [
+                ".config/gh",
+                ".config/op",
+                ".config/git",
+                "Library/LaunchAgents",
+                "Library/Application Support",
+            ] {
+                let sensitive = home.join(rel);
+                assert!(
+                    reject_sensitive_path(&sensitive.join("secret"), Some(app_data.path()))
+                        .is_err(),
+                    "path under {rel} must be rejected"
+                );
+                assert!(
+                    reject_sensitive_root(&sensitive, Some(app_data.path())).is_err(),
+                    "root {rel} must be rejected"
+                );
+            }
+            assert!(
+                reject_sensitive_root(&home.join(".config"), Some(app_data.path())).is_err(),
+                "~/.config holds credential dirs and must be rejected as a root"
+            );
         }
     }
 
@@ -611,7 +657,11 @@ mod tests {
         std::fs::create_dir(&subdir).unwrap();
 
         assert!(open_regular_file_nofollow(&file).is_ok());
-        assert!(open_regular_file_nofollow(&subdir).is_err());
+        assert_eq!(
+            open_regular_file_nofollow(&subdir).unwrap_err().kind(),
+            std::io::ErrorKind::InvalidInput,
+            "a folder is not a file on every platform, not an access error"
+        );
 
         #[cfg(unix)]
         {

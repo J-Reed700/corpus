@@ -3,8 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { entry, ok, planView, topics } from '@/features/learning/curriculum/coursePlan/coursePlanFixtures';
-import { resetTopicsChangeStore } from '@/features/learning/curriculum/coursePlan/topicsChangeStore';
+import { entry, ok, planView, topics } from '@/features/learning/curriculum/coursePlan/__tests__/coursePlanFixtures';
 import { TopicsReviewScreen } from '@/features/learning/curriculum/coursePlan/TopicsReviewScreen';
 import type { CoursePlanEntryDto, LearningProgramDto } from '@/lib/bindings';
 import { learningCoursePlanKey } from '@/shared/queryKeys/learningQueryKeys';
@@ -44,7 +43,6 @@ const card = (name: string) => screen.getByRole('article', { name });
 describe('Review topics', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    resetTopicsChangeStore();
     api.get.mockResolvedValue(ok(planView(entries())));
   });
 

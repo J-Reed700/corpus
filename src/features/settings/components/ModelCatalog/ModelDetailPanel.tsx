@@ -31,6 +31,7 @@ import { DOWNLOADED_MODELS_QUERY_KEY } from '@/shared/queryKeys/modelKeys';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
 import { useToastStore } from '@/stores/toastStore';
 import type { ModelMetadata, ModelRecommendation } from '@/types/models/modelCatalog';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 import { handleAsyncEvent, voidAsync } from '@/utils/ui/promiseHandlers';
 
 import {
@@ -226,12 +227,22 @@ function ModelDetailContent({
             setCheckedStatus({ modelId: currentModelId, downloaded: res });
           }
         })
-        .catch(() => {});
+        .catch((err: unknown) => {
+          console.error('[ModelDetailPanel] Failed to verify downloaded model:', err);
+          diagnostics.capture(err, 'Model download verification', { modelId: currentModelId });
+          if (active) {
+            addToast({
+              type: 'warning',
+              title: 'Could not verify downloaded model',
+              message: getErrorMessage(err, 'Download completed, but verification failed.'),
+            });
+          }
+        });
     }
     return () => {
       active = false;
     };
-  }, [activeDownload?.state, isModelDownloaded, metadata.id]);
+  }, [activeDownload?.state, addToast, isModelDownloaded, metadata.id]);
 
   const handleSetActiveChat = async () => {
     if (!isDownloaded) {

@@ -27,6 +27,7 @@ mod replay_tests;
 mod runs;
 mod simulations;
 
+pub use coding::CodingExampleInput;
 pub(crate) use runs::RunCleanup;
 
 fn invalid(message: impl Into<String>) -> AppError {

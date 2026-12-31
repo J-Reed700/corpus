@@ -6,9 +6,9 @@ import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { programBuilderDraftKeys } from '@/features/learning/curriculum/programBuilderDraft';
-import { resetPortabilityRunStore, usePortabilityRunStore } from '@/features/learning/portability/portabilityRunStore';
+import { EXPORT_ALL_MUTATION_KEY } from '@/features/learning/portability/usePortabilityOperations';
 import { PROGRAM_KIND_ID } from '@/features/learning/practice/kinds';
-import { formItem, quizForm, quizOverview } from '@/features/learning/quizzes/quizTestData';
+import { formItem, quizForm, quizOverview } from '@/features/learning/quizzes/__tests__/quizTestData';
 import { LearningStudioPage } from '@/features/learning/workspace/LearningStudioPage';
 import type { ExportAllLearningPacksResultDto, LearningGenerationJob, LearningLessonDto, LearningModuleDto, LearningProgramDto, LearningProgramSummaryDto, LearningOutlineProgressDto } from '@/lib/bindings';
 import { STUDY_ACTIVITY_KEY, type StudyActivity } from '@/lib/lifecycle/studyActivity';
@@ -136,17 +136,18 @@ function Where() {
   return <span data-testid="search">{useLocation().search}</span>;
 }
 
-function show(path = '/studio') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+function show(
+  path = '/studio',
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } }),
+) {
   const router = createMemoryRouter([{ path: '/studio', element: <><LearningStudioPage /><Where /></> }], { initialEntries: [path] });
-  return render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+  return { client, ...render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>) };
 }
 
 describe('Learning Studio program workflow', () => {
   afterEach(() => activityClient.removeQueries({ queryKey: STUDY_ACTIVITY_KEY }));
   beforeEach(() => {
     vi.resetAllMocks();
-    resetPortabilityRunStore();
     localStorage.clear();
     mocks.documents.mockReturnValue([{ id: 'document-1', fileName: 'Field guide.pdf', filePath: '/Field guide.pdf', fileType: 'pdf', category: 'document', language: 'en', modifiedAt: '', indexedAt: '', wordCount: 12, web: false, typeBucket: 'PDF' } satisfies DocumentMetadata]);
     mocks.memory.mockResolvedValue(ok({ programId: 'program-1', journalId: null, lessonNotes: [], studyDeck: null, drafts: [], acceptedCards: [], dueCount: 0 }));
@@ -964,12 +965,23 @@ describe('Learning Studio program workflow', () => {
   it('opens import via ?screen=import and allows All programs while exporting all', async () => {
     const user = userEvent.setup();
     mocks.list.mockResolvedValue(ok([]));
-    act(() => {
-      usePortabilityRunStore.setState((s) => ({
-        exportAll: { ...s.exportAll, pending: true },
-      }));
-    });
-    show('/studio?screen=import');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+    client.getMutationCache().build(
+      client,
+      { mutationKey: EXPORT_ALL_MUTATION_KEY },
+      {
+        context: undefined,
+        data: undefined,
+        error: null,
+        failureCount: 0,
+        failureReason: null,
+        isPaused: false,
+        status: 'pending',
+        submittedAt: Date.now(),
+        variables: undefined,
+      },
+    );
+    show('/studio?screen=import', client);
     expect(await screen.findByRole('button', { name: 'Complete test import' })).toBeVisible();
     const back = screen.getByRole('button', { name: 'All programs' });
     expect(back).toBeEnabled();
@@ -984,7 +996,8 @@ describe('Learning Studio program workflow', () => {
     const exporting = deferred<{ ok: true; data: ExportAllLearningPacksResultDto }>();
     mocks.list.mockResolvedValue(ok([]));
     mocks.exportAll.mockReturnValueOnce(exporting.promise);
-    const view = show('/studio?screen=export-all');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
+    const view = show('/studio?screen=export-all', client);
     await user.click(await screen.findByRole('button', { name: 'Choose folder and export' }));
     expect(screen.getByRole('button', { name: 'Exporting courses…' })).toBeDisabled();
     view.unmount();
@@ -998,7 +1011,7 @@ describe('Learning Studio program workflow', () => {
       }));
     });
 
-    show('/studio');
+    show('/studio', client);
     const banner = await screen.findByRole('region', { name: 'Course export status' });
     expect(banner).toHaveTextContent('Exported 1 of 1 course to /Volumes/USB.');
     await user.click(within(banner).getByRole('button', { name: 'View export' }));

@@ -400,15 +400,18 @@ pub async fn search_documents_impl(
         _ => LibraryMode::Vector,
     };
 
-    let cache_key = QueryCacheKey::new(
-        options.query.clone(),
+    let filter_values: Option<std::collections::HashMap<String, serde_json::Value>> =
         options.filter.as_ref().map(|f| {
             f.iter()
                 .map(|(k, v)| (k.clone(), serde_json::Value::String(v.clone())))
                 .collect()
-        }),
+        });
+    let cache_mode = format!("{:?}", search_mode);
+    let cache_key = QueryCacheKey::new(
+        options.query.clone(),
+        filter_values.clone(),
         limit,
-        format!("{:?}", search_mode),
+        cache_mode.clone(),
         cache_generation,
         container.search.embedding_identity(),
     );
@@ -508,7 +511,17 @@ pub async fn search_documents_impl(
         cached_at: chrono::Utc::now().timestamp(),
         execution_time_ms,
     };
-    query_cache.put_if_generation(cache_key, cached_result);
+    // Re-key with the post-load embedding identity in case `get_or_load_embedding`
+    // lazily bound the active vector space during this search.
+    let store_key = QueryCacheKey::new(
+        options.query.clone(),
+        filter_values,
+        limit,
+        cache_mode,
+        cache_generation,
+        container.search.embedding_identity(),
+    );
+    query_cache.put_if_generation(store_key, cached_result);
 
     let stats = query_cache.stats();
     let response = EnhancedSearchResponse {

@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { Archive, Download, FolderOpen, LockKeyhole, Save, ShieldCheck } from 'lucide-react';
 
 import { Button } from '@/components/ui/primitives/button';
@@ -6,13 +5,9 @@ import { useApi } from '@/contexts/ApiContext';
 import { CONFLICT_KINDS } from '@/features/learning/portability/conflictPolicies';
 import { ImportCourseFlow } from '@/features/learning/portability/ImportCourseFlow';
 import { PackExportOptions, packOptionsReady } from '@/features/learning/portability/PackExportOptions';
-import {
-  EMPTY_PROGRAM_PORTABILITY_RUN,
-  type ExportAction,
-  usePortabilityRunStore,
-} from '@/features/learning/portability/portabilityRunStore';
 import { RetryAlert } from '@/features/learning/portability/RetryAlert';
 import { useLearningPortability } from '@/features/learning/portability/useLearningPortability';
+import { type ExportAction, useProgramPortabilityExport } from '@/features/learning/portability/usePortabilityOperations';
 import type { LearningPackConflictKind, LearningPackExportNoticeDto, LearningPackStaysBehindKind } from '@/lib/bindings';
 
 const RETRY_LABELS: Record<ExportAction, string> = { export: 'Retry same export', saveAs: 'Retry same save' };
@@ -40,21 +35,27 @@ function staysBehindLabel(notice: LearningPackExportNoticeDto | undefined) {
 
 export function PortabilityPanel({ programId, onImported }: { programId: string; onImported?: (programId: string) => void }) {
   const api = useApi();
-  const client = useQueryClient();
   const workspace = useLearningPortability(programId);
-  const runState = usePortabilityRunStore((store) => store.programRuns[programId] ?? EMPTY_PROGRAM_PORTABILITY_RUN);
-  const setProgramOptions = usePortabilityRunStore((store) => store.setProgramOptions);
-  const setProgramError = usePortabilityRunStore((store) => store.setProgramError);
-  const runProgramExport = usePortabilityRunStore((store) => store.runProgramExport);
+  const {
+    options,
+    pendingAction,
+    error,
+    success,
+    lastDestination,
+    retryExport,
+    retrySaveAs,
+    setOptions,
+    setError,
+    runProgramExport,
+  } = useProgramPortabilityExport(programId);
 
-  const { options, pendingAction, error, success, lastDestination, retryExport, retrySaveAs } = runState;
   const busy = pendingAction !== null;
 
   const showInFolder = async () => {
     const path = lastDestination || workspace.data?.exports.at(0)?.destinationPath;
     if (!path) return;
     const result = await api.showInFolder(path);
-    if (!result.ok) setProgramError(programId, { message: result.error });
+    if (!result.ok) setError({ message: result.error });
   };
 
   if (workspace.isLoading) return <div role="status" className="rounded-xl border border-border-subtle bg-surface p-6 text-sm text-text-muted">Loading bundle history…</div>;
@@ -73,17 +74,17 @@ export function PortabilityPanel({ programId, onImported }: { programId: string;
       <div className="mt-5 grid gap-3 border-t border-border-subtle pt-4 sm:grid-cols-3"><div className="space-y-1"><ShieldCheck size={15} className="text-success-fg" /><p className="text-xs font-medium text-text-primary">Private by default</p><p className="text-xs leading-4 text-text-muted">Credentials and Sourcework chat outside this program are never included.</p></div><div className="space-y-1"><LockKeyhole size={15} className="text-accent" /><p className="text-xs font-medium text-text-primary">Exact source versions</p><p className="text-xs leading-4 text-text-muted">The manifest records content checksums and source version IDs.</p></div><div className="space-y-1"><Archive size={15} className="text-text-muted" /><p className="text-xs font-medium text-text-primary">Review before writing</p><p className="text-xs leading-4 text-text-muted">Conflicts and actions are listed before you choose Apply.</p></div></div>
     </header>
 
-    {error && <RetryAlert message={error.message} disabled={busy || blocked} retry={failedAction && { label: RETRY_LABELS[failedAction], run: () => void runProgramExport(programId, failedAction, api, client) }} />}
+    {error && <RetryAlert message={error.message} disabled={busy || blocked} retry={failedAction && { label: RETRY_LABELS[failedAction], run: () => void runProgramExport(failedAction) }} />}
     {success && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-success/25 bg-success-muted/40 px-4 py-3 text-sm text-success-fg"><span className="min-w-0 wrap-break-word">{success}</span>{lastDestination || workspace.data?.exports.length ? <button type="button" onClick={() => void showInFolder()} className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold underline"><FolderOpen size={13} /> Reveal file</button> : null}</div>}
 
     <div className="grid min-w-0 gap-5 xl:grid-cols-2">
       <section className="min-w-0 rounded-xl border border-border-subtle bg-surface p-4 sm:p-6"><div className="flex items-center gap-2"><Download size={16} className="text-accent" /><div><p className="text-xxs font-semibold uppercase tracking-[.14em] text-accent">Export</p><h4 className="font-sans text-lg font-semibold tracking-tight text-text-primary">Save this course to a file</h4></div></div><p className="mt-2 text-xs leading-5 text-text-secondary">Save to… asks where to put the file, such as a USB drive or a synced folder. Export to app folder keeps a copy in Sourcework&apos;s own exports folder; you can reveal it after it is created.</p>
         {blockers.map((kind) => <p key={kind} role="note" className="mt-3 rounded-lg border border-warning/25 bg-warning-muted/40 p-3 text-xs leading-5 text-warning-fg">{blockerSentence(kind)}</p>)}
         {staysBehind && <p className="mt-3 rounded-lg border border-border-subtle bg-bg p-3 text-xs leading-5 text-text-secondary">{staysBehind} <span className="text-text-muted">They are not part of the file.</span></p>}
-        <PackExportOptions value={options} onChange={(next) => setProgramOptions(programId, next)} />
+        <PackExportOptions value={options} onChange={setOptions} />
         <div className="mt-4 flex flex-wrap gap-2">
-          <Button type="button" disabled={exportDisabled} onClick={() => void runProgramExport(programId, 'saveAs', api, client)}><Save size={14} />{pendingAction === 'saveAs' ? 'Saving…' : 'Save to…'}</Button>
-          <Button type="button" variant="outline" disabled={exportDisabled} onClick={() => void runProgramExport(programId, 'export', api, client)}>{pendingAction === 'export' ? 'Creating course file…' : 'Export to app folder'}</Button>
+          <Button type="button" disabled={exportDisabled} onClick={() => void runProgramExport('saveAs')}><Save size={14} />{pendingAction === 'saveAs' ? 'Saving…' : 'Save to…'}</Button>
+          <Button type="button" variant="outline" disabled={exportDisabled} onClick={() => void runProgramExport('export')}>{pendingAction === 'export' ? 'Creating course file…' : 'Export to app folder'}</Button>
         </div>
       </section>
 

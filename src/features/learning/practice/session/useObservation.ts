@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 import type * as Wire from '@/lib/bindings';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
 import { sessionApi } from './sessionApi';
 
@@ -30,8 +31,9 @@ export function useObservation({ programId, session, draft, activityAt, apply }:
     async (reason: Wire.DraftObservation) => {
       try {
         apply(await sessionApi.observeDraft({ programId, sessionId, piece: draftRef.current.piece(), reason }));
-      } catch {
-        /* the next checkpoint looks again */
+      } catch (error) {
+        diagnostics.capture(error, 'Practice draft observation', { programId, sessionId, reason });
+        console.warn('[useObservation] observeDraft failed:', error);
       }
     },
     [apply, programId, sessionId],

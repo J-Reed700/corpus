@@ -18,7 +18,7 @@ function Where() {
 describe('FolderReviewDialog', () => {
   it('starts a Git-less folder baseline review', async () => {
     const user = userEvent.setup();
-    const selectFolder = vi.fn().mockResolvedValue('/docs/Manuscript');
+    const gitReviewPickFolder = vi.fn().mockResolvedValue(ok('/docs/Manuscript'));
     const gitReviewCreate = vi.fn().mockResolvedValue(
       ok(reviewFixture({ id: 'r-folder', root: '/docs/Manuscript', comparison: { mode: 'folder_baseline', root: '/docs/Manuscript' } })),
     );
@@ -29,7 +29,7 @@ describe('FolderReviewDialog', () => {
         <FolderReviewDialog onClose={onClose} />
         <Where />
       </MemoryRouter>,
-      { selectFolder, gitReviewCreate, gitReviewLenses: vi.fn().mockResolvedValue(ok([])) },
+      { gitReviewPickFolder, gitReviewCreate, gitReviewLenses: vi.fn().mockResolvedValue(ok([])) },
     );
 
     await user.click(screen.getByRole('button', { name: /Choose folder/ }));
@@ -49,7 +49,7 @@ describe('FolderReviewDialog', () => {
 
   it('starts a two-folder comparison review', async () => {
     const user = userEvent.setup();
-    const selectFolder = vi.fn().mockResolvedValueOnce('/docs/Proposal v1').mockResolvedValueOnce('/docs/Proposal v2');
+    const gitReviewPickFolder = vi.fn().mockResolvedValueOnce(ok('/docs/Proposal v1')).mockResolvedValueOnce(ok('/docs/Proposal v2'));
     const gitReviewCreate = vi.fn().mockResolvedValue(
       ok(
         reviewFixture({
@@ -65,7 +65,7 @@ describe('FolderReviewDialog', () => {
         <FolderReviewDialog onClose={vi.fn()} />
         <Where />
       </MemoryRouter>,
-      { selectFolder, gitReviewCreate, gitReviewLenses: vi.fn().mockResolvedValue(ok([])) },
+      { gitReviewPickFolder, gitReviewCreate, gitReviewLenses: vi.fn().mockResolvedValue(ok([])) },
     );
 
     await user.click(screen.getByRole('tab', { name: 'Compare two folders' }));

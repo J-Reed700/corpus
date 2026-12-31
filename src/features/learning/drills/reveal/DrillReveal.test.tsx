@@ -2,7 +2,6 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DrillReveal, type DrillRevealProps } from '@/features/learning/drills/reveal/DrillReveal';
 import {
   FIXES,
   ISSUES,
@@ -19,7 +18,8 @@ import {
   gradedResult,
   revealOf,
   ungradedResult,
-} from '@/features/learning/drills/reveal/revealTestData';
+} from '@/features/learning/drills/reveal/__tests__/revealTestData';
+import { DrillReveal, type DrillRevealProps } from '@/features/learning/drills/reveal/DrillReveal';
 import { severityLabel } from '@/features/learning/drills/severity';
 import type { AttemptMode, CodeReviewResultDto } from '@/lib/bindings';
 

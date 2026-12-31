@@ -6,8 +6,10 @@ use sourcework_core::application::contracts::git_review::{
     GitReviewDto, ReviewLensDto, SaveReviewLensInputDto, SavedReviewLensDto,
 };
 use sourcework_core::domain::git_review::ReviewLens;
+use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::ipc::ApiError;
-use tauri::State;
+use tauri::{AppHandle, Runtime, State};
+use tauri_plugin_dialog::DialogExt;
 
 /// Updates the review lens attached to `review_id` and returns the refreshed
 /// review summary.
@@ -53,8 +55,69 @@ pub async fn git_review_delete_lens(
     Ok(container.git_review().lenses().delete(&id).await?)
 }
 
-/// Loads a user-picked rubric file from disk (`.md`, `.txt`, `.docx`, `.pdf`)
-/// bounded by `MAX_LENS_RUBRIC_BYTES`.
+const RUBRIC_EXTENSIONS: [&str; 5] = ["md", "markdown", "txt", "docx", "pdf"];
+
+fn validate_rubric_extension(path: &std::path::Path) -> Result<(), ApiError> {
+    let ext = path
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase);
+    if !matches!(
+        ext.as_deref(),
+        Some("md" | "markdown" | "txt" | "docx" | "pdf")
+    ) {
+        return Err(ApiError::from(AppError::InvalidInput(
+            "Rubric files must be .md, .txt, .docx, or .pdf.".to_string(),
+        )));
+    }
+    Ok(())
+}
+
+/// Opens the native OS file picker in Rust to choose a rubric file
+/// (`.md`, `.txt`, `.docx`, `.pdf`) and returns its extracted text, or `None`
+/// when cancelled. The webview never supplies an arbitrary host path.
+#[tauri::command]
+#[specta::specta]
+pub async fn git_review_pick_rubric_file<R: Runtime>(
+    app: AppHandle<R>,
+    container: State<'_, Container>,
+) -> Result<Option<String>, ApiError> {
+    let picked = tokio::task::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_title("Choose a rubric file")
+            .add_filter("Rubric files", &RUBRIC_EXTENSIONS)
+            .blocking_pick_file()
+            .and_then(|picked| picked.into_path().ok())
+    })
+    .await
+    .map_err(|error| {
+        ApiError::from(AppError::InternalError(format!(
+            "Rubric file picker task failed: {error}"
+        )))
+    })?;
+
+    let Some(file_path) = picked else {
+        return Ok(None);
+    };
+    sourcework_core::shared::fs::confinement::reject_sensitive_path(
+        &file_path,
+        Some(container.core.data_dir()),
+    )
+    .map_err(ApiError::from)?;
+    validate_rubric_extension(&file_path)?;
+    let path_str = file_path.to_string_lossy().into_owned();
+    let content = container
+        .git_review()
+        .lenses()
+        .read_rubric_file(&path_str)
+        .await?;
+    Ok(Some(content))
+}
+
+/// Loads a rubric file from disk (`.md`, `.txt`, `.docx`, `.pdf`) bounded by
+/// `MAX_LENS_RUBRIC_BYTES`. Only reads paths explicitly authorized via a
+/// Rust-side native picker or within `FileAccessConfig`'s allowed roots.
 #[tauri::command]
 #[specta::specta]
 pub async fn git_review_read_rubric_file(
@@ -67,23 +130,34 @@ pub async fn git_review_read_rubric_file(
         Some(container.core.data_dir()),
     )
     .map_err(ApiError::from)?;
-    let ext = file_path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(str::to_ascii_lowercase);
-    if !matches!(
-        ext.as_deref(),
-        Some("md" | "markdown" | "txt" | "docx" | "pdf")
-    ) {
-        return Err(ApiError::from(
-            sourcework_core::shared::error::AppError::InvalidInput(
-                "Rubric files must be .md, .txt, .docx, or .pdf.".to_string(),
-            ),
-        ));
+    validate_rubric_extension(file_path)?;
+    let path_owned = file_path.to_path_buf();
+    let canonical = tokio::task::spawn_blocking(move || std::fs::canonicalize(&path_owned))
+        .await
+        .map_err(|error| {
+            ApiError::from(AppError::InternalError(format!(
+                "Rubric path resolution failed: {error}"
+            )))
+        })?
+        .map_err(|_| {
+            ApiError::from(AppError::PermissionDenied(
+                "Choose a rubric file through the file picker first.".to_string(),
+            ))
+        })?;
+    let authorized = container.git_review().is_picked_file(&canonical)
+        || container.git_review().is_picked_folder(&canonical)
+        || container
+            .file_access_config()
+            .validate_path(&canonical)
+            .is_ok();
+    if !authorized {
+        return Err(ApiError::from(AppError::PermissionDenied(
+            "Choose a rubric file through the file picker first.".to_string(),
+        )));
     }
     Ok(container
         .git_review()
         .lenses()
-        .read_rubric_file(&path)
+        .read_rubric_file(&canonical.to_string_lossy())
         .await?)
 }

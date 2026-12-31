@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { useFileBrowserStore } from '@/features/files/stores/fileBrowserStore';
 import VaultAPI from '@/lib/api/api';
+import { invalidateAfterLibraryMutation } from '@/shared/queryKeys/libraryKeys';
 import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { fetchLibraryDocuments, LIBRARY_DOCUMENTS_QUERY_KEY, useLibraryDocumentsQuery } from './useLibraryDocumentsQuery';
@@ -39,16 +40,17 @@ it('shows a completed import when returning to a still-fresh library cache', asy
   client.clear();
 });
 
-it('discovers background imports while the library stays open', async () => {
-  vi.useFakeTimers();
+it('refreshes immediately on library invalidation without background polling', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.mocked(VaultAPI.listAllDocuments).mockResolvedValue({ ok: true, data: [] });
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
   const hook = renderHook(() => useLibraryDocumentsQuery(), { wrapper });
-  await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+  await waitFor(() => expect(VaultAPI.listAllDocuments).toHaveBeenCalledTimes(1));
+
   vi.mocked(VaultAPI.listAllDocuments).mockResolvedValue({ ok: true, data: [imported] });
-  await act(async () => { await vi.advanceTimersByTimeAsync(5_100); });
-  expect(hook.result.current.filteredDocuments).toEqual([imported]);
+  await act(async () => { await invalidateAfterLibraryMutation(client); });
+  await waitFor(() => expect(hook.result.current.filteredDocuments).toEqual([imported]));
+  expect(VaultAPI.listAllDocuments).toHaveBeenCalledTimes(2);
   hook.unmount();
   client.clear();
 });

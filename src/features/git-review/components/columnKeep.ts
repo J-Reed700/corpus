@@ -1,5 +1,5 @@
-import type { DiffViewMemory } from './DiffView';
-import type { ColumnChoices } from './FileColumn';
+import type { ColumnChoices } from './columnTypes';
+import type { DiffViewMemory } from './diffViewBuilder';
 
 /**
  * What the strip remembers of its columns: where each was scrolled to and which

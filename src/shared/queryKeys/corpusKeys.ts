@@ -22,10 +22,12 @@ export const corpusKeys = {
       params.query ?? '',
       params.extension ?? '',
     ] as const,
+  dirRoot: (sourceId: CorpusSourceId) => ['corpus', 'dir', sourceId] as const,
   dir: (sourceId: CorpusSourceId, parentPath: string) =>
     ['corpus', 'dir', sourceId, parentPath] as const,
   entry: (sourceId: CorpusSourceId, path: string) =>
     ['corpus', 'entry', sourceId, path] as const,
+  searchRoot: (sourceId: CorpusSourceId) => ['corpus', 'search', sourceId] as const,
   search: (sourceId: CorpusSourceId, query: string, pathPrefix?: string | null) =>
     ['corpus', 'search', sourceId, query, pathPrefix ?? ''] as const,
 };

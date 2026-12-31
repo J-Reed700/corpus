@@ -16,7 +16,7 @@ pub trait CachedModel {
 
 impl CachedModel for std::sync::Arc<dyn sourcework_core::application::ports::EmbeddingPort> {
     fn is_alive(&self) -> bool {
-        true
+        self.as_ref().is_alive()
     }
 }
 
@@ -106,6 +106,38 @@ impl<K: PartialEq, V: Clone + CachedModel> ModelCache<K, V> {
         evicted
     }
 
+    /// Attempt an async conditional eviction under `load_lock` without blocking
+    /// while a load is running. If no load is in flight and a cached value is
+    /// present, `evict` runs with a clone of the cached value; when it returns
+    /// `Some(result)`, the entry is cleared (if its generation did not change)
+    /// and `Some(result)` is returned.
+    pub async fn try_evict_if_async<R, F, Fut>(&self, evict: F) -> Option<R>
+    where
+        F: FnOnce(V) -> Fut,
+        Fut: Future<Output = Option<R>>,
+    {
+        let _load_guard = self.load_lock.try_lock().ok()?;
+        let (observed_generation, value) = {
+            let state = self.state.read().unwrap_or_else(|p| p.into_inner());
+            let (_, value) = state.entry.as_ref()?;
+            (state.generation, value.clone())
+        };
+        let outcome = evict(value).await?;
+        let cleared = {
+            let mut state = self.state.write().unwrap_or_else(|p| p.into_inner());
+            if state.generation == observed_generation && state.entry.is_some() {
+                state.entry = None;
+                true
+            } else {
+                false
+            }
+        };
+        if cleared {
+            moved(&self.changed);
+        }
+        Some(outcome)
+    }
+
     /// Whether a cached entry is currently present.
     pub fn is_populated(&self) -> bool {
         self.state
@@ -161,7 +193,9 @@ impl<K: PartialEq, V: Clone + CachedModel> ModelCache<K, V> {
         // Refresh generation under `load_lock`: if an invalidation and fresh
         // load of `key` landed while this caller waited, reuse that current
         // entry instead of executing a redundant `load()` whose result would
-        // be discarded uncached.
+        // be discarded uncached. Otherwise, `load()` runs at `current_generation`
+        // so a fresh post-invalidation load is published instead of discarded,
+        // while an invalidation *during* `load()` still blocks stale publication.
         let current_generation = self.generation();
         if let Some(value) = self.get(&key, current_generation) {
             return Ok(Some(value));
@@ -172,7 +206,7 @@ impl<K: PartialEq, V: Clone + CachedModel> ModelCache<K, V> {
         let (value, cacheable) = load().await?;
         if let Some(value) = value.as_ref().filter(|_| cacheable) {
             let mut state = self.state.write().unwrap_or_else(|p| p.into_inner());
-            if state.generation == generation {
+            if state.generation == current_generation {
                 state.entry = Some((key, value.clone()));
             }
         }
@@ -424,5 +458,55 @@ mod tests {
             .await;
         assert_eq!(result, Ok(Some(2)));
         assert_eq!(stale_loads.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn post_invalidation_waiter_publishes_fresh_load_under_current_generation() {
+        let cache = Arc::new(ModelCache::new());
+        let old_gen = cache.generation();
+        let (entered_tx, entered_rx) = tokio::sync::oneshot::channel();
+        let (release_tx, release_rx) = tokio::sync::oneshot::channel();
+
+        // Holder acquires `load_lock`, invalidates the cache (bumping generation
+        // from 0 -> 1), and exits without publishing.
+        let holder = {
+            let cache = Arc::clone(&cache);
+            let invalidated = Arc::clone(&cache);
+            tokio::spawn(async move {
+                cache
+                    .get_or_load((), old_gen, || async move {
+                        let _ = entered_tx.send(());
+                        let _ = release_rx.await;
+                        invalidated.invalidate();
+                        Ok::<_, ()>(Some(1))
+                    })
+                    .await
+            })
+        };
+        let _ = entered_rx.await;
+
+        // Waiter starts with pre-invalidation `old_gen` and queues on `load_lock`.
+        let waiter_loads = Arc::new(AtomicUsize::new(0));
+        let waiter = {
+            let cache = Arc::clone(&cache);
+            let waiter_loads = Arc::clone(&waiter_loads);
+            tokio::spawn(async move {
+                cache
+                    .get_or_load((), old_gen, || async move {
+                        waiter_loads.fetch_add(1, Ordering::SeqCst);
+                        Ok::<_, ()>(Some(2))
+                    })
+                    .await
+            })
+        };
+
+        tokio::task::yield_now().await;
+        let _ = release_tx.send(());
+        assert_eq!(holder.await.unwrap(), Ok(Some(1)));
+        assert_eq!(waiter.await.unwrap(), Ok(Some(2)));
+        assert_eq!(waiter_loads.load(Ordering::SeqCst), 1);
+        // The fresh post-invalidation load MUST be cached under the new generation,
+        // not discarded!
+        assert_eq!(cache.get(&(), cache.generation()), Some(2));
     }
 }

@@ -19,14 +19,13 @@ describe('CustomLensDialog', () => {
       rubric: 'Verify executive summary clarity.',
     });
     const gitReviewSaveLens = vi.fn().mockResolvedValue(ok(saved));
-    const selectFile = vi.fn().mockResolvedValue('/docs/rubric.md');
-    const gitReviewReadRubricFile = vi.fn().mockResolvedValue(ok('Verify executive summary clarity.'));
+    const gitReviewPickRubricFile = vi.fn().mockResolvedValue(ok('Verify executive summary clarity.'));
     const onSaved = vi.fn();
     const onClose = vi.fn();
 
     renderWithApi(
       <CustomLensDialog lens={null} onClose={onClose} onSaved={onSaved} />,
-      { gitReviewSaveLens, selectFile, gitReviewReadRubricFile },
+      { gitReviewSaveLens, gitReviewPickRubricFile },
     );
 
     const submit = screen.getByRole('button', { name: 'Create rubric' });

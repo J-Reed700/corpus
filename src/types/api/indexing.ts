@@ -5,10 +5,12 @@
  * (after `normalizeIndexProgress`) and the `indexing://progress` Tauri event,
  * so one type serves the poll and the push.
  */
-import type { IndexStatus } from '../index';
+import type { IndexingFailure as WireIndexingFailure } from '../../lib/bindings';
+
+export type IndexStatus = 'idle' | 'scanning' | 'processing' | 'complete' | 'error' | 'cancelled';
 
 /** One file that failed during the current indexing run. */
-export type IndexingFailure = import('../../lib/bindings').IndexingFailure;
+export type IndexingFailure = WireIndexingFailure;
 
 export interface IndexingSnapshot {
   totalFiles: number;

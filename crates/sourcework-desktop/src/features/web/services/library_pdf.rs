@@ -19,11 +19,19 @@ impl PdfTextExtractor for LibraryPdf {
         })
         .await
         .map_err(|error| AppError::Other(format!("Could not hold the PDF to read it: {error}")))?
-        .map_err(|error| AppError::Other(format!("Could not hold the PDF to read it: {error}")))?;
+        .map_err(|error| {
+            tracing::warn!(%error, "Could not write a downloaded PDF to a temporary file");
+            AppError::ForUser(
+                "Could not hold the PDF to read it. Check that there is free disk space.".into(),
+            )
+        })?;
         let extracted = ContentExtractor::new()
             .extract_from_file(&file)
             .await
-            .map_err(|error| AppError::Other(format!("Could not read the PDF's text: {error}")))?;
+            .map_err(|error| {
+                tracing::warn!(%error, "Could not extract the text of a downloaded PDF");
+                AppError::ForUser("Could not read the PDF's text.".into())
+            })?;
         Ok(extracted.text.trim().to_string())
     }
 }
