@@ -20,7 +20,7 @@ pub mod shutdown;
 mod startup_reconciliation;
 
 pub use crate::features::hub::di::load_or_create_instance_id;
-pub use app::initialize_app;
+pub use app::{initialize_app, refuse_to_start};
 pub use headless_hub::{mount_headless_hub, register_hub_uplink_job};
 pub use instance_lock::{
     acquire_instance_lock, try_acquire_instance_lock, InstanceLockAttempt, InstanceLockGuard,

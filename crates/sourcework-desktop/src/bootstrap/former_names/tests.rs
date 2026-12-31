@@ -86,18 +86,45 @@ impl Lattice {
         }
     }
 
+    fn id_folder(&self) -> FolderMove {
+        self.folder("tech.lattice.app", "data")
+    }
+
     async fn settle(&self) -> Result<()> {
-        move_library(
+        settle_with(
             &self.data(),
-            &self.data().join("lattice.db"),
-            &self.data().join("sourcework.db"),
             vec![
                 self.folder(".lattice", ".sourcework"),
                 self.folder(".cache/lattice", ".cache/sourcework"),
             ],
+            vec![self.id_folder()],
             Some(self.folder("Lattice", "Sourcework")),
         )
         .await
+        .map(drop)
+    }
+
+    /// Puts the data directory where Lattice had it, with that path saved.
+    async fn at_its_former_id(&self) {
+        let former = self.id_folder().from;
+        for name in ["lattice.db", "sourcework.db"] {
+            let database = self.data().join(name);
+            if !database.exists() {
+                continue;
+            }
+            let db = sourcework_core::shared::persistence::open_to_change(&database)
+                .await
+                .unwrap();
+            let mut tx = db.begin_write().await.unwrap();
+            sqlx::query("INSERT INTO paths VALUES (?)")
+                .bind(former.join("models/x").to_str())
+                .execute(&mut *tx)
+                .await
+                .unwrap();
+            tx.commit().await.unwrap();
+            db.close().await;
+        }
+        std::fs::rename(self.data(), former).unwrap();
     }
 
     /// Every path the library has saved, from the home folder.
@@ -273,4 +300,64 @@ async fn a_damaged_database_is_left_to_the_recovery() {
     let kept = std::fs::read_to_string(library.data().join("sourcework.db")).unwrap();
     assert_eq!(kept, "not a database");
     assert!(library.has(".sourcework/files/ab/a.pdf"));
+}
+
+#[tokio::test]
+async fn the_data_folder_moves_to_the_new_id_with_the_paths_into_it() {
+    let library = Lattice::new(Some("")).await;
+    library.at_its_former_id().await;
+    move_id_folder(&library.id_folder()).unwrap();
+    assert!(!library.has("tech.lattice.app"));
+    library.settle().await.unwrap();
+
+    let mut expected = MOVED.map(str::to_owned).to_vec();
+    expected.push("data/models/x".to_owned());
+    assert_eq!(library.saved_paths().await, expected);
+    assert!(!library.has(&format!("data/{RELOCATED_MARKER}")));
+}
+
+#[tokio::test]
+async fn a_library_with_todays_names_still_follows_its_data_folder() {
+    let library = Lattice::new(Some("")).await;
+    library.settle().await.unwrap();
+    library.at_its_former_id().await;
+    move_id_folder(&library.id_folder()).unwrap();
+    library.settle().await.unwrap();
+    assert_eq!(library.saved_paths().await.last().unwrap(), "data/models/x");
+}
+
+#[tokio::test]
+async fn a_data_folder_in_use_does_not_move() {
+    let library = Lattice::new(None).await;
+    library.at_its_former_id().await;
+    let folder = library.id_folder();
+    for name in [FORMER_LOCK_FILE, LOCK_FILE] {
+        let running = lock(&folder.from.join(name)).unwrap();
+        assert!(move_id_folder(&folder).is_err(), "{name}");
+        assert!(folder.from.exists() && !folder.to.exists());
+        drop(running);
+    }
+    move_id_folder(&folder).unwrap();
+    assert!(folder.to.join(FORMER_DATABASE_FILE).exists());
+}
+
+#[tokio::test]
+async fn a_new_data_folder_takes_the_library_in_only_if_it_has_none() {
+    let library = Lattice::new(None).await;
+    library.at_its_former_id().await;
+    let folder = library.id_folder();
+    write(&folder.to.join("crashes/one.json"), "new");
+    move_id_folder(&folder).unwrap();
+    assert!(folder.to.join(FORMER_DATABASE_FILE).exists());
+    assert!(folder.to.join("crashes/one.json").exists());
+
+    write(&folder.from.join(FORMER_DATABASE_FILE), "started afresh");
+    move_id_folder(&folder).unwrap();
+    assert!(folder.from.join(FORMER_DATABASE_FILE).exists());
+}
+
+#[test]
+fn the_app_id_is_the_bundles() {
+    let config: Value = serde_json::from_str(include_str!("../../../tauri.conf.json")).unwrap();
+    assert_eq!(config["identifier"], roots::APP_ID);
 }

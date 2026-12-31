@@ -9,7 +9,7 @@
 //! - `client list [--data-dir <dir>]`
 //! - `uplink --hub <url> --file <path> [--vault <id>] [--token-file <path>]`
 
-use sourcework::bootstrap::headless_hub::{is_default_data_dir, APP_DATA_DIR_NAME};
+use sourcework::bootstrap::headless_hub::is_default_data_dir;
 use sourcework::bootstrap::{
     acquire_instance_lock, former_names, load_or_create_instance_id, mount_headless_hub,
 };
@@ -158,11 +158,29 @@ fn command_data_dir(command: &Command) -> Option<&Path> {
 
 /// Settles where this process keeps its library before anything resolves a root:
 /// beside the database for a custom `--data-dir`, and with the desktop app
-/// (`~/.sourcework`, or `SOURCEWORK_HOME`) for the app's own data directory.
-fn choose_home(command: &Command) {
+/// (`~/.sourcework`, or `SOURCEWORK_HOME`) for the app's own data directory, which
+/// first gets its current name.
+fn choose_home(command: &Command) -> Result<(), String> {
+    if matches!(command, Command::Help | Command::Uplink(_)) {
+        return Ok(());
+    }
     match command_data_dir(command) {
-        Some(dir) if !is_default_data_dir(dir) => roots::use_home_at(dir.to_path_buf()),
-        _ => roots::use_the_users_home(),
+        Some(dir) if !is_default_data_dir(dir) => {
+            if let Some(now) = roots::former::id_folder_now(dir) {
+                return Err(format!(
+                    "{} is where Lattice kept its library; Sourcework keeps it in {}. \
+                     Leave out --data-dir to use that one",
+                    dir.display(),
+                    now.display()
+                ));
+            }
+            roots::use_home_at(dir.to_path_buf());
+            Ok(())
+        }
+        _ => {
+            roots::use_the_users_home();
+            former_names::move_id_folders().map_err(|err| err.to_string())
+        }
     }
 }
 
@@ -174,7 +192,10 @@ fn main() {
             std::process::exit(1);
         }
     };
-    choose_home(&command);
+    if let Err(err) = choose_home(&command) {
+        eprintln!("Error: {err}");
+        std::process::exit(1);
+    }
 
     let runtime = match tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -617,7 +638,7 @@ fn resolve_data_dir(explicit: Option<PathBuf>) -> Result<PathBuf, String> {
         return Ok(path);
     }
     dirs::data_local_dir()
-        .map(|base| base.join(APP_DATA_DIR_NAME))
+        .map(|base| base.join(roots::APP_ID))
         .ok_or_else(|| "could not determine default data directory; pass --data-dir".to_owned())
 }
 

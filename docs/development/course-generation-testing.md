@@ -106,7 +106,7 @@ Name the binary `<label>-<short sha>`, as in `artifacts/course-e2e-2026-10-14/bi
 
 | Variable | Meaning |
 |---|---|
-| `SOURCEWORK_LLAMACPP_SETTINGS` | Settings JSON; the test reads `settings.llm`. The app's file is `$HOME/Library/Application Support/tech.lattice.app/settings.json` |
+| `SOURCEWORK_LLAMACPP_SETTINGS` | Settings JSON; the test reads `settings.llm`. The app's file is `$HOME/Library/Application Support/tech.sourcework.desktop/settings.json` |
 | `SOURCEWORK_COURSE_REQUEST` | A `GenerateLearningProgramRequestDto` JSON. Must be topic-only (`documentIds` and `sourceUrls` empty) |
 | `SOURCEWORK_COURSE_ARTIFACTS` | A new directory for this run |
 | `SOURCEWORK_COURSE_MANUAL_REPAIRS` | Repair presses allowed after generation. Default 0, which proves generation alone yields an acceptable outline |
@@ -193,7 +193,7 @@ A=artifacts/course-e2e-2026-10-14
 cp -R $A/wp1-1 $A/lesson-fix-1          # keeps job-id.txt and the call files
 mv $A/lesson-fix-1/course.sqlite $A/lesson-fix-1/lesson.sqlite
 cd crates/sourcework-desktop
-SOURCEWORK_LLAMACPP_SETTINGS="$HOME/Library/Application Support/tech.lattice.app/settings.json" \
+SOURCEWORK_LLAMACPP_SETTINGS="$HOME/Library/Application Support/tech.sourcework.desktop/settings.json" \
 SOURCEWORK_LESSON_CALLS=$PWD/../../$A/lesson-fix-1 \
   <binary> live_small_lesson_resumes_to_ready --ignored --nocapture > ../../$A/lesson-fix-1.log 2>&1
 ```
@@ -272,7 +272,7 @@ Scores the lesson's strict passage judge (`ClaimChecker`, `CheckPolicy::Strict`)
 
 ```bash
 cd crates/sourcework-desktop
-SOURCEWORK_LLAMACPP_SETTINGS="$HOME/Library/Application Support/tech.lattice.app/settings.json" \
+SOURCEWORK_LLAMACPP_SETTINGS="$HOME/Library/Application Support/tech.sourcework.desktop/settings.json" \
 SOURCEWORK_CLAIM_PAIRS=$PWD/../../evals/grounding/lesson-claims-w1/gold-w1.jsonl \
 SOURCEWORK_CLAIM_RESULTS=$PWD/../../evals/grounding/results/<date>-lesson-w1-<checker>.jsonl \
 SOURCEWORK_CLAIM_CHECKER=<checker> \

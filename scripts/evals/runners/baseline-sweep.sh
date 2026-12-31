@@ -547,7 +547,7 @@ EOF
 
 step_claims() {
   need_judge window || return 2
-  local source=${SOURCEWORK_APP_SETTINGS:-$HOME/Library/Application Support/tech.lattice.app/settings.json}
+  local source=${SOURCEWORK_APP_SETTINGS:-$HOME/Library/Application Support/tech.sourcework.desktop/settings.json}
   need_path $source "the settings file to copy (set SOURCEWORK_APP_SETTINGS)" || return 2
   local checker=$JUDGE_TAG-lesson-judge
   local results=evals/grounding/results/$DATE-lesson-w1-$checker.jsonl

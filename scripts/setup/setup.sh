@@ -554,7 +554,10 @@ install_app() {
       local apps=/Applications
       [[ -w "$apps" ]] || apps="$HOME/Applications"
       mkdir -p "$apps"
-      osascript -e 'tell application id "tech.lattice.app" to quit' >/dev/null 2>&1 || true
+      local id
+      for id in tech.sourcework.desktop tech.lattice.app; do
+        osascript -e "tell application id \"$id\" to quit" >/dev/null 2>&1 || true
+      done
       step "Installing Sourcework.app into $apps"
       rm -rf "$apps/Sourcework.app"
       ditto "$artifact" "$apps/Sourcework.app"

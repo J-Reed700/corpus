@@ -169,7 +169,7 @@ The [User Manual](user-manual.md) covers each of these in detail.
 
 | What | Windows | macOS | Ubuntu |
 | --- | --- | --- | --- |
-| Database, settings, backups, exports, Explorer folder indexes | `%APPDATA%\tech.lattice.app\` | `~/Library/Application Support/tech.lattice.app/` | `~/.local/share/tech.lattice.app/` |
+| Database, settings, backups, exports, Explorer folder indexes | `%APPDATA%\tech.sourcework.desktop\` | `~/Library/Application Support/tech.sourcework.desktop/` | `~/.local/share/tech.sourcework.desktop/` |
 | Copies of imported files | `%USERPROFILE%\.sourcework\files\` | `~/.sourcework/files/` | `~/.sourcework/files/` |
 | Downloaded models | `%USERPROFILE%\.cache\sourcework\models\` | `~/.cache/sourcework/models/` | `~/.cache/sourcework/models/` |
 | Logs | `%LOCALAPPDATA%\sourcework\logs\` | `~/Library/Application Support/sourcework/logs/` | `~/.local/share/sourcework/logs/` |
