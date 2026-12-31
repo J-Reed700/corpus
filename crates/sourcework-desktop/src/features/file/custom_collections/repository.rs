@@ -247,7 +247,7 @@ fn map_unique_name(error: sqlx::Error) -> AppError {
             return AppError::InvalidInput("Collection name already exists in this parent".into());
         }
     }
-    error.into()
+    sourcework_runtime::persistence::db_err(error)
 }
 
 #[cfg(test)]

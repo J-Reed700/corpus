@@ -180,7 +180,7 @@ async fn build_use_case(state: &CorpusShapeState) -> Result<RunClusteringUseCase
     // narrows it to the supertrait the use case wants —
     // `DocumentRepositoryPort`, for `find_all_paginated`.
     let document_repo_generic: Arc<dyn DocumentRepositoryPort> =
-        Arc::clone(&state.document_repository);
+        Arc::<dyn DocumentRepository>::clone(&state.document_repository);
 
     Ok(RunClusteringUseCase::new(
         document_repo_generic,

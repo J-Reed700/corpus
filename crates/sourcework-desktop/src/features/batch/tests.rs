@@ -340,7 +340,9 @@ async fn each_file_is_committed_before_the_next_and_a_later_failure_keeps_them(
 ) -> anyhow::Result<()> {
     let dir = tempfile::tempdir()?;
     let harness = ImportHarness::new(dir.path()).await?;
-    harness.execute("INSERT OR IGNORE INTO conversation_spaces (id, name) VALUES ('retry-space', 'Patent Training')").await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    harness
+        .execute("INSERT OR IGNORE INTO conversation_spaces (id, name) VALUES ('retry-space', 'Patent Training')")
+        .await?;
     let mut paths = write_files(
         dir.path(),
         &[
@@ -350,7 +352,9 @@ async fn each_file_is_committed_before_the_next_and_a_later_failure_keeps_them(
         ],
     );
     // Fail after the document is inserted, while saving its embeddings.
-    harness.execute("CREATE TRIGGER fail_third_embedding BEFORE INSERT ON text_embeddings WHEN EXISTS (SELECT 1 FROM text_chunks c JOIN documents d ON c.document_id = d.id WHERE c.id = NEW.chunk_id AND d.file_name = 'fail.txt') BEGIN SELECT RAISE(ABORT, 'injected embedding save failure'); END").await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    harness
+        .execute("CREATE TRIGGER fail_third_embedding BEFORE INSERT ON text_embeddings WHEN EXISTS (SELECT 1 FROM text_chunks c JOIN documents d ON c.document_id = d.id WHERE c.id = NEW.chunk_id AND d.file_name = 'fail.txt') BEGIN SELECT RAISE(ABORT, 'injected embedding save failure'); END")
+        .await?;
     paths.push(paths[0].clone());
     let job_id = harness.files(&paths, Some("retry-space")).await?;
     tokio::time::timeout(WAIT, harness.embedding.entered.notified()).await?;
@@ -934,7 +938,9 @@ async fn related_source_rebuild_preserves_identity_context_order_and_failed_inde
             .await
             .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
     read.commit().await?;
-    harness.execute("CREATE TRIGGER fail_context_rebuild BEFORE INSERT ON text_embeddings WHEN EXISTS (SELECT 1 FROM text_chunks c JOIN documents d ON d.id=c.document_id WHERE c.id=NEW.chunk_id AND d.file_name='chapter2.md') BEGIN SELECT RAISE(ABORT,'injected'); END").await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    harness
+        .execute("CREATE TRIGGER fail_context_rebuild BEFORE INSERT ON text_embeddings WHEN EXISTS (SELECT 1 FROM text_chunks c JOIN documents d ON d.id=c.document_id WHERE c.id=NEW.chunk_id AND d.file_name='chapter2.md') BEGIN SELECT RAISE(ABORT,'injected'); END")
+        .await?;
     let group = SourceGroup {
         id: uuid::Uuid::new_v4().to_string(),
         title: "Zirconium Handbook".into(),
@@ -972,8 +978,7 @@ async fn related_source_rebuild_preserves_identity_context_order_and_failed_inde
     assert_eq!(original_chunks, kept_chunks);
     harness
         .execute("DROP TRIGGER fail_context_rebuild")
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await?;
     let failed = status.items.iter().find(|i| i.status == "failed").unwrap();
     let replacement = dir.path().join("replacement.md");
     std::fs::copy(&paths[1], &replacement)?;
@@ -1042,8 +1047,7 @@ async fn attaching_an_already_indexed_file_follows_the_owner_rule() -> anyhow::R
     let database = harness.db.database().clone();
     harness
         .execute("INSERT INTO conversations (id, title) VALUES ('chat-a', 'A'), ('chat-b', 'B')")
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await?;
     let owner_of = |name: &'static str| {
         let database = database.clone();
         async move {
@@ -1090,7 +1094,7 @@ async fn attaching_an_already_indexed_file_follows_the_owner_rule() -> anyhow::R
     // The stamp fails, and the document goes with it; the retry files both.
     harness
         .execute("CREATE TRIGGER fail_owner_stamp BEFORE UPDATE OF owner_conversation_id ON documents BEGIN SELECT RAISE(ABORT, 'injected owner stamp failure'); END")
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await?;
     let late = dir.path().join("late.txt");
     std::fs::write(&late, "a file whose owner stamp fails once")?;
     let job_id = import(&late, Some("chat-a")).await?;
@@ -1104,8 +1108,7 @@ async fn attaching_an_already_indexed_file_follows_the_owner_rule() -> anyhow::R
     );
     harness
         .execute("DROP TRIGGER fail_owner_stamp")
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await?;
     let (attempt, _) = harness.imports.retry(&job_id, None, None).await?;
     let status = harness.wait(&attempt).await?;
     assert_eq!(status.completed_items, 1);
@@ -1120,11 +1123,10 @@ async fn a_refused_space_assignment_keeps_the_attachment_private_and_the_retry_f
     let harness = ImportHarness::new(dir.path()).await?;
     harness
         .execute("INSERT INTO conversations (id, title) VALUES ('chat-a', 'A')")
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await?;
     harness
         .execute("CREATE TRIGGER refuse_space BEFORE INSERT ON document_space_memberships BEGIN SELECT RAISE(ABORT, 'injected space failure'); END")
-        .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await?;
     let file = dir.path().join("attached.txt");
     std::fs::write(&file, "a file attached to a chat and filed in a space")?;
     let import = || {
@@ -1164,8 +1166,7 @@ async fn a_refused_space_assignment_keeps_the_attachment_private_and_the_retry_f
 
     harness
         .execute("DROP TRIGGER refuse_space")
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await?;
     let (attempt, _) = harness.imports.retry(&job_id, None, None).await?;
     let status = harness.wait(&attempt).await?;
     assert_eq!(status.completed_items, 1);
@@ -1409,8 +1410,7 @@ async fn library_import_is_not_shadowed_by_private_chat_attachment() -> anyhow::
     let harness = ImportHarness::new(dir.path()).await?;
     harness
         .execute("INSERT INTO conversations (id, title) VALUES ('chat-private', 'Private')")
-        .await
-        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        .await?;
 
     let file = dir.path().join("notes.txt");
     std::fs::write(
@@ -1496,8 +1496,7 @@ async fn a_library_import_and_a_chat_attachment_of_one_file_never_share_a_docume
         let harness = ImportHarness::new(dir.path()).await?;
         harness
             .execute("INSERT INTO conversations (id, title) VALUES ('chat-a', 'A')")
-            .await
-            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+            .await?;
         let file = dir.path().join("shared.txt");
         std::fs::write(&file, "pause here while both imports prepare this file")?;
         let mut jobs = Vec::new();

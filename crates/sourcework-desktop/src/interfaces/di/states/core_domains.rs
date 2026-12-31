@@ -228,7 +228,7 @@ pub struct CorpusState {
 impl CorpusState {
     pub fn from_container(container: &Container) -> Self {
         Self {
-            corpus: container.corpus(),
+            corpus: Arc::clone(container.corpus()),
         }
     }
 }

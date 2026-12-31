@@ -14,7 +14,7 @@ use reqwest::Client;
 use sourcework_core::application::contracts::settings::CustomToolSettingsDto;
 use sourcework_core::application::contracts::tools::builtin;
 use sourcework_core::application::contracts::tools::{
-    FunctionCall, FunctionResult, ToolDefinition,
+    DocumentEvidence, DocumentResult, FunctionCall, FunctionResult, ToolDefinition,
 };
 use sourcework_core::application::ports::hybrid_search::HybridSearchTrait;
 use sourcework_core::application::ports::{
@@ -285,6 +285,25 @@ impl FunctionExecutor {
             .read()
             .map(|tools| tools.keys().cloned().collect())
             .unwrap_or_default()
+    }
+
+    /// Validate custom query tool arguments.
+    pub fn validate_custom_query_arguments(arguments: &serde_json::Value) -> Result<()> {
+        ExecutorBackend::validate_custom_query_arguments(arguments)
+    }
+
+    /// Group raw document search hits into per-document evidence summaries.
+    pub fn build_document_evidence(results: &[DocumentResult]) -> Vec<DocumentEvidence> {
+        ExecutorBackend::build_document_evidence(results)
+    }
+
+    /// Execute the built-in web search handler directly.
+    pub fn handle_web_search<'a>(
+        &'a self,
+        args: &'a serde_json::Value,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<FunctionResult>> + Send + 'a>>
+    {
+        self.backend.handle_web_search(args)
     }
 
     /// Register an additional [`ToolHandler`] plugin, syncing its definition
