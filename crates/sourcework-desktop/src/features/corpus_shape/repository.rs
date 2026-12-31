@@ -4,7 +4,6 @@
 //! in `list_clusters`. Reads are cheap; the typical path is "load the most
 //! recent run, show its clusters."
 
-use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sqlx::{QueryBuilder, Row, Sqlite};
 use std::collections::HashMap;
@@ -14,28 +13,7 @@ use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::persistence::bind_limit::rows_per_statement;
 use sourcework_core::shared::persistence::Database;
 
-/// Port for persisting cluster runs + clusters. Kept narrow — `corpus_shape`
-/// is the only feature that writes this, so the contract stays here.
-#[async_trait]
-pub trait ClusterRepositoryPort: Send + Sync {
-    /// Insert a cluster run and its clusters + members in a single transaction.
-    async fn save_run(
-        &self,
-        run: &ClusterRun,
-        clusters: &[(Cluster, Vec<ClusterMember>)],
-    ) -> Result<()>;
-
-    /// Fetch the most recent cluster run (if any).
-    async fn get_latest_run(&self) -> Result<Option<ClusterRun>>;
-
-    /// Fetch all clusters for a given run.
-    async fn get_clusters_for_run(&self, run_id: &str) -> Result<Vec<Cluster>>;
-
-    /// Fetch members of a cluster.
-    async fn get_members_for_cluster(&self, cluster_id: &str) -> Result<Vec<ClusterMember>>;
-}
-
-/// Production implementation backed by SQLite.
+/// SQLite repository for persisting cluster runs, clusters, and members.
 pub struct SqliteClusterRepository {
     db: Database,
 }
@@ -63,9 +41,9 @@ impl SqliteClusterRepository {
     }
 }
 
-#[async_trait]
-impl ClusterRepositoryPort for SqliteClusterRepository {
-    async fn save_run(
+impl SqliteClusterRepository {
+    /// Insert a cluster run and its clusters + members in a single transaction.
+    pub async fn save_run(
         &self,
         run: &ClusterRun,
         clusters: &[(Cluster, Vec<ClusterMember>)],
@@ -152,7 +130,8 @@ impl ClusterRepositoryPort for SqliteClusterRepository {
         Ok(())
     }
 
-    async fn get_latest_run(&self) -> Result<Option<ClusterRun>> {
+    /// Fetch the most recent cluster run (if any).
+    pub async fn get_latest_run(&self) -> Result<Option<ClusterRun>> {
         let mut read = self.db.begin_read().await?;
         let row_opt = sqlx::query(
             r#"
@@ -204,7 +183,8 @@ impl ClusterRepositoryPort for SqliteClusterRepository {
         }))
     }
 
-    async fn get_clusters_for_run(&self, run_id: &str) -> Result<Vec<Cluster>> {
+    /// Fetch all clusters for a given run.
+    pub async fn get_clusters_for_run(&self, run_id: &str) -> Result<Vec<Cluster>> {
         let mut tx = self.db.begin_read().await?;
         let rows = sqlx::query(
             r#"
@@ -287,7 +267,8 @@ impl ClusterRepositoryPort for SqliteClusterRepository {
         Ok(out)
     }
 
-    async fn get_members_for_cluster(&self, cluster_id: &str) -> Result<Vec<ClusterMember>> {
+    /// Fetch members of a cluster.
+    pub async fn get_members_for_cluster(&self, cluster_id: &str) -> Result<Vec<ClusterMember>> {
         let mut read = self.db.begin_read().await?;
         let rows = sqlx::query(
             r#"

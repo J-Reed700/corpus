@@ -8,7 +8,7 @@
 
 use super::{repository, SavedText, VersionFacts};
 use crate::references::trust::{calibration, SqliteSourceTrustStore};
-use sourcework_core::application::ports::{LLMPort, SourceTrustStore, StoredJudgement};
+use sourcework_core::application::ports::{LLMPort, StoredJudgement};
 use sourcework_core::application::services::source_trust::{
     claim_profile_key, judge_ownership, judge_standing, ownership_key, profile_claims,
     standing_key, ClaimToProfile, OwnershipRequest, ProfileRequest, OWNERSHIP_POLICY,

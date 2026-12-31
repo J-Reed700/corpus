@@ -10,7 +10,7 @@ use super::repository::{unix_seconds, SqliteSourceTrustStore};
 use crate::dto::LearningClaimProfileDto;
 use crate::lessons::review_findings::FindingSite;
 use crate::source_library::LearningSourceLibraryRepository;
-use sourcework_core::application::ports::{LLMPort, SourceTrustStore, StoredJudgement};
+use sourcework_core::application::ports::{LLMPort, StoredJudgement};
 use sourcework_core::application::services::source_trust::{
     claim_profile_key, judge_standing, profile_claims, standing_key, ClaimToProfile, ProfileRequest,
 };

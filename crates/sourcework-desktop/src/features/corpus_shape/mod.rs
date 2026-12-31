@@ -11,7 +11,7 @@
 //! - `clustering` — pure HDBSCAN stage + mean-pool helper
 //! - `fingerprint` — stability fingerprint + member-overlap matching
 //! - `labeling` — LLM labeling prompt + response parsing
-//! - `repository` — `ClusterRepositoryPort` + `SqliteClusterRepository`
+//! - `repository` — `SqliteClusterRepository`
 //! - `use_cases::RunClusteringUseCase` — orchestrates the whole pipeline
 //! - `commands` — Tauri commands (`cluster_vault_run`, `list_clusters`)
 //! - `plugin::init()` — Tauri plugin registration

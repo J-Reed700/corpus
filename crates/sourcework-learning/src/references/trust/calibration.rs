@@ -3,7 +3,6 @@
 //! with every change, the verdict that made it and why.
 
 use serde::Serialize;
-use sourcework_core::application::ports::SourceTrustStore;
 use sourcework_core::domain::provenance::{
     bar_changes, effective_bars, BarChange, Calibration, ClaimKind, EffectiveBars, OutcomeRecord,
     StaticBars, POLICY,

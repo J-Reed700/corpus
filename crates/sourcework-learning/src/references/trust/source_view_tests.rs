@@ -10,7 +10,7 @@ use crate::dto::{
     LearningTrustLevel, LearningTrustOverrideDto, LearningTrustOverrideScopeDto,
 };
 use serde_json::json;
-use sourcework_core::application::ports::source_trust::{SourceTrustStore, StoredJudgement};
+use sourcework_core::application::ports::source_trust::StoredJudgement;
 use sourcework_core::application::services::source_trust::{claim_profile_key, standing_key};
 use sourcework_core::domain::provenance::{
     AuthorityAssessment, ClaimProfile, JudgementKey, SiteStanding, StandingAssessment, TrustLevel,

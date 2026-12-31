@@ -4,7 +4,6 @@
 use super::overrides::{clear, preview, set, CoveredVersion};
 use super::test_support::{add_page, article, course, course_on, id, page_signals, Course};
 use serde_json::json;
-use sourcework_core::application::ports::source_trust::SourceTrustStore;
 use sourcework_core::domain::provenance::{
     OverrideScope, SiteStanding, SubjectClass, TrustLevel, TrustOverride,
 };

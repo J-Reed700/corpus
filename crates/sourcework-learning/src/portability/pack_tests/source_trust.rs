@@ -7,7 +7,6 @@ use crate::references::trust::{capture::web_capture, SqliteSourceTrustStore};
 use crate::source_library::NewLearningSource;
 use serde_json::json;
 use sourcework_core::application::contracts::web::{FetchUrlContentOutput, ReferencePage};
-use sourcework_core::application::ports::source_trust::SourceTrustStore;
 use sourcework_core::domain::provenance::{
     Origin, RelationKind, RelationTarget, SiteStanding, TrustLevel, TrustOverride,
     PAGE_SIGNALS_VERSION,

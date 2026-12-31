@@ -16,7 +16,7 @@ use crate::features::summaries::entity::DocumentSummary;
 use crate::features::summaries::prompt::{
     self, DocumentPromptInput, SectionPromptInput, SummaryCall, SummaryDraft, SummaryInput,
 };
-use crate::features::summaries::repository::SummaryRepositoryPort;
+use crate::features::summaries::repository::SqliteSummaryRepository;
 use crate::features::summaries::runtime::SummaryRuntimePort;
 use crate::features::summaries::source::SummarySourcePort;
 use sourcework_core::application::ports::llm_port::InferencePriority;
@@ -87,7 +87,7 @@ pub struct GenerateDocumentSummariesUseCase {
     enabled: bool,
     identity: String,
     source: Arc<dyn SummarySourcePort>,
-    repository: Arc<dyn SummaryRepositoryPort>,
+    repository: Arc<SqliteSummaryRepository>,
     index: Arc<dyn VectorSearchPort>,
     runtime: Arc<dyn SummaryRuntimePort>,
 }
@@ -99,7 +99,7 @@ impl GenerateDocumentSummariesUseCase {
         enabled: bool,
         identity: impl Into<String>,
         source: Arc<dyn SummarySourcePort>,
-        repository: Arc<dyn SummaryRepositoryPort>,
+        repository: Arc<SqliteSummaryRepository>,
         index: Arc<dyn VectorSearchPort>,
         runtime: Arc<dyn SummaryRuntimePort>,
     ) -> Self {
@@ -378,7 +378,7 @@ impl Summarized {
 /// same revision finished, and how many more this run may make.
 struct Run<'a> {
     llm: &'a dyn LLMPort,
-    repository: &'a dyn SummaryRepositoryPort,
+    repository: &'a SqliteSummaryRepository,
     document_id: &'a str,
     revision: &'a str,
     done: HashMap<String, String>,

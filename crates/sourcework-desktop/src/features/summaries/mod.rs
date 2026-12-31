@@ -16,7 +16,7 @@
 //!
 //! - [`entity`] — `DocumentSummary`
 //! - [`prompt`] — prompt rendering, response parsing, token truncation
-//! - [`repository`] — `SummaryRepositoryPort` + `SqliteSummaryRepository`
+//! - [`repository`] — `SqliteSummaryRepository`
 //! - [`source`] — `SummarySourcePort`: document text, sections, cluster label
 //! - [`runtime`] — `SummaryRuntimePort`: lazily-resolved models
 //! - [`search`] — `SummarySearch`, the adapter behind core's `SummarySearchPort`

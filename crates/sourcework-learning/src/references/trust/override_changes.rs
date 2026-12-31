@@ -7,7 +7,6 @@ use super::dto_map;
 use super::repository::overrides::site_outcome_counts;
 use super::repository::SqliteSourceTrustStore;
 use crate::dto::{LearningSiteTrustOverrideDto, LearningTrackRecordDto};
-use sourcework_core::application::ports::SourceTrustStore;
 use sourcework_core::domain::provenance::TrustOverride;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::persistence::Database;

@@ -120,7 +120,7 @@ pub use settings_reader::SettingsReaderPort;
 pub use settings_side_effects_port::{NoopSettingsSideEffects, SettingsSideEffectsPort};
 pub use source_finder::{Budget, SourceFinder};
 pub use source_finding::SourceFinding;
-pub use source_trust::{SourceTrustStore, StoredJudgement};
+pub use source_trust::StoredJudgement;
 pub use system_info::{
     AcceleratorProbe, ComputeType, GpuInfo, NoAcceleratorProbe, SystemInfo, SystemInfoPort,
 };

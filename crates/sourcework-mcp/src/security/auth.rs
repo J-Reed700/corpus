@@ -6,7 +6,6 @@
 
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use axum::body::Body;
 use axum::extract::State;
 use axum::http::{header, HeaderMap, Request, StatusCode};
@@ -30,7 +29,7 @@ pub const BEARER_TOKEN_BYTES: usize = 32;
 /// buffering or handler extractor runs, inserting the resolved [`Principal`]
 /// into request extensions.
 pub async fn require_auth(
-    State(auth): State<Arc<dyn Authenticator>>,
+    State(auth): State<Arc<BearerTokens>>,
     mut request: Request<Body>,
     next: Next,
 ) -> Response {
@@ -79,13 +78,6 @@ impl AuthError {
     }
 }
 
-/// Pluggable per-request authenticator (bearer tokens in v1; OAuth 2.1 in P4).
-#[async_trait]
-pub trait Authenticator: Send + Sync {
-    /// Authenticates an incoming HTTP request from its headers.
-    async fn principal(&self, headers: &HeaderMap) -> Result<Principal, AuthError>;
-}
-
 /// Bearer-token authenticator backed directly by [`GrantStore`].
 ///
 /// Performs a live store lookup on **every single HTTP request** with zero
@@ -99,11 +91,9 @@ impl BearerTokens {
     pub fn new(grants: Arc<dyn GrantStore>) -> Self {
         Self { grants }
     }
-}
 
-#[async_trait]
-impl Authenticator for BearerTokens {
-    async fn principal(&self, headers: &HeaderMap) -> Result<Principal, AuthError> {
+    /// Authenticates an incoming HTTP request from its headers.
+    pub async fn principal(&self, headers: &HeaderMap) -> Result<Principal, AuthError> {
         let raw_token = extract_bearer_token(headers).ok_or(AuthError::Unauthorized)?;
         let digest = hash_token(raw_token);
 

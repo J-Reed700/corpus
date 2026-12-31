@@ -15,7 +15,7 @@ use tauri::State;
 
 use crate::features::corpus_shape::entity::{Cluster, ClusterRun};
 use crate::features::corpus_shape::labeling::RepresentativeDoc;
-use crate::features::corpus_shape::repository::{ClusterRepositoryPort, SqliteClusterRepository};
+use crate::features::corpus_shape::repository::SqliteClusterRepository;
 use crate::features::corpus_shape::use_cases::{
     run_clustering::DocumentContentPreviewPort, ProgressSink, RunClusteringUseCase,
 };
@@ -117,8 +117,7 @@ pub async fn list_clusters(
 
 async fn build_use_case(container: &Container) -> Result<RunClusteringUseCase> {
     let database = container.database().clone();
-    let cluster_repo: Arc<dyn ClusterRepositoryPort> =
-        Arc::new(SqliteClusterRepository::new(database));
+    let cluster_repo = Arc::new(SqliteClusterRepository::new(database));
 
     let content_preview: Arc<dyn DocumentContentPreviewPort> =
         Arc::new(ChunkBackedContentPreview::new(
