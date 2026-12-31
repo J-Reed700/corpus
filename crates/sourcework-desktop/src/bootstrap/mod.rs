@@ -12,20 +12,18 @@ pub mod app;
 pub mod async_runtime;
 mod background_workers;
 mod downloads;
-pub mod former_names;
-pub mod headless_hub;
 mod idle_maintenance;
-pub mod instance_lock;
 pub mod shutdown;
 mod startup_reconciliation;
 
-pub use crate::features::hub::di::load_or_create_instance_id;
+pub use crate::features::hub::di::register_desktop_hub_jobs as register_hub_uplink_job;
 pub use app::{initialize_app, refuse_to_start};
-pub use headless_hub::{mount_headless_hub, register_hub_uplink_job};
-pub use instance_lock::{
-    acquire_instance_lock, try_acquire_instance_lock, InstanceLockAttempt, InstanceLockGuard,
-};
 pub use shutdown::graceful_shutdown;
+pub use sourcework_hub_server::load_or_create_instance_id;
+pub use sourcework_store::former_names;
+pub use sourcework_store::instance_lock::{
+    self, acquire_instance_lock, try_acquire_instance_lock, InstanceLockAttempt, InstanceLockGuard,
+};
 
 pub fn show_error_dialog(app: &tauri::AppHandle, title: &str, message: &str) {
     use tauri_plugin_dialog::{DialogExt, MessageDialogKind};

@@ -734,7 +734,7 @@ fn extracted_feature(segments: &[String]) -> Option<&'static str> {
             Some("function_calling") => Some("function_calling"),
             _ => Some("chat"),
         },
-        "sourcework_hub" | "sourcework_mcp" => Some("hub"),
+        "sourcework_hub" | "sourcework_hub_server" | "sourcework_mcp" => Some("hub"),
         "sourcework_explorer" => Some("explorer"),
         "sourcework_indexing" => match second {
             Some("metadata_extraction") => None,
@@ -3731,6 +3731,7 @@ feature-cycle: 1 edges.
             &["features", "hub", "di"],
             r#"
             use sourcework_hub::Hub;
+            use sourcework_hub_server::mount_hub;
             pub use sourcework_mcp::OriginHostPolicy;
             "#,
         );

@@ -1,274 +1,51 @@
-//! Memory Hub dependency wiring and mount entry point.
+//! Memory Hub desktop dependency wiring and in-app host lifecycle orchestration.
 //!
-//! This is the only file in `features::hub` that names `interfaces::di::Container`
-//! and adds the single `Container::hub()` accessor (design §12).
+//! All Tauri-free Hub engine code lives in `sourcework-hub-server`. This module
+//! passes ONLY narrow handles from [`Container`] (never cloning `Container`
+//! into long-lived Hub adapters) and coordinates the optional in-app HTTP host
+//! lifecycle with persisted settings.
 
-use crate::features::hub::audit_log::BatchedAuditLog;
-use crate::features::hub::blob_reader::CasBlobReader;
-use crate::features::hub::blob_staging::{BlobStagingConfig, FsBlobStaging};
-use crate::features::hub::commands::host_spoke::compose_host_status;
-use crate::features::hub::commands::map_hub_err;
-use crate::features::hub::dto::HubHostStatusDto;
-use crate::features::hub::ingestor::{AdoptedDocumentIndexer, CasHubIngestor};
-use crate::features::hub::manifest_adapter::SqlDocumentManifest;
-use crate::features::hub::memory_recall::HubMemoryRecall;
-use crate::features::hub::memory_sync_feed::SqlMemorySyncFeed;
-use crate::features::hub::memory_writer::SqlMemoryWriter;
-use crate::features::hub::provenance_lookup::SqlProvenanceLookup;
-use crate::features::hub::reindex_queue::{
-    ReindexQueue, ReindexRunner, HUB_REINDEX_MAX_CONCURRENCY, HUB_REINDEX_SHUTDOWN_DRAIN_TIMEOUT,
-};
-use crate::features::hub::repository::control_store::{self, HubHostSettingsRow};
-use crate::features::hub::repository::grant_store::SqlGrantStore;
-use crate::features::hub::repository::manifest_repo;
-use crate::features::hub::repository::spoke_store::{self, SpokeRole};
-use crate::features::hub::repository::waiting_documents;
-use crate::features::hub::review_queue::SqlReviewQueue;
-use crate::features::hub::runtime_host::{HubHostController, HubHostRuntimeState, UI_DRAIN};
-use crate::features::hub::search_adapter::HubPassageSearch;
-use crate::features::hub::source_reader::HubSourceReader;
 use crate::interfaces::di::Container;
-use async_trait::async_trait;
-use axum::Router;
-use sourcework_core::application::ports::EmbeddingPort;
-use sourcework_core::shared::error::{is_about_the_file, AppError, Result};
+use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::ipc::ApiError;
-use sourcework_hub::domain::{InstanceId, Sensitivity};
-use sourcework_hub::ports::{
-    AuditLog, BlobReader, BlobStaging, DocumentManifest, GrantStore, Ingestor, MemoryRecall,
-    MemorySyncFeed, MemoryWriter, PassageSearch, ProvenanceLookup, ReviewQueue, SourceReader,
+use sourcework_hub::domain::InstanceId;
+use sourcework_hub::HubSettings;
+use sourcework_hub_server::commands::host_spoke::compose_host_status;
+use sourcework_hub_server::commands::map_hub_err;
+use sourcework_hub_server::dto::HubHostStatusDto;
+use sourcework_hub_server::headless::{register_hub_spoke_jobs, HubSpokeJobDeps};
+use sourcework_hub_server::ingestor::AdoptedDocumentIndexer;
+use sourcework_hub_server::mount::{
+    load_or_create_instance_id, mount_hub as mount_server_hub, HubConfig, HubHandle, HubMountDeps,
 };
-use sourcework_hub::{Hub, HubSettings, MemoryWritePorts, ReadPorts, SyncPorts, UplinkPorts};
-use sourcework_mcp::{Authenticator, BearerTokens, OriginHostPolicy};
+use sourcework_hub_server::reindex_queue::QueuedReindexAdapter;
+use sourcework_hub_server::repository::control_store::{self, HubHostSettingsRow};
+use sourcework_hub_server::repository::manifest_repo;
+use sourcework_hub_server::repository::spoke_store::{self, SpokeRole};
+use sourcework_hub_server::runtime_host::{HubHostController, HubHostRuntimeState, UI_DRAIN};
+use sourcework_mcp::OriginHostPolicy;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::sync::MutexGuard;
-use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
-/// Configuration for mounting the Memory Hub HTTP router.
-#[derive(Clone)]
-pub struct HubConfig {
-    /// Stable identity of this Sourcework instance stamped into fallback provenance.
-    pub instance_id: InstanceId,
-    /// Sensitivity applied to unfiled documents (zero space memberships).
-    pub default_vault_sensitivity: Sensitivity,
-    /// `Host` and `Origin` allowlist policy guarding `/mcp` and `/v1/blobs`.
-    pub security: OriginHostPolicy,
-    /// Timeout and runtime settings passed to [`Hub`].
-    pub settings: HubSettings,
-    /// Optional override for staged-blob directory/limits/TTL (defaults to
-    /// `data_dir/hub_staging` with documented 256 MiB / 2 GiB / 24h bounds).
-    pub staging: Option<BlobStagingConfig>,
-    /// Optional callback notifying the host to index newly adopted documents.
-    pub indexer: Option<Arc<dyn AdoptedDocumentIndexer>>,
-}
-
-impl std::fmt::Debug for HubConfig {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("HubConfig")
-            .field("instance_id", &self.instance_id)
-            .field("default_vault_sensitivity", &self.default_vault_sensitivity)
-            .field("security", &self.security)
-            .field("settings", &self.settings)
-            .field("staging", &self.staging)
-            .field("has_indexer", &self.indexer.is_some())
-            .finish()
-    }
-}
-
-impl Default for HubConfig {
-    fn default() -> Self {
-        Self {
-            instance_id: sourcework_hub::generate_instance_id(),
-            default_vault_sensitivity: Sensitivity::Personal,
-            security: OriginHostPolicy::loopback(),
-            settings: HubSettings::default(),
-            staging: None,
-            indexer: None,
-        }
-    }
-}
-
-/// Mounted hub HTTP router plus lifecycle handles for graceful shutdown.
-pub struct HubHandle {
-    /// `axum::Router` serving stateless Streamable HTTP `/mcp`, `/v1/blobs`, and `/health`.
-    pub router: Router,
-    /// Core `Hub` façade (useful for in-process callers/tests).
-    pub hub: Hub,
-    /// Staged blob store handle (for explicit sweeps/inspection).
-    pub staging: FsBlobStaging,
-    /// Cancellation token callers can signal on shutdown.
-    pub shutdown_token: CancellationToken,
-    sweep_task: JoinHandle<()>,
-    reindex: Option<Arc<ContainerReindexAdapter>>,
-    audit: BatchedAuditLog,
-}
-
-impl HubHandle {
-    /// Serves `router` around `hub`, for tests of the server's lifecycle.
-    #[cfg(test)]
-    pub fn for_tests(
-        router: Router,
-        hub: Hub,
-        staging: FsBlobStaging,
-        audit: BatchedAuditLog,
-    ) -> Self {
-        let shutdown_token = CancellationToken::new();
-        let sweep_task = staging.spawn_sweep_loop(shutdown_token.clone());
-        Self {
-            router,
-            hub,
-            staging,
-            shutdown_token,
-            sweep_task,
-            reindex: None,
-            audit,
-        }
-    }
-
-    /// Returns the default supervised reindex adapter owned by this hub handle,
-    /// when `HubConfig::indexer` was not overridden.
-    pub(crate) fn reindex_adapter(&self) -> Option<Arc<ContainerReindexAdapter>> {
-        self.reindex.clone()
-    }
-
-    /// Triggers cancellation, stops the periodic staging sweep, drains
-    /// in-flight adopted-document indexing tasks up to the shutdown timeout,
-    /// and drains all queued audit records to SQLite.
-    pub async fn shutdown(self) {
-        self.shutdown_token.cancel();
-        if let Err(err) = self.sweep_task.await {
-            tracing::warn!(error = %err, "Hub staging sweep task exited abnormally");
-        }
-        if let Some(reindex) = self.reindex {
-            reindex.shutdown().await;
-        }
-        self.audit.shutdown().await;
-    }
-}
-
-/// Mounts the Memory Hub over `container`'s existing database, content-addressed
-/// storage, vector index, embedder, and `HybridSearchFactory`.
+/// Mounts the Memory Hub over `container`'s narrow database, CAS, vector index,
+/// lazy embedder, `HybridSearchFactory`, and file-access policy handles.
 pub fn mount_hub(container: &Container, config: HubConfig) -> HubHandle {
-    let database = container.database().clone();
-    let vector_search = Arc::clone(container.search.vector_search());
-    let hybrid_factory = container.search.hybrid_search_factory();
-    let content_storage = Arc::clone(container.indexing.content_storage());
-    let embedder: Arc<dyn EmbeddingPort> = Arc::new(LazyContainerEmbedder {
-        container: container.clone(),
-    });
-
-    let search: Arc<dyn PassageSearch> = Arc::new(HubPassageSearch::new(
-        database.clone(),
-        vector_search,
-        embedder,
-        hybrid_factory,
-        config.default_vault_sensitivity,
-        config.instance_id.clone(),
-    ));
-    let reader: Arc<dyn SourceReader> = Arc::new(HubSourceReader::new(
-        database.clone(),
-        config.default_vault_sensitivity,
-        config.instance_id.clone(),
-    ));
-    let recall: Arc<dyn MemoryRecall> = Arc::new(HubMemoryRecall::new(
-        database.clone(),
-        config.instance_id.clone(),
-    ));
-
-    let staging_config = config
-        .staging
-        .unwrap_or_else(|| BlobStagingConfig::for_data_dir(container.core.data_dir()));
-    let staging_store = FsBlobStaging::new(database.clone(), staging_config);
-    let shutdown_token = CancellationToken::new();
-    let (indexer, owned_reindex): (
-        Arc<dyn AdoptedDocumentIndexer>,
-        Option<Arc<ContainerReindexAdapter>>,
-    ) = match config.indexer {
-        Some(custom) => (custom, None),
-        None => {
-            let adapter = Arc::new(ContainerReindexAdapter::new(
-                container,
-                shutdown_token.clone(),
-            ));
-            let trait_obj: Arc<dyn AdoptedDocumentIndexer> = adapter.clone();
-            (trait_obj, Some(adapter))
-        }
+    let deps = HubMountDeps {
+        database: container.database().clone(),
+        data_dir: container.core.data_dir().clone(),
+        vector_search: Arc::clone(container.search.vector_search()),
+        embedder: container.hub_embedder(),
+        hybrid_factory: container.search.hybrid_search_factory(),
+        content_storage: Arc::clone(container.indexing.content_storage()),
+        file_access: container.hub_path_policy(),
+        default_reindex: Some((
+            container.hub_reindex_runner(),
+            Arc::clone(container.core.background()),
+        )),
     };
-    let ingestor_impl = CasHubIngestor::new(
-        database.clone(),
-        Arc::clone(&content_storage),
-        staging_store.clone(),
-        config.instance_id.clone(),
-    )
-    .with_indexer(indexer);
-
-    let review_queue: Arc<dyn ReviewQueue> = Arc::new(SqlReviewQueue::new(database.clone()));
-    let provenance_lookup: Arc<dyn ProvenanceLookup> = Arc::new(SqlProvenanceLookup::new(
-        database.clone(),
-        config.default_vault_sensitivity,
-    ));
-    let memory_writer: Arc<dyn MemoryWriter> = Arc::new(SqlMemoryWriter::new(
-        database.clone(),
-        config.instance_id.clone(),
-    ));
-    let manifest: Arc<dyn DocumentManifest> = Arc::new(SqlDocumentManifest::new(
-        database.clone(),
-        config.default_vault_sensitivity,
-        config.instance_id.clone(),
-    ));
-    let memory_feed: Arc<dyn MemorySyncFeed> = Arc::new(SqlMemorySyncFeed::new(database.clone()));
-    let blob_reader: Arc<dyn BlobReader> = Arc::new(
-        CasBlobReader::new(database.clone(), config.default_vault_sensitivity)
-            .with_data_dir(container.core.data_dir().clone())
-            .with_content_storage(content_storage)
-            .with_file_access(Arc::clone(container.core.file_access_config())),
-    );
-
-    let audit_writer = BatchedAuditLog::start(database.clone());
-    let audit: Arc<dyn AuditLog> = Arc::new(audit_writer.clone());
-    let hub = Hub::builder(
-        config.instance_id.clone(),
-        ReadPorts {
-            search,
-            reader,
-            recall,
-        },
-        audit,
-    )
-    .settings(config.settings)
-    .with_uplink(UplinkPorts {
-        staging: Arc::new(staging_store.clone()) as Arc<dyn BlobStaging>,
-        ingestor: Arc::new(ingestor_impl) as Arc<dyn Ingestor>,
-    })
-    .with_memory_writes(MemoryWritePorts {
-        queue: review_queue,
-        provenance: provenance_lookup,
-        writer: Some(memory_writer),
-    })
-    .with_sync(SyncPorts {
-        manifest,
-        memory_feed,
-        blobs: blob_reader,
-    })
-    .build();
-
-    let sweep_task = staging_store.spawn_sweep_loop(shutdown_token.clone());
-
-    let grant_store: Arc<dyn GrantStore> = Arc::new(SqlGrantStore::new(database));
-    let authenticator: Arc<dyn Authenticator> = Arc::new(BearerTokens::new(grant_store));
-    let router = sourcework_mcp::router(hub.clone(), authenticator, config.security);
-
-    HubHandle {
-        router,
-        hub,
-        staging: staging_store,
-        shutdown_token,
-        sweep_task,
-        reindex: owned_reindex,
-        audit: audit_writer,
-    }
+    mount_server_hub(deps, config)
 }
 
 /// Single `Container` accessor for the hub feature (design §12).
@@ -278,132 +55,37 @@ impl Container {
     }
 }
 
-/// Defers loading the embedding model until a search query runs, so the hub
-/// starts cleanly with no embedding model configured (and degrades to lexical
-/// search with `Degradation::EmbeddingsUnavailable` when loading fails).
-struct LazyContainerEmbedder {
-    container: Container,
-}
-
-#[async_trait]
-impl EmbeddingPort for LazyContainerEmbedder {
-    async fn embed_single(&self, text: &str) -> Result<Vec<f32>> {
-        self.container
-            .get_or_load_embedding()
-            .await?
-            .embed_single(text)
-            .await
-    }
-
-    async fn embed_batch(&self, texts: &[String]) -> Result<Vec<Vec<f32>>> {
-        self.container
-            .get_or_load_embedding()
-            .await?
-            .embed_batch(texts)
-            .await
-    }
-
-    async fn embed_query(&self, text: &str) -> Result<Vec<f32>> {
-        self.container
-            .get_or_load_embedding()
-            .await?
-            .embed_query(text)
-            .await
-    }
-
-    fn model_identity(&self) -> String {
-        self.container
-            .search
-            .embedding_identity()
-            .unwrap_or_default()
-    }
-
-    fn dimension(&self) -> usize {
-        self.container.search.vector_search().dimension()
-    }
-
-    async fn is_ready(&self) -> Result<bool> {
-        match self.container.get_or_load_embedding().await {
-            Ok(model) => model.is_ready().await,
-            Err(_) => Ok(false),
-        }
-    }
-}
-
-struct ContainerReindexRunner {
-    container: Container,
-}
-
-#[async_trait]
-impl ReindexRunner for ContainerReindexRunner {
-    async fn reindex(&self, document_id: &str) -> Result<()> {
-        // Held for the reindex, so the model is not unloaded as idle midway.
-        let _model = self.container.get_or_load_embedding().await?;
-        let indexed = self
-            .container
-            .reindex_document_use_case()
-            .execute(document_id.to_owned())
-            .await;
-        if let Err(error) = &indexed {
-            if is_about_the_file(error) {
-                if let Err(mark_error) =
-                    waiting_documents::mark_failed(self.container.database(), document_id, error)
-                        .await
-                {
-                    tracing::warn!(
-                        document_id,
-                        error = %mark_error,
-                        "Could not record failed status for adopted hub document"
-                    );
-                }
-            }
-        }
-        indexed.map(|_| ())
-    }
-}
-
-/// Default [`AdoptedDocumentIndexer`] delegating newly adopted hub documents
-/// to Sourcework's existing `ReindexDocumentUseCase` via `Container` (no direct
-/// `features::indexing` dependency).
-#[derive(Clone)]
-pub(crate) struct ContainerReindexAdapter {
-    queue: ReindexQueue,
-}
-
-impl ContainerReindexAdapter {
-    pub(crate) fn new(container: &Container, shutdown: CancellationToken) -> Self {
-        let runner: Arc<dyn ReindexRunner> = Arc::new(ContainerReindexRunner {
-            container: container.clone(),
-        });
-        let queue = ReindexQueue::start(
+/// Registers the durable `hub.uplink`, `hub.memory_forward`, and `hub.pull_sync`
+/// job handlers on `container.jobs()` and installs [`JobRuntimeSpokeTrigger`].
+pub async fn register_desktop_hub_jobs(
+    container: &Container,
+    instance_id: InstanceId,
+    shutdown_token: CancellationToken,
+    indexer: Option<Arc<dyn AdoptedDocumentIndexer>>,
+) {
+    let reindex_adapter = indexer.unwrap_or_else(|| {
+        Arc::new(QueuedReindexAdapter::new(
             container.core.background(),
-            shutdown,
-            runner,
-            HUB_REINDEX_MAX_CONCURRENCY,
-            HUB_REINDEX_SHUTDOWN_DRAIN_TIMEOUT,
-        );
-        Self { queue }
-    }
-
-    pub(crate) async fn shutdown(&self) {
-        self.queue.shutdown().await;
-    }
-}
-
-#[async_trait]
-impl AdoptedDocumentIndexer for ContainerReindexAdapter {
-    async fn queue_indexing(
-        &self,
-        document_id: &str,
-        _library_path: &std::path::Path,
-        _target_vault: Option<&str>,
-    ) -> bool {
-        self.queue.enqueue(document_id)
-    }
+            shutdown_token,
+            container.hub_reindex_runner(),
+        )) as Arc<dyn AdoptedDocumentIndexer>
+    });
+    let trigger = register_hub_spoke_jobs(
+        HubSpokeJobDeps {
+            database: container.database().clone(),
+            data_dir: container.core.data_dir().clone(),
+            content_storage: Arc::clone(container.indexing.content_storage()),
+            jobs: Arc::clone(container.jobs()),
+        },
+        instance_id,
+        Some(reindex_adapter),
+    )
+    .await;
+    container.set_hub_spoke_trigger(trigger);
 }
 
 /// The one indexer the app uses for documents that arrive through the Hub, by
-/// its own server or by sync, so [`HUB_REINDEX_MAX_CONCURRENCY`] covers both.
+/// its own server or by sync, so `HUB_REINDEX_MAX_CONCURRENCY` covers both.
 ///
 /// It lasts as long as the app and is not the server's own: restarting the
 /// server for a changed setting must not drop documents waiting to be indexed,
@@ -414,9 +96,10 @@ pub fn app_indexer(
     controller: &HubHostController,
 ) -> Arc<dyn AdoptedDocumentIndexer> {
     controller.indexer_or_init(|| {
-        Arc::new(ContainerReindexAdapter::new(
-            container,
+        Arc::new(QueuedReindexAdapter::new(
+            container.core.background(),
             container.core.background().token().child_token(),
+            container.hub_reindex_runner(),
         ))
     })
 }
@@ -681,41 +364,136 @@ async fn start_with_saved_settings_locked(
     Ok(HostStartOutcome::Running((runtime, settings)))
 }
 
-/// Loads or creates the persistent [`InstanceId`] stored in `data_dir/.sourcework-instance-id`.
-/// The app and the headless `sourcework-hub` share it.
-pub fn load_or_create_instance_id(
-    data_dir: &std::path::Path,
-) -> std::result::Result<InstanceId, String> {
-    use std::io::Write;
-    let path = data_dir.join(".sourcework-instance-id");
-    if path.exists() {
-        let raw = std::fs::read_to_string(&path)
-            .map_err(|err| format!("failed to read instance id {}: {err}", path.display()))?;
-        return InstanceId::new(raw.trim().to_owned())
-            .map_err(|err| format!("invalid instance id in {}: {err}", path.display()));
-    }
-    if let Some(parent) = path.parent() {
-        if !parent.as_os_str().is_empty() {
-            std::fs::create_dir_all(parent)
-                .map_err(|err| format!("failed to create {}: {err}", parent.display()))?;
-        }
-    }
-    let id = sourcework_hub::generate_instance_id();
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .map_err(|err| format!("failed to create instance id {}: {err}", path.display()))?;
-    writeln!(file, "{}", id.as_str())
-        .and_then(|()| file.flush())
-        .map_err(|err| format!("failed to write instance id {}: {err}", path.display()))?;
-    Ok(id)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::tests::common::migrated_database;
+    use sourcework_core::application::ports::EmbeddingPort;
+    use sourcework_core::shared::persistence::Database;
+    use std::path::Path;
+    use std::time::Duration;
+
+    /// Finds every text about the same thing.
+    struct OneMeaning;
+
+    #[async_trait::async_trait]
+    impl EmbeddingPort for OneMeaning {
+        async fn embed_single(&self, _: &str) -> Result<Vec<f32>> {
+            Ok(vec![1.0, 0.0])
+        }
+        async fn embed_batch(&self, texts: &[String]) -> Result<Vec<Vec<f32>>> {
+            Ok(texts.iter().map(|_| vec![1.0, 0.0]).collect())
+        }
+        fn dimension(&self) -> usize {
+            2
+        }
+        fn model_identity(&self) -> String {
+            "one-meaning".into()
+        }
+        async fn is_ready(&self) -> Result<bool> {
+            Ok(true)
+        }
+    }
+
+    async fn save_waiting(
+        database: &Database,
+        folder: &Path,
+        id: &str,
+        text: &str,
+        came_through_a_hub: bool,
+    ) {
+        let path = folder.join(format!("{id}.txt"));
+        std::fs::write(&path, text).unwrap();
+        let mut tx = database.begin_write().await.unwrap();
+        sqlx::query(
+            "INSERT INTO documents (id, file_path, file_name, size_bytes, modified_at, checksum) \
+             VALUES (?, ?, ?, ?, '2026-12-01T00:00:00Z', ?)",
+        )
+        .bind(id)
+        .bind(path.to_str())
+        .bind(format!("{id}.txt"))
+        .bind(i64::try_from(text.len()).unwrap())
+        .bind(sourcework_core::shared::hash::sha256_hex(text))
+        .execute(&mut *tx)
+        .await
+        .unwrap();
+        if came_through_a_hub {
+            sqlx::query(
+                "INSERT INTO document_provenance (document_id, instance_id, trust, observed_at) \
+                 VALUES (?, 'hub', 'client', '2026-12-01T00:00:00Z')",
+            )
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+        }
+        tx.commit().await.unwrap();
+    }
+
+    async fn doc_state(database: &Database, id: &str) -> (String, Option<String>) {
+        let mut tx = database.begin_read().await.unwrap();
+        sqlx::query_as("SELECT status, error_message FROM documents WHERE id = ?")
+            .bind(id)
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn documents_left_waiting_when_the_app_quit_are_indexed_at_the_next_launch() {
+        let data = tempfile::tempdir().unwrap();
+        let connection = migrated_database(data.path().join("app.db")).await.unwrap();
+        let database = connection.database();
+        for (id, text, came_through_a_hub) in [
+            ("readable", "Otters hold hands while they sleep.", true),
+            ("blank", " \n", true),
+            ("not-from-a-hub", "Something else's to index.", false),
+        ] {
+            save_waiting(database, data.path(), id, text, came_through_a_hub).await;
+        }
+        let container = Container::new(
+            database.clone(),
+            None,
+            data.path().to_path_buf(),
+            Arc::default(),
+        )
+        .await
+        .unwrap();
+        container
+            .embedding_runtime()
+            .get_or_load(|| async { Ok(Arc::new(OneMeaning) as Arc<dyn EmbeddingPort>) })
+            .await
+            .unwrap();
+
+        let shutdown = CancellationToken::new();
+        let instance = InstanceId::new("this-app").unwrap();
+        register_desktop_hub_jobs(&container, instance, shutdown.clone(), None).await;
+
+        let settled = tokio::time::timeout(Duration::from_secs(30), async {
+            while doc_state(database, "readable").await.0 == "pending"
+                || doc_state(database, "blank").await.0 == "pending"
+            {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        shutdown.cancel();
+
+        assert_eq!(
+            doc_state(database, "readable").await,
+            ("indexed".to_owned(), None)
+        );
+        let (blank, reason) = doc_state(database, "blank").await;
+        assert_eq!(blank, "failed");
+        assert!(
+            reason
+                .as_deref()
+                .is_some_and(|reason| reason.contains("no extractable text")),
+            "{reason:?}"
+        );
+        assert_eq!(doc_state(database, "not-from-a-hub").await.0, "pending");
+        assert!(settled.is_ok());
+    }
 
     #[tokio::test]
     async fn stopping_the_apps_server_leaves_its_indexer_running() {
@@ -804,8 +582,6 @@ mod tests {
         .await
         .unwrap();
 
-        // Even after a manual stop left `enabled = false`, `auto_start = true`
-        // starts the host on launch.
         maybe_auto_start_in_app_host(&container, &controller).await;
         assert!(matches!(
             controller.status().await,
@@ -818,8 +594,7 @@ mod tests {
                 .enabled
         );
 
-        // Manually stop again, then switch to Spoke mode -> auto-start skips cleanly.
-        crate::features::hub::commands::host_spoke::hub_stop_host_impl(
+        sourcework_hub_server::commands::host_spoke::hub_stop_host_impl(
             container.database(),
             &controller,
         )
@@ -841,7 +616,6 @@ mod tests {
         maybe_auto_start_in_app_host(&container, &controller).await;
         assert_eq!(controller.status().await, HubHostRuntimeState::Stopped);
 
-        // Back in Hub mode with `auto_start = false` -> does not auto-start.
         spoke_store::save_spoke_settings(
             container.database(),
             &spoke_store::SpokeSettings {
@@ -891,7 +665,7 @@ mod tests {
         assert_eq!(started.state, "running");
         assert!(started.enabled);
 
-        crate::features::hub::commands::host_spoke::hub_stop_host_impl(
+        sourcework_hub_server::commands::host_spoke::hub_stop_host_impl(
             container.database(),
             &controller,
         )
@@ -899,7 +673,6 @@ mod tests {
         .unwrap();
         assert_eq!(controller.status().await, HubHostRuntimeState::Stopped);
 
-        // A late restart or address move after stop must NOT resurrect the host.
         let after_restart = restart_in_app_host(&container, &controller).await.unwrap();
         assert_eq!(after_restart.state, "stopped");
         assert!(!after_restart.enabled);
@@ -910,11 +683,9 @@ mod tests {
         assert!(!after_move.enabled);
         assert_eq!(controller.status().await, HubHostRuntimeState::Stopped);
 
-        // Concurrent start + stop serialize cleanly so DB `enabled` always
-        // matches runtime state.
         let (start_res, stop_res) = tokio::join!(
             start_in_app_host(&container, &controller),
-            crate::features::hub::commands::host_spoke::hub_stop_host_impl(
+            sourcework_hub_server::commands::host_spoke::hub_stop_host_impl(
                 container.database(),
                 &controller,
             ),
@@ -938,8 +709,6 @@ mod tests {
     #[tokio::test]
     async fn instance_id_io_error_does_not_leak_data_dir_path() {
         let (tmp, container, controller) = test_container().await;
-        // A directory at `.sourcework-instance-id` forces `read_to_string` to fail
-        // with an OS error whose raw string mentions `tmp.path()`.
         std::fs::create_dir(tmp.path().join(".sourcework-instance-id")).unwrap();
         control_store::save_host_config(
             container.database(),

@@ -32,6 +32,7 @@ use sourcework_core::shared::persistence::Database;
 
 mod accessors;
 mod activity;
+mod hub_adapters;
 mod port_bindings;
 mod subsystems;
 mod swappable;

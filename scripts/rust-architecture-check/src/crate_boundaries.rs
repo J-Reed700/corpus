@@ -78,6 +78,46 @@ const RULES: &[CrateRule] = &[
         reason: "sourcework-hub has zero sourcework-* dependencies (no I/O, Tauri, sqlx, HTTP, or MCP)",
     },
     CrateRule {
+        crate_name: "sourcework-hub-server",
+        forbidden_packages: &[
+            "tauri",
+            "sourcework-desktop",
+            "sourcework",
+            "sourcework-audio",
+            "sourcework-learning",
+            "sourcework-git",
+            "sourcework-forge",
+            "sourcework-review",
+            "sourcework-web",
+            "sourcework-backup",
+            "sourcework-explorer",
+            "rquickjs",
+            "gix",
+            "imara-diff",
+        ],
+        forbidden_package_prefixes: &["tauri-", "candle-"],
+        allowed_packages: &[],
+        forbidden_imports: &[
+            "tauri",
+            "sourcework_desktop",
+            "sourcework",
+            "sourcework_audio",
+            "sourcework_learning",
+            "sourcework_git",
+            "sourcework_forge",
+            "sourcework_review",
+            "sourcework_web",
+            "sourcework_backup",
+            "sourcework_explorer",
+            "rquickjs",
+            "gix",
+            "imara_diff",
+        ],
+        forbidden_import_prefixes: &["tauri_", "candle_"],
+        allowed_imports: &[],
+        reason: "sourcework-hub-server is a Tauri-free hub engine and may not depend on tauri*, sourcework-desktop, sourcework-{audio,learning,git,forge,review,web,backup,explorer}, rquickjs, candle-*, or git adapter crates",
+    },
+    CrateRule {
         crate_name: "sourcework-mcp",
         forbidden_packages: &["sourcework", "tauri", "sqlx", "gix", "imara-diff"],
         forbidden_package_prefixes: &["sourcework-", "tauri-", "candle-"],
@@ -1046,6 +1086,7 @@ use tauri_utils::platform::current_exe;
             "sourcework-git",
             "sourcework-forge",
             "sourcework-hub",
+            "sourcework-hub-server",
             "sourcework-mcp",
             "sourcework-mcp-stdio",
             "sourcework-chat",
@@ -1456,5 +1497,71 @@ use sourcework_sync::config::AppConfig;
         fs::remove_dir_all(&base).unwrap();
         result.unwrap();
         assert_eq!(failures, 2, "one in examples/demo.rs and one in build.rs");
+    }
+
+    #[test]
+    fn hub_server_forbids_tauri_desktop_heavy_peers_and_rquickjs() {
+        let manifest = r#"
+[dependencies]
+sourcework-core = { path = "../sourcework-core" }
+sourcework-store = { path = "../sourcework-store" }
+sourcework-hub = { path = "../sourcework-hub" }
+sourcework-mcp = { path = "../sourcework-mcp" }
+axum = "0.8"
+sqlx = "0.9"
+tauri = "2"
+tauri-plugin-shell = "2"
+sourcework-desktop = { path = "../sourcework-desktop" }
+sourcework = { path = "../sourcework-desktop" }
+sourcework-audio = { path = "../sourcework-audio" }
+sourcework-learning = { path = "../sourcework-learning" }
+sourcework-git = { path = "../sourcework-git" }
+sourcework-forge = { path = "../sourcework-forge" }
+rquickjs = "0.15"
+candle-core = "0.11"
+"#;
+        let found: Vec<String> =
+            forbidden_manifest_deps(manifest, rule_for("sourcework-hub-server"))
+                .into_iter()
+                .map(|(_, pkg)| pkg)
+                .collect();
+        assert_eq!(
+            found,
+            vec![
+                "tauri",
+                "tauri-plugin-shell",
+                "sourcework-desktop",
+                "sourcework",
+                "sourcework-audio",
+                "sourcework-learning",
+                "sourcework-git",
+                "sourcework-forge",
+                "rquickjs",
+                "candle-core",
+            ]
+        );
+
+        let source = r#"
+use sourcework_hub::Hub;
+use sourcework_mcp::router;
+use tauri::AppHandle;
+use sourcework::interfaces::di::Container;
+use sourcework_learning::Engine;
+use rquickjs::Runtime;
+"#;
+        let imports: Vec<String> = inspect_imports(source, rule_for("sourcework-hub-server"))
+            .unwrap()
+            .into_iter()
+            .map(|(_, item)| item)
+            .collect();
+        assert_eq!(
+            imports,
+            vec![
+                "tauri::AppHandle",
+                "sourcework::interfaces::di::Container",
+                "sourcework_learning::Engine",
+                "rquickjs::Runtime",
+            ]
+        );
     }
 }

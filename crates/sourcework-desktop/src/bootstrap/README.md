@@ -26,8 +26,6 @@ bootstrap/
 │   ├── repository.rs            # The rows the turn sweeps change
 │   └── turns.rs                 # Stuck turns, interrupted verifications
 ├── idle_maintenance.rs          # The daily clean-up
-├── instance_lock.rs             # One process per library
-├── headless_hub.rs              # The Hub jobs, shared with `bin/sourcework-hub`
 ├── async_runtime.rs             # The Tokio runtime Tauri runs on
 ├── background_workers.rs        # Owns worker handles so shutdown can wait on them
 └── shutdown.rs                  # graceful_shutdown

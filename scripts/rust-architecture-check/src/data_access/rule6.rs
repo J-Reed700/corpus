@@ -29,6 +29,10 @@ pub const OPENERS: &[(&str, &str)] = &[
         "the live database and the openers of other database files",
     ),
     (
+        "crates/sourcework-store/src/database/",
+        "the shared SQLite connection pool and migration openers",
+    ),
+    (
         "crates/sourcework-index/src/passage_index/store.rs",
         "the passage index's own database file",
     ),

@@ -6,9 +6,13 @@
 #![cfg_attr(test, allow(clippy::panic))]
 #![deny(unsafe_code)]
 
+pub mod cas;
 pub mod chunk;
+pub mod database;
 pub mod document;
 pub mod embedding;
+pub mod former_names;
+pub mod instance_lock;
 pub mod mappers;
 pub mod memory_folders;
 pub mod memory_ledger;

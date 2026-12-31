@@ -11,14 +11,15 @@
 # on-device speech engines. `crates/sourcework-backup` holds the Tauri-free backup,
 # encrypted archive, and export engine. `crates/sourcework-explorer` holds the
 # Tauri-free folder explorer, semantic folder index, and corpus adapter engine.
-# `crates/sourcework-hub` (domain,
-# policy, use cases, ports), `crates/sourcework-mcp` (stateless Streamable HTTP
-# MCP transport), and `crates/sourcework-mcp-stdio` (standalone stdio bridge)
-# implement the memory hub. `crates/sourcework-sync` is a
-# separate workspace with its own lockfile.
+# `crates/sourcework-hub` (domain, policy, use cases, ports),
+# `crates/sourcework-hub-server` (Tauri-free hub server engine, adapters,
+# control plane, and standalone `sourcework-hub` CLI), `crates/sourcework-mcp`
+# (stateless Streamable HTTP MCP transport), and `crates/sourcework-mcp-stdio`
+# (standalone stdio bridge) implement the memory hub. `crates/sourcework-sync`
+# is a separate workspace with its own lockfile.
 [workspace]
 resolver = "3"
-members = ["crates/sourcework-audio", "crates/sourcework-backup", "crates/sourcework-chat", "crates/sourcework-core", "crates/sourcework-desktop", "crates/sourcework-explorer", "crates/sourcework-forge", "crates/sourcework-git", "crates/sourcework-hub", "crates/sourcework-index", "crates/sourcework-indexing", "crates/sourcework-learning", "crates/sourcework-llm", "crates/sourcework-mcp", "crates/sourcework-mcp-stdio", "crates/sourcework-review", "crates/sourcework-store", "crates/sourcework-web"]
+members = ["crates/sourcework-audio", "crates/sourcework-backup", "crates/sourcework-chat", "crates/sourcework-core", "crates/sourcework-desktop", "crates/sourcework-explorer", "crates/sourcework-forge", "crates/sourcework-git", "crates/sourcework-hub", "crates/sourcework-hub-server", "crates/sourcework-index", "crates/sourcework-indexing", "crates/sourcework-learning", "crates/sourcework-llm", "crates/sourcework-mcp", "crates/sourcework-mcp-stdio", "crates/sourcework-review", "crates/sourcework-store", "crates/sourcework-web"]
 # Vendored third-party crates stay out of workspace lints, fmt and tests.
 exclude = ["crates/vendor"]
 
@@ -44,6 +45,7 @@ jsonschema = { version = "0.17", default-features = false }
 keyring = { version = "3.6", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 sourcework-backup = { path = "crates/sourcework-backup" }
 sourcework-explorer = { path = "crates/sourcework-explorer" }
+sourcework-hub-server = { path = "crates/sourcework-hub-server" }
 mockall = "0.13"
 objc2 = "0.6"
 parking_lot = "0.12"

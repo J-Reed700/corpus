@@ -19,13 +19,6 @@ name = "sourcework"
 # executable doctest corpus; unit and integration targets provide the test gate.
 doctest = false
 
-# Tauri signs the programs of the macOS app in this order. Signing
-# sourcework-desktop fails while a program beside it is unsigned, which on Intel is
-# how the linker leaves them, so it comes after every other one that ships.
-[[bin]]
-name = "sourcework-hub"
-path = "src/bin/sourcework-hub.rs"
-
 [[bin]]
 name = "sourcework-desktop"
 
@@ -54,6 +47,7 @@ sourcework-explorer = { workspace = true }
 sourcework-git = { path = "../sourcework-git" }
 sourcework-forge = { path = "../sourcework-forge" }
 sourcework-hub = { path = "../sourcework-hub" }
+sourcework-hub-server = { workspace = true }
 sourcework-index = { path = "../sourcework-index" }
 sourcework-indexing = { path = "../sourcework-indexing" }
 sourcework-learning = { path = "../sourcework-learning", default-features = false }

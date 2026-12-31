@@ -20,15 +20,18 @@ async-trait = { workspace = true }
 chrono = { workspace = true }
 futures = { workspace = true }
 lazy-regex = "3"
+parking_lot = { workspace = true }
 regex = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+sha2 = { workspace = true }
 sqlx = { workspace = true }
-tokio = { workspace = true, features = ["rt"] }
+tokio = { workspace = true, features = ["rt", "sync", "time", "fs", "io-util"] }
 tracing = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]
 sourcework-core = { path = "../sourcework-core", features = ["test-support"] }
+hex = { workspace = true }
 tempfile = { workspace = true }
-tokio = { workspace = true, features = ["macros", "test-util"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "test-util"] }

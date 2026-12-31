@@ -1,0 +1,56 @@
+[package]
+name = "sourcework-hub-server"
+version = "1.0.0"
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Tauri-free Memory Hub server engine, SQLite/CAS adapters, spoke sync, control plane, and standalone `sourcework-hub` CLI binary."
+default-run = "sourcework-hub"
+
+[lints]
+workspace = true
+
+[lib]
+name = "sourcework_hub_server"
+doctest = false
+
+[[bin]]
+name = "sourcework-hub"
+path = "src/bin/sourcework-hub.rs"
+
+[dependencies]
+sourcework-core = { path = "../sourcework-core" }
+sourcework-hub = { path = "../sourcework-hub" }
+sourcework-mcp = { path = "../sourcework-mcp" }
+sourcework-store = { path = "../sourcework-store" }
+async-trait = { workspace = true }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
+base64 = "0.23"
+chrono = { workspace = true }
+dirs = { workspace = true }
+futures = { workspace = true }
+hex = { workspace = true }
+lru = "0.18.2"
+parking_lot = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+specta = { workspace = true }
+sqlx = { workspace = true }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "io-util", "fs", "net", "signal"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+zeroize = "1.9"
+
+[dev-dependencies]
+sourcework-core = { path = "../sourcework-core", features = ["test-support"] }
+tokio = { workspace = true, features = ["test-util"] }
+wiremock = "0.6"
