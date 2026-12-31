@@ -52,6 +52,7 @@ pub struct ArticleMetadata {
 async fn is_file(path: &Path) -> bool {
     fs::metadata(path)
         .await
+        // repository-barrier-allow: filesystem-backed web archive store checks bundle file layout.
         .map(|metadata| metadata.is_file())
         .unwrap_or(false)
 }
@@ -231,6 +232,7 @@ impl WebArchiveService {
     async fn ensure_readme(&self) -> Result<()> {
         let readme_path = self.base_dir.join("README.md");
 
+        // repository-barrier-allow: filesystem-backed web archive store ensures its README file exists.
         if !readme_path.exists() {
             fs::write(&readme_path, README_CONTENT)
                 .await
@@ -268,10 +270,12 @@ impl WebArchiveService {
 impl ArticleArchive for WebArchiveService {
     async fn delete_article(&self, path: &Path) -> Result<()> {
         // With no archive folder, no article of it is left to delete.
+        // repository-barrier-allow: filesystem-backed web archive store checks archive root before deletion.
         if !self.base_dir.exists() {
             return Ok(());
         }
         // Determine what to delete based on path type
+        // repository-barrier-allow: filesystem-backed web archive store distinguishes folder vs legacy file deletion.
         let path_to_delete = if path.is_dir() {
             // Directory path: remove entire directory (legacy)
             path.to_path_buf()

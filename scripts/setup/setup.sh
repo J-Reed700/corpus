@@ -29,7 +29,7 @@
 #   SOURCEWORK_DIR   where the curl mode puts the source (default: ~/sourcework)
 #   SOURCEWORK_REF   branch or tag the curl mode downloads (default: main)
 #
-# Windows: run setup.ps1 in PowerShell instead.
+# Windows: run scripts/setup/setup.ps1 in PowerShell instead.
 
 set -euo pipefail
 

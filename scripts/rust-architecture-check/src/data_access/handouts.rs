@@ -120,14 +120,15 @@ fn resolve(vis: &Visibility, base: &[String]) -> Vec<String> {
     }
 }
 
-fn is_application_ports_scope(scope: &[String]) -> bool {
-    scope
-        .windows(2)
-        .any(|pair| pair[0] == "application" && pair[1] == "ports")
+fn is_port_definition_scope(scope: &[String]) -> bool {
+    scope.windows(2).any(|pair| {
+        (pair[0] == "application" && pair[1] == "ports")
+            || (pair[0] == "domain" && pair[1] == "repositories")
+    })
 }
 
 pub(super) fn data_scope(scope: &[String]) -> bool {
-    !is_application_ports_scope(scope)
+    !is_port_definition_scope(scope)
         && scope.iter().any(|segment| {
             DATA_NAMES.contains(&segment.as_str())
                 || DATA_SUFFIXES

@@ -110,6 +110,7 @@ impl WebIngestionService {
         let mut candidates: Vec<PathBuf> = fs::read_dir(directory)
             .ok()?
             .filter_map(|entry| entry.ok().map(|value| value.path()))
+            // repository-barrier-allow: inspecting scratch directory outputs produced by yt-dlp.
             .filter(|path| path.is_file())
             .filter(|path| {
                 path.extension()
@@ -154,6 +155,7 @@ impl WebIngestionService {
         let mut candidates: Vec<PathBuf> = fs::read_dir(directory)
             .ok()?
             .filter_map(|entry| entry.ok().map(|value| value.path()))
+            // repository-barrier-allow: inspecting scratch directory outputs produced by yt-dlp.
             .filter(|path| path.is_file())
             .filter(|path| Self::audio_file_score(path) > 0)
             .collect();
@@ -265,6 +267,7 @@ impl WebIngestionService {
             .ok()?
             .filter_map(|entry| entry.ok().map(|value| value.path()))
             .filter(|path| {
+                // repository-barrier-allow: inspecting scratch directory outputs produced by ASR.
                 path.is_file()
                     && path
                         .extension()
