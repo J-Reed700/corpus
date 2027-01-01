@@ -2880,7 +2880,7 @@ export async function installLearningStudioBackend(page: Page) {
           failed: [{ programId: "program-draft-e2e", title: "Statistics draft", error: "This course is still being prepared. Export or replace it after its lessons finish generating." }],
         } satisfies ExportAllLearningPacksResultDto;
       },
-      'dialog|open': () => "/Downloads/studio-e2e.sourcework-learning",
+      pick_learning_pack_file: () => "/Downloads/studio-e2e.sourcework-learning",
     };
   }, makeAppSettings());
   return { quizGrading };

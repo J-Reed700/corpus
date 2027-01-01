@@ -360,7 +360,7 @@ describe('MemoryWorkspace', () => {
 
   it('corrects the wording without moving the dates a memory already had', async () => {
     const item = memory({
-      id: 'm1', label: 'On sabbatical', validFrom: '2026-12-01T08:30:00Z', validUntil: '2027-01-15T17:00:00Z',
+      id: 'm1', label: 'On sabbatical', validFrom: '2026-12-01T08:30:00Z', validUntil: '2999-01-15T17:00:00Z',
     });
     const { api } = renderWorkspace({
       memoryListCatalog: catalogOf([item]),
@@ -376,7 +376,7 @@ describe('MemoryWorkspace', () => {
 
     await waitFor(() => expect(api.memoryApplyCommand).toHaveBeenCalledWith({
       action: 'correct', memoryId: 'm1', text: 'On sabbatical in Lisbon', scope: null, spaceId: null, folderRoot: null, programId: null,
-      validFrom: '2026-12-01T08:30:00Z', validUntil: '2027-01-15T17:00:00Z',
+      validFrom: '2026-12-01T08:30:00Z', validUntil: '2999-01-15T17:00:00Z',
     }));
     await waitFor(() => expect(api.memoryGetDetail).toHaveBeenCalledWith('m2'));
   });

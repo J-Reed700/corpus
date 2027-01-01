@@ -74,12 +74,6 @@ interface AttachmentImportOptions {
   /** Where files can be dropped. */
   dropTargetRef: RefObject<HTMLElement | null>;
   conversationId: string | null;
-  /**
-   * Retained for call-site compatibility; private conversation attachments
-   * remain private to the conversation and are never added to a space until
-   * explicitly filed into the library.
-   */
-  scopedSpaceId?: string | null;
 }
 
 function basenameOf(targetPath: string): string {

@@ -595,7 +595,7 @@ class BatchUrlImportController {
     try {
       const jobId = await startBatchUrlImport(
         selected.map((item) => item.url),
-        { extractArticle: initial.options.extractArticle },
+        { extractArticle: true },
         api,
       );
       if (this.runCounter !== run) return;

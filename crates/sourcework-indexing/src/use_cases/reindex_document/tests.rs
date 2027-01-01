@@ -251,8 +251,15 @@ impl RepositoryPort<Document> for MockDocumentRepo {
 }
 
 fn create_test_aggregate() -> (Document, TempDir) {
+    create_test_aggregate_in("")
+}
+
+/// The fixture document, its file in `folder` under the temporary directory.
+fn create_test_aggregate_in(folder: &str) -> (Document, TempDir) {
     let temp_dir = TempDir::new().unwrap();
-    let file_path = temp_dir.path().join("test.txt");
+    let dir = temp_dir.path().join(folder);
+    fs::create_dir_all(&dir).unwrap();
+    let file_path = dir.join("test.txt");
     fs::write(&file_path, "Original content").unwrap();
 
     let validated_path = ValidatedFilePath::new(file_path).unwrap();
@@ -601,4 +608,39 @@ async fn reindexing_does_not_change_when_the_file_was_modified() {
         .await
         .unwrap();
     assert_eq!(stored, modified);
+}
+
+async fn checksum_after_reindex(folder: &str) -> String {
+    let repo = Arc::new(MockDocumentRepo::new());
+    let (aggregate, _temp_dir) = create_test_aggregate_in(folder);
+    let doc_id = aggregate.id().to_string();
+    let (pool, db) = pool_with(Some(&aggregate)).await;
+    repo.set_document(aggregate);
+    ReindexDocumentUseCase::new(
+        Arc::new(MockFileStorage::updated()),
+        Arc::new(MockEmbedder),
+        repo,
+        db,
+        Arc::new(MockVectorSearch::default()),
+    )
+    .execute(doc_id)
+    .await
+    .unwrap();
+    sqlx::query_scalar("SELECT checksum FROM documents")
+        .fetch_one(&pool)
+        .await
+        .unwrap()
+}
+
+#[tokio::test]
+async fn reindexing_a_linked_file_records_its_new_checksum() {
+    assert_ne!(checksum_after_reindex("").await, "a".repeat(64));
+}
+
+/// The library's cleanup and the backup find a library file by the checksum
+/// its folder is named after.
+#[tokio::test]
+async fn reindexing_a_library_file_keeps_the_checksum_its_folder_is_named_after() {
+    let imported_as = "a".repeat(64);
+    assert_eq!(checksum_after_reindex(&imported_as).await, imported_as);
 }

@@ -3,7 +3,6 @@
 //! commands actually use — never the monolithic [`Container`].
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use tokio::sync::watch;
@@ -202,8 +201,8 @@ impl CacheState {
 
 /// Releases the active compare run slot when the run finishes or is dropped.
 pub struct CompareRunGuard {
-    run_id: u64,
-    active_run: Arc<parking_lot::Mutex<Option<(u64, CancellationToken)>>>,
+    run_id: String,
+    active_run: Arc<parking_lot::Mutex<Option<(String, CancellationToken)>>>,
 }
 
 impl Drop for CompareRunGuard {
@@ -222,8 +221,7 @@ pub struct CompareState {
     pub hybrid_search_use_case: Arc<HybridSearchUseCase>,
     pub chunk_repository: Arc<dyn ChunkRepositoryPort>,
     role_models: RoleModels,
-    active_run: Arc<parking_lot::Mutex<Option<(u64, CancellationToken)>>>,
-    run_counter: Arc<AtomicU64>,
+    active_run: Arc<parking_lot::Mutex<Option<(String, CancellationToken)>>>,
 }
 
 impl CompareState {
@@ -234,7 +232,6 @@ impl CompareState {
             chunk_repository: container.chunk_repository(),
             role_models: container.role_models(),
             active_run: Arc::new(parking_lot::Mutex::new(None)),
-            run_counter: Arc::new(AtomicU64::new(0)),
         }
     }
 
@@ -246,11 +243,14 @@ impl CompareState {
             .llm)
     }
 
-    /// Starts a new compare run, cancelling any previous in-flight run.
-    pub fn begin_run(&self) -> (CancellationToken, CompareRunGuard) {
-        let run_id = self.run_counter.fetch_add(1, Ordering::Relaxed) + 1;
+    /// Starts the compare run the page named `run_id`, cancelling any previous
+    /// in-flight run.
+    pub fn begin_run(&self, run_id: String) -> (CancellationToken, CompareRunGuard) {
         let token = CancellationToken::new();
-        let previous = self.active_run.lock().replace((run_id, token.clone()));
+        let previous = self
+            .active_run
+            .lock()
+            .replace((run_id.clone(), token.clone()));
         if let Some((_, old_token)) = previous {
             old_token.cancel();
         }
@@ -263,13 +263,16 @@ impl CompareState {
         )
     }
 
-    /// Cancels the currently active compare run, if any.
-    pub fn cancel_active_run(&self) -> bool {
-        if let Some((_, token)) = self.active_run.lock().take() {
-            token.cancel();
-            true
-        } else {
-            false
+    /// Cancels the compare run named `run_id`. False when it is no longer the
+    /// one running: a late cancel never stops the run that replaced it.
+    pub fn cancel_run(&self, run_id: &str) -> bool {
+        let slot = self.active_run.lock();
+        match slot.as_ref().filter(|(active, _)| active == run_id) {
+            Some((_, token)) => {
+                token.cancel();
+                true
+            }
+            None => false,
         }
     }
 }

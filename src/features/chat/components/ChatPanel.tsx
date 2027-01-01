@@ -166,7 +166,6 @@ export function ChatPanel({
   const attachments = useAttachmentImport({
     dropTargetRef: panelRef,
     conversationId: activeConversationId ?? null,
-    scopedSpaceId: isScopedToLinkedFiles ? conversationSpaceId : null,
   });
 
   const openSpaces = useOpenSpaces();

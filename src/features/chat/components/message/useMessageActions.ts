@@ -72,6 +72,11 @@ function extractMessageAttachments(message: DisplayMessage): {
   };
 }
 
+/**
+ * Copies a message's pictures onto the draft that resends it. One that cannot
+ * be copied does not hold up the edited text, but the reader is told it is
+ * missing: the answer is written without it.
+ */
 async function restageMessagePictures(
   api: ApiClient,
   targetConversationId: string,
@@ -86,8 +91,14 @@ async function restageMessagePictures(
         restaged.push(...parseImages([result.data]));
       }
     } catch {
-      // A missing or unreadable picture should not block resending the edited text.
+      // Counted as missing below.
     }
+  }
+  const missing = pictures.length - restaged.length;
+  if (missing > 0) {
+    toast.error(missing === 1 ? "Couldn't keep a picture" : `Couldn't keep ${missing} pictures`, {
+      message: 'Attach anything missing again if the answer needs it.',
+    });
   }
   return restaged;
 }
@@ -246,44 +257,6 @@ export function useMessageActions({
     }
   }, [conversationId, messageId, forkConversation]);
 
-  const sendWithEditContext = useCallback(
-    async (
-      value: string,
-      targetConversationId: string,
-      toolPreferences: ToolPreferences | undefined,
-      attachmentNames: string[] | undefined,
-      attachmentDocumentIds: string[] | undefined,
-      attachmentImages: ChatImage[] | undefined,
-    ) => {
-      if (
-        toolPreferences === undefined &&
-        attachmentNames === undefined &&
-        attachmentDocumentIds === undefined &&
-        attachmentImages === undefined
-      ) {
-        await sendMessage(value, targetConversationId);
-        return;
-      }
-      if (
-        attachmentNames === undefined &&
-        attachmentDocumentIds === undefined &&
-        attachmentImages === undefined
-      ) {
-        await sendMessage(value, targetConversationId, toolPreferences);
-        return;
-      }
-      await sendMessage(
-        value,
-        targetConversationId,
-        toolPreferences,
-        attachmentNames,
-        attachmentDocumentIds,
-        attachmentImages,
-      );
-    },
-    [sendMessage],
-  );
-
   const handleEditSend = useCallback(
     async (value: string) => {
       if (!conversationId || !messageId) return;
@@ -303,7 +276,7 @@ export function useMessageActions({
         }
         return;
       }
-      await sendWithEditContext(
+      await sendMessage(
         value,
         conversationId,
         effectiveToolPreferences,
@@ -318,7 +291,7 @@ export function useMessageActions({
       message,
       messageId,
       resolveEffectiveToolPreferences,
-      sendWithEditContext,
+      sendMessage,
       truncateAfter,
     ]
   );
@@ -339,7 +312,7 @@ export function useMessageActions({
         : await createConversation(createDefaultConversationTitle(), conversationSpaceId);
       if (!branchId) return;
       const restagedImages = await restageMessagePictures(api, branchId, pictures);
-      await sendWithEditContext(
+      await sendMessage(
         value,
         branchId,
         effectiveToolPreferences,
@@ -358,7 +331,7 @@ export function useMessageActions({
       message,
       previousMessageId,
       resolveEffectiveToolPreferences,
-      sendWithEditContext,
+      sendMessage,
     ]
   );
 

@@ -17,6 +17,7 @@ const toastError = vi.fn();
 vi.mock('@/lib/api/api', () => {
   const api = {
     compareDocuments: (...args: unknown[]) => compareDocuments(...args),
+    cancelCompareDocuments: async () => ({ ok: true, data: false }),
     quickCapture: (...args: unknown[]) => quickCapture(...args),
   };
   return { VaultAPI: api, default: api };
@@ -112,10 +113,10 @@ describe('ComparePage', () => {
     renderPage('/compare?ids=doc_1,doc_2&columns=method');
 
     await waitFor(() => expect(screen.getByText('trial.pdf')).toBeInTheDocument());
-    expect(compareDocuments).toHaveBeenCalledWith({
-      documentIds: ['doc_1', 'doc_2'],
-      columns: ['method'],
-    });
+    expect(compareDocuments).toHaveBeenCalledWith(
+      { documentIds: ['doc_1', 'doc_2'], columns: ['method'] },
+      expect.any(String),
+    );
     expect(screen.getByText('randomised controlled trial')).toBeInTheDocument();
     expect(screen.getByText('not stated')).toBeInTheDocument();
     expect(screen.getByText('2 documents')).toBeInTheDocument();

@@ -365,7 +365,7 @@ describe('useJournalNote pages', () => {
     expect(spaceBCache?.map((item) => item.id)).toEqual(['note_b']);
   });
 
-  it('preserves the unsaved draft and error when dirty flush fails on space switch, then clears stale saveError once clean', async () => {
+  it('preserves the unsaved draft and error when dirty flush fails on space switch, then opens the new space once the draft saves', async () => {
     const noteA = note({ id: 'note_a', title: 'Space A page', content: 'initial A', journalId: 'space_a' });
     const noteB = note({ id: 'note_b', title: 'Space B page', content: 'initial B', journalId: 'space_b' });
     listWorkspaceNotes.mockImplementation(async (spaceId?: string) => ({
@@ -398,7 +398,6 @@ describe('useJournalNote pages', () => {
     expect(result.current.hasPendingChanges).toBe(true);
     expect(result.current.isLoadingNote).toBe(false);
 
-    // Once the save succeeds and a different space is hydrated cleanly, stale saveError clears.
     updateWorkspaceNote.mockResolvedValueOnce({
       ok: true,
       data: { ...noteA, content: 'unsaved A', revision: 1 },
@@ -408,10 +407,6 @@ describe('useJournalNote pages', () => {
     });
     expect(result.current.hasPendingChanges).toBe(false);
 
-    // Simulate a prior saveError before cleanly hydrating space_b from space_a.
-    rerender({ spaceId: 'space_a', name: 'Space A' });
-    await waitFor(() => expect(result.current.activeNote?.id).toBe('note_a'));
-    rerender({ spaceId: 'space_b', name: 'Space B' });
     await waitFor(() => expect(result.current.activeNote?.id).toBe('note_b'));
     expect(result.current.saveError).toBeNull();
   });

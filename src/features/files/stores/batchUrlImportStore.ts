@@ -13,10 +13,6 @@ export interface BatchImportItem {
   selected: boolean;
 }
 
-export interface BatchImportOptions {
-  extractArticle: boolean;
-}
-
 export interface BatchUrlImportResults {
   successful: number;
   failed: number;
@@ -25,7 +21,6 @@ export interface BatchUrlImportResults {
 interface BatchUrlImportState {
   urlText: string;
   items: BatchImportItem[];
-  options: BatchImportOptions;
   isImporting: boolean;
   activeJobId: string | null;
   isCancelling: boolean;
@@ -34,7 +29,6 @@ interface BatchUrlImportState {
   importStats: { success: number; error: number; total?: number };
 
   setUrlTextOnly: (urlText: string) => void;
-  setExtractArticle: (extractArticle: boolean) => void;
   toggleItem: (itemId: string) => void;
   toggleAll: () => void;
   removeItem: (itemId: string) => void;
@@ -44,7 +38,6 @@ interface BatchUrlImportState {
 export const useBatchUrlImportStore = create<BatchUrlImportState>((set) => ({
   urlText: '',
   items: [],
-  options: { extractArticle: true },
   isImporting: false,
   activeJobId: null,
   isCancelling: false,
@@ -53,11 +46,6 @@ export const useBatchUrlImportStore = create<BatchUrlImportState>((set) => ({
   importStats: { success: 0, error: 0 },
 
   setUrlTextOnly: (urlText) => set({ urlText }),
-
-  setExtractArticle: (extractArticle) =>
-    set((state) => ({
-      options: { ...state.options, extractArticle },
-    })),
 
   toggleItem: (itemId) =>
     set((state) => ({
@@ -83,7 +71,6 @@ export const useBatchUrlImportStore = create<BatchUrlImportState>((set) => ({
     set({
       urlText: '',
       items: [],
-      options: { extractArticle: true },
       isImporting: false,
       activeJobId: null,
       isCancelling: false,

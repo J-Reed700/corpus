@@ -154,7 +154,7 @@ describe('useMessageActions verbs', () => {
       await act(() => result.current.handleEditSend('When did the Silk Road decline?'));
       expect(result.current.isEditing).toBe(false);
       expect(h.state.truncateAfter).toHaveBeenCalledWith('c1', 'm2', true);
-      expect(h.state.sendMessage).toHaveBeenCalledWith('When did the Silk Road decline?', 'c1');
+      expect(h.state.sendMessage).toHaveBeenCalledWith('When did the Silk Road decline?', 'c1', undefined, undefined, undefined, undefined);
     });
 
     it('sends nothing when the truncate fails or there is nothing to edit', async () => {
@@ -170,7 +170,7 @@ describe('useMessageActions verbs', () => {
       const r11 = render();
       await act(() => r11.current.handleEditSendAsBranch('Who used it most?'));
       expect(h.state.forkConversation).toHaveBeenCalledWith('c1', 'm1');
-      expect(h.state.sendMessage).toHaveBeenCalledWith('Who used it most?', 'b1');
+      expect(h.state.sendMessage).toHaveBeenCalledWith('Who used it most?', 'b1', undefined, undefined, undefined, undefined);
       expect(h.toast.success).toHaveBeenCalledWith('Branched', expect.anything());
     });
 
@@ -178,7 +178,7 @@ describe('useMessageActions verbs', () => {
       const r12 = render({ previousMessageId: undefined });
       await act(() => r12.current.handleEditSendAsBranch('Who used it most?'));
       expect(h.state.createConversation).toHaveBeenCalledWith('New chat', 's-hist');
-      expect(h.state.sendMessage).toHaveBeenCalledWith('Who used it most?', 'n1');
+      expect(h.state.sendMessage).toHaveBeenCalledWith('Who used it most?', 'n1', undefined, undefined, undefined, undefined);
     });
 
     it('stops when no branch could be made', async () => {
@@ -253,6 +253,22 @@ describe('useMessageActions verbs', () => {
         ['doc-notes'],
         [restagedPic],
       );
+    });
+
+    it('still sends the edit, and says so, when a picture could not be kept', async () => {
+      vi.spyOn(VaultAPI, 'restageMessageImage').mockResolvedValueOnce({ ok: false, error: 'gone' });
+      const picture = {
+        id: '7'.repeat(32), ref: 'att-1', fileName: `${'7'.repeat(32)}.png`, mime: 'image/png',
+        width: 10, height: 10, byteSize: 10, caption: 'gone.png', sourceUrl: null, sourceTitle: null,
+        origin: 'attachment', license: null, attribution: null, originalName: 'gone.png',
+      };
+      const result = render({
+        message: { ...answer, role: 'user', metadata: JSON.stringify({ images: [picture] }) } as DisplayMessage,
+      });
+      await act(() => result.current.handleEditSend('Updated question'));
+
+      expect(h.toast.error).toHaveBeenCalledWith("Couldn't keep a picture", expect.anything());
+      expect(h.state.sendMessage).toHaveBeenCalledWith('Updated question', 'c1', undefined, undefined, undefined, undefined);
     });
 
     it('releases restaged pictures when truncateAfter fails during in-place edit', async () => {

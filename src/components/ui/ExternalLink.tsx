@@ -31,7 +31,8 @@ export function ExternalLink({
 }: ExternalLinkProps) {
   const safeHref = safeExternalHref(href);
   if (safeHref === null) {
-    return null;
+    // Nothing safe to open, but its words still belong to the sentence.
+    return <span className={rest.className}>{children}</span>;
   }
 
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -48,12 +49,12 @@ export function ExternalLink({
 
   return (
     <a
+      {...rest}
       href={safeHref}
       target="_blank"
       rel="noopener noreferrer"
       onClick={handleClick}
       onAuxClick={handleAuxClick}
-      {...rest}
     >
       {children}
     </a>

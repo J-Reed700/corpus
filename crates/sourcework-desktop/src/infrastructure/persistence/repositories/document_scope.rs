@@ -161,6 +161,21 @@ async fn set_conversation_owner_in(
 ) -> Result<()> {
     for ids in document_ids.chunks(SCOPE_BATCH_SIZE) {
         let scope = serde_json::to_string(ids)?;
+        if conversation_id.is_none() {
+            // A document in no space is in General, so only another space is written.
+            sqlx::query(
+                "INSERT OR IGNORE INTO document_space_memberships (document_id, space_id, created_at)
+                 SELECT d.id, c.space_id, ?
+                 FROM documents d JOIN conversations c ON c.id = d.owner_conversation_id
+                 WHERE d.id IN (SELECT value FROM json_each(?))
+                   AND c.space_id NOT IN ('', 'space_general')",
+            )
+            .bind(chrono::Utc::now().to_rfc3339())
+            .bind(&scope)
+            .execute(&mut **tx)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        }
         sqlx::query(
             "UPDATE documents SET owner_conversation_id = ?
              WHERE id IN (SELECT value FROM json_each(?))",
@@ -356,11 +371,12 @@ mod tests {
     async fn conversation_ownership_is_stamped_cleared_and_swept() {
         let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
         sqlx::raw_sql(
-            "CREATE TABLE conversations (id TEXT PRIMARY KEY);
+            "CREATE TABLE conversations (id TEXT PRIMARY KEY, space_id TEXT);
              CREATE TABLE documents (id TEXT PRIMARY KEY, owner_conversation_id TEXT);
+             CREATE TABLE document_space_memberships (document_id TEXT, space_id TEXT, created_at TEXT, PRIMARY KEY(document_id, space_id));
              CREATE TABLE file_intents (store TEXT, kind TEXT, name TEXT);
-             INSERT INTO conversations VALUES ('chat');
-             INSERT INTO documents VALUES ('filed', NULL), ('attached', NULL), ('stray', NULL);
+             INSERT INTO conversations VALUES ('chat', 'thesis'), ('general-chat', 'space_general');
+             INSERT INTO documents VALUES ('filed', NULL), ('attached', NULL), ('stray', NULL), ('general', 'general-chat');
              INSERT INTO file_intents VALUES ('attachment', 'release', 'stray');",
         )
         .execute(&pool)
@@ -385,10 +401,17 @@ mod tests {
             vec!["stray".to_string()]
         );
 
-        // "Add to library" releases the row without touching anything else.
-        repo.set_conversation_owner(&["attached".into()], None)
+        // "Add to library" files it in the space of the chat it came from, or
+        // that chat could no longer search it. General needs no membership.
+        repo.set_conversation_owner(&["attached".into(), "general".into()], None)
             .await
             .unwrap();
+        let memberships: Vec<(String, String)> =
+            sqlx::query_as("SELECT document_id, space_id FROM document_space_memberships")
+                .fetch_all(&pool)
+                .await
+                .unwrap();
+        assert_eq!(memberships, [("attached".into(), "thesis".into())]);
         assert!(repo
             .documents_owned_by_conversation("chat")
             .await

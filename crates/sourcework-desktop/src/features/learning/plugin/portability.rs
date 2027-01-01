@@ -96,9 +96,10 @@ async fn canonicalize_pack_file(
 ) -> Result<(PathBuf, bool), ApiError> {
     let path = raw.to_path_buf();
     tokio::task::spawn_blocking(move || -> AppResult<(PathBuf, bool)> {
-        let in_managed_raw = managed_dir.exists()
-            && sourcework_core::shared::fs::confinement::confine_to_root(&managed_dir, &path)
-                .is_ok();
+        // A managed folder that does not exist yet confines nothing, so the
+        // path is then checked like any other.
+        let in_managed_raw =
+            sourcework_core::shared::fs::confinement::confine_to_root(&managed_dir, &path).is_ok();
         if !in_managed_raw {
             sourcework_core::shared::fs::confinement::reject_sensitive_path(
                 &path,
@@ -112,8 +113,8 @@ async fn canonicalize_pack_file(
                 AppError::InvalidInput(format!("Could not open {}: {error}", path.display()))
             }
         })?;
-        let in_managed = managed_dir.exists()
-            && sourcework_core::shared::fs::confinement::confine_to_root(&managed_dir, &canonical)
+        let in_managed =
+            sourcework_core::shared::fs::confinement::confine_to_root(&managed_dir, &canonical)
                 .is_ok();
         if !in_managed {
             sourcework_core::shared::fs::confinement::reject_sensitive_path(

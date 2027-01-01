@@ -22,14 +22,13 @@ export function useCompareQuery(
   return useQuery<CompareTableDto, Error>({
     queryKey: compareQueryKey(documentIds, columns),
     queryFn: async ({ signal }) => {
+      const runId = crypto.randomUUID();
       const onAbort = () => {
-        if (typeof api.cancelCompareDocuments === 'function') {
-          void api.cancelCompareDocuments().catch(() => {});
-        }
+        void api.cancelCompareDocuments(runId).catch(() => {});
       };
       signal.addEventListener('abort', onAbort, { once: true });
       try {
-        const result = await api.compareDocuments({ documentIds, columns });
+        const result = await api.compareDocuments({ documentIds, columns }, runId);
         if (!result.ok) {
           throw new Error(result.error);
         }

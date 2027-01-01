@@ -44,9 +44,9 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
 }
 
-function render(scopedSpaceId: string | null = null) {
+function render() {
   return renderHook(
-    () => useAttachmentImport({ dropTargetRef: { current: null }, conversationId: 'conversation-1', scopedSpaceId }),
+    () => useAttachmentImport({ dropTargetRef: { current: null }, conversationId: 'conversation-1' }),
     { wrapper },
   );
 }
@@ -121,7 +121,7 @@ describe('attaching staged files to a conversation', () => {
 
   it('keeps private conversation attachments out of space memberships even in a scoped space', async () => {
     poll.mockResolvedValue({ kind: 'finished', documentIds: ['doc-a'], added: 1, failed: 0 });
-    const { result } = render('space-thesis');
+    const { result } = render();
 
     await act(async () => { await result.current.importStaged(); });
 
@@ -196,7 +196,7 @@ describe('attaching staged files to a conversation', () => {
     });
     const { result, rerender } = renderHook(
       ({ id }: { id: string | null }) =>
-        useAttachmentImport({ dropTargetRef: { current: null }, conversationId: id, scopedSpaceId: null }),
+        useAttachmentImport({ dropTargetRef: { current: null }, conversationId: id }),
       { initialProps: { id: 'conversation-1' as string | null }, wrapper },
     );
 

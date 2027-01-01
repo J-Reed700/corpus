@@ -30,6 +30,17 @@ use sourcework_runtime::memory_admission::{
 use sourcework_runtime::persistence::Database;
 use sourcework_store::{document, embedding};
 
+/// Whether the document's file is the library's own copy, kept at
+/// `{library}/{checksum}/{name}`. There the checksum is the folder's name: the
+/// library's cleanup and the backup find the file by it, so it must stay what
+/// the file was imported as even when its content was edited in place.
+fn is_library_blob(path: &std::path::Path, checksum: &Checksum) -> bool {
+    path.parent()
+        .and_then(std::path::Path::file_name)
+        .and_then(std::ffi::OsStr::to_str)
+        .is_some_and(|folder| folder.eq_ignore_ascii_case(checksum.as_str()))
+}
+
 /// Reindex document use case.
 ///
 /// Updates an existing document's index with current content.
@@ -202,10 +213,10 @@ impl ReindexDocumentUseCase {
         let file_ext = file_path.extension().and_then(|e| e.to_str()).unwrap_or("");
 
         let file_metadata = FileMetadataFactory::from_path(&file_path)?;
-        let checksum_hex = crate::engine::storage::checksum::calculate_checksum(&file_path).await?;
-        let checksum = Checksum::new(checksum_hex)?;
-
-        document.set_checksum(checksum);
+        if !is_library_blob(&file_path, document.checksum()) {
+            let checksum = crate::engine::storage::checksum::calculate_checksum(&file_path).await?;
+            document.set_checksum(Checksum::new(checksum)?);
+        }
         document.set_size_bytes(file_metadata.size_bytes());
 
         // Detect language

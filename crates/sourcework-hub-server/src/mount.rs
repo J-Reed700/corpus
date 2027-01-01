@@ -326,14 +326,35 @@ pub fn load_or_create_instance_id(data_dir: &Path) -> std::result::Result<Instan
             let _ = std::fs::remove_file(&tmp_path);
             read_existing()
         }
-        Err(err) => {
+        // Some filesystems (exFAT, many network shares) have no hard links.
+        Err(_) => {
             let _ = std::fs::remove_file(&tmp_path);
-            Err(format!(
-                "failed to persist instance id {}: {err}",
-                path.display()
-            ))
+            match write_new_instance_id(&path, &id) {
+                Ok(()) => Ok(id),
+                Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => read_existing(),
+                Err(err) => Err(format!(
+                    "failed to persist instance id {}: {err}",
+                    path.display()
+                )),
+            }
         }
     }
+}
+
+/// Writes `id` to a file that must not exist yet, leaving none behind when the
+/// write fails.
+fn write_new_instance_id(path: &Path, id: &InstanceId) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut file = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?;
+    let written = writeln!(file, "{}", id.as_str()).and_then(|()| file.sync_all());
+    if written.is_err() {
+        drop(file);
+        let _ = std::fs::remove_file(path);
+    }
+    written
 }
 
 #[cfg(test)]
@@ -342,6 +363,19 @@ mod tests {
     use super::*;
     use std::collections::HashSet;
     use std::sync::{Arc, Barrier};
+
+    #[test]
+    fn writing_a_new_instance_id_never_replaces_one() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("id");
+        let first = sourcework_hub::generate_instance_id();
+        write_new_instance_id(&path, &first).expect("first write");
+        let error = write_new_instance_id(&path, &sourcework_hub::generate_instance_id())
+            .expect_err("the file exists");
+        assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+        let kept = std::fs::read_to_string(&path).expect("read");
+        assert_eq!(kept.trim(), first.as_str());
+    }
 
     #[test]
     fn load_or_create_instance_id_is_race_free_across_concurrent_callers() {

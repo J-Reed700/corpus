@@ -46,10 +46,11 @@ describe('ExternalLink', () => {
   });
 
   it.each(['javascript:alert(1)', 'file:///etc/passwd', 'mailto:test@example.com', 'not-a-url'])(
-    'does not render unsafe or invalid href %s',
+    'shows unsafe or invalid href %s as plain text',
     (unsafeHref) => {
       render(<ExternalLink href={unsafeHref}>Unsafe</ExternalLink>);
       expect(screen.queryByRole('link')).not.toBeInTheDocument();
+      expect(screen.getByText('Unsafe')).toBeInTheDocument();
     },
   );
 });

@@ -17,10 +17,11 @@ use tauri::{
 #[specta::specta]
 pub async fn compare_documents(
     request: CompareDocumentsRequestDto,
+    run_id: String,
     state: State<'_, CompareState>,
     load_llm: State<'_, LlmLoader>,
 ) -> Result<CompareTableDto, ApiError> {
-    let (cancel, _guard) = state.begin_run();
+    let (cancel, _guard) = state.begin_run(run_id);
     let deps = CompareDeps {
         documents: Arc::clone(&state.document_repository),
         search: Arc::new(HybridScopedSearch::new(Arc::clone(
@@ -36,8 +37,11 @@ pub async fn compare_documents(
 
 #[tauri::command]
 #[specta::specta]
-pub async fn cancel_compare_documents(state: State<'_, CompareState>) -> Result<bool, ApiError> {
-    Ok(state.cancel_active_run())
+pub async fn cancel_compare_documents(
+    run_id: String,
+    state: State<'_, CompareState>,
+) -> Result<bool, ApiError> {
+    Ok(state.cancel_run(&run_id))
 }
 
 /// Bind the chat model behind a loader so the pipeline never sees the state

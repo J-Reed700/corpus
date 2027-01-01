@@ -207,10 +207,13 @@ impl ImageRepository {
         Ok(copy)
     }
 
-    /// A copy of the conversation's (or its forked parent's) row `source_id`
-    /// under `id`, leased to the draft `request_id` as `att-1`, keeping all it
-    /// describes. `None` when neither the conversation nor its direct fork
-    /// parent owns such a row.
+    /// A copy of row `source_id` under `id`, leased to the draft `request_id`
+    /// of `conversation_id` as `att-1`, keeping all it describes. `None` when
+    /// there is no such row.
+    ///
+    /// The row may belong to any conversation: a branch's copied messages name
+    /// the pictures of whichever ancestor first held them, and a first message
+    /// edited as a branch starts a conversation with no ancestor at all.
     pub async fn insert_draft_copy(
         &self,
         source_id: &str,
@@ -226,14 +229,7 @@ impl ImageRepository {
              SELECT ?, ?, ?, NULL, '{ATTACHED_REF_PREFIX}1', ext, mime, sha256, \
                     byte_size, width, height, caption, source_url, source_title, image_url, \
                     origin, license, attribution, original_name, ? \
-             FROM chat_images \
-             WHERE id = ? \
-               AND ( \
-                 conversation_id = ? \
-                 OR conversation_id = ( \
-                   SELECT forked_from_conversation_id FROM conversations WHERE id = ? \
-                 ) \
-               ) \
+             FROM chat_images WHERE id = ? \
              RETURNING {COLUMNS}"
         )))
         .bind(id)
@@ -241,8 +237,6 @@ impl ImageRepository {
         .bind(request_id)
         .bind(Utc::now().to_rfc3339())
         .bind(source_id)
-        .bind(conversation_id)
-        .bind(conversation_id)
         .fetch_optional(&mut *tx)
         .await
         .map_err(sourcework_runtime::persistence::PersistenceError::from)?;

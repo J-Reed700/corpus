@@ -3814,17 +3814,17 @@ async getDocument(documentId: string) : Promise<Result<DocumentMetadataDto, ApiE
     else return { status: "error", error: e  as any };
 }
 },
-async compareDocuments(request: CompareDocumentsRequestDto) : Promise<Result<CompareTableDto, ApiError>> {
+async compareDocuments(request: CompareDocumentsRequestDto, runId: string) : Promise<Result<CompareTableDto, ApiError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("plugin:compare|compare_documents", { request }) };
+    return { status: "ok", data: await TAURI_INVOKE("plugin:compare|compare_documents", { request, runId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
 }
 },
-async cancelCompareDocuments() : Promise<Result<boolean, ApiError>> {
+async cancelCompareDocuments(runId: string) : Promise<Result<boolean, ApiError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("plugin:compare|cancel_compare_documents") };
+    return { status: "ok", data: await TAURI_INVOKE("plugin:compare|cancel_compare_documents", { runId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -15263,7 +15263,7 @@ export type CommandArgs = {
 	batch_search: { queries: string[]; limit?: number | null; searchMode?: string | null };
 	bookmark_conversation_message: { request: BookmarkConversationMessageRequestDto };
 	cancel_batch: { request: CancelBatchJobRequestDto };
-	cancel_compare_documents: void;
+	cancel_compare_documents: { runId: string };
 	cancel_conversation_compaction: { conversationId: string };
 	cancel_download: { id: string };
 	cancel_indexing: void;
@@ -15298,7 +15298,7 @@ export type CommandArgs = {
 	code_review_languages: void;
 	code_review_result: { attemptId: string };
 	compact_conversation: { request: CompactConversationRequestDto };
-	compare_documents: { request: CompareDocumentsRequestDto };
+	compare_documents: { request: CompareDocumentsRequestDto; runId: string };
 	complete_learning_lesson: { request: CompleteLearningLessonRequestDto };
 	contest_learning_quiz_grade: { request: ContestLearningQuizGradeRequestDto };
 	continue_in_new_conversation: { request: ContinueInNewConversationRequestDto };

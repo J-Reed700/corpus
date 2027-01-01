@@ -46,7 +46,7 @@ function wrapper({ children }: { children: ReactNode }) {
 
 function render(conversationId: string | null = 'conversation-1') {
   return renderHook(
-    () => useAttachmentImport({ dropTargetRef: { current: null }, conversationId, scopedSpaceId: null }),
+    () => useAttachmentImport({ dropTargetRef: { current: null }, conversationId }),
     { wrapper },
   );
 }

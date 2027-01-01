@@ -114,6 +114,10 @@ export function useJournalNote(options: {
   const appliedRequestRef = useRef<string | null>(null);
   const selectionSeqRef = useRef<number>(0);
   const deletedIdsRef = useRef<Set<string>>(new Set());
+  // A journal switch held back by a draft that would not save. The save that
+  // finally takes it asks for the load again.
+  const switchHeldRef = useRef(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   const persistQueue = useRef(createNoteSaveQueue(api));
   const queryClient = useQueryClient();
@@ -182,6 +186,10 @@ export function useJournalNote(options: {
         setHasPendingChanges(false);
         setActiveNote(saved);
         noteRef.current = saved;
+        if (switchHeldRef.current) {
+          switchHeldRef.current = false;
+          setLoadAttempt((attempt) => attempt + 1);
+        }
       }
       // Keep the sidebar's page list honest: a save moves the page to the top of
       // "most recently updated" and may have renamed it, unless it was deleted.
@@ -259,6 +267,7 @@ export function useJournalNote(options: {
   useEffect(() => {
     let cancelled = false;
     selectionSeqRef.current += 1;
+    switchHeldRef.current = false;
 
     const load = async () => {
       // Renaming or changing journal scope can retrigger this effect while
@@ -270,7 +279,10 @@ export function useJournalNote(options: {
         // Never silently discard unsaved edits when flushing fails — whether
         // staying in the same space or switching spaces. Keep the active draft
         // and error visible so the user can retry or copy their changes.
-        if (!saved) return;
+        if (!saved) {
+          if (!cancelled) switchHeldRef.current = true;
+          return;
+        }
       }
       if (cancelled) return;
       if (!journalSpaceId) {
@@ -361,12 +373,13 @@ export function useJournalNote(options: {
       cancelled = true;
       selectionSeqRef.current += 1;
     };
-  }, [journalSpaceId, requestedNoteId, saveNow, queryClient, api]);
+  }, [journalSpaceId, requestedNoteId, saveNow, queryClient, api, loadAttempt]);
 
   /** Makes `note` the page being edited, remembering it for this journal. */
   const openPage = useCallback(
     (note: WorkspaceNote) => {
       selectionSeqRef.current += 1;
+      switchHeldRef.current = false;
       if (journalSpaceId) rememberNoteId(journalSpaceId, note.id);
       autosave.cancelTimer();
       setActiveNote(note);
