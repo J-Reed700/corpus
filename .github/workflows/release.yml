@@ -314,11 +314,42 @@ jobs:
             echo "::error::The package installs an unprefixed llama-server, which clashes with llama.cpp-tools"
             exit 1
           fi
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # A dropped connection here would otherwise throw away a build of over an hour.
+      # The last attempt has no continue-on-error, so a real failure still fails the job.
+      - name: Upload the installer
+        id: upload
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer-${{ matrix.name }}
           path: ${{ steps.bundle.outputs.file }}
           if-no-files-found: error
+      - name: Wait before retrying the upload
+        if: steps.upload.outcome == 'failure'
+        shell: bash
+        run: sleep 60
+      - name: Upload the installer (second attempt)
+        id: upload_retry
+        if: steps.upload.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-${{ matrix.name }}
+          path: ${{ steps.bundle.outputs.file }}
+          if-no-files-found: error
+          overwrite: true
+      - name: Wait before retrying the upload
+        if: steps.upload_retry.outcome == 'failure'
+        shell: bash
+        run: sleep 180
+      - name: Upload the installer (last attempt)
+        if: steps.upload_retry.outcome == 'failure'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-${{ matrix.name }}
+          path: ${{ steps.bundle.outputs.file }}
+          if-no-files-found: error
+          overwrite: true
 
   publish:
     name: Draft release
