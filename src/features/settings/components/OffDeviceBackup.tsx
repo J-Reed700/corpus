@@ -63,15 +63,41 @@ export function OffDeviceBackup({
         </div>
       ) : null}
 
+      {hydrationNotice ? (
+        <div className="flex items-start gap-3 border-b border-border-subtle py-3">
+          <p role="status" className="min-w-0 flex-1 text-sm text-text-secondary">
+            {hydrationNotice}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onRetryHydration}
+            disabled={isRestoring}
+          >
+            Try again
+          </Button>
+        </div>
+      ) : null}
+
       {!archive.configured ? (
         <div className="border-b border-border-subtle py-3">
           <p className="text-sm text-text-secondary">
             Save encrypted backups to a cloud folder, NAS, or USB drive. Setup creates a 24-word
             recovery code that Sourcework cannot reset.
           </p>
-          <Button type="button" variant="outline" onClick={onSetUp} className="mt-3">
-            Set up encrypted backup
-          </Button>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" onClick={onSetUp}>
+              Set up encrypted backup
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onRestore}
+              disabled={isRestoring}
+            >
+              {isRestoring ? 'Restoring…' : 'Restore from file'}
+            </Button>
+          </div>
         </div>
       ) : (
         <>
@@ -135,21 +161,6 @@ export function OffDeviceBackup({
               <p className="mt-0.5 text-sm text-danger-fg">
                 Last attempt failed: {archive.lastError.message}
               </p>
-            ) : null}
-            {hydrationNotice ? (
-              <div className="mt-2 flex items-start gap-3">
-                <p role="status" className="min-w-0 flex-1 text-sm text-text-secondary">
-                  {hydrationNotice}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={onRetryHydration}
-                  disabled={isRestoring}
-                >
-                  Try again
-                </Button>
-              </div>
             ) : null}
           </div>
 

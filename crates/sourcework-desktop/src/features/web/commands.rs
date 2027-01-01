@@ -1,6 +1,6 @@
 //! Thin commands for ingesting, previewing and extracting web content.
 
-use crate::features::web::dto::GetUrlPreviewRequestDto;
+use crate::features::web::dto::{GetUrlPreviewRequestDto, UrlPreviewDto};
 use crate::interfaces::di::states::WebState;
 use serde::{Deserialize, Serialize};
 use sourcework_core::application::contracts::web::{CleanArticle, UrlPreview};
@@ -57,6 +57,23 @@ pub async fn read_web_page(
     })
 }
 
+fn preview_dto_to_contract(preview: UrlPreviewDto) -> UrlPreview {
+    UrlPreview {
+        url: preview.url,
+        title: preview.title,
+        description: preview.description,
+        site_name: preview.site_name,
+        image: preview.image,
+        author: preview.author,
+        published_date: preview.published_date,
+        word_count: preview.word_count,
+        reading_time_minutes: preview.reading_time_minutes,
+        language: preview.language,
+        content_type: preview.content_type,
+        keywords: preview.keywords,
+    }
+}
+
 /// A URL's metadata preview (OpenGraph, Schema.org and HTML meta tags),
 /// without indexing its content.
 #[tracing::instrument(skip(state), fields(url = %url))]
@@ -64,33 +81,12 @@ pub async fn fetch_url_preview(
     url: String,
     state: State<'_, WebState>,
 ) -> Result<UrlPreview, AppError> {
-    let preview = match state
+    let preview = state
         .get_url_preview_use_case
         .execute(GetUrlPreviewRequestDto { url: url.clone() })
-        .await
-    {
-        Ok(preview) => preview,
-        Err(e) => {
-            return Err(e);
-        }
-    };
+        .await?;
 
-    let preview = UrlPreview {
-        url: preview.url,
-        title: preview.title,
-        description: preview.description,
-        site_name: preview.site_name,
-        image: preview.image,
-        author: None,
-        published_date: None,
-        word_count: 0,
-        reading_time_minutes: 0,
-        language: None,
-        content_type: None,
-        keywords: Vec::new(),
-    };
-
-    Ok(preview)
+    Ok(preview_dto_to_contract(preview))
 }
 
 /// A web page's clean article content, via Mozilla's Readability algorithm.
@@ -113,5 +109,42 @@ pub async fn extract_article(
     Ok(article)
 }
 
-// #[cfg(test)]
-// mod tests { ... }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn preview_dto_to_contract_preserves_all_metadata_fields() {
+        let published = chrono::DateTime::parse_from_rfc3339("2026-07-01T12:00:00Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
+        let dto = UrlPreviewDto {
+            url: "https://example.com/post".to_string(),
+            title: "Post Title".to_string(),
+            description: Some("Summary".to_string()),
+            image: Some("https://example.com/og.png".to_string()),
+            site_name: Some("Example".to_string()),
+            author: Some("Ada Lovelace".to_string()),
+            published_date: Some(published),
+            word_count: 1200,
+            reading_time_minutes: 6,
+            language: Some("en".to_string()),
+            content_type: Some("article".to_string()),
+            keywords: vec!["math".to_string(), "engines".to_string()],
+        };
+
+        let preview = preview_dto_to_contract(dto);
+        assert_eq!(preview.url, "https://example.com/post");
+        assert_eq!(preview.title, "Post Title");
+        assert_eq!(preview.description.as_deref(), Some("Summary"));
+        assert_eq!(preview.image.as_deref(), Some("https://example.com/og.png"));
+        assert_eq!(preview.site_name.as_deref(), Some("Example"));
+        assert_eq!(preview.author.as_deref(), Some("Ada Lovelace"));
+        assert_eq!(preview.published_date, Some(published));
+        assert_eq!(preview.word_count, 1200);
+        assert_eq!(preview.reading_time_minutes, 6);
+        assert_eq!(preview.language.as_deref(), Some("en"));
+        assert_eq!(preview.content_type.as_deref(), Some("article"));
+        assert_eq!(preview.keywords, vec!["math", "engines"]);
+    }
+}

@@ -127,6 +127,8 @@ impl SearchEnrichmentService {
                 chunk_index,
                 start_char,
                 end_char,
+                page_number,
+                section,
                 file_name,
                 file_path,
                 file_type,
@@ -178,6 +180,15 @@ impl SearchEnrichmentService {
                     "end_char".to_string(),
                     serde_json::Value::Number(serde_json::Number::from(end)),
                 );
+            }
+            if let Some(page_number) = page_number {
+                metadata.insert(
+                    "page_number".to_string(),
+                    serde_json::Value::Number(serde_json::Number::from(page_number)),
+                );
+            }
+            if let Some(section) = section.filter(|s| !s.trim().is_empty()) {
+                metadata.insert("section".to_string(), serde_json::Value::String(section));
             }
 
             batch_data.insert(

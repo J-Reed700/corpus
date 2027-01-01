@@ -55,6 +55,7 @@ mod scope;
 #[cfg(any(test, feature = "test-support"))]
 pub use research_job::saved_by_a_turn;
 pub use research_job::{
+    cancel_live_for_conversation as cancel_research_jobs_for_conversation,
     job_config as research_job_config, resumable_question_ids as resumable_research_questions,
     resumable_request_ids as resumable_research_requests, DeepResearchJob, ResearchWaiters,
     DEEP_RESEARCH,

@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useNavigate } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '@/components/ui';
@@ -201,5 +201,42 @@ describe('ComparePage', () => {
     expect(preview).toHaveAttribute('data-anchor', 'We pooled twelve prior cohorts.');
     expect(preview).toHaveAttribute('data-total', '2');
     expect(preview).toHaveAttribute('data-index', '1');
+  });
+
+  it('resets columns and hasRun when URL params change without firing an unintended LLM run', async () => {
+    const user = userEvent.setup();
+    function NavButton() {
+      const navigate = useNavigate();
+      return (
+        <button
+          type="button"
+          onClick={() => void navigate('/compare?ids=doc_3,doc_4')}
+        >
+          Switch docs
+        </button>
+      );
+    }
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <TooltipProvider>
+          <MemoryRouter initialEntries={['/compare?ids=doc_1,doc_2&columns=method']}>
+            <NavButton />
+            <ComparePage />
+          </MemoryRouter>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() => expect(compareDocuments).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByRole('button', { name: 'Switch docs' }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Columns')).toHaveValue('');
+    });
+    expect(compareDocuments).toHaveBeenCalledTimes(1);
   });
 });

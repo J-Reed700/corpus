@@ -4,10 +4,12 @@
 //! Everything else in the archive command surface is configuration, which
 //! goes straight to `ArchiveService` from `plugin.rs`.
 
+use std::future::Future;
 use std::path::PathBuf;
 
 use crate::features::backup::archive::format::ArchiveError;
 use crate::features::backup::archive::restore::RestoreOutcome;
+use crate::features::backup::archive::service::ArchiveService;
 use crate::features::backup::dto::{archive_outcome, ArchiveRunDto, RestoreArchiveResultDto};
 use crate::interfaces::di::states::BackupState;
 use sourcework_core::shared::error::AppError;
@@ -125,6 +127,40 @@ pub fn restore_attempt_is_finished(result: &Result<RestoreArchiveResultDto, Arch
     }
 }
 
+/// Choose which archive path to restore from.
+///
+/// Reuses the previously picked file ONLY when `reuse_remembered_source` is
+/// `true` (mid-conversation passphrase entry or cloud hydration retry). A
+/// fresh restore (`reuse_remembered_source == false`) always invokes
+/// `pick_source`, and cancelling the picker clears any stale remembered path
+/// instead of falling back to it.
+pub async fn resolve_restore_source<F, Fut>(
+    service: &ArchiveService,
+    reuse_remembered_source: bool,
+    pick_source: F,
+) -> Option<PathBuf>
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Option<PathBuf>>,
+{
+    if reuse_remembered_source {
+        if let Some(remembered) = service.remembered_restore_source().await {
+            return Some(remembered);
+        }
+    }
+
+    match pick_source().await {
+        Some(picked) => {
+            service.remember_restore_source(picked.clone()).await;
+            Some(picked)
+        }
+        None => {
+            service.forget_restore_source().await;
+            None
+        }
+    }
+}
+
 /// What `plugin_restore_archive` returns when the user closes the file picker.
 pub fn cancelled_restore() -> RestoreArchiveResultDto {
     RestoreArchiveResultDto {
@@ -135,5 +171,88 @@ pub fn cancelled_restore() -> RestoreArchiveResultDto {
         vault_restored_to: None,
         files_restored: 0,
         vault_error: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::common::setup_test_container;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[tokio::test]
+    async fn resolve_restore_source_ignores_stale_remembered_path_on_fresh_restore() {
+        let container = setup_test_container().await.expect("test container");
+        let state = BackupState::from_container(&container);
+        let service = &state.archive_service;
+
+        let first = PathBuf::from("/tmp/first.sourcework-backup");
+        let second = PathBuf::from("/tmp/second.sourcework-backup");
+        service.remember_restore_source(first).await;
+
+        let picker_calls = AtomicUsize::new(0);
+        let resolved = resolve_restore_source(service, false, || {
+            picker_calls.fetch_add(1, Ordering::SeqCst);
+            let second = second.clone();
+            async move { Some(second) }
+        })
+        .await;
+
+        assert_eq!(picker_calls.load(Ordering::SeqCst), 1);
+        assert_eq!(resolved, Some(second.clone()));
+        assert_eq!(service.remembered_restore_source().await, Some(second));
+    }
+
+    #[tokio::test]
+    async fn resolve_restore_source_clears_remembered_path_when_fresh_picker_is_cancelled() {
+        let container = setup_test_container().await.expect("test container");
+        let state = BackupState::from_container(&container);
+        let service = &state.archive_service;
+
+        service
+            .remember_restore_source(PathBuf::from("/tmp/stale.sourcework-backup"))
+            .await;
+
+        let resolved = resolve_restore_source(service, false, || async { None }).await;
+
+        assert_eq!(resolved, None);
+        assert_eq!(service.remembered_restore_source().await, None);
+    }
+
+    #[tokio::test]
+    async fn resolve_restore_source_reuses_remembered_path_only_when_requested() {
+        let container = setup_test_container().await.expect("test container");
+        let state = BackupState::from_container(&container);
+        let service = &state.archive_service;
+
+        let remembered = PathBuf::from("/tmp/retry.sourcework-backup");
+        service.remember_restore_source(remembered.clone()).await;
+
+        let picker_calls = AtomicUsize::new(0);
+        let resolved = resolve_restore_source(service, true, || {
+            picker_calls.fetch_add(1, Ordering::SeqCst);
+            async { Some(PathBuf::from("/tmp/should-not-be-picked.sourcework-backup")) }
+        })
+        .await;
+
+        assert_eq!(picker_calls.load(Ordering::SeqCst), 0);
+        assert_eq!(resolved, Some(remembered));
+    }
+
+    #[tokio::test]
+    async fn resolve_restore_source_opens_picker_when_reuse_requested_without_remembered_path() {
+        let container = setup_test_container().await.expect("test container");
+        let state = BackupState::from_container(&container);
+        let service = &state.archive_service;
+
+        let picked = PathBuf::from("/tmp/picked.sourcework-backup");
+        let resolved = resolve_restore_source(service, true, || {
+            let picked = picked.clone();
+            async move { Some(picked) }
+        })
+        .await;
+
+        assert_eq!(resolved, Some(picked.clone()));
+        assert_eq!(service.remembered_restore_source().await, Some(picked));
     }
 }

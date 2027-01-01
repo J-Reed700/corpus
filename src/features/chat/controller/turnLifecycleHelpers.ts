@@ -23,7 +23,7 @@ import {
 import { reconcilePersistedMessages } from './optimisticMessages';
 import { fetchMessages, toConversationMessage } from '../api/conversationQueryData';
 
-import type { ConversationLifecycleRegistry } from './lifecycleRegistry';
+import type { ConversationCleanupReason, ConversationLifecycleRegistry } from './lifecycleRegistry';
 import type { QueryClient } from '@tanstack/react-query';
 
 /** Zero-copy backward lookup for the latest message of a given role. */
@@ -77,12 +77,13 @@ export function clearInFlightTurnState(params: {
   requestConversationId: string;
   requestId: string;
   lifecycleCancelled: boolean;
+  discardOptimistic?: boolean;
   showUserBubble: boolean;
   userTempId: string;
   assistantTempId: string;
 }): void {
   const {
-    requestConversationId, requestId, lifecycleCancelled,
+    requestConversationId, requestId, lifecycleCancelled, discardOptimistic = false,
     showUserBubble, userTempId, assistantTempId,
   } = params;
   conversationUiStore.setState(current => {
@@ -91,7 +92,7 @@ export function clearInFlightTurnState(params: {
     if (lifecycleCancelled) {
       optimisticMessages = new Map(current.optimisticMessages);
       const interrupted = optimisticMessages.get(userTempId);
-      if (showUserBubble && interrupted) {
+      if (!discardOptimistic && showUserBubble && interrupted) {
         optimisticMessages.set(userTempId, {
           ...interrupted,
           status: 'failed',
@@ -373,7 +374,7 @@ export async function adoptTurnResponse(params: {
   assistantTempId: string;
   streamState: StreamEventState;
   lifecycle: ConversationLifecycleRegistry;
-  cancelLifecycle: () => void;
+  cancelLifecycle: (reason?: ConversationCleanupReason) => void;
   replaceLifecycleRegistration: (unregister: () => void) => void;
   queryClient: QueryClient;
   invalidateLists: () => Promise<void>;

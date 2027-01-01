@@ -662,7 +662,7 @@ async fn assert_github_wire(rig: &Rig) {
     assert_eq!(review["event"], "APPROVE");
     let body = review["body"].as_str().unwrap();
     assert!(
-        body.starts_with("Overall: good.\n\n<!-- lattice-review:") && body.ends_with(" -->"),
+        body.starts_with("Overall: good.\n\n<!-- sourcework-review:") && body.ends_with(" -->"),
         "{body}"
     );
     assert_eq!(
@@ -676,7 +676,7 @@ async fn assert_github_wire(rig: &Rig) {
     // each carries a hidden mark by which a retry finds it again.
     assert_eq!(
         rig.bodies_to("/comments/101/replies").await,
-        [json!({ "body": "Reply one\n\n<!-- lattice-comment:c3 -->" })]
+        [json!({ "body": "Reply one\n\n<!-- sourcework-comment:c3 -->" })]
     );
     let file_comments: Vec<Value> = rig
         .bodies_to("/pulls/12/comments")
@@ -687,7 +687,7 @@ async fn assert_github_wire(rig: &Rig) {
     assert_eq!(
         file_comments,
         [
-            json!({ "body": "File comment C\n\n<!-- lattice-comment:c4 -->", "commit_id": HEAD, "path": "docs/new.md", "subject_type": "file" })
+            json!({ "body": "File comment C\n\n<!-- sourcework-comment:c4 -->", "commit_id": HEAD, "path": "docs/new.md", "subject_type": "file" })
         ]
     );
 }
@@ -972,7 +972,8 @@ async fn a_new_submission_is_not_taken_for_an_earlier_review_that_looks_like_it(
     let rig = Rig::new(Which::GitHub).await;
     // The same user's review, with the same words, is already on the pull
     // request: another submission's, so this one is sent.
-    support::github::earlier_review(&rig.server, "<!-- lattice-review:0123456789abcdef -->").await;
+    support::github::earlier_review(&rig.server, "<!-- sourcework-review:0123456789abcdef -->")
+        .await;
     rig.mount_publishing(Flaky::Never).await;
     let outcome = rig
         .forge

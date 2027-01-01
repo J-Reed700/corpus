@@ -5,6 +5,7 @@
 //! nowhere but the keychain.
 
 use super::args;
+use super::reviews::require_authorized_review_folder;
 use crate::interfaces::di::states::GitReviewState;
 use sourcework_core::application::contracts::git_review::{
     ChangeRequestDto, ChangeRequestQueryDto, ChangeRequestRefDto, ChangeRequestSummaryDto,
@@ -83,7 +84,19 @@ pub async fn git_review_forge_projects(
     root: String,
     state: State<'_, GitReviewState>,
 ) -> Result<Vec<ForgeProjectDto>, ApiError> {
-    Ok(state.git_review.forge().projects(&root).await?)
+    forge_projects_for_authorized_root(state.inner(), &root).await
+}
+
+async fn forge_projects_for_authorized_root(
+    state: &GitReviewState,
+    root: &str,
+) -> Result<Vec<ForgeProjectDto>, ApiError> {
+    let canonical = require_authorized_review_folder(state, root).await?;
+    Ok(state
+        .git_review
+        .forge()
+        .projects(&canonical.to_string_lossy())
+        .await?)
 }
 
 /// A project's change requests that satisfy `query`.
@@ -113,6 +126,15 @@ pub async fn git_review_open_change_request(
     root: Option<String>,
     state: State<'_, GitReviewState>,
 ) -> Result<GitReviewDto, ApiError> {
+    open_authorized_change_request(state.inner(), url, change_request, root).await
+}
+
+async fn open_authorized_change_request(
+    state: &GitReviewState,
+    url: Option<String>,
+    change_request: Option<ChangeRequestRefDto>,
+    root: Option<String>,
+) -> Result<GitReviewDto, ApiError> {
     let target = match (url, change_request) {
         (_, Some(request)) => OpenTarget::Ref(ChangeRequestRef::try_from(&request)?),
         (Some(url), None) if !url.trim().is_empty() => OpenTarget::Url(url),
@@ -123,7 +145,15 @@ pub async fn git_review_open_change_request(
             .into())
         }
     };
-    let root = root.filter(|root| !root.trim().is_empty());
+    let root = match root.filter(|root| !root.trim().is_empty()) {
+        Some(raw) => Some(
+            require_authorized_review_folder(state, &raw)
+                .await?
+                .to_string_lossy()
+                .into_owned(),
+        ),
+        None => None,
+    };
     Ok(state
         .git_review
         .forge()
@@ -179,4 +209,40 @@ pub async fn git_review_load_remote_image(
         .forge()
         .load_remote_image(&id, &url)
         .await?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::common::setup_test_container;
+    use sourcework_core::shared::ipc::ErrorCode;
+
+    #[tokio::test]
+    async fn forge_projects_and_open_change_request_reject_unpicked_roots() {
+        let container = setup_test_container().await.expect("test container");
+        let state = GitReviewState::from_container(&container);
+        let repository = tempfile::tempdir().unwrap();
+        let status = std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repository.path())
+            .status()
+            .unwrap();
+        assert!(status.success());
+        let root = repository.path().to_str().unwrap();
+
+        let projects_err = forge_projects_for_authorized_root(&state, root)
+            .await
+            .unwrap_err();
+        assert_eq!(projects_err.code, ErrorCode::PermissionDenied);
+
+        let open_err = open_authorized_change_request(
+            &state,
+            Some("https://github.com/acme/widgets/pull/1".to_owned()),
+            None,
+            Some(root.to_owned()),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(open_err.code, ErrorCode::PermissionDenied);
+    }
 }

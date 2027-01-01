@@ -141,7 +141,7 @@ export const DOMAIN_METHODS = {
     'setDocumentsSpaceMembership', 'addDocumentsToLibrary',
   ],
   compare: [
-    'compareDocuments',
+    'compareDocuments', 'cancelCompareDocuments',
   ],
   corpus: [
     'corpusListSources', 'corpusListEntries', 'corpusReadEntry', 'corpusReadEntryBytes',
@@ -253,7 +253,7 @@ export const DOMAIN_METHODS = {
     'saveLearningPracticalDraft', 'getLearningRuntimeCatalog', 'prepareLearningRuntimePreset',
     'generateLearningPracticalActivity', 'startLearningPracticalRun', 'cancelLearningPracticalRun',
     'startLearningSimulation', 'sendLearningSimulationTurn', 'finishLearningSimulation',
-    'getLearningPortabilityWorkspace', 'exportLearningPack', 'previewLearningPackImport',
+    'getLearningPortabilityWorkspace', 'exportLearningPack', 'pickLearningPackFile', 'previewLearningPackImport',
     'applyLearningPackImport', 'cancelLearningPackImportPreview', 'saveLearningPackAs',
     'exportAllLearningPacks', 'deleteLearningSource', 'reimportLearningSource',
     'createLearningSourceSelector', 'courseIndexStatus', 'courseIndexOpen', 'courseIndexClose',

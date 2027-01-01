@@ -4,6 +4,7 @@ use super::checksum::calculate_checksum;
 use super::chunks::{extract_mentions_from_texts, insert_embeddings_in_tx, upsert_document_row};
 use crate::engine::error::{IndexingError, Result};
 use chrono::Utc;
+use sourcework_core::application::ports::StoredIngestedDocument;
 use sourcework_core::domain::models::embedding_defaults::DEFAULT_EMBEDDING_MODEL_NAME;
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
 use sourcework_core::domain::value_objects::ContextualizedChunk;
@@ -81,7 +82,7 @@ pub async fn read_document_facts(
 }
 
 /// Insert contextualized chunks, embeddings under `model_name`, and mentions
-/// in one transaction.
+/// in one transaction. Returns the previous chunk IDs replaced on upsert.
 async fn insert_chunks_embeddings_and_mentions(
     tx: &mut WriteTx,
     doc_id: &str,
@@ -90,8 +91,15 @@ async fn insert_chunks_embeddings_and_mentions(
     model_name: &str,
     mentions: &[ExtractedMention],
     created_at: &str,
-) -> Result<()> {
+) -> Result<Vec<String>> {
     use sqlx::QueryBuilder;
+
+    let replaced_chunk_ids: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM text_chunks WHERE document_id = ?")
+            .bind(doc_id)
+            .fetch_all(&mut **tx)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
 
     sqlx::query("DELETE FROM text_chunks WHERE document_id = ?")
         .bind(doc_id)
@@ -142,11 +150,12 @@ async fn insert_chunks_embeddings_and_mentions(
         .await
         .map_err(|e| IndexingError::InvalidData(format!("mentions for {doc_id}: {e}")))?;
 
-    Ok(())
+    Ok(replaced_chunk_ids)
 }
 
-/// Store document with contextualized chunks under an explicit `model_identity`.
-pub async fn store_document_with_context_for_model(
+/// Store document with contextualized chunks under an explicit `model_identity`,
+/// returning both the persisted document ID and any prior chunk IDs replaced on upsert.
+pub async fn store_document_with_context_for_model_replacing(
     db: &Database,
     archive: &dyn ArticleArchive,
     path: &Path,
@@ -154,7 +163,7 @@ pub async fn store_document_with_context_for_model(
     chunks: Vec<ContextualizedChunk>,
     embeddings: Vec<Vec<f32>>,
     model_identity: &str,
-) -> Result<String> {
+) -> Result<StoredIngestedDocument> {
     if chunks.len() != embeddings.len() {
         return Err(IndexingError::InvalidConfig(format!(
             "Chunks and embeddings must have same length: {} chunks vs {} embeddings",
@@ -192,7 +201,7 @@ pub async fn store_document_with_context_for_model(
         );
     }
 
-    insert_chunks_embeddings_and_mentions(
+    let replaced_chunk_ids = insert_chunks_embeddings_and_mentions(
         &mut tx,
         &doc_id,
         &chunks,
@@ -204,7 +213,33 @@ pub async fn store_document_with_context_for_model(
     .await?;
 
     tx.commit().await?;
-    Ok(doc_id)
+    Ok(StoredIngestedDocument {
+        document_id: doc_id,
+        replaced_chunk_ids,
+    })
+}
+
+/// Store document with contextualized chunks under an explicit `model_identity`.
+pub async fn store_document_with_context_for_model(
+    db: &Database,
+    archive: &dyn ArticleArchive,
+    path: &Path,
+    mime_type: &str,
+    chunks: Vec<ContextualizedChunk>,
+    embeddings: Vec<Vec<f32>>,
+    model_identity: &str,
+) -> Result<String> {
+    store_document_with_context_for_model_replacing(
+        db,
+        archive,
+        path,
+        mime_type,
+        chunks,
+        embeddings,
+        model_identity,
+    )
+    .await
+    .map(|stored| stored.document_id)
 }
 
 /// Store document with contextualized chunks using the default embedding model name.

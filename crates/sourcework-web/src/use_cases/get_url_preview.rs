@@ -60,6 +60,13 @@ impl GetUrlPreviewUseCase {
             description: preview.description,
             image: preview.image,
             site_name: preview.site_name,
+            author: preview.author,
+            published_date: preview.published_date,
+            word_count: preview.word_count,
+            reading_time_minutes: preview.reading_time_minutes,
+            language: preview.language,
+            content_type: preview.content_type,
+            keywords: preview.keywords,
         }
     }
 }
@@ -127,6 +134,9 @@ mod tests {
     #[tokio::test]
     async fn test_preview_url_with_open_graph() {
         let mock_service = Arc::new(MockWebCaptureService::new());
+        let published = chrono::DateTime::parse_from_rfc3339("2026-06-15T10:30:00Z")
+            .unwrap()
+            .with_timezone(&chrono::Utc);
         let expected = UrlPreview {
             url: "https://example.com/article".to_string(),
             title: "Amazing Article".to_string(),
@@ -134,12 +144,12 @@ mod tests {
             image: Some("https://example.com/og-image.jpg".to_string()),
             site_name: Some("Example Blog".to_string()),
             author: Some("Jane Doe".to_string()),
-            published_date: None,
+            published_date: Some(published),
             word_count: 1000,
             reading_time_minutes: 5,
             language: Some("en".to_string()),
-            content_type: None,
-            keywords: vec![],
+            content_type: Some("article".to_string()),
+            keywords: vec!["rust".to_string(), "search".to_string()],
         };
         mock_service.set_response("https://example.com/article", expected.clone());
 
@@ -160,6 +170,13 @@ mod tests {
             Some("This is an amazing article about...".to_string())
         );
         assert_eq!(preview.site_name, Some("Example Blog".to_string()));
+        assert_eq!(preview.author, Some("Jane Doe".to_string()));
+        assert_eq!(preview.published_date, Some(published));
+        assert_eq!(preview.word_count, 1000);
+        assert_eq!(preview.reading_time_minutes, 5);
+        assert_eq!(preview.language, Some("en".to_string()));
+        assert_eq!(preview.content_type, Some("article".to_string()));
+        assert_eq!(preview.keywords, vec!["rust", "search"]);
         assert_eq!(mock_service.get_call_count(), 1);
     }
 

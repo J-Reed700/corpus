@@ -70,7 +70,7 @@ fn a_reviews_marker_is_the_same_for_every_try_at_one_submission() {
         review_marker(&first.submission),
         review_marker(&retried.submission)
     );
-    assert!(review_marker(&first.submission).starts_with("<!-- lattice-review:"));
+    assert!(review_marker(&first.submission).starts_with("<!-- sourcework-review:"));
     assert!(review_marker(&first.submission).ends_with(" -->"));
 }
 
@@ -113,6 +113,15 @@ fn the_review_of_a_submission_is_found_by_its_marker() {
     assert_eq!(
         matching_review(reviews, &marker).map(|review| review.id),
         Some(3)
+    );
+    let legacy = format!(
+        "Looks good\n\n{}",
+        marker.replacen("sourcework-review:", "lattice-review:", 1)
+    );
+    assert_eq!(
+        matching_review(vec![posted(4, "ana", "APPROVED", &legacy)], &marker)
+            .map(|review| review.id),
+        Some(4)
     );
     assert!(matching_review(vec![posted(1, "ana", "APPROVED", "none")], &marker).is_none());
     assert!(matching_review(vec![], &marker).is_none());

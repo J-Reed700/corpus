@@ -68,11 +68,11 @@ async fn scoped_rows(
     });
     let order = " ORDER BY score, c.id LIMIT ";
     sql.push_bind(query.match_expression.clone());
-    if space_id.is_none() && allowed_document_ids.is_none() {
-        // An unscoped search is a vault-wide one, and a file attached to a
-        // chat is not part of the vault. Left out here, before `LIMIT`,
-        // rather than after, where it would cost the caller a result. A
-        // scoped search keeps attachments: chat's allow-list names them.
+    if allowed_document_ids.is_none() {
+        // Vault-wide and space-scoped searches without an explicit document
+        // allow-list must never surface private chat attachments. Filtering
+        // here before `LIMIT` avoids wasting top-K slots on hidden rows; only
+        // a chat turn's explicit allow-list may include its own attachments.
         sql.push(
             " AND NOT EXISTS (SELECT 1 FROM documents d \
              WHERE d.id = c.document_id AND d.owner_conversation_id IS NOT NULL)",

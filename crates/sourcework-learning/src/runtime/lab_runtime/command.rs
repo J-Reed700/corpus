@@ -6,7 +6,7 @@ pub(super) fn container_name(run_id: &str) -> String {
 }
 
 pub(super) const WORKSPACE_BOOTSTRAP: &str = "cp -R -n -- /input/. /workspace/ && exec \"$@\"";
-pub(super) const WORKSPACE_BOOTSTRAP_ARG0: &str = "lattice-learning-stage-input";
+pub(super) const WORKSPACE_BOOTSTRAP_ARG0: &str = "sourcework-learning-stage-input";
 
 pub(super) fn workspace_tmpfs_size(limits: &LearningLabLimits) -> u32 {
     (limits.memory_megabytes / 4).clamp(8, 256)

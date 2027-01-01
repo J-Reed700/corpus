@@ -201,6 +201,8 @@ impl ImportHarness {
                 index_file: self.indexer.clone(),
                 document_scope: Arc::new(SqliteDocumentScope::new(database)),
                 load_embedding: load.clone(),
+                settings_repo: None,
+                hub_spoke_trigger: None,
             },
             UrlImporter {
                 ingest: Arc::new(IngestWebUrlUseCase::new(

@@ -28,7 +28,9 @@ import { FilePreviewModal } from '@/features/reading/viewers';
 import { openSpacesInOrder, useSpacesQuery } from '@/features/spaces';
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { cn } from '@/lib/dom/utils';
+import { describeFailure } from '@/lib/errors/errorHandling';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
+import { toast } from '@/stores/toastStore';
 import type { RecentDocument } from '@/types';
 import type { ConversationMessageBookmarkDto } from '@/types/api/conversation';
 import type { SourceWithMetadata } from '@/types/domain/conversation';
@@ -175,7 +177,11 @@ export const Dashboard = () => {
     const id = doc.documentId || doc.id;
     if (!id) return;
     const opened = await openDocumentFile(id, api);
-    if (opened.ok && opened.data.action === 'render_internal') {
+    if (!opened.ok) {
+      toast.error("Couldn't open document", { message: describeFailure(opened) });
+      return;
+    }
+    if (opened.data.action === 'render_internal') {
       setPreviewSource(source);
     }
   };

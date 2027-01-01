@@ -339,11 +339,23 @@ pub async fn hybrid_search_impl(
         _ => LibraryMode::Hybrid,
     };
 
-    if mode != LibraryMode::Keyword {
-        if let Err(e) = state.get_or_load_embedding().await {
-            return ApiResult::from_result::<AppError>(Err(e));
-        }
-    }
+    let _embedding = match mode {
+        LibraryMode::Vector => match state.get_or_load_embedding().await {
+            Ok(service) => Some(service),
+            Err(e) => return ApiResult::from_result::<AppError>(Err(e)),
+        },
+        LibraryMode::Hybrid => match state.get_or_load_embedding().await {
+            Ok(service) => Some(service),
+            Err(e) => {
+                tracing::debug!(
+                    error = %e,
+                    "Embedding unavailable for hybrid search; falling back to BM25"
+                );
+                None
+            }
+        },
+        LibraryMode::Keyword => None,
+    };
 
     let results = match state
         .hybrid_search_use_case
@@ -470,9 +482,20 @@ pub async fn search_documents_impl(
         if allowed_docs.as_ref().is_some_and(HashSet::is_empty) {
             Vec::new()
         } else {
-            if search_mode != LibraryMode::Keyword {
-                let _ = state.get_or_load_embedding().await?;
-            }
+            let _embedding = match search_mode {
+                LibraryMode::Vector => Some(state.get_or_load_embedding().await?),
+                LibraryMode::Hybrid => match state.get_or_load_embedding().await {
+                    Ok(service) => Some(service),
+                    Err(e) => {
+                        tracing::debug!(
+                            error = %e,
+                            "Embedding unavailable for hybrid search; falling back to BM25"
+                        );
+                        None
+                    }
+                },
+                LibraryMode::Keyword => None,
+            };
             let enrichment_service = Arc::clone(&state.search_enrichment_service);
             let hybrid_use_case = Arc::clone(&state.hybrid_search_use_case);
             let needs_post_filter = !parsed_filter.metadata.is_empty();

@@ -119,9 +119,9 @@ impl WebIngestionServiceTrait for WebIngestionService {
             .await?;
 
         // 5. Store document + chunks + embeddings (using the real file path)
-        let stored_doc_id = match self
+        let stored = match self
             .index_storage
-            .store_document_with_context_for_model(
+            .store_document_with_context_for_model_replacing(
                 &file_path,
                 "text/markdown",
                 chunks.clone(),
@@ -130,7 +130,7 @@ impl WebIngestionServiceTrait for WebIngestionService {
             )
             .await
         {
-            Ok(id) => id,
+            Ok(stored) => stored,
             Err(error) => {
                 if let Err(cleanup) = self.web_archive.delete_article(&file_path).await {
                     tracing::warn!(%cleanup, path = %file_path.display(), "Could not remove an archived article whose document was not stored");
@@ -138,11 +138,30 @@ impl WebIngestionServiceTrait for WebIngestionService {
                 return Err(error);
             }
         };
+        let stored_doc_id = stored.document_id;
 
         // 6. Publish to the live vector index, as file imports do. The rows
         // above are only in SQLite; without this the article is missing from
-        // dense search until the next launch rebuilds the whole index.
+        // dense search until the next launch rebuilds the whole index. Evict
+        // any prior chunk keys replaced on re-import so stale vectors never
+        // linger in the live USearch index.
         if let Some(search) = self.vector_search.clone() {
+            if !stored.replaced_chunk_ids.is_empty() {
+                let stale_keys: Vec<String> = stored
+                    .replaced_chunk_ids
+                    .iter()
+                    .map(|id| format!("emb_{id}"))
+                    .collect();
+                let search_for_eviction = Arc::clone(&search);
+                tokio::task::spawn_blocking(move || {
+                    search_for_eviction.remove_embeddings(&stale_keys)
+                })
+                .await
+                .map_err(|error| {
+                    AppError::Other(format!("Search indexing eviction task failed: {error}"))
+                })??;
+            }
+
             let chunk_ids = self
                 .index_storage
                 .chunk_ids_in_order(&stored_doc_id)

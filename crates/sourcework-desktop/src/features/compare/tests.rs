@@ -489,3 +489,31 @@ async fn stated_cells_receive_sequential_backend_numbers_and_cites_support() {
     assert_eq!(third.support.relation, Relation::Cites);
     assert_eq!(third.support.anchors[0].exact, third.excerpt);
 }
+
+#[tokio::test]
+async fn cancelling_compare_aborts_in_flight_run() {
+    use super::dto::CompareDocumentsRequestDto;
+    use super::use_case::compare_documents_with_cancel;
+    use tokio_util::sync::CancellationToken;
+
+    let container = container_with_chunks(&[format!("{KILN} {CRANES}")]).await;
+    let deps = retrieval_deps(&container);
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+
+    let err = compare_documents_with_cancel(
+        &deps,
+        CompareDocumentsRequestDto {
+            document_ids: vec!["doc-a".into(), "doc-b".into()],
+            columns: row_columns(),
+        },
+        cancel,
+    )
+    .await
+    .unwrap_err();
+
+    assert!(
+        matches!(err, AppError::Cancelled(_)),
+        "expected Cancelled error, got {err:?}"
+    );
+}

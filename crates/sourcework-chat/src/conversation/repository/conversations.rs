@@ -355,6 +355,29 @@ impl ConversationRepository {
 
         Ok(())
     }
+
+    /// Returns `id` together with all descendant tangent conversation IDs.
+    pub async fn list_tangent_subtree_ids(&self, id: &str) -> Result<Vec<String>> {
+        let mut read = self.db.begin_read().await?;
+        let rows = sqlx::query_scalar::<_, String>(
+            r#"
+            WITH RECURSIVE subtree(id) AS (
+                SELECT ?
+                UNION
+                SELECT c.id FROM conversations c
+                JOIN subtree s ON c.tangent_parent_id = s.id
+            )
+            SELECT id FROM subtree
+            "#,
+        )
+        .bind(id)
+        .fetch_all(&mut *read)
+        .await
+        .map_err(|e| AppError::Database(format!("Failed to list tangent subtree: {}", e)))?;
+        read.commit().await?;
+        Ok(rows)
+    }
+
     pub async fn save_aggregate(&self, aggregate: &ConversationAggregate) -> Result<()> {
         let now = Utc::now().to_rfc3339();
         let conversation = aggregate.conversation();

@@ -78,7 +78,6 @@ export const BatchUrlImport: FC<BatchUrlImportProps> = ({ onImportComplete }) =>
 
   const urlText = useBatchUrlImportStore((state) => state.urlText);
   const items = useBatchUrlImportStore((state) => state.items);
-  const options = useBatchUrlImportStore((state) => state.options);
   const isImporting = useBatchUrlImportStore((state) => state.isImporting);
   const activeJobId = useBatchUrlImportStore((state) => state.activeJobId);
   const isCancelling = useBatchUrlImportStore((state) => state.isCancelling);
@@ -86,7 +85,6 @@ export const BatchUrlImport: FC<BatchUrlImportProps> = ({ onImportComplete }) =>
   const progress = useBatchUrlImportStore((state) => state.progress);
   const importStats = useBatchUrlImportStore((state) => state.importStats);
 
-  const setExtractArticle = useBatchUrlImportStore((state) => state.setExtractArticle);
   const toggleItem = useBatchUrlImportStore((state) => state.toggleItem);
   const toggleAll = useBatchUrlImportStore((state) => state.toggleAll);
   const removeItem = useBatchUrlImportStore((state) => state.removeItem);
@@ -130,14 +128,7 @@ export const BatchUrlImport: FC<BatchUrlImportProps> = ({ onImportComplete }) =>
         placeholder="One URL per line"
       />
 
-      <div className="mt-3.5 flex items-center justify-between gap-4">
-        <Checkbox
-          label="Extract article text"
-          checked={options.extractArticle}
-          disabled={hasActiveJob}
-          onCheckedChange={(checked) => setExtractArticle(checked)}
-        />
-
+      <div className="mt-3.5 flex items-center justify-end gap-4">
         <Button
           onClick={handleAsyncEvent(() => startBatchUrlImportRun(api, queryClient))}
           disabled={readyCount === 0 || hasActiveJob}

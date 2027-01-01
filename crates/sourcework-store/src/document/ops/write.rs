@@ -79,6 +79,20 @@ async fn record_blob_release(tx: &mut WriteTx, id: &str) -> Result<()> {
 }
 
 pub async fn delete(tx: &mut WriteTx, id: &str) -> Result<()> {
+    sqlx::query("DELETE FROM cluster_members WHERE document_id = ?")
+        .bind(id)
+        .execute(&mut **tx)
+        .await
+        .map_err(|e| AppError::Database(format!("Failed to delete cluster_members rows: {e}")))?;
+    sqlx::query("DELETE FROM custom_collection_documents WHERE document_id = ?")
+        .bind(id)
+        .execute(&mut **tx)
+        .await
+        .map_err(|e| {
+            AppError::Database(format!(
+                "Failed to delete custom_collection_documents rows: {e}"
+            ))
+        })?;
     sqlx::query!("DELETE FROM documents WHERE id = ?", id)
         .execute(&mut **tx)
         .await
@@ -206,17 +220,20 @@ pub async fn delete_batch_optimized(tx: &mut WriteTx, ids: &[&str]) -> Result<()
 
     for batch in ids.chunks(DELETE_BATCH_SIZE) {
         let placeholders = batch.iter().map(|_| "?").collect::<Vec<_>>().join(",");
-        let query = format!("DELETE FROM documents WHERE id IN ({})", placeholders);
-
-        let mut query_builder = sqlx::query(sqlx::AssertSqlSafe(query.as_str()));
-        for id in batch {
-            query_builder = query_builder.bind(id);
+        for (table, column) in [
+            ("cluster_members", "document_id"),
+            ("custom_collection_documents", "document_id"),
+            ("documents", "id"),
+        ] {
+            let query = format!("DELETE FROM {table} WHERE {column} IN ({placeholders})");
+            let mut query_builder = sqlx::query(sqlx::AssertSqlSafe(query.as_str()));
+            for id in batch {
+                query_builder = query_builder.bind(id);
+            }
+            query_builder.execute(&mut **tx).await.map_err(|e| {
+                AppError::Database(format!("Failed to delete {table} batch: {}", e))
+            })?;
         }
-
-        query_builder
-            .execute(&mut **tx)
-            .await
-            .map_err(|e| AppError::Database(format!("Failed to delete document batch: {}", e)))?;
     }
 
     let elapsed = start.elapsed();

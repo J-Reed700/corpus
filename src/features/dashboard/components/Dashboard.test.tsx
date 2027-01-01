@@ -12,6 +12,7 @@ import VaultAPI from '@/lib/api/api';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
 import { ConversationSnapshotProvider } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
+import { useToastStore } from '@/stores/toastStore';
 import type { ConversationSpaceDto } from '@/types';
 
 import { Dashboard } from './Dashboard';
@@ -128,6 +129,7 @@ beforeEach(() => {
   queries.corpus.mockReturnValue({ data: undefined });
   queries.setSelectedSpace.mockReset();
   vi.mocked(openDocumentFile).mockReset();
+  useToastStore.setState({ toasts: [] });
 });
 afterEach(() => vi.useRealTimers());
 
@@ -341,6 +343,39 @@ describe('Dashboard', () => {
     // A row with no id at all has nothing to open.
     await user.click(screen.getByRole('button', { name: /^Untitled/ }));
     expect(openDocumentFile).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a toast error when opening a recently indexed document fails', async () => {
+    const user = userEvent.setup();
+    vi.mocked(openDocumentFile).mockResolvedValueOnce({
+      ok: false,
+      error: 'Permission denied',
+      details: {
+        code: 'PERMISSION_DENIED',
+        message: 'Permission denied',
+        details: 'The file has moved outside your indexed folders.',
+      },
+    } as never);
+    renderHome({
+      data: data({
+        recentDocuments: [
+          { id: 'd3', documentId: 'd3', documentName: 'Field notes.pdf', documentPath: '/library/field.pdf', lastAccessedAt: NOW.toISOString() },
+        ] as DashboardData['recentDocuments'],
+      }),
+    });
+
+    await user.click(screen.getByRole('button', { name: /Field notes\.pdf/ }));
+
+    await waitFor(() => {
+      const toasts = useToastStore.getState().toasts;
+      expect(toasts).toHaveLength(1);
+      expect(toasts[0]).toMatchObject({
+        type: 'error',
+        title: "Couldn't open document",
+        message: 'Permission denied: The file has moved outside your indexed folders.',
+      });
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('surfaces active Learning Studio courses with current module, lesson progress, and 1-click resume', async () => {

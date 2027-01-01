@@ -10,7 +10,7 @@ import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { isBoundChat } from '@/shared/conversations/boundChats';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import type { GenerationOutcome, RegenerateOptions } from '@/shared/conversations/conversationsStore.types';
-import { conversationDraftKey, setDraft } from '@/shared/drafts/drafts';
+import { conversationDraftKey, readDraft, setDraft } from '@/shared/drafts/drafts';
 import type { ApiResult } from '@/types';
 import { ErrorCode } from '@/types/api/errorCodes';
 import type {
@@ -34,7 +34,7 @@ import {
   type StreamEventState,
 } from './turnLifecycleHelpers';
 
-import type { ConversationLifecycleRegistry } from './lifecycleRegistry';
+import type { ConversationCleanupReason, ConversationLifecycleRegistry } from './lifecycleRegistry';
 import type { QueryClient } from '@tanstack/react-query';
 
 const STREAM_COMMIT_INTERVAL_MS = 70;
@@ -124,6 +124,7 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
     }
     const requestId = crypto.randomUUID();
     let lifecycleCancelled = false;
+    let lifecycleDeleted = false;
     const ownsTurn = () => !lifecycleCancelled
       && conversationUiStore.getState().inFlightGenerations.get(requestConversationId) === requestId;
     const userTempId = crypto.randomUUID();
@@ -231,8 +232,9 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
       unlisten?.();
       unlisten = undefined;
     };
-    const cancelLifecycle = () => {
+    const cancelLifecycle = (reason: ConversationCleanupReason = 'closed') => {
       lifecycleCancelled = true;
+      if (reason === 'deleted') lifecycleDeleted = true;
       disposeResources();
     };
     const stopListening = () => {
@@ -342,11 +344,12 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
         requestConversationId,
         requestId,
         lifecycleCancelled,
+        discardOptimistic: lifecycleDeleted,
         showUserBubble,
         userTempId,
         assistantTempId,
       });
-      if (lifecycleCancelled) {
+      if (lifecycleCancelled && !lifecycleDeleted) {
         void queryClient.invalidateQueries({ queryKey: conversationKeys.messages(requestConversationId) });
       }
     }
@@ -453,8 +456,15 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
         const lastRefreshed = refreshed?.[refreshed.length - 1];
         const restoredInThread =
           lastRefreshed?.role === 'user' && lastRefreshed.status === 'failed';
-        if (!restoredInThread && lastUser?.content && conversationUiStore.getState().activeConversationId === conversationId) {
-          conversationUiStore.setState({ composerDraft: lastUser.content });
+        if (!restoredInThread && lastUser?.content) {
+          if (conversationUiStore.getState().activeConversationId === conversationId) {
+            conversationUiStore.setState({ composerDraft: lastUser.content });
+          } else {
+            const draftKey = conversationDraftKey(conversationId);
+            if (!readDraft(draftKey)) {
+              setDraft(draftKey, lastUser.content);
+            }
+          }
         }
       },
     });

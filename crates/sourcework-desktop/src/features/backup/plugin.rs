@@ -354,9 +354,10 @@ pub async fn plugin_create_archive_now(
 }
 
 /// Restore is a conversation, not one call: the first attempt often comes
-/// back `needs_secret`, and the UI then re-invokes with the passphrase. The
-/// file the user already chose is remembered for the duration, so the picker
-/// opens once and only once per restore.
+/// back `needs_secret` or `not_hydrated`, and the UI then re-invokes with
+/// `reuse_remembered_source: true` so the picker does not open a second time
+/// for the same attempt. Fresh "Restore from file" clicks pass
+/// `reuse_remembered_source: false` and always open the picker.
 #[tauri::command]
 #[specta::specta]
 pub async fn plugin_restore_archive<R: Runtime>(
@@ -366,15 +367,13 @@ pub async fn plugin_restore_archive<R: Runtime>(
 ) -> Result<RestoreArchiveResultDto, ApiError> {
     let service = &state.archive_service;
 
-    let source = match service.remembered_restore_source().await {
-        Some(remembered) => remembered,
-        None => {
-            let Some(picked) = pick_archive_file(app).await else {
-                return Ok(backup::cancelled_restore());
-            };
-            service.remember_restore_source(picked.clone()).await;
-            picked
-        }
+    let Some(source) =
+        backup::resolve_restore_source(service, request.reuse_remembered_source, || {
+            pick_archive_file(app)
+        })
+        .await
+    else {
+        return Ok(backup::cancelled_restore());
     };
 
     let result = backup::restore_archive_impl(source, request.secret, state.inner()).await;

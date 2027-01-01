@@ -18,8 +18,8 @@ mod import;
 mod restore;
 
 pub use archive::{
-    cancelled_restore, create_archive_impl, restore_api_error, restore_archive_impl,
-    restore_attempt_is_finished,
+    cancelled_restore, create_archive_impl, resolve_restore_source, restore_api_error,
+    restore_archive_impl, restore_attempt_is_finished,
 };
 pub use auto_backup::{start_auto_backup, stop_auto_backup};
 pub use create::create_backup_impl;

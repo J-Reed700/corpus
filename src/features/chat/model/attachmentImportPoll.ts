@@ -6,9 +6,9 @@ export const MAX_CONSECUTIVE_POLL_FAILURES = 5;
 
 export type AttachmentImportOutcome =
   /** The job finished: `added` may be 0 when every file failed. */
-  | { kind: 'finished'; documentIds: string[]; added: number; failed: number }
+  | { kind: 'finished'; documentIds: string[]; added: number; failed: number; succeededTargets?: string[] }
   /** Still indexing at the deadline, with the ids the job has created so far. */
-  | { kind: 'pending'; documentIds: string[] }
+  | { kind: 'pending'; documentIds: string[]; succeededTargets?: string[] }
   /** The status could not be read, repeatedly. */
   | { kind: 'unreachable'; error: string };
 
@@ -42,10 +42,20 @@ const defaultSleep = (ms: number, signal?: AbortSignal) =>
     signal?.addEventListener('abort', onAbort, { once: true });
   });
 
-function documentIdsOf(job: BatchJobStatus): string[] {
-  return (job.items ?? [])
-    .map((item) => item.documentId)
-    .filter((id): id is string => Boolean(id));
+function succeededItemsOf(job: BatchJobStatus): { documentIds: string[]; targets: string[] } {
+  const documentIds: string[] = [];
+  const targets: string[] = [];
+  for (const item of job.items ?? []) {
+    if (item.status === 'failed' || item.status === 'cancelled') continue;
+    const hasDocumentId = Boolean(item.documentId);
+    if (hasDocumentId && item.documentId) {
+      documentIds.push(item.documentId);
+    }
+    if ((item.status === 'completed' || hasDocumentId) && item.target) {
+      targets.push(item.target);
+    }
+  }
+  return { documentIds, targets };
 }
 
 /**
@@ -71,6 +81,7 @@ export async function pollAttachmentImport(
 ): Promise<CancellableAttachmentImportOutcome> {
   const deadline = now() + timeoutMs;
   let lastSeenIds: string[] = [];
+  let lastSeenTargets: string[] = [];
   let consecutiveFailures = 0;
   while (now() < deadline) {
     if (signal?.aborted) return { kind: 'cancelled' };
@@ -87,15 +98,27 @@ export async function pollAttachmentImport(
     }
     consecutiveFailures = 0;
     const job = status.data;
-    lastSeenIds = documentIdsOf(job);
+    const succeeded = succeededItemsOf(job);
+    lastSeenIds = succeeded.documentIds;
+    lastSeenTargets = succeeded.targets;
     const terminal =
       job.status === 'completed' ||
       job.status === 'failed' ||
       job.status === 'cancelled' ||
       job.completedItems + job.failedItems >= job.totalItems;
     if (terminal) {
-      return { kind: 'finished', documentIds: lastSeenIds, added: job.completedItems, failed: job.failedItems };
+      return {
+        kind: 'finished',
+        documentIds: lastSeenIds,
+        added: job.completedItems,
+        failed: job.failedItems,
+        ...(lastSeenTargets.length > 0 ? { succeededTargets: lastSeenTargets } : {}),
+      };
     }
   }
-  return { kind: 'pending', documentIds: lastSeenIds };
+  return {
+    kind: 'pending',
+    documentIds: lastSeenIds,
+    ...(lastSeenTargets.length > 0 ? { succeededTargets: lastSeenTargets } : {}),
+  };
 }

@@ -9,12 +9,12 @@ import { conflictPolicyOption, DEFAULT_CONFLICT_POLICY } from '@/features/learni
 import { PortabilityPanel } from '@/features/learning/portability/PortabilityPanel';
 import { deferred } from '@/tests/helpers/deferred';
 
-const mocks = vi.hoisted(() => ({ open: vi.fn(), workspace: vi.fn(), exportPack: vi.fn(), saveAs: vi.fn(), preview: vi.fn(), apply: vi.fn(), cancel: vi.fn(), showInFolder: vi.fn(), onImported: vi.fn() }));
-vi.mock('@tauri-apps/plugin-dialog', () => ({ open: mocks.open }));
+const mocks = vi.hoisted(() => ({ pickFile: vi.fn(), workspace: vi.fn(), exportPack: vi.fn(), saveAs: vi.fn(), preview: vi.fn(), apply: vi.fn(), cancel: vi.fn(), showInFolder: vi.fn(), onImported: vi.fn() }));
 vi.mock('@/lib/api/api', () => ({ default: {
   getLearningPortabilityWorkspace: mocks.workspace,
   exportLearningPack: mocks.exportPack,
   saveLearningPackAs: mocks.saveAs,
+  pickLearningPackFile: mocks.pickFile,
   previewLearningPackImport: mocks.preview,
   applyLearningPackImport: mocks.apply,
   cancelLearningPackImportPreview: mocks.cancel,
@@ -37,7 +37,7 @@ function renderPanel(queryClient = new QueryClient({ defaultOptions: { queries: 
 describe('Learning Studio portable packs', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    mocks.open.mockResolvedValue('/tmp/evidence.sourcework-learning');
+    mocks.pickFile.mockResolvedValue(ok('/tmp/evidence.sourcework-learning'));
     mocks.workspace.mockResolvedValue(ok(workspace()));
     mocks.exportPack.mockResolvedValue(ok(workspace({ exports: [exportRow('/managed/learning/evidence.sourcework-learning')] })));
     mocks.saveAs.mockResolvedValue(ok({ outcome: 'saved', export: exportRow('/Volumes/USB/evidence-basics.sourcework-learning') }));

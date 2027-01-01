@@ -10,4 +10,6 @@ export const compareApi = {
     request: CompareDocumentsRequest,
   ): Promise<ApiResult<CompareTableDto>> =>
     apiCall('compare_documents', { request }),
+  cancelCompareDocuments: async (): Promise<ApiResult<boolean>> =>
+    apiCall('cancel_compare_documents'),
 };

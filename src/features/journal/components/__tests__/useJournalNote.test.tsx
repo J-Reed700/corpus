@@ -365,14 +365,14 @@ describe('useJournalNote pages', () => {
     expect(spaceBCache?.map((item) => item.id)).toEqual(['note_b']);
   });
 
-  it('loads space B instead of getting stuck on note A when dirty flush fails on space switch', async () => {
+  it('preserves the unsaved draft and error when dirty flush fails on space switch, then clears stale saveError once clean', async () => {
     const noteA = note({ id: 'note_a', title: 'Space A page', content: 'initial A', journalId: 'space_a' });
     const noteB = note({ id: 'note_b', title: 'Space B page', content: 'initial B', journalId: 'space_b' });
     listWorkspaceNotes.mockImplementation(async (spaceId?: string) => ({
       ok: true,
       data: { notes: spaceId === 'space_b' ? [noteB] : [noteA] },
     }));
-    updateWorkspaceNote.mockResolvedValue({ ok: false, error: 'Disk full on A' });
+    updateWorkspaceNote.mockResolvedValueOnce({ ok: false, error: 'Disk full on A' });
 
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { result, rerender } = renderHook(
@@ -392,9 +392,28 @@ describe('useJournalNote pages', () => {
 
     rerender({ spaceId: 'space_b', name: 'Space B' });
 
-    await waitFor(() => expect(result.current.activeNote?.id).toBe('note_b'));
+    await waitFor(() => expect(result.current.saveError).toBe('Disk full on A'));
+    expect(result.current.activeNote?.id).toBe('note_a');
+    expect(result.current.activeNote?.content).toBe('unsaved A');
+    expect(result.current.hasPendingChanges).toBe(true);
     expect(result.current.isLoadingNote).toBe(false);
-    expect(result.current.saveError).toBe('Disk full on A');
+
+    // Once the save succeeds and a different space is hydrated cleanly, stale saveError clears.
+    updateWorkspaceNote.mockResolvedValueOnce({
+      ok: true,
+      data: { ...noteA, content: 'unsaved A', revision: 1 },
+    });
+    await act(async () => {
+      await result.current.saveNow();
+    });
+    expect(result.current.hasPendingChanges).toBe(false);
+
+    // Simulate a prior saveError before cleanly hydrating space_b from space_a.
+    rerender({ spaceId: 'space_a', name: 'Space A' });
+    await waitFor(() => expect(result.current.activeNote?.id).toBe('note_a'));
+    rerender({ spaceId: 'space_b', name: 'Space B' });
+    await waitFor(() => expect(result.current.activeNote?.id).toBe('note_b'));
+    expect(result.current.saveError).toBeNull();
   });
 
   it('drains in-flight saveQueueRef before calling deleteWorkspaceNote', async () => {

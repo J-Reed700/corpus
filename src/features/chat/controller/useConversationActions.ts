@@ -12,6 +12,7 @@ import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import type { CompactionResult, CreateConversationOptions } from '@/shared/conversations/conversationsStore.types';
 import { patchRenamedConversationCaches } from '@/shared/conversations/renameCaches';
 import { clearDraft, conversationDraftKey } from '@/shared/drafts/drafts';
+import { invalidateAllMemoryQueries } from '@/shared/memory/invalidation';
 import { dashboardKeys } from '@/shared/queryKeys/dashboardKeys';
 import { ErrorCode } from '@/types/api/errorCodes';
 import type { Conversation } from '@/types/domain/conversation';
@@ -244,6 +245,7 @@ export function useConversationActions({ queryClient, addRequestedId, lifecycle 
     }
     await Promise.all([
       invalidateLists(),
+      invalidateAllMemoryQueries(queryClient),
       // The detail read is what carries the compaction back after a reload.
       queryClient.invalidateQueries({
         queryKey: conversationKeys.detail(conversationId),
@@ -286,9 +288,24 @@ export function useConversationActions({ queryClient, addRequestedId, lifecycle 
       setUiError(result.error, id, { scopedAtStart: startedAsScoped });
       return false;
     }
-    const children = queryClient.getQueryData<ConversationTangentDto[]>(conversationKeys.tangents(id)) ?? [];
-    for (const removedId of [id, ...children.map(child => child.conversationId)]) {
-      lifecycle.cleanupConversation(removedId);
+    const removedIds: string[] = [];
+    const seenRemoved = new Set<string>();
+    const queue = [id];
+    while (queue.length > 0) {
+      const currentId = queue.shift()!;
+      if (seenRemoved.has(currentId)) continue;
+      seenRemoved.add(currentId);
+      removedIds.push(currentId);
+      const children =
+        queryClient.getQueryData<ConversationTangentDto[]>(conversationKeys.tangents(currentId)) ?? [];
+      for (const child of children) {
+        if (!seenRemoved.has(child.conversationId)) {
+          queue.push(child.conversationId);
+        }
+      }
+    }
+    for (const removedId of removedIds) {
+      lifecycle.cleanupConversation(removedId, 'deleted');
       forgetRequestedConversation(removedId);
       clearDraft(conversationDraftKey(removedId));
       useStagedPicturesStore.getState().clear(removedId);
@@ -301,6 +318,27 @@ export function useConversationActions({ queryClient, addRequestedId, lifecycle 
       queryClient.removeQueries({ queryKey: conversationKeys.webSources(removedId), exact: true });
       queryClient.removeQueries({ queryKey: conversationKeys.tangents(removedId), exact: true });
     }
+    conversationUiStore.setState(current => {
+      let optimisticMessages: typeof current.optimisticMessages | undefined;
+      for (const [tempId, entry] of current.optimisticMessages) {
+        if (seenRemoved.has(entry.conversationId)) {
+          optimisticMessages ??= new Map(current.optimisticMessages);
+          optimisticMessages.delete(tempId);
+        }
+      }
+      let scopedErrors: typeof current.scopedErrors | undefined;
+      for (const removedId of seenRemoved) {
+        if (current.scopedErrors.has(removedId)) {
+          scopedErrors ??= new Map(current.scopedErrors);
+          scopedErrors.delete(removedId);
+        }
+      }
+      if (!optimisticMessages && !scopedErrors) return current;
+      return {
+        ...(optimisticMessages ? { optimisticMessages } : {}),
+        ...(scopedErrors ? { scopedErrors } : {}),
+      };
+    });
     await Promise.all([
       invalidateLists(),
       queryClient.invalidateQueries({ queryKey: conversationKeys.allBookmarks }),

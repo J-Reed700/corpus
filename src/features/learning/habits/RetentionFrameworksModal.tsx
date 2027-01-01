@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { Brain, CheckCircle2, CircleSlash, GraduationCap, Heart, RotateCcw, Sparkles } from 'lucide-react';
 
+import { ExternalLink } from '@/components/ui/ExternalLink';
 import { Badge } from '@/components/ui/primitives/badge';
 import { Button } from '@/components/ui/primitives/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/primitives/card';
@@ -101,7 +102,7 @@ function Citations({ citations }: { citations: readonly Citation[] }) {
       {citations.map((citation, index) => (
         <span key={citation.doi}>
           {index > 0 && '; '}
-          <a href={`https://doi.org/${citation.doi}`} target="_blank" rel="noreferrer" className="text-accent hover:underline">{citation.label}</a>
+          <ExternalLink href={`https://doi.org/${citation.doi}`} className="text-accent hover:underline">{citation.label}</ExternalLink>
         </span>
       ))}
     </span>

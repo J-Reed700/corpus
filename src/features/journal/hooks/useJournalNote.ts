@@ -265,12 +265,12 @@ export function useJournalNote(options: {
       // the current editor still owns a draft. Capture the source space before
       // flushing so the write updates space A's cache, never space B's.
       const sourceSpaceId = activeNoteSpaceIdRef.current;
-      const isSpaceSwitch = sourceSpaceId !== journalSpaceId;
       if (dirtyRef.current && noteRef.current) {
         const saved = await saveNow(sourceSpaceId);
-        // Stay on the current draft when saving fails within the same space,
-        // but never leave the user stuck on space A's note after switching to B.
-        if (!saved && !isSpaceSwitch) return;
+        // Never silently discard unsaved edits when flushing fails — whether
+        // staying in the same space or switching spaces. Keep the active draft
+        // and error visible so the user can retry or copy their changes.
+        if (!saved) return;
       }
       if (cancelled) return;
       if (!journalSpaceId) {
@@ -279,6 +279,7 @@ export function useJournalNote(options: {
         activeNoteSpaceIdRef.current = null;
         dirtyRef.current = false;
         setHasPendingChanges(false);
+        setSaveError(null);
         setIsLoadingNote(false);
         return;
       }
@@ -344,6 +345,7 @@ export function useJournalNote(options: {
       activeNoteSpaceIdRef.current = journalSpaceId;
       dirtyRef.current = false;
       setHasPendingChanges(false);
+      setSaveError(null);
       setIsLoadingNote(false);
     };
 

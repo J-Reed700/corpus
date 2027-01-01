@@ -275,11 +275,14 @@ pub fn mount_hub(deps: HubMountDeps, config: HubConfig) -> HubHandle {
 pub fn load_or_create_instance_id(data_dir: &Path) -> std::result::Result<InstanceId, String> {
     use std::io::Write;
     let path = data_dir.join(".sourcework-instance-id");
-    if path.exists() {
+    let read_existing = || -> std::result::Result<InstanceId, String> {
         let raw = std::fs::read_to_string(&path)
             .map_err(|err| format!("failed to read instance id {}: {err}", path.display()))?;
-        return InstanceId::new(raw.trim().to_owned())
-            .map_err(|err| format!("invalid instance id in {}: {err}", path.display()));
+        InstanceId::new(raw.trim().to_owned())
+            .map_err(|err| format!("invalid instance id in {}: {err}", path.display()))
+    };
+    if path.exists() {
+        return read_existing();
     }
     if let Some(parent) = path.parent() {
         if !parent.as_os_str().is_empty() {
@@ -288,13 +291,97 @@ pub fn load_or_create_instance_id(data_dir: &Path) -> std::result::Result<Instan
         }
     }
     let id = sourcework_hub::generate_instance_id();
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .map_err(|err| format!("failed to create instance id {}: {err}", path.display()))?;
-    writeln!(file, "{}", id.as_str())
-        .and_then(|()| file.flush())
-        .map_err(|err| format!("failed to write instance id {}: {err}", path.display()))?;
-    Ok(id)
+    let tmp_path = data_dir.join(format!(
+        ".sourcework-instance-id.tmp.{}.{}",
+        std::process::id(),
+        uuid::Uuid::new_v4().simple()
+    ));
+    {
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp_path)
+            .map_err(|err| {
+                format!(
+                    "failed to create temp instance id {}: {err}",
+                    tmp_path.display()
+                )
+            })?;
+        if let Err(err) = writeln!(file, "{}", id.as_str()).and_then(|()| file.sync_all()) {
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(format!(
+                "failed to write instance id {}: {err}",
+                tmp_path.display()
+            ));
+        }
+    }
+    // Atomically publish the fully written file without clobbering a concurrent
+    // creator; any reader observing `path` sees a complete InstanceId.
+    match std::fs::hard_link(&tmp_path, &path) {
+        Ok(()) => {
+            let _ = std::fs::remove_file(&tmp_path);
+            Ok(id)
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => {
+            let _ = std::fs::remove_file(&tmp_path);
+            read_existing()
+        }
+        Err(err) => {
+            let _ = std::fs::remove_file(&tmp_path);
+            Err(format!(
+                "failed to persist instance id {}: {err}",
+                path.display()
+            ))
+        }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::expect_used)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+    use std::sync::{Arc, Barrier};
+
+    #[test]
+    fn load_or_create_instance_id_is_race_free_across_concurrent_callers() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let threads = 16usize;
+        let barrier = Arc::new(Barrier::new(threads));
+        let mut handles = Vec::with_capacity(threads);
+
+        for _ in 0..threads {
+            let dir_path = dir.path().to_path_buf();
+            let barrier = Arc::clone(&barrier);
+            handles.push(std::thread::spawn(move || {
+                barrier.wait();
+                load_or_create_instance_id(&dir_path)
+            }));
+        }
+
+        let mut ids = HashSet::new();
+        for handle in handles {
+            let id = handle
+                .join()
+                .expect("worker thread")
+                .expect("concurrent load_or_create_instance_id must succeed");
+            ids.insert(id.as_str().to_owned());
+        }
+        assert_eq!(ids.len(), 1, "all concurrent callers must agree on one id");
+
+        let leftover_temps: Vec<_> = std::fs::read_dir(dir.path())
+            .expect("read_dir")
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| {
+                entry
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with(".sourcework-instance-id.tmp.")
+            })
+            .collect();
+        assert!(
+            leftover_temps.is_empty(),
+            "no temporary files should remain after publishing instance id"
+        );
+    }
 }

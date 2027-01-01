@@ -220,13 +220,26 @@ describe('importing the staged files', () => {
   });
 
   it('reports the files it could not read alongside the ones it attached', async () => {
-    poll.mockResolvedValue({ kind: 'finished', documentIds: ['d1'], added: 1, failed: 1 });
+    poll.mockResolvedValue({
+      kind: 'finished',
+      documentIds: ['d1'],
+      added: 1,
+      failed: 1,
+      succeededTargets: ['/kitchen/sourdough.md'],
+    });
     const { result } = render();
 
-    expect(await runImport(result)).toEqual({ names: ['sourdough.md', 'rye.pdf'], documentIds: ['d1'] });
+    expect(await runImport(result)).toEqual({ names: ['sourdough.md'], documentIds: ['d1'] });
     expect(toast.success).toHaveBeenCalledWith('Attached 1 file', {
       message: "1 couldn't be read. The rest are indexing now.",
     });
     expect(drop.clear).toHaveBeenCalled();
+  });
+
+  it('falls back to staged names when a poll outcome omits per-item targets', async () => {
+    poll.mockResolvedValue({ kind: 'finished', documentIds: ['d1'], added: 1, failed: 1 });
+    const { result } = render();
+
+    expect(await runImport(result)).toEqual({ names: ['sourdough.md', 'rye.pdf'], documentIds: ['d1'] });
   });
 });

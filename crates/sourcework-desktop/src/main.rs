@@ -107,6 +107,12 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
                 sourcework::features::llm::engine::sidecar_manager::SidecarRegistry::new(),
             ));
 
+            // Register the Memory Hub host controller before `initialize_app`
+            // runs so startup uplink registration and auto-start can look it
+            // up via `app.try_state::<HubHostController>()` before the `hub`
+            // plugin initializes.
+            app.manage(sourcework::features::hub::runtime_host::HubHostController::new());
+
             #[cfg(windows)]
             setup::microphone::allow_in_main_window(app);
 

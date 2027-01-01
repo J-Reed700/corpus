@@ -119,13 +119,13 @@ describe('attaching staged files to a conversation', () => {
     expect(loadConversationLinkedDocuments).toHaveBeenCalledWith('conversation-1');
   });
 
-  it('files the attachments into a conversation\'s own space', async () => {
+  it('keeps private conversation attachments out of space memberships even in a scoped space', async () => {
     poll.mockResolvedValue({ kind: 'finished', documentIds: ['doc-a'], added: 1, failed: 0 });
     const { result } = render('space-thesis');
 
     await act(async () => { await result.current.importStaged(); });
 
-    expect(api.setDocumentsSpaceMembership).toHaveBeenCalledWith(['doc-a'], 'space-thesis', true);
+    expect(api.setDocumentsSpaceMembership).not.toHaveBeenCalled();
   });
 
   it('keeps the files staged and aborts the send when the import cannot start', async () => {

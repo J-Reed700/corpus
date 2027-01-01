@@ -578,6 +578,10 @@ export const learningApi = {
       request,
     }),
 
+  /** Rust opens the native file picker and authorizes the chosen course file for import. */
+  pickLearningPackFile: (): Promise<ApiResult<string | null>> =>
+    learningCall('pick_learning_pack_file'),
+
   previewLearningPackImport: (
     request: Wire.PreviewLearningPackImportRequestDto,
   ): Promise<ApiResult<Wire.LearningPortabilityWorkspaceDto>> =>

@@ -42,12 +42,13 @@ impl FavoritesRepositoryPort for FavoritesRepository {
         let added_at = Utc::now().to_rfc3339();
 
         let mut tx = self.db.begin_write().await?;
-        let exists: bool =
-            sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM documents WHERE id = ?)")
-                .bind(document_id)
-                .fetch_one(&mut *tx)
-                .await
-                .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        let exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM documents WHERE id = ? AND owner_conversation_id IS NULL)",
+        )
+        .bind(document_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if !exists {
             return Err(AppError::NotFound("Document not found".into()));
         }
@@ -77,7 +78,7 @@ impl FavoritesRepositoryPort for FavoritesRepository {
                 d.mime_type as file_type
             FROM favorites f
             INNER JOIN documents d ON f.document_id = d.id
-            WHERE f.document_id = ?
+            WHERE f.document_id = ? AND d.owner_conversation_id IS NULL
             "#,
         )
         .bind(document_id)
@@ -146,6 +147,7 @@ impl FavoritesRepositoryPort for FavoritesRepository {
                 d.mime_type as file_type
             FROM favorites f
             INNER JOIN documents d ON f.document_id = d.id
+            WHERE d.owner_conversation_id IS NULL
             ORDER BY f.added_at DESC
             "#,
         )
@@ -184,7 +186,12 @@ impl FavoritesRepositoryPort for FavoritesRepository {
     async fn is_favorite(&self, document_id: &str) -> Result<bool> {
         let mut read = self.db.begin_read().await?;
         let favorite = sqlx::query_scalar::<_, bool>(
-            "SELECT EXISTS(SELECT 1 FROM favorites WHERE document_id = ?)",
+            "SELECT EXISTS(
+                SELECT 1
+                FROM favorites f
+                INNER JOIN documents d ON f.document_id = d.id
+                WHERE f.document_id = ? AND d.owner_conversation_id IS NULL
+            )",
         )
         .bind(document_id)
         .fetch_one(&mut *read)
@@ -362,5 +369,49 @@ mod tests {
         assert_eq!(favorites.len(), 2);
         assert_eq!(favorites[0].document_id, "doc2"); // Most recent
         assert_eq!(favorites[1].document_id, "doc1");
+    }
+
+    #[tokio::test]
+    async fn private_chat_attachments_cannot_be_favorited_or_listed() {
+        let pool = create_test_pool().await;
+        setup_schema(&pool).await;
+        sqlx::query(
+            "INSERT INTO conversations (id, title, space_id, created_at, updated_at) \
+             VALUES ('conv-1', 'Chat', 'space_general', '2026-09-15T00:00:00Z', '2026-09-15T00:00:00Z')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            r#"
+            INSERT INTO documents (id, file_path, file_name, mime_type, size_bytes,
+                modified_at, checksum, status, owner_conversation_id)
+            VALUES ('priv-1', '/chat/secret.pdf', 'secret.pdf', 'application/pdf', 512,
+                '2026-09-15T00:00:00Z', 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'indexed', 'conv-1')
+            "#,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let repo = FavoritesRepository::new(Database::new(pool.clone()));
+        assert!(matches!(
+            repo.add_favorite("priv-1").await,
+            Err(AppError::NotFound(_))
+        ));
+
+        // Even if a pre-existing favorites row points to a private attachment, list/is_favorite hide it.
+        sqlx::query(
+            "INSERT INTO favorites (id, document_id, added_at) VALUES ('fav-priv', 'priv-1', '2026-09-15T00:00:00Z')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        repo.add_favorite("doc1").await.unwrap();
+
+        let favorites = repo.list_favorites().await.unwrap();
+        assert_eq!(favorites.len(), 1);
+        assert_eq!(favorites[0].document_id, "doc1");
+        assert!(!repo.is_favorite("priv-1").await.unwrap());
     }
 }

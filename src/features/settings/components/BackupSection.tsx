@@ -132,55 +132,61 @@ export function BackupSection() {
    * One entry point for every restore attempt. `secret` is null on the first
    * try — the key is usually in the keyring already — and carries the
    * passphrase or the recovery code on the retry the backend asked for.
+   * `reuseRememberedSource` is `true` only when continuing the current attempt
+   * (passphrase unlock or hydration retry), so fresh "Restore from file"
+   * clicks always open the file picker.
    */
   const runArchiveRestore = useMemo(
-    () => (attemptSecret: string | null) => {
+    () => (attemptSecret: string | null, reuseRememberedSource = false) => {
       setLastRestoreSecret(attemptSecret);
       setHydrationNotice(null);
-      restoreArchive.mutate(attemptSecret, {
-        onSuccess: (result) => {
-          switch (result.outcome) {
-            case 'restored':
-              setSecretPrompt(false);
-              setSecret('');
-              setSecretError(null);
-              markRestored(true, false, result.vaultError);
-              if (result.vaultError) {
-                toast.warning('Database restored, but not the vault folder', {
-                  message: `${result.vaultError} Quit and reopen Sourcework.`,
-                  duration: 10000,
-                });
-              } else {
-                toast.success('Backup restored', {
-                  message: 'Quit and reopen Sourcework.',
-                  duration: 10000,
-                });
-              }
-              break;
-            case 'needs_secret':
-              setSecretError(null);
+      restoreArchive.mutate(
+        { secret: attemptSecret, reuseRememberedSource },
+        {
+          onSuccess: (result) => {
+            switch (result.outcome) {
+              case 'restored':
+                setSecretPrompt(false);
+                setSecret('');
+                setSecretError(null);
+                markRestored(true, false, result.vaultError);
+                if (result.vaultError) {
+                  toast.warning('Database restored, but not the vault folder', {
+                    message: `${result.vaultError} Quit and reopen Sourcework.`,
+                    duration: 10000,
+                  });
+                } else {
+                  toast.success('Backup restored', {
+                    message: 'Quit and reopen Sourcework.',
+                    duration: 10000,
+                  });
+                }
+                break;
+              case 'needs_secret':
+                setSecretError(null);
+                setSecretPrompt(true);
+                break;
+              case 'not_hydrated':
+                setSecretPrompt(false);
+                setHydrationNotice(hydrationMessage(result.message));
+                break;
+              case 'cancelled':
+              default:
+                break;
+            }
+          },
+          onError: (error) => {
+            // A wrong passphrase or recovery code lands here; the dialog stays
+            // open so the next attempt does not start from the file picker.
+            if (attemptSecret !== null) {
+              setSecretError(error.message);
               setSecretPrompt(true);
-              break;
-            case 'not_hydrated':
-              setSecretPrompt(false);
-              setHydrationNotice(hydrationMessage(result.message));
-              break;
-            case 'cancelled':
-            default:
-              break;
-          }
+              return;
+            }
+            toast.error("Couldn't restore that backup", { message: error.message });
+          },
         },
-        onError: (error) => {
-          // A wrong passphrase or recovery code lands here; the dialog stays
-          // open so the next attempt does not start from the file picker.
-          if (attemptSecret !== null) {
-            setSecretError(error.message);
-            setSecretPrompt(true);
-            return;
-          }
-          toast.error("Couldn't restore that backup", { message: error.message });
-        },
-      });
+      );
     },
     [markRestored, restoreArchive],
   );
@@ -216,12 +222,11 @@ export function BackupSection() {
         label: 'Restore from backup file',
         group: 'Backup',
         icon: Download,
-        enabled: archiveConfigured && !isRestoringArchive && !restored,
-        run: () => runArchiveRestore(null),
+        enabled: !isRestoringArchive && !restored,
+        run: () => runArchiveRestore(null, false),
       },
     ],
     [
-      archiveConfigured,
       archiveReady,
       isArchiving,
       isBackingUp,
@@ -426,8 +431,8 @@ export function BackupSection() {
             });
           }}
           onBackUpNow={runArchiveNow}
-          onRestore={() => runArchiveRestore(null)}
-          onRetryHydration={() => runArchiveRestore(lastRestoreSecret)}
+          onRestore={() => runArchiveRestore(null, false)}
+          onRetryHydration={() => runArchiveRestore(lastRestoreSecret, true)}
           onManagePassphrase={() => {
             setNewPassphrase('');
             setNewPassphraseAgain('');
@@ -515,7 +520,7 @@ export function BackupSection() {
           setSecretPrompt(false);
           setSecretError(null);
         }}
-        onUnlock={runArchiveRestore}
+        onUnlock={(submittedSecret) => runArchiveRestore(submittedSecret, true)}
       />
 
       <PassphraseDialog

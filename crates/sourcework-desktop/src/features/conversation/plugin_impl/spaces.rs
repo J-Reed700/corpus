@@ -212,11 +212,15 @@ pub async fn set_document_space_membership_impl(
     assigned: bool,
     state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    let response = ConversationRepository::new(state.database.clone())
-        .set_document_space_membership(document_id.clone(), space_id.clone(), assigned)
+    let (response, assigned_to_library) = ConversationRepository::new(state.database.clone())
+        .set_document_space_membership_with_assigned(
+            document_id.clone(),
+            space_id.clone(),
+            assigned,
+        )
         .await
         .map_err(ApiError::from)?;
-    if assigned {
+    if assigned && assigned_to_library {
         state
             .hub_spoke_trigger
             .on_documents_assigned_to_space(&space_id, &[document_id])
@@ -231,14 +235,14 @@ pub async fn set_documents_space_membership_impl(
     assigned: bool,
     state: &ConversationState,
 ) -> Result<RenameConversationResponseDto, ApiError> {
-    let response = ConversationRepository::new(state.database.clone())
-        .set_documents_space_membership(document_ids.clone(), space_id.clone(), assigned)
+    let (response, assigned_library_ids) = ConversationRepository::new(state.database.clone())
+        .set_documents_space_membership_with_assigned(document_ids, space_id.clone(), assigned)
         .await
         .map_err(ApiError::from)?;
-    if assigned {
+    if assigned && !assigned_library_ids.is_empty() {
         state
             .hub_spoke_trigger
-            .on_documents_assigned_to_space(&space_id, &document_ids)
+            .on_documents_assigned_to_space(&space_id, &assigned_library_ids)
             .await;
     }
     Ok(response)

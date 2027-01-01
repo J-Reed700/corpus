@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 
 import { type QueryClient, useMutationState, useQueryClient } from '@tanstack/react-query';
-import { open } from '@tauri-apps/plugin-dialog';
 
 import { useApi } from '@/contexts/ApiContext';
 import { refreshLearningProgramAfterImport } from '@/features/learning/api/learningInvalidation';
@@ -32,16 +31,11 @@ export const IMPORT_PREVIEW_MUTATION_KEY = ['learning', 'portability', 'import-p
 export const IMPORT_CANCEL_MUTATION_KEY = ['learning', 'portability', 'import-cancel'] as const;
 export const IMPORT_APPLY_MUTATION_KEY = ['learning', 'portability', 'import-apply'] as const;
 
-/** Prompt user to choose a course file (.sourcework-learning). */
-export async function promptChooseCourseFile(): Promise<string | null> {
-  const chosen = await open({
-    multiple: false,
-    directory: false,
-    title: 'Choose a course file',
-    filters: [{ name: 'Sourcework course', extensions: ['sourcework-learning', 'lattice-learning'] }],
-  });
-  if (!chosen || Array.isArray(chosen)) return null;
-  return chosen;
+/** Prompt user to choose a course file (.sourcework-learning) via the Rust-side native picker. */
+export async function promptChooseCourseFile(
+  api: Pick<ApiClient, 'pickLearningPackFile'>,
+): Promise<string | null> {
+  return unwrap(await api.pickLearningPackFile());
 }
 
 interface ImportFlowUiState {
@@ -395,7 +389,7 @@ export function useImportCourseFlow() {
       }));
 
       await runPreviewMutation(scope, async (setRetryEntry) => {
-        const chosen = await promptChooseCourseFile();
+        const chosen = await promptChooseCourseFile(api);
         if (!chosen) {
           return { scope, preview: null, cancelledOnly: true };
         }

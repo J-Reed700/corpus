@@ -7,6 +7,7 @@ import { conversationUiStore } from '@/features/chat/stores/conversationUiStore'
 import { VaultAPI } from '@/lib/api/api';
 import type { MessageDto } from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
+import { clearDraft, conversationDraftKey, readDraft, setDraft } from '@/shared/drafts/drafts';
 import type { ConversationMessage } from '@/types/domain/conversation';
 
 import { createConversationLifecycleRegistry } from '../lifecycleRegistry';
@@ -164,5 +165,56 @@ describe('useConversationTurnLifecycle finally path', () => {
       role: 'user', status: 'failed', error: 'the backend went away',
     })]);
     expect(unlisten).toHaveBeenCalledTimes(1);
+  });
+
+  it('discards optimistic messages without leaving a failed bubble when the chat is deleted mid-turn', async () => {
+    let finish: (value: unknown) => void = () => {};
+    api.chatWithConversation = vi.fn(() => new Promise(resolve => { finish = resolve; }));
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const result = render();
+
+    let outcome: Promise<unknown> = Promise.resolve();
+    await act(async () => { outcome = result.current.sendMessage('Where do tomatoes go?', CHAT); await Promise.resolve(); });
+    await vi.waitFor(() => expect(api.chatWithConversation).toHaveBeenCalled());
+    lifecycle.cleanupConversation(CHAT, 'deleted');
+    await act(async () => { finish(answered(CHAT)); await outcome; });
+
+    await expect(outcome).resolves.toBe('cancelled');
+    const state = conversationUiStore.getState();
+    expect(state.inFlightGenerations.size).toBe(0);
+    expect(state.optimisticMessages.size).toBe(0);
+    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: conversationKeys.messages(CHAT) });
+  });
+
+  it('preserves the prompt in the background chat draft when regenerate fails after switching chats', async () => {
+    clearDraft(conversationDraftKey(CHAT));
+    queryClient.setQueryData<ConversationMessage[]>(conversationKeys.messages(CHAT), [
+      {
+        id: 'u1',
+        conversationId: CHAT,
+        role: 'user',
+        content: 'Do not lose this prompt',
+        tokens: 5,
+        status: 'completed',
+        createdAt: '2026-12-01T00:00:00.000Z',
+      },
+    ]);
+    api.regenerateResponse = vi.fn().mockResolvedValue({ ok: false, error: 'provider timeout' });
+    conversationUiStore.setState({ activeConversationId: 'other-chat' });
+    const result = render();
+
+    let outcome: unknown;
+    await act(async () => { outcome = await result.current.regenerateResponse(CHAT); });
+
+    expect(outcome).toBe('failed');
+    expect(conversationUiStore.getState().composerDraft).toBeNull();
+    expect(readDraft(conversationDraftKey(CHAT))).toBe('Do not lose this prompt');
+
+    // Does not overwrite an existing draft if the user already typed one.
+    setDraft(conversationDraftKey(CHAT), 'User already started typing');
+    vi.mocked(listen).mockImplementationOnce(() => Promise.resolve(unlisten));
+    await act(async () => { await result.current.regenerateResponse(CHAT); });
+    expect(readDraft(conversationDraftKey(CHAT))).toBe('User already started typing');
+    clearDraft(conversationDraftKey(CHAT));
   });
 });

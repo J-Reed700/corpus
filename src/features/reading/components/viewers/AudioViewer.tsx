@@ -9,10 +9,15 @@
 import { type FC, useCallback, useEffect, useRef, useState } from 'react';
 
 import { useApi } from '@/contexts/ApiContext';
-import { readSourceBytes } from '@/features/reading/hooks/readSourceFile';
+import {
+  hasTauriAssetProtocol,
+  isScopedAssetPath,
+  readSourceBytes,
+} from '@/features/reading/hooks/readSourceFile';
 import { cn } from '@/lib/dom/utils';
 import type { CorpusSourceRef } from '@/types/domain/corpus';
 import { assetUrl } from '@/utils/files/assetUrl';
+import { isRemoteFileSource, resolveLocalPathFromViewerSource } from '@/utils/files/fileSources';
 
 /** One transcript passage, positioned in the recording. */
 export interface AudioSegment {
@@ -122,31 +127,36 @@ export const AudioViewer: FC<AudioViewerProps> = ({ filePath, corpusRef, mimeTyp
   const api = useApi();
   const audioRef = useRef<HTMLAudioElement>(null);
   const lastHighlightAt = useRef(0);
+  const loadIdRef = useRef(0);
+  const ownedObjectUrlRef = useRef<string | null>(null);
   const [currentMs, setCurrentMs] = useState(0);
   const [failed, setFailed] = useState(false);
-  const [corpusSrc, setCorpusSrc] = useState<string | null>(null);
+  const [audioSrc, setAudioSrc] = useState<string | undefined>(undefined);
+  const [usingAssetSrc, setUsingAssetSrc] = useState(false);
   const corpusSourceId = corpusRef?.sourceId;
   const corpusEntryPath = corpusRef?.entryPath;
 
-  // The modal keeps one AudioViewer mounted and swaps `filePath` as the reader
-  // travels citations, so a failure on one recording must not stick to the next.
-  useEffect(() => {
-    setFailed(false);
-  }, [filePath, corpusSourceId, corpusEntryPath]);
-
-  useEffect(() => {
-    if (!corpusSourceId || !corpusEntryPath) {
-      setCorpusSrc(null);
-      return;
+  const revokeOwnedObjectUrl = useCallback(() => {
+    if (ownedObjectUrlRef.current) {
+      URL.revokeObjectURL(ownedObjectUrlRef.current);
+      ownedObjectUrlRef.current = null;
     }
+  }, []);
 
-    let active = true;
-    let ownedObjectUrl: string | null = null;
-    setCorpusSrc(null);
-
-    void readSourceBytes(filePath, api, { sourceId: corpusSourceId, entryPath: corpusEntryPath })
-      .then((result) => {
-        if (!active) return;
+  const loadFromBytes = useCallback(
+    async (
+      resolvedPath: string,
+      loadId: number,
+      activeCorpusRef?: CorpusSourceRef,
+      preferIpc = false,
+    ) => {
+      try {
+        const result = activeCorpusRef
+          ? await readSourceBytes(filePath, api, activeCorpusRef)
+          : preferIpc
+            ? await api.readFileBytes(resolvedPath)
+            : await readSourceBytes(resolvedPath, api);
+        if (loadIdRef.current !== loadId) return;
         if (!result.ok) {
           setFailed(true);
           return;
@@ -158,20 +168,66 @@ export const AudioViewer: FC<AudioViewerProps> = ({ filePath, corpusRef, mimeTyp
             { type: mimeType || 'audio/mpeg' },
           ),
         );
-        ownedObjectUrl = url;
-        setCorpusSrc(url);
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      });
+        if (loadIdRef.current !== loadId) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        revokeOwnedObjectUrl();
+        ownedObjectUrlRef.current = url;
+        setUsingAssetSrc(false);
+        setAudioSrc(url);
+      } catch {
+        if (loadIdRef.current === loadId) setFailed(true);
+      }
+    },
+    [api, filePath, mimeType, revokeOwnedObjectUrl],
+  );
+
+  // The modal keeps one AudioViewer mounted and swaps `filePath` as the reader
+  // travels citations, so a failure on one recording must not stick to the next.
+  useEffect(() => {
+    loadIdRef.current += 1;
+    const loadId = loadIdRef.current;
+
+    revokeOwnedObjectUrl();
+    setFailed(false);
+    setUsingAssetSrc(false);
+
+    if (corpusSourceId && corpusEntryPath) {
+      setAudioSrc(undefined);
+      void loadFromBytes(filePath, loadId, { sourceId: corpusSourceId, entryPath: corpusEntryPath });
+    } else if (isRemoteFileSource(filePath)) {
+      setAudioSrc(filePath);
+    } else {
+      const resolvedPath = resolveLocalPathFromViewerSource(filePath);
+      if (hasTauriAssetProtocol() && isScopedAssetPath(resolvedPath)) {
+        setUsingAssetSrc(true);
+        setAudioSrc(assetUrl(resolvedPath));
+      } else {
+        setAudioSrc(undefined);
+        void loadFromBytes(resolvedPath, loadId);
+      }
+    }
 
     return () => {
-      active = false;
-      if (ownedObjectUrl) URL.revokeObjectURL(ownedObjectUrl);
+      loadIdRef.current += 1;
+      revokeOwnedObjectUrl();
     };
-  }, [api, corpusEntryPath, corpusSourceId, filePath, mimeType]);
+  }, [corpusEntryPath, corpusSourceId, filePath, loadFromBytes, revokeOwnedObjectUrl]);
 
-  const resolvedAudioSrc = corpusSourceId && corpusEntryPath ? (corpusSrc ?? undefined) : assetUrl(filePath);
+  const handleAudioError = useCallback(() => {
+    if (usingAssetSrc) {
+      setUsingAssetSrc(false);
+      void loadFromBytes(
+        resolveLocalPathFromViewerSource(filePath),
+        loadIdRef.current,
+        undefined,
+        true,
+      );
+      return;
+    }
+    setFailed(true);
+  }, [filePath, loadFromBytes, usingAssetSrc]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -184,7 +240,7 @@ export const AudioViewer: FC<AudioViewerProps> = ({ filePath, corpusRef, mimeTyp
     if (audio.readyState > 0) seek();
     audio.addEventListener('loadedmetadata', seek);
     return () => audio.removeEventListener('loadedmetadata', seek);
-  }, [seekToMs, filePath]);
+  }, [seekToMs, filePath, audioSrc]);
 
   const handleTimeUpdate = useCallback(() => {
     const now = Date.now();
@@ -208,11 +264,11 @@ export const AudioViewer: FC<AudioViewerProps> = ({ filePath, corpusRef, mimeTyp
         ref={audioRef}
         controls
         preload="metadata"
-        src={resolvedAudioSrc}
+        src={audioSrc}
         className="w-full shrink-0"
         aria-label="Recording playback"
         onTimeUpdate={handleTimeUpdate}
-        onError={() => setFailed(true)}
+        onError={handleAudioError}
       />
 
       {failed && (

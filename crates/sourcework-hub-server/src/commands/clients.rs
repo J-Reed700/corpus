@@ -135,6 +135,7 @@ pub async fn hub_list_clients_impl(db: &Database) -> Result<Vec<HubClientDto>> {
 pub async fn hub_create_client_impl(
     db: &Database,
     request: HubCreateClientRequestDto,
+    bound_addr: Option<&str>,
 ) -> Result<HubClientTokenResultDto> {
     let grant = if let Some(custom) = &request.grant {
         dto_to_grant(custom)?
@@ -155,7 +156,7 @@ pub async fn hub_create_client_impl(
         client_id: created.id.as_str().to_owned(),
         name: created.name,
         token: created.token,
-        mcp_endpoint: mcp_endpoint(&host_settings.bind_addr),
+        mcp_endpoint: mcp_endpoint(bound_addr.unwrap_or(&host_settings.bind_addr)),
     })
 }
 
@@ -189,6 +190,7 @@ pub(crate) fn mcp_endpoint(bind_addr: &str) -> String {
 pub async fn hub_rotate_client_token_impl(
     db: &Database,
     client_id: String,
+    bound_addr: Option<&str>,
 ) -> Result<HubClientTokenResultDto> {
     let trimmed = client_id.trim();
     let (name, token) = control_store::rotate_client_token(db, trimmed)
@@ -202,7 +204,7 @@ pub async fn hub_rotate_client_token_impl(
         client_id: trimmed.to_owned(),
         name,
         token,
-        mcp_endpoint: mcp_endpoint(&host_settings.bind_addr),
+        mcp_endpoint: mcp_endpoint(bound_addr.unwrap_or(&host_settings.bind_addr)),
     })
 }
 

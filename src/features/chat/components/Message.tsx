@@ -36,7 +36,7 @@ import { useConversationsStore } from '@/shared/conversations/conversationsStore
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
 import { useDrawnReply } from '@/shared/conversations/useDrawnReply';
 import { markHintSeen, useDiscoverabilityHint } from '@/shared/discoverability/hints';
-import type { DisplayMessage, SourceWithMetadata } from '@/types/domain/conversation';
+import type { DisplayMessage, SourceWithMetadata, ToolPreferences } from '@/types/domain/conversation';
 import { withoutMarks } from '@/utils/chat/replyPieces';
 
 const lookupConversation = (s: ConversationsState, id: string | undefined) => (
@@ -62,6 +62,8 @@ interface MessageProps {
   nextMessageId?: string;
   /** The model answering this chat's next turn can see pictures. */
   chatModelSeesImages?: boolean;
+  /** Resolves the conversation's active composer tool preferences for edited sends. */
+  resolveEffectiveToolPreferences?: () => ToolPreferences;
 }
 
 export const Message = memo(({
@@ -71,6 +73,7 @@ export const Message = memo(({
   previousMessageId,
   nextMessageId,
   chatModelSeesImages = false,
+  resolveEffectiveToolPreferences,
 }: MessageProps) => {
   const navigate = useAppNavigate();
   const answerRef = useRef<HTMLDivElement>(null);
@@ -248,6 +251,7 @@ export const Message = memo(({
     activeConversationId,
     isMessageBookmarked,
     normalizedMarkdownContent,
+    resolveEffectiveToolPreferences,
   });
 
   const {

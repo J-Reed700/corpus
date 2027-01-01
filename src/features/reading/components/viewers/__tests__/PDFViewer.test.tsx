@@ -56,6 +56,23 @@ describe('PDF citation navigation', () => {
     rerender(<PDFViewer filePath="/test.pdf" highlight={{ text: 'A completely different passage absent from this PDF', page: 1 }} onMatch={onMatch} />);
     await waitFor(() => expect(onMatch).toHaveBeenLastCalledWith('none'));
     expect(screen.getByTestId('pdf-text').querySelectorAll('mark')).toHaveLength(0);
+    expect(screen.getByTestId('pdf-text')).toHaveAttribute('data-page', '1');
+  });
+
+  it('jumps to highlight.page and reports location when text layer has no match (OCR fallback)', async () => {
+    const onMatch = vi.fn();
+    const onLocationResolved = vi.fn();
+    render(
+      <PDFViewer
+        filePath="/ocr-scan.pdf"
+        highlight={{ text: 'OCR passage absent from PDF text layer', page: 2 }}
+        onMatch={onMatch}
+        onLocationResolved={onLocationResolved}
+      />,
+    );
+    await waitFor(() => expect(onMatch).toHaveBeenCalledWith('none'));
+    expect(screen.getByTestId('pdf-text')).toHaveAttribute('data-page', '2');
+    expect(onLocationResolved).toHaveBeenCalledWith('p. 2');
   });
 
   it('prefers custom loadBytes over corpusRef and falls back to corpusRef when loadBytes is absent', async () => {

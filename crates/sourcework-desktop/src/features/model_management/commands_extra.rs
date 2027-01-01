@@ -310,10 +310,24 @@ pub async fn delete_downloaded_model_and_file_impl(
     }
 
     let deleted = repository.find_by_id(model_id).await?;
-    // Unload in-memory weights / sidecars BEFORE deleting files on disk so
-    // stale VRAM/RAM weights are released and Windows file-sharing locks do
-    // not block removal.
     if let Some(ref model) = deleted {
+        if model.is_active_for_chat()
+            || model.is_active_for_embedding()
+            || model.is_active_for_utility()
+        {
+            return Err(AppError::InvalidInput(format!(
+                "Cannot delete model with id '{}': it is currently active. Deactivate it first.",
+                model_id
+            )));
+        }
+
+        // Unload in-memory weights / sidecars for this inactive model BEFORE
+        // deleting files on disk so stale VRAM/RAM weights are released and
+        // Windows file-sharing locks do not block removal. Active models are
+        // rejected above (and atomically in `delete_if_not_active`), and
+        // inactive embedding models are not bound to the live
+        // `embedding_runtime` or `runtime_index`, so we never tear down the
+        // active embedding runtime here.
         match model.model_type() {
             ModelType::Speech => {
                 state.speech.unload().await;
@@ -324,17 +338,7 @@ pub async fn delete_downloaded_model_and_file_impl(
             ModelType::Reranker => {
                 state.reranker.release().await;
             }
-            ModelType::TextEmbeddings => {
-                let _switch = state.embedding_switch.lock().await;
-                state.invalidate_embedding_cache();
-                if model.is_active_for_embedding() {
-                    if let Err(err) = state.runtime_index.unbind().await {
-                        tracing::warn!(%err, "Failed to unbind vector index before deleting active embedding model");
-                    }
-                    state.query_cache.invalidate_corpus();
-                    state.refresh_summary_tier().await;
-                }
-            }
+            ModelType::TextEmbeddings => {}
             ModelType::LanguageModel | ModelType::Vision => {
                 state.invalidate_llm_instances(InvalidationCause::ModelDeleted {
                     model_id: model.model_id().to_owned(),
@@ -354,5 +358,200 @@ pub async fn delete_downloaded_model_and_file_impl(
             error!(error = %e, id = %model_id, "Failed to delete downloaded model");
             Err(e)
         }
+    }
+}
+
+#[cfg(test)]
+mod delete_tests {
+    use super::*;
+    use crate::tests::common::setup_test_container;
+    use sourcework_core::domain::value_objects::ArtifactIdentity;
+    use tempfile::tempdir;
+
+    fn write_model_file(dir: &Path, model_id: &str) -> PathBuf {
+        let model_dir = dir.join("models").join(model_id);
+        std::fs::create_dir_all(&model_dir).expect("create model dir");
+        let path = model_dir.join("model.gguf");
+        std::fs::write(&path, b"weights").expect("write model weights");
+        path
+    }
+
+    #[tokio::test]
+    async fn rejects_deleting_active_embedding_model_without_tearing_down_runtime() {
+        let container = setup_test_container().await.expect("test container");
+        let state = ModelManagementState::from_container(&container);
+        let dir = tempdir().expect("temp dir");
+        let path = write_model_file(dir.path(), "active-embed-model");
+
+        let model = DownloadedModel::new_with_catalog(
+            "row-active-embed".to_string(),
+            "Active Embed".to_string(),
+            "active-embed-model".to_string(),
+            ModelLocation::LocalFile { path: path.clone() },
+            7,
+            "bert".to_string(),
+            None,
+            |_| Some(ModelType::TextEmbeddings),
+        )
+        .expect("construct model");
+        assert_eq!(model.model_type(), ModelType::TextEmbeddings);
+        container
+            .downloaded_models()
+            .save(&model)
+            .await
+            .expect("save model");
+        let identity = ArtifactIdentity::from_digest(&[1; 32]);
+        container
+            .active_models()
+            .set_active_embedding_model(model.model_id(), Some(&identity))
+            .await
+            .expect("activate embedding model");
+
+        let generation_before = state.query_cache.generation();
+
+        let err = delete_downloaded_model_and_file_impl(&state, "row-active-embed", true)
+            .await
+            .expect_err("active embedding model must not be deletable");
+
+        assert!(
+            matches!(err, AppError::InvalidInput(ref msg) if msg.contains("currently active")),
+            "unexpected error: {err:?}"
+        );
+        assert_eq!(
+            state.query_cache.generation(),
+            generation_before,
+            "query cache must not be invalidated when active model deletion is rejected"
+        );
+        assert!(path.exists(), "weights must survive rejected delete");
+        assert!(
+            container
+                .downloaded_models()
+                .find_by_id("row-active-embed")
+                .await
+                .expect("query")
+                .is_some(),
+            "record must survive rejected delete"
+        );
+    }
+
+    #[tokio::test]
+    async fn deletes_inactive_embedding_model_without_invalidating_active_runtime() {
+        let container = setup_test_container().await.expect("test container");
+        let state = ModelManagementState::from_container(&container);
+        let dir = tempdir().expect("temp dir");
+        let path = write_model_file(dir.path(), "inactive-embed-model");
+
+        let model = DownloadedModel::new_with_catalog(
+            "row-inactive-embed".to_string(),
+            "Inactive Embed".to_string(),
+            "inactive-embed-model".to_string(),
+            ModelLocation::LocalFile { path: path.clone() },
+            7,
+            "bert".to_string(),
+            None,
+            |_| Some(ModelType::TextEmbeddings),
+        )
+        .expect("construct model");
+        assert_eq!(model.model_type(), ModelType::TextEmbeddings);
+        container
+            .downloaded_models()
+            .save(&model)
+            .await
+            .expect("save model");
+
+        let generation_before = state.query_cache.generation();
+
+        delete_downloaded_model_and_file_impl(&state, "row-inactive-embed", true)
+            .await
+            .expect("inactive embedding model should delete");
+
+        assert_eq!(
+            state.query_cache.generation(),
+            generation_before,
+            "deleting an inactive embedding model must not invalidate the live query cache"
+        );
+        assert!(!path.exists(), "weights should be removed from disk");
+        assert!(
+            container
+                .downloaded_models()
+                .find_by_id("row-inactive-embed")
+                .await
+                .expect("query")
+                .is_none(),
+            "record should be removed"
+        );
+    }
+
+    #[tokio::test]
+    async fn rejects_deleting_active_chat_or_utility_model() {
+        let container = setup_test_container().await.expect("test container");
+        let state = ModelManagementState::from_container(&container);
+        let dir = tempdir().expect("temp dir");
+
+        let chat_path = write_model_file(dir.path(), "active-chat-model");
+        let chat = DownloadedModel::new(
+            "row-active-chat".to_string(),
+            "Active Chat".to_string(),
+            "active-chat-model".to_string(),
+            ModelLocation::LocalFile {
+                path: chat_path.clone(),
+            },
+            7,
+            "llama".to_string(),
+            None,
+        )
+        .expect("construct chat model");
+        container
+            .downloaded_models()
+            .save(&chat)
+            .await
+            .expect("save chat model");
+        container
+            .active_models()
+            .set_active_chat_model(chat.model_id())
+            .await
+            .expect("activate chat model");
+
+        let chat_err = delete_downloaded_model_and_file_impl(&state, "row-active-chat", true)
+            .await
+            .expect_err("active chat model must not be deletable");
+        assert!(
+            matches!(chat_err, AppError::InvalidInput(ref msg) if msg.contains("currently active")),
+            "unexpected chat error: {chat_err:?}"
+        );
+        assert!(chat_path.exists());
+
+        let util_path = write_model_file(dir.path(), "active-util-model");
+        let util = DownloadedModel::new(
+            "row-active-util".to_string(),
+            "Active Utility".to_string(),
+            "active-util-model".to_string(),
+            ModelLocation::LocalFile {
+                path: util_path.clone(),
+            },
+            7,
+            "llama".to_string(),
+            None,
+        )
+        .expect("construct utility model");
+        container
+            .downloaded_models()
+            .save(&util)
+            .await
+            .expect("save utility model");
+        container
+            .active_models()
+            .set_active_utility_model(util.model_id())
+            .await
+            .expect("activate utility model");
+
+        let util_err = delete_downloaded_model_and_file_impl(&state, "row-active-util", true)
+            .await
+            .expect_err("active utility model must not be deletable");
+        assert!(
+            matches!(util_err, AppError::InvalidInput(ref msg) if msg.contains("currently active")),
+            "unexpected utility error: {util_err:?}"
+        );
+        assert!(util_path.exists());
     }
 }

@@ -135,13 +135,18 @@ export const backupApi = {
    * Restores from an archive the user picks in the Rust-side file dialog.
    * Pass `null` first: the keyring usually holds the key already. A
    * `needs_secret` outcome means asking for the passphrase or the recovery
-   * code and calling again with it.
+   * code and calling again with `reuseRememberedSource: true` so the picker
+   * does not open a second time for the same attempt.
    */
   restoreArchive: async (
     secret: string | null,
+    reuseRememberedSource = false,
   ): Promise<ApiResult<RestoreArchiveResult>> => {
     const result = await apiCall('plugin_restore_archive', {
-      request: { secret },
+      request: {
+        secret,
+        reuseRememberedSource: Boolean(reuseRememberedSource),
+      },
     });
     if (result.ok && result.data.outcome === 'restored') {
       useRestoreLockoutStore

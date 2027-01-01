@@ -11,13 +11,13 @@ import { IMPORT_PREVIEW_MUTATION_KEY } from '@/features/learning/portability/use
 import { LEARNING_PROGRAMS_KEY, learningProgramKey } from '@/shared/queryKeys/learningQueryKeys';
 import { deferred } from '@/tests/helpers/deferred';
 
-const mocks = vi.hoisted(() => ({ open: vi.fn(), preview: vi.fn(), apply: vi.fn(), cancel: vi.fn(), flush: vi.fn(), onImported: vi.fn() }));
-vi.mock('@tauri-apps/plugin-dialog', () => ({ open: mocks.open }));
+const mocks = vi.hoisted(() => ({ pickFile: vi.fn(), preview: vi.fn(), apply: vi.fn(), cancel: vi.fn(), flush: vi.fn(), onImported: vi.fn() }));
 vi.mock('@/lib/lifecycle/pendingSaves', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/lib/lifecycle/pendingSaves')>(),
   flushPendingSaves: mocks.flush,
 }));
 vi.mock('@/lib/api/api', () => ({ default: {
+  pickLearningPackFile: mocks.pickFile,
   previewLearningPackImport: mocks.preview,
   applyLearningPackImport: mocks.apply,
   cancelLearningPackImportPreview: mocks.cancel,
@@ -55,7 +55,7 @@ function renderFlow(client = new QueryClient({ defaultOptions: { queries: { retr
 describe('Importing a course onto this computer', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    mocks.open.mockResolvedValue('/Volumes/USB/field-biology.sourcework-learning');
+    mocks.pickFile.mockResolvedValue(ok('/Volumes/USB/field-biology.sourcework-learning'));
     mocks.flush.mockResolvedValue(true);
     respondByPolicy({});
     mocks.apply.mockImplementation(async (request: { previewId: string }) => ok(workspace('course-1', [previewOf({ previewId: request.previewId, sourcePath: '/Volumes/USB/field-biology.sourcework-learning', conflictPolicy: 'merge_safe' }, { status: 'applied' })], [{ id: 'import-1', previewId: request.previewId, importedProgramId: 'course-1', backupId: null, appliedChanges: [], importedAt: 1_790_000_000_000 }])));
@@ -66,7 +66,7 @@ describe('Importing a course onto this computer', () => {
     const user = userEvent.setup();
     const { invalidate } = renderFlow();
     await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
-    expect(mocks.open).toHaveBeenCalledWith(expect.objectContaining({ multiple: false, directory: false, filters: [{ name: 'Sourcework course', extensions: ['sourcework-learning', 'lattice-learning'] }] }));
+    expect(mocks.pickFile).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(1));
     const request = mocks.preview.mock.calls[0][0];
     expect(request).toEqual({ sourcePath: '/Volumes/USB/field-biology.sourcework-learning', conflictPolicy: 'merge_safe', operationId: expect.any(String), previewId: expect.any(String) });
@@ -243,10 +243,10 @@ describe('Importing a course onto this computer', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('Preview cancelled. Nothing was imported.');
     expect(screen.queryByText(/Dry run/)).not.toBeInTheDocument();
 
-    mocks.open.mockResolvedValueOnce(null);
+    mocks.pickFile.mockResolvedValueOnce(ok(null));
     await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
     expect(mocks.preview).toHaveBeenCalledTimes(1);
-    mocks.open.mockRejectedValueOnce(new Error('Dialog unavailable'));
+    mocks.pickFile.mockResolvedValueOnce(fail('Dialog unavailable'));
     await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Dialog unavailable');
     expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument();
@@ -420,10 +420,10 @@ describe('Importing a course onto this computer', () => {
     await user.click(await screen.findByRole('button', { name: 'Cancel preview' }));
     await waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: 'Field biology' })).not.toBeInTheDocument());
 
-    mocks.open.mockResolvedValueOnce(null);
+    mocks.pickFile.mockResolvedValueOnce(ok(null));
     await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Choose a course file…' })).toBeEnabled());
-    expect(mocks.open).toHaveBeenCalledTimes(2);
+    expect(mocks.pickFile).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole('heading', { level: 3, name: 'Field biology' })).not.toBeInTheDocument();
   });
 
@@ -432,9 +432,9 @@ describe('Importing a course onto this computer', () => {
     renderFlow();
     await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
     await screen.findByRole('heading', { level: 3, name: 'Field biology' });
-    mocks.open.mockResolvedValueOnce(null);
+    mocks.pickFile.mockResolvedValueOnce(ok(null));
     await user.click(screen.getByRole('button', { name: 'Choose a course file…' }));
-    await waitFor(() => expect(mocks.open).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.pickFile).toHaveBeenCalledTimes(2));
     expect(screen.getByRole('heading', { level: 3, name: 'Field biology' })).toBeVisible();
   });
 

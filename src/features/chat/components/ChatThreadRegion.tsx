@@ -14,7 +14,12 @@ import {
   type VirtualizedMessageListHandle,
 } from '@/features/chat/components/VirtualizedMessageList';
 import type { CompactionRun } from '@/features/chat/stores/compactionStore';
-import type { CompactionRecord, ConversationMessage, OptimisticMessage } from '@/types/domain/conversation';
+import type {
+  CompactionRecord,
+  ConversationMessage,
+  OptimisticMessage,
+  ToolPreferences,
+} from '@/types/domain/conversation';
 
 type ThreadMessage = ConversationMessage | OptimisticMessage;
 
@@ -44,6 +49,7 @@ interface ChatThreadRegionProps {
   onDismissCompaction: (conversationId: string) => void;
   scopedSpaceName: string | null;
   onMoveToGeneral: () => void;
+  resolveEffectiveToolPreferences?: () => ToolPreferences;
 }
 
 export function ChatThreadRegion({
@@ -72,6 +78,7 @@ export function ChatThreadRegion({
   onDismissCompaction,
   scopedSpaceName,
   onMoveToGeneral,
+  resolveEffectiveToolPreferences,
 }: ChatThreadRegionProps) {
   const renderMessageItem = useCallback(
     (message: ThreadMessage, index: number) => {
@@ -93,6 +100,7 @@ export function ChatThreadRegion({
             }
             nextMessageId={next && 'id' in next ? next.id : undefined}
             chatModelSeesImages={chatModelSeesImages}
+            resolveEffectiveToolPreferences={resolveEffectiveToolPreferences}
           />
           {showCompactionDivider && compactionRecord && (
             <div
@@ -117,6 +125,7 @@ export function ChatThreadRegion({
       getMessageKey,
       messages,
       prefersReducedMotion,
+      resolveEffectiveToolPreferences,
       threadStartsAfter,
     ],
   );

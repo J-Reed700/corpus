@@ -6,6 +6,8 @@
 
 export { Button, buttonVariants } from './primitives/button';
 export type { ButtonProps } from './primitives/button';
+export { ExternalLink } from './ExternalLink';
+export type { ExternalLinkProps } from './ExternalLink';
 export { Input } from './input';
 export type { InputProps, InputSize } from './input';
 export { Textarea } from './textarea';

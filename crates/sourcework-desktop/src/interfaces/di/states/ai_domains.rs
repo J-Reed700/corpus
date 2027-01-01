@@ -2,8 +2,9 @@
 //! `ConversationState`, `LearningState`, and `ModelManagementState`.
 //! Zero `Container` fields.
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use crate::features::conversation::chat::ports::{ChatModels, ChatRuntime};
 use crate::features::conversation::memory::CompactionSlots;
@@ -141,6 +142,7 @@ pub struct LearningState {
     role_models: RoleModels,
     settings_repository: Arc<dyn SettingsRepositoryPort>,
     downloaded_models: Arc<dyn DownloadedModelRepository>,
+    picked_pack_files: Arc<Mutex<HashSet<PathBuf>>>,
 }
 
 impl LearningState {
@@ -162,6 +164,7 @@ impl LearningState {
             role_models: container.role_models(),
             settings_repository: Arc::clone(container.settings_repository()),
             downloaded_models: container.downloaded_models(),
+            picked_pack_files: Arc::new(Mutex::new(HashSet::new())),
         }
     }
 
@@ -171,6 +174,24 @@ impl LearningState {
 
     pub fn data_dir(&self) -> &Path {
         &self.data_dir
+    }
+
+    /// Records a canonical learning-pack path chosen via the Rust-side native
+    /// OS file picker so `preview_learning_pack_import` may read it.
+    pub fn authorize_picked_pack_file(&self, canonical: PathBuf) {
+        self.picked_pack_files
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(canonical);
+    }
+
+    /// Whether `canonical` was chosen via the Rust-side native OS file picker
+    /// in this session.
+    pub fn is_picked_pack_file(&self, canonical: &Path) -> bool {
+        self.picked_pack_files
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .contains(canonical)
     }
 
     pub fn background(&self) -> &Arc<BackgroundTasks> {

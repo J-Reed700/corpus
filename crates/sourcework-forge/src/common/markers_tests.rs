@@ -13,7 +13,7 @@ fn a_review_is_marked_by_its_submission_and_nothing_else() {
         review_marker("submission-2"),
         "new for a new submission"
     );
-    assert!(first.starts_with("<!-- lattice-review:") && first.ends_with(" -->"));
+    assert!(first.starts_with("<!-- sourcework-review:") && first.ends_with(" -->"));
     assert!(
         !first.contains("submission"),
         "the caller's value is not shown: {first}"
@@ -23,10 +23,10 @@ fn a_review_is_marked_by_its_submission_and_nothing_else() {
 
 #[test]
 fn a_comment_is_marked_by_its_local_id() {
-    assert_eq!(comment_marker("c3"), "<!-- lattice-comment:c3 -->");
+    assert_eq!(comment_marker("c3"), "<!-- sourcework-comment:c3 -->");
     assert_eq!(
         comment_marker("0b6f8f9e-2c1a-4d7e-9a43-5f0e1c2d3b4a"),
-        "<!-- lattice-comment:0b6f8f9e-2c1a-4d7e-9a43-5f0e1c2d3b4a -->"
+        "<!-- sourcework-comment:0b6f8f9e-2c1a-4d7e-9a43-5f0e1c2d3b4a -->"
     );
     assert_ne!(comment_marker("c3"), comment_marker("c4"));
 }
@@ -38,7 +38,7 @@ fn an_id_that_could_end_a_comment_early_is_hashed() {
         let marker = comment_marker(odd);
         assert_eq!(marker.matches("-->").count(), 1, "{odd:?} -> {marker}");
         assert!(!marker.contains('\n'));
-        assert!(marker.starts_with("<!-- lattice-comment:h-"), "{marker}");
+        assert!(marker.starts_with("<!-- sourcework-comment:h-"), "{marker}");
         assert_eq!(marker, comment_marker(odd), "stable");
     }
     assert_ne!(comment_marker("a b"), comment_marker("a  b"));
@@ -47,8 +47,8 @@ fn an_id_that_could_end_a_comment_early_is_hashed() {
 #[test]
 fn a_marker_goes_after_the_text_on_its_own_line() {
     assert_eq!(
-        with_marker("Fix this.\n", "<!-- lattice-comment:c1 -->"),
-        "Fix this.\n\n<!-- lattice-comment:c1 -->"
+        with_marker("Fix this.\n", "<!-- sourcework-comment:c1 -->"),
+        "Fix this.\n\n<!-- sourcework-comment:c1 -->"
     );
     assert_eq!(with_marker("  \n", "<!-- m -->"), "<!-- m -->");
 }
@@ -60,11 +60,42 @@ fn markers_are_taken_out_of_what_is_imported() {
     let review = with_marker("Overall: good.", &review_marker("s1"));
     assert_eq!(strip_markers(&review), "Overall: good.");
     assert_eq!(strip_markers(&review_marker("s1")), "");
-    // Even in the middle, and more than one.
+    // Both current sourcework markers and legacy pre-rebrand lattice markers are stripped.
     assert_eq!(
-        strip_markers("a <!-- lattice-comment:c1 --> b <!-- lattice-review:abc --> c"),
-        "a  b  c"
+        strip_markers(
+            "a <!-- sourcework-comment:c1 --> b <!-- lattice-comment:c2 --> c <!-- sourcework-review:abc --> d <!-- lattice-review:def --> e"
+        ),
+        "a  b  c  d  e"
     );
+}
+
+#[test]
+fn matcher_recognizes_both_current_and_legacy_markers() {
+    let c_mark = comment_marker("c3");
+    assert!(matches_marker(
+        "Reply\n\n<!-- sourcework-comment:c3 -->",
+        &c_mark
+    ));
+    assert!(matches_marker(
+        "Reply\n\n<!-- lattice-comment:c3 -->",
+        &c_mark
+    ));
+    assert!(!matches_marker(
+        "Reply\n\n<!-- lattice-comment:c4 -->",
+        &c_mark
+    ));
+
+    let r_mark = review_marker("s1");
+    let legacy_r_mark = r_mark.replacen("sourcework-review:", "lattice-review:", 1);
+    assert!(matches_marker(&format!("Looks good\n\n{r_mark}"), &r_mark));
+    assert!(matches_marker(
+        &format!("Looks good\n\n{legacy_r_mark}"),
+        &r_mark
+    ));
+    assert!(!matches_marker(
+        &format!("Looks good\n\n{}", review_marker("s2")),
+        &r_mark
+    ));
 }
 
 #[test]
@@ -73,6 +104,10 @@ fn text_that_holds_no_marker_is_untouched() {
         "",
         "  plain  \n",
         "<!-- somebody else's comment -->\n\n",
+        "<!-- sourcework-other:1 -->\n",
+        "<!-- sourcework-comment:unterminated",
+        "<!-- sourcework-comment:a\nb -->",
+        "<!-- sourcework- and then -->",
         "<!-- lattice-other:1 -->\n",
         "<!-- lattice-comment:unterminated",
         "<!-- lattice-comment:a\nb -->",
@@ -84,6 +119,9 @@ fn text_that_holds_no_marker_is_untouched() {
 
 #[test]
 fn what_looks_like_a_marker_but_is_not_stays_beside_a_real_one() {
-    let text = "<!-- lattice-other:1 --> keep\n\n<!-- lattice-comment:c1 -->";
-    assert_eq!(strip_markers(text), "<!-- lattice-other:1 --> keep");
+    let text = "<!-- sourcework-other:1 --> <!-- lattice-other:1 --> keep\n\n<!-- sourcework-comment:c1 -->\n<!-- lattice-comment:c2 -->";
+    assert_eq!(
+        strip_markers(text),
+        "<!-- sourcework-other:1 --> <!-- lattice-other:1 --> keep"
+    );
 }

@@ -260,11 +260,14 @@ impl crate::features::daily_notes::ports::NoteProjection for VaultNoteProjection
 /// [`FolderThreads`](crate::features::explorer::folders::FolderThreads), and
 /// [`ReviewThreads`](crate::features::git_review::service::ReviewThreads).
 ///
-/// Holds only the concrete/port handles needed to cancel an in-flight turn,
-/// delete attached documents, release chat pictures, delete the conversation
-/// row, and sweep orphaned web snapshots.
+/// Holds only the concrete/port handles needed to cancel in-flight turns and
+/// research jobs, delete attached documents, release chat pictures, delete the
+/// conversation row, and sweep orphaned web snapshots across the tangent subtree.
 #[derive(Clone)]
 pub(crate) struct ChatThreadDeleter {
+    database: Database,
+    jobs: Arc<sourcework_runtime::jobs::JobRuntime>,
+    research_waiters: Arc<crate::features::conversation::chat::ResearchWaiters>,
     turn_cancellation:
         Arc<crate::features::conversation::chat::cancellation::TurnCancellationRegistry>,
     document_scope: Arc<dyn sourcework_core::application::ports::document_scope::DocumentScopePort>,
@@ -275,7 +278,11 @@ pub(crate) struct ChatThreadDeleter {
 }
 
 impl ChatThreadDeleter {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
+        database: Database,
+        jobs: Arc<sourcework_runtime::jobs::JobRuntime>,
+        research_waiters: Arc<crate::features::conversation::chat::ResearchWaiters>,
         turn_cancellation: Arc<
             crate::features::conversation::chat::cancellation::TurnCancellationRegistry,
         >,
@@ -288,6 +295,9 @@ impl ChatThreadDeleter {
         web_page_snapshots: Arc<crate::features::web::snapshots::WebPageSnapshotService>,
     ) -> Self {
         Self {
+            database,
+            jobs,
+            research_waiters,
             turn_cancellation,
             document_scope,
             delete_document,
@@ -297,25 +307,44 @@ impl ChatThreadDeleter {
         }
     }
 
-    /// Delete a conversation and every owned artifact (in-flight turn,
-    /// attachments, inline pictures, messages, and orphaned page snapshots).
+    /// Delete a conversation and every owned artifact across the conversation
+    /// and its descendant tangent subtree (live deep-research jobs, in-flight
+    /// turns, attachments, inline pictures, messages, and orphaned page
+    /// snapshots).
     pub(crate) async fn delete_conversation(&self, conversation_id: &str) -> Result<()> {
-        // A turn already generating for this conversation should not continue
-        // producing work after the user deletes it. Vector indexing is a
-        // separate detached task; its final write checks the source rows
-        // atomically.
-        self.turn_cancellation.request_cancel(conversation_id, None);
+        // Resolve the full tangent subtree before the parent row is deleted,
+        // because ON DELETE CASCADE removes child tangent rows immediately.
+        let subtree_ids = self.tangent_subtree_ids(conversation_id).await;
 
-        // A file attached to a chat exists only for that chat: deleting through
-        // the document use case is what also drops its vectors and releases
-        // its library blob. A failure is logged and does not block the delete
-        // the user asked for: the startup sweep collects whatever is left.
-        self.delete_attachments(conversation_id).await;
-        // The pictures' files before the rows that name them go with the
-        // conversation. A failure is logged and the delete goes ahead; the
-        // delete records the files left, and the startup sweep removes them.
-        if let Err(error) = self.chat_images.release_conversation(conversation_id).await {
-            warn!(%error, "Could not release a deleted conversation's pictures");
+        for id in &subtree_ids {
+            if let Err(error) =
+                crate::features::conversation::chat::cancel_research_jobs_for_conversation(
+                    &self.jobs,
+                    &self.research_waiters,
+                    id,
+                )
+                .await
+            {
+                warn!(%error, conversation_id = id.as_str(), "Could not cancel live research jobs for a deleted conversation");
+            }
+
+            // A turn already generating for this conversation (or a child tangent)
+            // should not continue producing work after the user deletes it. Vector
+            // indexing is a separate detached task; its final write checks the
+            // source rows atomically.
+            self.turn_cancellation.request_cancel(id, None);
+
+            // A file attached to a chat exists only for that chat: deleting through
+            // the document use case is what also drops its vectors and releases
+            // its library blob. A failure is logged and does not block the delete
+            // the user asked for: the startup sweep collects whatever is left.
+            self.delete_attachments(id).await;
+            // The pictures' files before the rows that name them go with the
+            // conversation. A failure is logged and the delete goes ahead; the
+            // delete records the files left, and the startup sweep removes them.
+            if let Err(error) = self.chat_images.release_conversation(id).await {
+                warn!(%error, conversation_id = id.as_str(), "Could not release a deleted conversation's pictures");
+            }
         }
 
         self.conversation_service
@@ -327,6 +356,21 @@ impl ChatThreadDeleter {
             .sweep_in_background("conversation deleted");
 
         Ok(())
+    }
+
+    /// Returns `conversation_id` and all descendant tangent conversation IDs.
+    async fn tangent_subtree_ids(&self, conversation_id: &str) -> Vec<String> {
+        let repo = crate::features::conversation::repository::ConversationRepository::new(
+            self.database.clone(),
+        );
+        match repo.list_tangent_subtree_ids(conversation_id).await {
+            Ok(ids) if !ids.is_empty() => ids,
+            Ok(_) => vec![conversation_id.to_string()],
+            Err(error) => {
+                warn!(%error, conversation_id, "Could not list tangent subtree for deletion");
+                vec![conversation_id.to_string()]
+            }
+        }
     }
 
     /// Delete every document this conversation owns.
@@ -404,6 +448,9 @@ impl Container {
     /// and [`ReviewThreads`](crate::features::git_review::service::ReviewThreads).
     pub(crate) fn thread_deleter(&self) -> ChatThreadDeleter {
         ChatThreadDeleter::new(
+            self.database().clone(),
+            Arc::clone(self.jobs()),
+            Arc::clone(&self.runtime().research_waiters),
             Arc::clone(&self.runtime().turn_cancellation),
             self.document_scope(),
             self.delete_document_use_case(),

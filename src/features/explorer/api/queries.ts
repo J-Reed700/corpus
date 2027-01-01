@@ -31,6 +31,8 @@ export const explorerKeys = {
   folders: ['explorer', 'folders'] as const,
   indexStatus: (root: string) => ['explorer', 'index-status', root] as const,
   dirRoot: (root: string) => ['explorer', 'dir', root] as const,
+  fileRoot: (root: string) => ['explorer', 'file', root] as const,
+  imagePreviewRoot: (root: string) => ['explorer', 'image-preview', root] as const,
   searchRoot: (root: string) => ['explorer', 'search', root] as const,
 };
 
@@ -177,13 +179,16 @@ function buildRoot(job: JobDto): string | null {
 export const FOLDER_CHANGED_EVENT = 'explorer://folder-changed';
 
 /**
- * Puts a watcher update into the cache: the folder's status, and the folders
- * list, whose counts it changed.
+ * Puts a watcher update into the cache: the folder's status, the folders list,
+ * and open directory, file, image-preview, search, and corpus queries for that
+ * folder so external edits show up immediately.
  */
 export function applyFolderChange(client: QueryClient, status: FolderIndexStatus): void {
   client.setQueryData(explorerKeys.indexStatus(status.root), status);
   void client.invalidateQueries({ queryKey: explorerKeys.folders });
   void client.invalidateQueries({ queryKey: explorerKeys.dirRoot(status.root) });
+  void client.invalidateQueries({ queryKey: explorerKeys.fileRoot(status.root) });
+  void client.invalidateQueries({ queryKey: explorerKeys.imagePreviewRoot(status.root) });
   void client.invalidateQueries({ queryKey: explorerKeys.searchRoot(status.root) });
   void client.invalidateQueries({ queryKey: corpusKeys.all });
 }

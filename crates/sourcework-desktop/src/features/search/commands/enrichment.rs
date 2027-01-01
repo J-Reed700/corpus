@@ -135,6 +135,10 @@ pub(super) async fn enrich_hybrid_results(
                 .map(|s| s.to_string());
             let document_id = Some(doc_metadata.document_id.clone());
             let full_metadata = doc_metadata.metadata.clone();
+            let position = full_metadata
+                .get("chunk_index")
+                .and_then(|v| v.as_u64())
+                .and_then(|idx| usize::try_from(idx).ok());
 
             let result = SearchResultDto {
                 id: r.id.clone(),
@@ -143,7 +147,7 @@ pub(super) async fn enrich_hybrid_results(
                 score: r.score,
                 path: path.clone(),
                 document_id: document_id.clone(),
-                position: None,
+                position,
                 vector_score: r.vector_score,
                 bm25_score: r.bm25_score,
                 vector_rank: r.vector_rank,

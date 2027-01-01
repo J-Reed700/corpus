@@ -337,7 +337,9 @@ pub async fn earlier_review(server: &MockServer, marker: &str) {
 /// try whose answer was lost, and marked as the comment `local_id`.
 pub async fn reply_already_there(server: &MockServer, local_id: &str) {
     let mut reply = fx("review_comment_reply.json");
-    reply["body"] = json!(format!("Reply one\n\n<!-- lattice-comment:{local_id} -->"));
+    reply["body"] = json!(format!(
+        "Reply one\n\n<!-- sourcework-comment:{local_id} -->"
+    ));
     get(server, &format!("{PULL}/comments"), ok(json!([reply]))).await;
 }
 

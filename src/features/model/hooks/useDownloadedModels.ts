@@ -5,6 +5,7 @@ import { type UnlistenFn } from '@tauri-apps/api/event';
 
 import { useApi } from '@/contexts/ApiContext';
 import { DOWNLOADS_QUERY_KEY } from '@/features/model/hooks/useDownloads';
+import { FIRST_RUN_STATUS_QUERY_KEY } from '@/features/model/hooks/useFirstRunSetup';
 import { LOADED_MODELS_QUERY_KEY } from '@/features/model/hooks/useLoadedModels';
 import { SPEECH_STATUS_QUERY_KEY } from '@/features/speech';
 import { TRANSCRIPTION_STATUS_QUERY_KEY } from '@/features/transcription/hooks/useTranscriptionStatus';
@@ -218,18 +219,22 @@ export const useDownloadedModelsListener = () => {
           TauriEventNames.Downloads.Completed,
           EventSchemas.Downloads.Completed,
           handleAsyncEvent(async (event) => {
-            const { modelName } = event.payload;
+            const { modelId, modelName } = event.payload;
             try {
               const updated = await fetchDownloadedModels();
               await Promise.all([
                 queryClient.invalidateQueries({ queryKey: SETTINGS_QUERY_KEY }),
                 queryClient.invalidateQueries({ queryKey: ACTIVE_MODELS_QUERY_KEY }),
+                queryClient.invalidateQueries({ queryKey: FIRST_RUN_STATUS_QUERY_KEY }),
+                queryClient.invalidateQueries({ queryKey: LEARNING_COURSE_INDEX_ROOT }),
                 queryClient.invalidateQueries({ queryKey: UTILITY_MODEL_DOWNLOAD_READY_ROOT }),
                 queryClient.invalidateQueries({ queryKey: SPEECH_STATUS_QUERY_KEY }),
                 queryClient.invalidateQueries({ queryKey: TRANSCRIPTION_STATUS_QUERY_KEY }),
               ]);
               toast.success(`${modelName} ready`);
-              const completed = updated.find((model) => model.model_name === modelName);
+              const completed =
+                updated.find((model) => model.model_id === modelId) ??
+                updated.find((model) => model.model_name === modelName);
               // Warm-up answers with an ApiResult and never rejects, so the
               // failure is in `ok`, not in a catch.
               if (completed?.is_active_for_chat) {

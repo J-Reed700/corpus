@@ -116,18 +116,17 @@ it('can import a selected URL even when its preview fails', async () => {
   expect(startBatchUrlImport).toHaveBeenCalledWith([URL_A], { extractArticle: true }, VaultAPI);
 });
 
-it('respects selection and extraction settings, and prevents editing an active batch', async () => {
+it('respects URL selection and prevents editing an active batch', async () => {
   show();
   await paste();
   fireEvent.click(screen.getByRole('button', { name: 'Deselect all' }));
   expect(screen.getByRole('button', { name: 'Import' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Select all' }));
   fireEvent.click(screen.getByRole('checkbox', { name: `Include ${URL_B}` }));
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Extract article text' }));
+  expect(screen.queryByRole('checkbox', { name: 'Extract article text' })).not.toBeInTheDocument();
   await start();
-  expect(startBatchUrlImport).toHaveBeenCalledExactlyOnceWith([URL_A], { extractArticle: false }, VaultAPI);
+  expect(startBatchUrlImport).toHaveBeenCalledExactlyOnceWith([URL_A], { extractArticle: true }, VaultAPI);
   expect(screen.getByRole('textbox')).toBeDisabled();
-  expect(screen.getByRole('checkbox', { name: 'Extract article text' })).toBeDisabled();
 });
 
 it('matches results by URL regardless of order and calls completion once', async () => {

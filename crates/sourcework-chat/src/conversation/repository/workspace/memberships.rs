@@ -296,25 +296,37 @@ impl ConversationRepository {
         space_id: String,
         assigned: bool,
     ) -> Result<RenameConversationResponseDto, AppError> {
+        let (response, _) = self
+            .set_document_space_membership_with_assigned(document_id, space_id, assigned)
+            .await?;
+        Ok(response)
+    }
+
+    /// Assigns or removes a document's space membership, returning whether a
+    /// library document (`owner_conversation_id IS NULL`) was actually assigned.
+    /// Private chat attachments are skipped so they never leak into space
+    /// listings or Hub uplinks until explicitly added to the library.
+    pub async fn set_document_space_membership_with_assigned(
+        &self,
+        document_id: String,
+        space_id: String,
+        assigned: bool,
+    ) -> Result<(RenameConversationResponseDto, bool), AppError> {
         let mut tx = self
             .db
             .begin_write()
             .await
             .map_err(|e| AppError::Database(format!("Failed to begin transaction: {}", e)))?;
-        let document_exists: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM documents WHERE id = ?")
-                .bind(&document_id)
-                .fetch_one(&mut *tx)
-                .await
-                .map_err(|e| AppError::Database(format!("Failed to verify document: {}", e)))?;
+        let owner_conversation_id = sqlx::query_scalar::<_, Option<String>>(
+            "SELECT owner_conversation_id FROM documents WHERE id = ?",
+        )
+        .bind(&document_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|e| AppError::Database(format!("Failed to verify document: {}", e)))?
+        .ok_or_else(|| AppError::NotFound(format!("Document not found: {}", document_id)))?;
 
-        if document_exists == 0 {
-            return Err(AppError::NotFound(format!(
-                "Document not found: {}",
-                document_id
-            )));
-        }
-
+        let mut assigned_library_document = false;
         if assigned {
             let space_exists: i64 =
                 sqlx::query_scalar("SELECT COUNT(*) FROM conversation_spaces WHERE id = ?")
@@ -327,21 +339,24 @@ impl ConversationRepository {
                 return Err(AppError::NotFound(format!("Space not found: {}", space_id)));
             }
 
-            let now = Utc::now().to_rfc3339();
-            sqlx::query(
-                r#"
-            INSERT OR IGNORE INTO document_space_memberships (document_id, space_id, created_at)
-            VALUES (?, ?, ?)
-            "#,
-            )
-            .bind(&document_id)
-            .bind(&space_id)
-            .bind(now)
-            .execute(&mut *tx)
-            .await
-            .map_err(|e| {
-                AppError::Database(format!("Failed to assign document to space: {}", e))
-            })?;
+            if owner_conversation_id.is_none() {
+                let now = Utc::now().to_rfc3339();
+                sqlx::query(
+                    r#"
+                INSERT OR IGNORE INTO document_space_memberships (document_id, space_id, created_at)
+                VALUES (?, ?, ?)
+                "#,
+                )
+                .bind(&document_id)
+                .bind(&space_id)
+                .bind(now)
+                .execute(&mut *tx)
+                .await
+                .map_err(|e| {
+                    AppError::Database(format!("Failed to assign document to space: {}", e))
+                })?;
+                assigned_library_document = true;
+            }
         } else {
             sqlx::query(
                 r#"
@@ -362,9 +377,12 @@ impl ConversationRepository {
             .await
             .map_err(|e| AppError::Database(format!("Failed to commit transaction: {}", e)))?;
 
-        Ok(RenameConversationResponseDto {
-            status: "success".to_string(),
-        })
+        Ok((
+            RenameConversationResponseDto {
+                status: "success".to_string(),
+            },
+            assigned_library_document,
+        ))
     }
 
     pub async fn set_documents_space_membership(
@@ -373,6 +391,22 @@ impl ConversationRepository {
         space_id: String,
         assigned: bool,
     ) -> Result<RenameConversationResponseDto, AppError> {
+        let (response, _) = self
+            .set_documents_space_membership_with_assigned(document_ids, space_id, assigned)
+            .await?;
+        Ok(response)
+    }
+
+    /// Assigns or removes space memberships for a batch of documents, returning
+    /// the library document IDs (`owner_conversation_id IS NULL`) that were
+    /// actually assigned to `space_id`. Private conversation attachments are
+    /// excluded from `document_space_memberships`.
+    pub async fn set_documents_space_membership_with_assigned(
+        &self,
+        document_ids: Vec<String>,
+        space_id: String,
+        assigned: bool,
+    ) -> Result<(RenameConversationResponseDto, Vec<String>), AppError> {
         const DOCUMENT_BATCH_SIZE: usize = rows_per_statement(3, 0);
 
         let mut unique_document_ids = document_ids
@@ -406,8 +440,11 @@ impl ConversationRepository {
         }
 
         let mut existing_document_ids = HashSet::with_capacity(unique_document_ids.len());
+        let mut library_document_id_set = HashSet::with_capacity(unique_document_ids.len());
         for document_id_batch in unique_document_ids.chunks(DOCUMENT_BATCH_SIZE) {
-            let mut qb = QueryBuilder::<Sqlite>::new("SELECT id FROM documents WHERE id IN (");
+            let mut qb = QueryBuilder::<Sqlite>::new(
+                "SELECT id, owner_conversation_id FROM documents WHERE id IN (",
+            );
             {
                 let mut separated = qb.separated(", ");
                 for document_id in document_id_batch {
@@ -417,12 +454,15 @@ impl ConversationRepository {
             qb.push(")");
 
             let found = qb
-                .build_query_scalar::<String>()
+                .build_query_as::<(String, Option<String>)>()
                 .fetch_all(&mut *tx)
                 .await
                 .map_err(|e| AppError::Database(format!("Failed to verify documents: {}", e)))?;
 
-            for existing_id in found {
+            for (existing_id, owner_conversation_id) in found {
+                if owner_conversation_id.is_none() {
+                    library_document_id_set.insert(existing_id.clone());
+                }
                 existing_document_ids.insert(existing_id);
             }
         }
@@ -437,12 +477,17 @@ impl ConversationRepository {
             )));
         }
 
-        if assigned {
+        let assigned_library_ids = if assigned {
+            let library_document_ids: Vec<String> = unique_document_ids
+                .iter()
+                .filter(|document_id| library_document_id_set.contains(*document_id))
+                .cloned()
+                .collect();
             let now = Utc::now().to_rfc3339();
-            for document_id_batch in unique_document_ids.chunks(DOCUMENT_BATCH_SIZE) {
+            for document_id_batch in library_document_ids.chunks(DOCUMENT_BATCH_SIZE) {
                 let mut qb = QueryBuilder::<Sqlite>::new(
-                "INSERT OR IGNORE INTO document_space_memberships (document_id, space_id, created_at) ",
-            );
+                    "INSERT OR IGNORE INTO document_space_memberships (document_id, space_id, created_at) ",
+                );
                 qb.push_values(document_id_batch.iter(), |mut builder, document_id| {
                     builder
                         .push_bind(document_id.as_str())
@@ -454,6 +499,7 @@ impl ConversationRepository {
                     AppError::Database(format!("Failed to assign documents to space: {}", e))
                 })?;
             }
+            library_document_ids
         } else {
             for document_id_batch in unique_document_ids.chunks(DOCUMENT_BATCH_SIZE) {
                 let mut qb = QueryBuilder::<Sqlite>::new(
@@ -473,14 +519,18 @@ impl ConversationRepository {
                     AppError::Database(format!("Failed to remove documents from space: {}", e))
                 })?;
             }
-        }
+            Vec::new()
+        };
 
         tx.commit()
             .await
             .map_err(|e| AppError::Database(format!("Failed to commit transaction: {}", e)))?;
 
-        Ok(RenameConversationResponseDto {
-            status: "success".to_string(),
-        })
+        Ok((
+            RenameConversationResponseDto {
+                status: "success".to_string(),
+            },
+            assigned_library_ids,
+        ))
     }
 }

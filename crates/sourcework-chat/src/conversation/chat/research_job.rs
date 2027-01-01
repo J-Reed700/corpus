@@ -23,8 +23,8 @@ use sourcework_core::shared::encoding::{from_json_value as decode, to_json_value
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
 use sourcework_runtime::jobs::{
-    JobContext, JobHandler, JobKindConfig, JobOutcome, JobRecord, JobStatus, JobStore, NewJob,
-    RecoveryPolicy,
+    JobContext, JobHandler, JobKindConfig, JobOutcome, JobRecord, JobRuntime, JobStatus, JobStore,
+    NewJob, RecoveryPolicy,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -279,6 +279,38 @@ fn research_job(request: &TurnRequest) -> Result<NewJob> {
 /// The rounds a research turn may spend: its progress counts them.
 fn rounds_total() -> u32 {
     u32::try_from(tool_loop::max_tool_rounds(true, None)).unwrap_or(u32::MAX)
+}
+
+/// Cancels every live `chat.deep_research` job belonging to `conversation_id`
+/// and drops any waiting command handle for pending jobs. Intended for
+/// conversation deletion where no `ChatRuntime` is required.
+pub async fn cancel_live_for_conversation(
+    jobs: &JobRuntime,
+    waiters: &ResearchWaiters,
+    conversation_id: &str,
+) -> Result<bool> {
+    let prefix = operation_id("");
+    let mut stopped = false;
+    for job in jobs
+        .store()
+        .list_for_subject(DEEP_RESEARCH, conversation_id)
+        .await?
+    {
+        if job.status.is_finished() {
+            continue;
+        }
+        if let Err(error) = jobs.cancel(&job.id).await {
+            debug!(job_id = job.id.as_str(), %error, "Research job ended before conversation delete");
+            continue;
+        }
+        stopped = true;
+        if job.status == JobStatus::Pending {
+            if let Some(request_id) = job.operation_id.strip_prefix(&prefix) {
+                waiters.take(request_id);
+            }
+        }
+    }
+    Ok(stopped)
 }
 
 /// Cancels the research job of `request_id` in a conversation, or every live

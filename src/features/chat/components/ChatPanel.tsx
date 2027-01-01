@@ -384,6 +384,7 @@ export function ChatPanel({
         onDismissCompaction={dismissCompaction}
         scopedSpaceName={isScopedToLinkedFiles ? conversationSpaceName : null}
         onMoveToGeneral={() => void handleSearchGeneral()}
+        resolveEffectiveToolPreferences={resolveEffectiveToolPreferences}
       />
       <Composer
         composer={composer}

@@ -2,14 +2,17 @@ import { useCallback, useContext, useState } from 'react';
 
 import { QueryClientContext } from '@tanstack/react-query';
 
+import { useApi } from '@/contexts/ApiContext';
+import { messageImages, parseImages } from '@/features/chat/controller/messageMetadata';
 import { useActiveModels, useCloudModelCatalogs, useDownloadedModels } from '@/features/model';
+import type { ApiClient } from '@/lib/api/api';
 import type { ChatModelChoice } from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { GenerationOutcome } from '@/shared/conversations/conversationsStore.types';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
-import type { ConversationMessage, DisplayMessage } from '@/types/domain/conversation';
+import type { ChatImage, ConversationMessage, DisplayMessage, ToolPreferences } from '@/types/domain/conversation';
 import {
   buildChatModelOptions,
   isUnavailableChatModel,
@@ -36,6 +39,59 @@ function regenerateFailureMessage(
   return 'Your question is back in the composer.';
 }
 
+function stringArrayField(record: Record<string, unknown>, key: string): string[] | undefined {
+  const raw = record[key];
+  if (!Array.isArray(raw)) return undefined;
+  const values = raw.filter((item): item is string => typeof item === 'string' && item.length > 0);
+  return values.length > 0 ? values : undefined;
+}
+
+function extractMessageAttachments(message: DisplayMessage): {
+  attachmentNames?: string[];
+  attachmentDocumentIds?: string[];
+  pictures: ChatImage[];
+} {
+  let attachmentNames: string[] | undefined;
+  let attachmentDocumentIds: string[] | undefined;
+  if ('metadata' in message && message.metadata) {
+    try {
+      const parsed: unknown = JSON.parse(message.metadata);
+      if (parsed && typeof parsed === 'object') {
+        const record = parsed as Record<string, unknown>;
+        attachmentNames = stringArrayField(record, 'attachments');
+        attachmentDocumentIds = stringArrayField(record, 'attachmentDocumentIds');
+      }
+    } catch {
+      // Malformed historical metadata
+    }
+  }
+  return {
+    attachmentNames,
+    attachmentDocumentIds,
+    pictures: messageImages(message),
+  };
+}
+
+async function restageMessagePictures(
+  api: ApiClient,
+  targetConversationId: string,
+  pictures: readonly ChatImage[],
+): Promise<ChatImage[]> {
+  if (pictures.length === 0) return [];
+  const restaged: ChatImage[] = [];
+  for (const picture of pictures) {
+    try {
+      const result = await api.restageMessageImage(targetConversationId, picture.id);
+      if (result.ok) {
+        restaged.push(...parseImages([result.data]));
+      }
+    } catch {
+      // A missing or unreadable picture should not block resending the edited text.
+    }
+  }
+  return restaged;
+}
+
 /** What a message's actions do, and whether it is being edited: copy, reference, delete, regenerate, branch and edit. */
 export function useMessageActions({
   message,
@@ -46,6 +102,7 @@ export function useMessageActions({
   activeConversationId,
   isMessageBookmarked,
   normalizedMarkdownContent,
+  resolveEffectiveToolPreferences,
 }: {
   message: DisplayMessage;
   messageId: string | undefined;
@@ -55,7 +112,9 @@ export function useMessageActions({
   activeConversationId: string | null;
   isMessageBookmarked: boolean;
   normalizedMarkdownContent: string;
+  resolveEffectiveToolPreferences?: () => ToolPreferences;
 }) {
+  const api = useApi();
   const queryClient = useContext(QueryClientContext);
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
@@ -187,21 +246,89 @@ export function useMessageActions({
     }
   }, [conversationId, messageId, forkConversation]);
 
+  const sendWithEditContext = useCallback(
+    async (
+      value: string,
+      targetConversationId: string,
+      toolPreferences: ToolPreferences | undefined,
+      attachmentNames: string[] | undefined,
+      attachmentDocumentIds: string[] | undefined,
+      attachmentImages: ChatImage[] | undefined,
+    ) => {
+      if (
+        toolPreferences === undefined &&
+        attachmentNames === undefined &&
+        attachmentDocumentIds === undefined &&
+        attachmentImages === undefined
+      ) {
+        await sendMessage(value, targetConversationId);
+        return;
+      }
+      if (
+        attachmentNames === undefined &&
+        attachmentDocumentIds === undefined &&
+        attachmentImages === undefined
+      ) {
+        await sendMessage(value, targetConversationId, toolPreferences);
+        return;
+      }
+      await sendMessage(
+        value,
+        targetConversationId,
+        toolPreferences,
+        attachmentNames,
+        attachmentDocumentIds,
+        attachmentImages,
+      );
+    },
+    [sendMessage],
+  );
+
   const handleEditSend = useCallback(
     async (value: string) => {
       if (!conversationId || !messageId) return;
       setIsEditing(false);
+      const { attachmentNames, attachmentDocumentIds, pictures } = extractMessageAttachments(message);
+      const effectiveToolPreferences = resolveEffectiveToolPreferences?.();
+      // Restage attached pictures before truncating, because truncateAfter
+      // deletes the old message and sweeps unclaimed picture files.
+      const restagedImages = await restageMessagePictures(api, conversationId, pictures);
       const truncated = await truncateAfter(conversationId, messageId, true);
-      if (!truncated) return;
-      await sendMessage(value, conversationId);
+      if (!truncated) {
+        if (restagedImages.length > 0) {
+          void api.releaseMessageImages(
+            conversationId,
+            restagedImages.map((image) => image.id),
+          );
+        }
+        return;
+      }
+      await sendWithEditContext(
+        value,
+        conversationId,
+        effectiveToolPreferences,
+        attachmentNames,
+        attachmentDocumentIds,
+        restagedImages.length > 0 ? restagedImages : undefined,
+      );
     },
-    [conversationId, messageId, truncateAfter, sendMessage]
+    [
+      api,
+      conversationId,
+      message,
+      messageId,
+      resolveEffectiveToolPreferences,
+      sendWithEditContext,
+      truncateAfter,
+    ]
   );
 
   const handleEditSendAsBranch = useCallback(
     async (value: string) => {
       if (!conversationId) return;
       setIsEditing(false);
+      const { attachmentNames, attachmentDocumentIds, pictures } = extractMessageAttachments(message);
+      const effectiveToolPreferences = resolveEffectiveToolPreferences?.();
       // No previous message means this is the first turn: a fork of nothing is
       // a new conversation, so make one rather than copying the whole thread.
       // Either way the branch stays in this conversation's space. A fork copies
@@ -211,10 +338,28 @@ export function useMessageActions({
         ? await forkConversation(conversationId, previousMessageId)
         : await createConversation(createDefaultConversationTitle(), conversationSpaceId);
       if (!branchId) return;
-      await sendMessage(value, branchId);
+      const restagedImages = await restageMessagePictures(api, branchId, pictures);
+      await sendWithEditContext(
+        value,
+        branchId,
+        effectiveToolPreferences,
+        attachmentNames,
+        attachmentDocumentIds,
+        restagedImages.length > 0 ? restagedImages : undefined,
+      );
       toast.success('Branched', { message: "You're in the new conversation." });
     },
-    [conversationId, conversationSpaceId, previousMessageId, forkConversation, createConversation, sendMessage]
+    [
+      api,
+      conversationId,
+      conversationSpaceId,
+      createConversation,
+      forkConversation,
+      message,
+      previousMessageId,
+      resolveEffectiveToolPreferences,
+      sendWithEditContext,
+    ]
   );
 
   const requestDeleteMessage = useCallback(() => {

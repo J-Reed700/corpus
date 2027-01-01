@@ -15,10 +15,12 @@ use crate::dto::IndexFileResponseDto;
 use crate::metadata_extraction::MetadataExtractor;
 use sourcework_core::application::factories::FileMetadataFactory;
 use sourcework_core::application::ports::{
-    EmbeddingPort, FileStoragePort, RepositoryPort, SearchResultCachePort, VectorSearchPort,
+    DocumentIndexObserver, EmbeddingPort, FileStoragePort, RepositoryPort, SearchResultCachePort,
+    VectorSearchPort,
 };
 use sourcework_core::domain::entities::Document;
 use sourcework_core::domain::entities::Embedding;
+use sourcework_core::domain::value_objects::checksum::Checksum;
 use sourcework_core::domain::value_objects::chunking_strategy::ChunkingStrategy;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::ipc::ApiError;
@@ -51,6 +53,9 @@ pub struct ReindexDocumentUseCase {
     /// Search results cached against the corpus, dropped once the rebuilt
     /// chunks are live.
     query_cache: Option<Arc<dyn SearchResultCachePort>>,
+    /// Told after a document's rebuilt chunks are committed and searchable
+    /// (e.g. to refresh summaries).
+    index_observer: Option<Arc<dyn DocumentIndexObserver>>,
     /// Probes available system memory before extracting and reindexing a file.
     memory_probe: Arc<dyn MemoryProbe>,
 }
@@ -68,6 +73,13 @@ impl ReindexDocumentUseCase {
     #[must_use]
     pub fn with_query_cache(mut self, cache: Arc<dyn SearchResultCachePort>) -> Self {
         self.query_cache = Some(cache);
+        self
+    }
+
+    /// Tell `observer` about every document this use case reindexes.
+    #[must_use]
+    pub fn with_index_observer(mut self, observer: Arc<dyn DocumentIndexObserver>) -> Self {
+        self.index_observer = Some(observer);
         self
     }
 
@@ -117,6 +129,7 @@ impl ReindexDocumentUseCase {
             database,
             vector_search,
             query_cache: None,
+            index_observer: None,
             memory_probe: Arc::new(SysinfoMemoryProbe),
         }
     }
@@ -189,6 +202,11 @@ impl ReindexDocumentUseCase {
         let file_ext = file_path.extension().and_then(|e| e.to_str()).unwrap_or("");
 
         let file_metadata = FileMetadataFactory::from_path(&file_path)?;
+        let checksum_hex = crate::engine::storage::checksum::calculate_checksum(&file_path).await?;
+        let checksum = Checksum::new(checksum_hex)?;
+
+        document.set_checksum(checksum);
+        document.set_size_bytes(file_metadata.size_bytes());
 
         // Detect language
         let language = metadata_extractor.detect_language(&content, file_ext);
@@ -296,6 +314,10 @@ impl ReindexDocumentUseCase {
 
         // The corpus changed; cached search results are stale.
         self.invalidate_query_cache();
+
+        if let Some(observer) = &self.index_observer {
+            observer.document_indexed(document.id().as_str()).await;
+        }
 
         // 8. Build response
         let file_path_str = document
