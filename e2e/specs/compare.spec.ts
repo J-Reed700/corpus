@@ -39,7 +39,7 @@ test('compares recipes picked in the Library, opens a cited sentence and saves t
   await expect(table.getByRole('row').filter({ hasText: 'Weeknight shakshuka.md' }).getByRole('cell').nth(2)).toContainText('4');
   await expect(page.getByText('Filled by Qwen3.5-9B.', { exact: false })).toBeVisible();
   await expect(page).toHaveURL(/columns=prep\+time%2C\+servings%2C\+main\+protein/);
-  expect(argsOf(backend, 'compare_documents')).toEqual([{ request: { documentIds: ['doc-shakshuka', 'doc-dal'], columns: COLUMNS } }]);
+  expect(argsOf(backend, 'compare_documents')).toEqual([{ request: { documentIds: ['doc-shakshuka', 'doc-dal'], columns: COLUMNS }, runId: expect.any(String) }]);
 
   // The quote under a value opens the document at that sentence.
   await dal.getByRole('button', { name: /Simmer for 40 minutes/ }).click();

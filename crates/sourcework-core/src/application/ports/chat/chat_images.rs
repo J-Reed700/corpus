@@ -129,7 +129,9 @@ pub trait ChatImagesPort: Send + Sync {
     /// rows a message already holds.
     async fn release_images(&self, conversation_id: &str, image_ids: &[String]) -> Result<()>;
 
-    /// A new draft row with its own copy of the file, for "show to the model
-    /// again" and for a regenerate that must keep its question's pictures.
+    /// A new draft row in `conversation_id` with its own copy of the file, for
+    /// "show to the model again" and for a regenerate or a branch that must
+    /// keep its question's pictures. The picture may belong to another
+    /// conversation, as a branch's copied messages do.
     async fn restage(&self, conversation_id: &str, image_id: &str) -> Result<ChatImageDto>;
 }

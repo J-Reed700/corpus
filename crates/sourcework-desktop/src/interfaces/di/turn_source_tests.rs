@@ -368,6 +368,102 @@ async fn a_deleted_review_leaves_its_thread_a_folder_thread() -> anyhow::Result<
     Ok(())
 }
 
+#[tokio::test]
+async fn deleting_a_conversation_cancels_research_jobs_and_cleans_tangent_subtree(
+) -> anyhow::Result<()> {
+    let data = tempfile::tempdir()?;
+    let (container, db) = container_with_chats(data.path()).await?;
+
+    let mut tx = db.begin_write().await?;
+    sqlx::query(
+        "INSERT INTO conversations (id, title, space_id, tangent_parent_id) \
+         VALUES ('tangent-child', 'Child Tangent', 'space_general', 'plain')",
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    sqlx::query(
+        "INSERT INTO conversations (id, title, space_id, tangent_parent_id) \
+         VALUES ('tangent-grandchild', 'Grandchild Tangent', 'space_general', 'tangent-child')",
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    sqlx::query(
+        "INSERT INTO documents (id, file_path, file_name, mime_type, size_bytes, modified_at, checksum, status, owner_conversation_id) \
+         VALUES ('att-child', '/tmp/child.txt', 'child.txt', 'text/plain', 10, '2026-10-01T00:00:00Z', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', 'indexed', 'tangent-child')",
+    )
+    .execute(&mut *tx)
+    .await
+    .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    tx.commit().await?;
+
+    // Queue pending deep-research jobs for both parent and grandchild tangent.
+    for (subject, req) in [("plain", "req-parent"), ("tangent-grandchild", "req-grand")] {
+        container
+            .jobs()
+            .submit(&sourcework_runtime::jobs::NewJob {
+                kind: crate::features::conversation::chat::DEEP_RESEARCH.into(),
+                subject_id: Some(subject.into()),
+                operation_id: format!(
+                    "{}:{req}",
+                    crate::features::conversation::chat::DEEP_RESEARCH
+                ),
+                payload_hash: format!("hash-{req}"),
+                requested: json!({ "conversationId": subject, "message": "test" }),
+                progress_total: 4,
+                message: "Waiting to research".into(),
+            })
+            .await?;
+    }
+
+    // Register in-flight turns on parent and child tangent.
+    assert!(container
+        .runtime()
+        .turn_cancellation
+        .begin_turn_within("turn-parent", "plain", None));
+    assert!(container.runtime().turn_cancellation.begin_turn_within(
+        "turn-child",
+        "tangent-child",
+        None
+    ));
+
+    container
+        .thread_deleter()
+        .delete_conversation("plain")
+        .await?;
+
+    assert!(container
+        .runtime()
+        .turn_cancellation
+        .is_cancel_requested("turn-parent"));
+    assert!(container
+        .runtime()
+        .turn_cancellation
+        .is_cancel_requested("turn-child"));
+
+    let live_jobs = container
+        .jobs()
+        .store()
+        .live(crate::features::conversation::chat::DEEP_RESEARCH)
+        .await?;
+    assert!(
+        live_jobs.is_empty(),
+        "expected all subtree research jobs to be cancelled, found: {live_jobs:?}"
+    );
+
+    let mut read = db.begin_read().await?;
+    let remaining_attachments: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM documents WHERE id = 'att-child'")
+            .fetch_one(&mut *read)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    read.commit().await?;
+    assert_eq!(remaining_attachments, 0);
+
+    Ok(())
+}
+
 fn names() -> std::sync::Arc<sourcework_core::application::services::model_contract::kept::TurnNames>
 {
     std::sync::Arc::new(

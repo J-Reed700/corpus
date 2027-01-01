@@ -77,13 +77,18 @@ pub struct ReqwestTransport {
 }
 
 impl ReqwestTransport {
-    pub fn new() -> Result<Self, reqwest::Error> {
+    pub fn new(hub_url: &Url) -> Result<Self, reqwest::Error> {
         // Never follow redirects so the bearer token cannot leak to another host.
-        let client = Client::builder()
+        let mut builder = Client::builder()
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(REQUEST_TIMEOUT)
-            .redirect(redirect::Policy::none())
-            .build()?;
+            .redirect(redirect::Policy::none());
+        if super::cli::is_loopback_host(hub_url) {
+            // Loopback traffic carries the bearer token over plain HTTP on this
+            // computer; never route it through an environment proxy.
+            builder = builder.no_proxy();
+        }
+        let client = builder.build()?;
         Ok(Self { client })
     }
 }

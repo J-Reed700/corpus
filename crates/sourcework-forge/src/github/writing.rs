@@ -46,7 +46,7 @@ use super::wire::{
 };
 use super::{owner_and_repo, GithubForge};
 use crate::common::{millis, same_host, PER_PAGE};
-use crate::markers::{comment_marker, review_marker, strip_markers, with_marker};
+use crate::markers::{comment_marker, matches_marker, review_marker, strip_markers, with_marker};
 use crate::positions::{
     append_suggestion, github_location, github_suggestion, split_suggestion, suggestible_lines,
     GithubLocation,
@@ -342,7 +342,7 @@ impl GithubForge {
                     comment
                         .body
                         .as_deref()
-                        .is_some_and(|body| body.contains(marker))
+                        .is_some_and(|body| matches_marker(body, marker))
                 })
                 .cloned()
         }))
@@ -626,7 +626,7 @@ pub(super) fn matching_review(reviews: Vec<Review>, marker: &str) -> Option<Revi
             && review
                 .body
                 .as_deref()
-                .is_some_and(|body| body.contains(marker))
+                .is_some_and(|body| matches_marker(body, marker))
     })?;
     let found = reviews.get(hit)?;
     let by = found.user.as_ref().map(|user| user.login.as_str());

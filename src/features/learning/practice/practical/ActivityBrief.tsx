@@ -1,4 +1,5 @@
 import { TiptapViewer } from "@/components/TiptapEditor";
+import { ExternalLink } from "@/components/ui/ExternalLink";
 import {
   INTERVIEW_ROUND_LABELS,
   modeCopy,
@@ -91,14 +92,12 @@ export function ActivityBrief({
                   activeActivity.interviewPlan.roundKind}
               </span>
               {companyUrl && (
-                <a
+                <ExternalLink
                   href={companyUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
                   className="max-w-full truncate rounded-full border border-border-default bg-surface px-2.5 py-1 text-xs text-text-muted hover:text-accent sm:max-w-xs"
                 >
                   {activeActivity.interviewPlan.companyUrl}
-                </a>
+                </ExternalLink>
               )}
               {(activeActivity.interviewPlan.researchedSourceVersionIds?.length ?? 0) > 0 ? (
                 <span className="rounded-full bg-success-muted px-2.5 py-1 text-xs font-medium text-success-fg">

@@ -128,6 +128,11 @@ impl Document {
         self.size_bytes
     }
 
+    /// Update file size in bytes (e.g. when reindexing refreshes file metadata).
+    pub fn set_size_bytes(&mut self, size_bytes: i64) {
+        self.size_bytes = size_bytes;
+    }
+
     /// Get file modification timestamp.
     pub fn modified_at(&self) -> &DateTime<Utc> {
         &self.modified_at
@@ -146,6 +151,11 @@ impl Document {
     /// Get content checksum.
     pub fn checksum(&self) -> &Checksum {
         &self.checksum
+    }
+
+    /// Update content checksum (e.g. when reindexing refreshes file metadata).
+    pub fn set_checksum(&mut self, checksum: Checksum) {
+        self.checksum = checksum;
     }
 
     /// Get document status.

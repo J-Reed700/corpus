@@ -1,5 +1,6 @@
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink as ExternalLinkIcon } from 'lucide-react';
 
+import { ExternalLink } from '@/components/ui/ExternalLink';
 import type { OutlineEvidenceQuery } from '@/features/learning/api/evidenceQueries';
 import { CitationCard } from '@/features/reading';
 import type { LearningOutlineCitationDto } from '@/lib/bindings';
@@ -59,7 +60,7 @@ export function OutlineCitation({
           relation={citation.support.relation}
           excerpts={excerpts}
           onOpen={onOpen ? () => onOpen(citation) : undefined}
-          footer={href ? <a href={href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-accent underline">Open original <ExternalLink size={10} /></a> : undefined}
+          footer={href ? <ExternalLink href={href} className="inline-flex items-center gap-1 text-xs text-accent underline">Open original <ExternalLinkIcon size={10} /></ExternalLink> : undefined}
         />
       </div>
     </details>

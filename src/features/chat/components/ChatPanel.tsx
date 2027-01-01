@@ -166,7 +166,6 @@ export function ChatPanel({
   const attachments = useAttachmentImport({
     dropTargetRef: panelRef,
     conversationId: activeConversationId ?? null,
-    scopedSpaceId: isScopedToLinkedFiles ? conversationSpaceId : null,
   });
 
   const openSpaces = useOpenSpaces();
@@ -384,6 +383,7 @@ export function ChatPanel({
         onDismissCompaction={dismissCompaction}
         scopedSpaceName={isScopedToLinkedFiles ? conversationSpaceName : null}
         onMoveToGeneral={() => void handleSearchGeneral()}
+        resolveEffectiveToolPreferences={resolveEffectiveToolPreferences}
       />
       <Composer
         composer={composer}

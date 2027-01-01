@@ -182,7 +182,23 @@ export function PDFViewer({
     setPassageHit(null);
     setIsResolvingPassage(false);
     const proxy = pdfProxyRef.current;
-    if (!proxy || !highlightText.trim()) return;
+    if (!proxy) return;
+
+    const validHighlightPage =
+      typeof highlightPage === 'number' &&
+      Number.isInteger(highlightPage) &&
+      highlightPage >= 1 &&
+      highlightPage <= proxy.numPages
+        ? highlightPage
+        : null;
+
+    if (!highlightText.trim()) {
+      if (validHighlightPage !== null) {
+        setPageNumber(validHighlightPage);
+        onLocationResolvedRef.current?.(`p. ${validHighlightPage}`);
+      }
+      return;
+    }
 
     const signal = { aborted: false };
     setIsResolvingPassage(true);
@@ -196,10 +212,22 @@ export function PDFViewer({
           onMatchRef.current?.('exact');
           return;
         }
+        // OCR'd PDFs have no selectable text layer, so fall back to the indexed
+        // page number when one is available and within bounds.
+        if (validHighlightPage !== null) {
+          setPageNumber(validHighlightPage);
+          onLocationResolvedRef.current?.(`p. ${validHighlightPage}`);
+        }
         onMatchRef.current?.('none');
       })
       .catch(() => {
-        if (!signal.aborted) onMatchRef.current?.('none');
+        if (!signal.aborted) {
+          if (validHighlightPage !== null) {
+            setPageNumber(validHighlightPage);
+            onLocationResolvedRef.current?.(`p. ${validHighlightPage}`);
+          }
+          onMatchRef.current?.('none');
+        }
       })
       .finally(() => {
         if (!signal.aborted) setIsResolvingPassage(false);

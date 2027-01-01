@@ -381,14 +381,35 @@ describe('BackupSection', () => {
   });
 
   describe('off-device backup', () => {
-    it('offers setup when nothing is configured', async () => {
+    it('offers setup and restore from file on a fresh install when nothing is configured', async () => {
       renderSection();
 
       expect(await screen.findByText('Off-device backup')).toBeInTheDocument();
       expect(
         screen.getByRole('button', { name: 'Set up encrypted backup' }),
       ).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Restore from file' })).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Restore from file' }),
+      ).toBeInTheDocument();
+      expect(
+        usePaletteCommandsStore.getState().commands.get('vault.archive.restore')?.enabled,
+      ).toBe(true);
+    });
+
+    it('shows the hydration retry notice on an unconfigured install', async () => {
+      const user = userEvent.setup();
+      mockRestoreArchive.mockResolvedValue({
+        ok: true,
+        data: restoreResult({ outcome: 'not_hydrated', message: 'iCloud Drive' }),
+      });
+      renderSection();
+
+      await user.click(await screen.findByRole('button', { name: 'Restore from file' }));
+      expect(mockRestoreArchive).toHaveBeenNthCalledWith(1, null, false);
+      expect(await screen.findByText(/still in iCloud Drive/)).toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Try again' }));
+      await waitFor(() => expect(mockRestoreArchive).toHaveBeenNthCalledWith(2, null, true));
     });
 
     it('confirms the three words the backend asked for and no passphrase', async () => {
@@ -461,15 +482,31 @@ describe('BackupSection', () => {
       await user.click(await screen.findByRole('button', { name: 'Restore from file' }));
 
       const secretField = await screen.findByLabelText('Passphrase or recovery code');
-      expect(mockRestoreArchive).toHaveBeenNthCalledWith(1, null);
+      expect(mockRestoreArchive).toHaveBeenNthCalledWith(1, null, false);
 
       await user.type(secretField, 'open sesame');
       await user.click(screen.getByRole('button', { name: 'Unlock' }));
 
-      await waitFor(() => expect(mockRestoreArchive).toHaveBeenNthCalledWith(2, 'open sesame'));
+      await waitFor(() => expect(mockRestoreArchive).toHaveBeenNthCalledWith(2, 'open sesame', true));
       expect(
         await screen.findByText(/Search indexes rebuild on the next launch/),
       ).toBeInTheDocument();
+    });
+
+    it('opens a fresh file picker after dismissing the passphrase dialog', async () => {
+      const user = userEvent.setup();
+      mockGetArchiveStatus.mockResolvedValue({ ok: true, data: configuredStatus() });
+      mockRestoreArchive
+        .mockResolvedValueOnce({ ok: true, data: restoreResult({ outcome: 'needs_secret' }) })
+        .mockResolvedValueOnce({ ok: true, data: restoreResult({ outcome: 'cancelled' }) });
+      renderSection();
+
+      await user.click(await screen.findByRole('button', { name: 'Restore from file' }));
+      await screen.findByLabelText('Passphrase or recovery code');
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      await user.click(screen.getByRole('button', { name: 'Restore from file' }));
+      await waitFor(() => expect(mockRestoreArchive).toHaveBeenNthCalledWith(2, null, false));
     });
 
     it('names the provider when the archive is still a placeholder', async () => {
@@ -567,7 +604,7 @@ describe('BackupSection', () => {
       const user = userEvent.setup();
       renderSection();
       await user.click(await screen.findByRole('button', { name: 'Restore from file' }));
-      await waitFor(() => expect(mockRestoreArchive).toHaveBeenCalledWith(null));
+      await waitFor(() => expect(mockRestoreArchive).toHaveBeenCalledWith(null, false));
       expect(screen.queryByLabelText('Passphrase or recovery code')).not.toBeInTheDocument();
       expect(toastTitles()).toEqual([]);
     });
@@ -601,7 +638,7 @@ describe('BackupSection', () => {
       expect(await screen.findByText(/not downloaded yet\. Download it in your cloud folder/)).toBeInTheDocument();
       await user.click(screen.getByRole('button', { name: 'Try again' }));
       await waitFor(() => expect(mockRestoreArchive).toHaveBeenCalledTimes(2));
-      expect(mockRestoreArchive).toHaveBeenLastCalledWith(null);
+      expect(mockRestoreArchive).toHaveBeenLastCalledWith(null, true);
     });
 
     it('reports a local backup that could not be restored', async () => {
@@ -725,7 +762,7 @@ describe('BackupSection', () => {
       await act(async () => { await commands.get('vault.archive.backup')!.run(); });
       await waitFor(() => expect(mockCreateArchiveNow).toHaveBeenCalled());
       await act(async () => { await commands.get('vault.archive.restore')!.run(); });
-      await waitFor(() => expect(mockRestoreArchive).toHaveBeenCalledWith(null));
+      await waitFor(() => expect(mockRestoreArchive).toHaveBeenCalledWith(null, false));
       await act(async () => { await commands.get('vault.export.markdown')!.run(); });
       await waitFor(() => expect(mockExportMarkdown).toHaveBeenCalled());
       await act(async () => { await commands.get('vault.backup')!.run(); });

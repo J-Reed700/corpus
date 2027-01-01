@@ -285,17 +285,19 @@ describe('useConversationActions', () => {
   });
 
   describe('compactConversation', () => {
-    it('returns the record, cancellation, or the refusal', async () => {
+    it('returns the record, invalidates memory queries, or reports cancellation/refusal', async () => {
       h.api.compactConversation
         .mockResolvedValueOnce(ok({ compaction: { upToMessageId: 'm4' } }))
         .mockResolvedValueOnce({ ok: false as const, error: 'compaction was cancelled', details: { code: 'CANCELLED' } })
         .mockResolvedValueOnce(refused('nothing to compact'));
       h.api.cancelConversationCompaction.mockResolvedValueOnce(ok(true));
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
       const actions = setup();
       let outcome!: unknown;
       await act(async () => { outcome = await actions.compactConversation('c1', 4); });
       expect(outcome).toEqual({ ok: true, record: { upToMessageId: 'm4' } });
       expect(h.api.compactConversation).toHaveBeenCalledWith('c1', 4);
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['memory'] });
       await act(async () => { outcome = await actions.compactConversation('c1'); });
       expect(outcome).toEqual({ ok: false, cancelled: true });
       await act(async () => { outcome = await actions.compactConversation('c1'); });
@@ -306,27 +308,37 @@ describe('useConversationActions', () => {
   });
 
   describe('deleteConversation', () => {
-    it('removes the chat, its tangents and their drafts', async () => {
+    it('removes the chat, its tangents, drafts, and optimistic error entries', async () => {
       queryClient.setQueryData(listKey, [{ id: 'c1' }, { id: 'c2' }]);
       queryClient.setQueryData(conversationKeys.tangents('c1'), [{ conversationId: 't1' }]);
       queryClient.setQueryData(conversationKeys.messages('t1'), []);
       setDraft(conversationDraftKey('c1'), 'half a question');
       useStagedPicturesStore.setState({ byConversation: { c1: [{ id: 'img-1' } as never], c2: [{ id: 'img-2' } as never] } });
       useCompactionStore.setState({ runs: { c1: { state: 'done', startedAt: 1, finishedAt: 2, record: {} as never }, c2: { state: 'running', startedAt: 3 } } });
-      conversationUiStore.setState({ activeConversationId: 'c1' } as never);
+      conversationUiStore.setState({
+        activeConversationId: 'c1',
+        optimisticMessages: new Map([
+          ['opt-c1', { tempId: 'opt-c1', conversationId: 'c1', role: 'user', content: 'q', status: 'failed', createdAt: '' }],
+          ['opt-t1', { tempId: 'opt-t1', conversationId: 't1', role: 'user', content: 't', status: 'failed', createdAt: '' }],
+          ['opt-c2', { tempId: 'opt-c2', conversationId: 'c2', role: 'user', content: 'keep', status: 'failed', createdAt: '' }],
+        ]),
+        scopedErrors: new Map([['t1', 'boom'], ['c2', 'keep-err']]),
+      } as never);
       h.api.deleteConversation.mockResolvedValueOnce(ok(null));
       const actions = setup();
       let deleted!: boolean;
       await act(async () => { deleted = await actions.deleteConversation('c1'); });
       expect(deleted).toBe(true);
       expect(conversationUiStore.getState().activeConversationId).toBeNull();
-      expect(lifecycle.cleanupConversation.mock.calls).toEqual([['c1'], ['t1']]);
+      expect(lifecycle.cleanupConversation.mock.calls).toEqual([['c1', 'deleted'], ['t1', 'deleted']]);
       expect(useDraftStore.getState().drafts[conversationDraftKey('c1')]).toBeUndefined();
       expect(useStagedPicturesStore.getState().byConversation.c1).toBeUndefined();
       expect(useStagedPicturesStore.getState().byConversation.c2).toHaveLength(1);
       expect(useCompactionStore.getState().runs.c1).toBeUndefined();
       expect(useCompactionStore.getState().runs.c2).toBeDefined();
       expect(queryClient.getQueryData(conversationKeys.messages('t1'))).toBeUndefined();
+      expect([...conversationUiStore.getState().optimisticMessages.keys()]).toEqual(['opt-c2']);
+      expect([...conversationUiStore.getState().scopedErrors.keys()]).toEqual(['c2']);
     });
 
     it('puts the chat back where it was when the delete is refused', async () => {

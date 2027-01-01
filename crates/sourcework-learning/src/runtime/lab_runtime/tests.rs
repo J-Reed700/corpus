@@ -189,6 +189,7 @@ fn command_contains_every_containment_and_resource_flag() {
     let container_command = text
         .get(image_index.saturating_add(1)..)
         .unwrap_or_default();
+    assert_eq!(WORKSPACE_BOOTSTRAP_ARG0, "sourcework-learning-stage-input");
     assert_eq!(
         container_command,
         [

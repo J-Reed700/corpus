@@ -146,6 +146,13 @@ pub struct SetArchivePassphraseRequestDto {
 pub struct RestoreArchiveRequestDto {
     #[serde(default)]
     pub secret: Option<String>,
+    /// When `true`, continue an in-progress restore (passphrase entry or cloud
+    /// hydration retry) against the file already picked in this conversation.
+    /// When `false` (a fresh "Restore from file" action), always open the
+    /// native file picker so cancelling a prior prompt never traps future
+    /// restores on the stale file.
+    #[serde(default)]
+    pub reuse_remembered_source: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]

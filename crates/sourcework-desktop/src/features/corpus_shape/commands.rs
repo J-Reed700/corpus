@@ -115,36 +115,57 @@ pub async fn list_clusters(
     };
     let clusters = repo.get_clusters_for_run(&run.id).await?;
 
-    let sample_ids: HashSet<_> = clusters
+    let all_member_ids: HashSet<_> = clusters
         .iter()
-        .flat_map(|cluster| cluster.member_doc_ids.iter().take(5).cloned())
+        .flat_map(|cluster| cluster.member_doc_ids.iter().cloned())
         .collect();
-    let sample_ids: Vec<_> = sample_ids.into_iter().collect();
-    let documents = match state
+    let all_member_ids: Vec<_> = all_member_ids.into_iter().collect();
+    let titles: Option<HashMap<_, _>> = match state
         .document_repository
-        .find_metadata_by_ids(&sample_ids)
+        .find_metadata_by_ids(&all_member_ids)
         .await
     {
-        Ok(documents) => documents,
+        Ok(documents) => Some(
+            documents
+                .into_iter()
+                .map(|document| {
+                    (
+                        document.id().as_str().to_owned(),
+                        document.file_name().to_owned(),
+                    )
+                })
+                .collect(),
+        ),
         Err(error) => {
-            tracing::warn!(%error, "Could not load cluster sample titles");
-            Vec::new()
+            tracing::warn!(%error, "Could not load cluster member metadata");
+            None
         }
     };
-    let titles: HashMap<_, _> = documents
-        .into_iter()
-        .map(|document| {
-            (
-                document.id().as_str().to_owned(),
-                document.file_name().to_owned(),
-            )
-        })
-        .collect();
 
     let mut dtos = Vec::with_capacity(clusters.len());
     for cluster in clusters {
-        let sample_titles = gather_sample_titles(&titles, &cluster);
-        dtos.push(cluster_to_dto(&cluster, sample_titles));
+        match &titles {
+            Some(titles) => {
+                let live_member_ids: Vec<String> = cluster
+                    .member_doc_ids
+                    .iter()
+                    .filter(|id| titles.contains_key(*id))
+                    .cloned()
+                    .collect();
+                if live_member_ids.is_empty() && !cluster.member_doc_ids.is_empty() {
+                    continue;
+                }
+                let sample_titles = gather_sample_titles(titles, &live_member_ids);
+                dtos.push(cluster_to_dto(&cluster, live_member_ids, sample_titles));
+            }
+            None => {
+                dtos.push(cluster_to_dto(
+                    &cluster,
+                    cluster.member_doc_ids.clone(),
+                    Vec::new(),
+                ));
+            }
+        }
     }
     Ok(dtos)
 }
@@ -191,12 +212,11 @@ async fn build_use_case(state: &CorpusShapeState) -> Result<RunClusteringUseCase
     ))
 }
 
-fn gather_sample_titles(titles: &HashMap<String, String>, cluster: &Cluster) -> Vec<String> {
-    cluster
-        .member_doc_ids
+fn gather_sample_titles(titles: &HashMap<String, String>, member_ids: &[String]) -> Vec<String> {
+    member_ids
         .iter()
+        .filter_map(|id| titles.get(id).cloned())
         .take(5)
-        .map(|id| titles.get(id).unwrap_or(id).clone())
         .collect()
 }
 
@@ -212,16 +232,20 @@ fn run_to_dto(run: &ClusterRun) -> ClusterRunDto {
     }
 }
 
-fn cluster_to_dto(cluster: &Cluster, sample_titles: Vec<String>) -> ClusterDto {
+fn cluster_to_dto(
+    cluster: &Cluster,
+    live_member_ids: Vec<String>,
+    sample_titles: Vec<String>,
+) -> ClusterDto {
     ClusterDto {
         id: cluster.id.clone(),
         label: cluster.label.clone(),
         description: cluster.description.clone(),
-        member_count: cluster.member_doc_ids.len() as i64,
+        member_count: live_member_ids.len() as i64,
         sample_titles,
         label_source: cluster.label_source.as_str().to_string(),
         inherited_from_cluster_id: cluster.inherited_from_cluster_id.clone(),
-        member_document_ids: cluster.member_doc_ids.clone(),
+        member_document_ids: live_member_ids,
     }
 }
 
@@ -284,5 +308,27 @@ impl DocumentContentPreviewPort for ChunkBackedContentPreview {
             title: doc.file_name().to_string(),
             content_preview: preview,
         }))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gather_sample_titles_skips_missing_document_ids_without_leaking_uuids() {
+        let titles = HashMap::from([
+            ("doc-2".to_string(), "Notes.md".to_string()),
+            ("doc-4".to_string(), "Report.pdf".to_string()),
+        ]);
+        let members = vec![
+            "deleted-uuid-1".to_string(),
+            "doc-2".to_string(),
+            "deleted-uuid-3".to_string(),
+            "doc-4".to_string(),
+        ];
+
+        let samples = gather_sample_titles(&titles, &members);
+        assert_eq!(samples, vec!["Notes.md", "Report.pdf"]);
     }
 }

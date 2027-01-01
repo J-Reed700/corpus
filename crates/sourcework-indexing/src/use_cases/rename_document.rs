@@ -17,7 +17,7 @@
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use sourcework_core::application::ports::DocumentMetadataRepository;
+use sourcework_core::application::ports::{DocumentMetadataRepository, SearchResultCachePort};
 use sourcework_core::shared::error::{AppError, Result};
 
 /// Request to rename a document.
@@ -73,12 +73,25 @@ pub struct RenameDocumentResponseDto {
 /// - Does not contain null bytes or other control characters
 pub struct RenameDocumentUseCase {
     document_repo: Arc<dyn DocumentMetadataRepository>,
+    /// Search results cached against the corpus, dropped once a document is
+    /// renamed so cached results never keep serving the old display name.
+    query_cache: Option<Arc<dyn SearchResultCachePort>>,
 }
 
 impl RenameDocumentUseCase {
     /// Create a new rename document use case.
     pub fn new(document_repo: Arc<dyn DocumentMetadataRepository>) -> Self {
-        Self { document_repo }
+        Self {
+            document_repo,
+            query_cache: None,
+        }
+    }
+
+    /// Invalidate `cache` whenever a document is renamed.
+    #[must_use]
+    pub fn with_query_cache(mut self, cache: Arc<dyn SearchResultCachePort>) -> Self {
+        self.query_cache = Some(cache);
+        self
     }
 
     /// Execute document rename.
@@ -115,6 +128,10 @@ impl RenameDocumentUseCase {
         // reindex. Refreshing them here would be a reindex without the extraction,
         // which this use case has no ports for.
         self.document_repo.rename(&document_id, &new_name).await?;
+
+        if let Some(cache) = &self.query_cache {
+            cache.invalidate_corpus();
+        }
 
         // 6. Build success response
         Ok(RenameDocumentResponseDto {
@@ -163,5 +180,143 @@ impl RenameDocumentUseCase {
         }
 
         Ok(trimmed.to_string())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use async_trait::async_trait;
+    use sourcework_core::application::ports::{
+        DocumentLookup, DocumentMetadataCatalog, DocumentMetadataMutationPort,
+        DocumentRepositoryPort, RepositoryPort,
+    };
+    use sourcework_core::domain::entities::Document;
+    use sourcework_core::domain::value_objects::Checksum;
+    use sourcework_core::shared::persistence::Page;
+    use sourcework_core::shared::types::ValidatedFilePath;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct StubDocRepo {
+        doc: Document,
+    }
+
+    #[async_trait]
+    impl RepositoryPort<Document> for StubDocRepo {
+        async fn find_by_id(&self, id: &str) -> Result<Option<Document>> {
+            if id == self.doc.id().as_str() {
+                Ok(Some(self.doc.clone()))
+            } else {
+                Ok(None)
+            }
+        }
+        async fn find_all(&self) -> Result<Vec<Document>> {
+            Ok(vec![self.doc.clone()])
+        }
+        async fn save(&self, _entity: &Document) -> Result<()> {
+            Ok(())
+        }
+        async fn save_batch(&self, _entities: &[Document]) -> Result<()> {
+            Ok(())
+        }
+        async fn delete(&self, _id: &str) -> Result<()> {
+            Ok(())
+        }
+        async fn delete_batch(&self, _ids: &[&str]) -> Result<()> {
+            Ok(())
+        }
+        async fn count(&self) -> Result<usize> {
+            Ok(1)
+        }
+        async fn exists(&self, id: &str) -> Result<bool> {
+            Ok(id == self.doc.id().as_str())
+        }
+    }
+
+    #[async_trait]
+    impl DocumentLookup for StubDocRepo {
+        async fn find_file_path_by_id(&self, _document_id: &str) -> Result<String> {
+            Ok(self.doc.file_path().display().to_string())
+        }
+        async fn document_exists(&self, document_id: &str) -> Result<bool> {
+            Ok(document_id == self.doc.id().as_str())
+        }
+        async fn find_id_by_path(&self, _file_path: &str) -> Result<Option<String>> {
+            Ok(Some(self.doc.id().to_string()))
+        }
+    }
+
+    #[async_trait]
+    impl DocumentMetadataCatalog for StubDocRepo {
+        async fn list_metadata(&self) -> Result<Vec<Document>> {
+            Ok(vec![self.doc.clone()])
+        }
+    }
+
+    #[async_trait]
+    impl DocumentRepositoryPort for StubDocRepo {
+        async fn delete(&self, _document_id: &str) -> Result<()> {
+            Ok(())
+        }
+        async fn delete_and_release_blob(&self, _document_id: &str) -> Result<()> {
+            Ok(())
+        }
+        async fn find_by_checksum(&self, _checksum: &Checksum) -> Result<Option<Document>> {
+            Ok(None)
+        }
+        async fn count_documents(&self) -> Result<i64> {
+            Ok(1)
+        }
+        async fn count_chunks(&self) -> Result<i64> {
+            Ok(0)
+        }
+        async fn find_all_paginated(&self, _page: Page) -> Result<Vec<Document>> {
+            Ok(vec![self.doc.clone()])
+        }
+    }
+
+    #[async_trait]
+    impl DocumentMetadataMutationPort for StubDocRepo {
+        async fn record_accesses(&self, _document_ids: &[String]) -> Result<()> {
+            Ok(())
+        }
+        async fn rename(&self, _id: &str, _new_name: &str) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    struct SpyCache {
+        invalidations: AtomicUsize,
+    }
+
+    impl SearchResultCachePort for SpyCache {
+        fn invalidate_corpus(&self) {
+            self.invalidations.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    #[tokio::test]
+    async fn rename_invalidates_query_cache() {
+        let doc = Document::new(
+            ValidatedFilePath::new(PathBuf::from("/vault/old.md")).unwrap(),
+            "old.md".to_string(),
+            "text/markdown".to_string(),
+            12,
+            Checksum::new("a".repeat(64)).unwrap(),
+        );
+        let doc_id = doc.id().to_string();
+        let cache = Arc::new(SpyCache {
+            invalidations: AtomicUsize::new(0),
+        });
+        let use_case = RenameDocumentUseCase::new(Arc::new(StubDocRepo { doc }))
+            .with_query_cache(Arc::clone(&cache) as Arc<dyn SearchResultCachePort>);
+
+        let res = use_case
+            .execute(doc_id, "new.md".to_string())
+            .await
+            .unwrap();
+        assert_eq!(res.new_name, "new.md");
+        assert_eq!(cache.invalidations.load(Ordering::SeqCst), 1);
     }
 }

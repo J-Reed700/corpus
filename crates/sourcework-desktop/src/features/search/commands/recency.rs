@@ -85,7 +85,16 @@ pub async fn search_with_recency_impl(
         ));
     }
 
-    state.get_or_load_embedding().await?;
+    let _embedding = match state.get_or_load_embedding().await {
+        Ok(service) => Some(service),
+        Err(e) => {
+            tracing::debug!(
+                error = %e,
+                "Embedding unavailable for recency hybrid search; falling back to BM25"
+            );
+            None
+        }
+    };
 
     let response = state
         .hybrid_search_use_case

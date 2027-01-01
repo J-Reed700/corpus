@@ -1,14 +1,24 @@
+export type ConversationCleanupReason = 'closed' | 'deleted';
+
 export interface ConversationLifecycleRegistry {
-  register: (conversationId: string, cleanup: () => void) => () => void;
-  cleanupConversation: (conversationId: string) => void;
+  register: (
+    conversationId: string,
+    cleanup: (reason?: ConversationCleanupReason) => void,
+  ) => () => void;
+  cleanupConversation: (conversationId: string, reason?: ConversationCleanupReason) => void;
   cleanupAll: () => void;
 }
 
 export function createConversationLifecycleRegistry(): ConversationLifecycleRegistry {
-  const cleanupsByConversation = new Map<string, Set<() => void>>();
+  const cleanupsByConversation = new Map<string, Set<(reason?: ConversationCleanupReason) => void>>();
 
-  const register = (conversationId: string, cleanup: () => void): (() => void) => {
-    const cleanups = cleanupsByConversation.get(conversationId) ?? new Set<() => void>();
+  const register = (
+    conversationId: string,
+    cleanup: (reason?: ConversationCleanupReason) => void,
+  ): (() => void) => {
+    const cleanups =
+      cleanupsByConversation.get(conversationId) ??
+      new Set<(reason?: ConversationCleanupReason) => void>();
     cleanups.add(cleanup);
     cleanupsByConversation.set(conversationId, cleanups);
 
@@ -19,14 +29,17 @@ export function createConversationLifecycleRegistry(): ConversationLifecycleRegi
     };
   };
 
-  const cleanupConversation = (conversationId: string): void => {
+  const cleanupConversation = (
+    conversationId: string,
+    reason: ConversationCleanupReason = 'closed',
+  ): void => {
     const cleanups = cleanupsByConversation.get(conversationId);
     cleanupsByConversation.delete(conversationId);
-    cleanups?.forEach(cleanup => cleanup());
+    cleanups?.forEach(cleanup => cleanup(reason));
   };
 
   const cleanupAll = (): void => {
-    [...cleanupsByConversation.keys()].forEach(cleanupConversation);
+    [...cleanupsByConversation.keys()].forEach(conversationId => cleanupConversation(conversationId));
   };
 
   return { register, cleanupConversation, cleanupAll };

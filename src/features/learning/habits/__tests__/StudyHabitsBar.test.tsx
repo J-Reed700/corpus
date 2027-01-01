@@ -243,7 +243,7 @@ describe('RetentionFrameworksModal and Core Retention Strategies', () => {
     const recall = screen.getAllByRole('link', { name: 'Roediger & Karpicke, 2006' })[0];
     expect(recall).toHaveAttribute('href', 'https://doi.org/10.1111/j.1467-9280.2006.01693.x');
     expect(recall).toHaveAttribute('target', '_blank');
-    expect(recall).toHaveAttribute('rel', 'noreferrer');
+    expect(recall).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
   it('selects the technique and closes for every technique’s action', async () => {

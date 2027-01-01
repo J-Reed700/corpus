@@ -187,6 +187,32 @@ async fn without_an_embedding_model_only_a_search_by_meaning_alone_fails() {
         refused.into_result().unwrap_err().code,
         ErrorCode::ModelNotLoaded
     );
+
+    let hybrid_docs = search_documents_impl(
+        &state,
+        SearchOptions {
+            query: "ice".into(),
+            limit: Some(10),
+            filter: None,
+            search_mode: Some("hybrid".into()),
+        },
+    )
+    .await
+    .expect("hybrid search_documents should fall back to BM25 without an embedding model");
+    assert!(hybrid_docs.results.is_empty());
+
+    let recency_hits = search_with_recency_impl(
+        &state,
+        RecencySearchOptions {
+            query: "ice".into(),
+            limit: Some(10),
+            recency_weight: Some(0.2),
+            max_age_days: Some(365),
+        },
+    )
+    .await
+    .expect("search_with_recency should fall back to BM25 without an embedding model");
+    assert!(recency_hits.is_empty());
 }
 
 #[tokio::test]

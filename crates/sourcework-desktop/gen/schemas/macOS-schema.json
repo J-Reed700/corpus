@@ -711,10 +711,22 @@
           "markdownDescription": "Denies the get_cache_stats command without any pre-configured scope."
         },
         {
+          "description": "Enables the cancel_compare_documents command without any pre-configured scope.",
+          "type": "string",
+          "const": "compare:allow-cancel-compare-documents",
+          "markdownDescription": "Enables the cancel_compare_documents command without any pre-configured scope."
+        },
+        {
           "description": "Enables the compare_documents command without any pre-configured scope.",
           "type": "string",
           "const": "compare:allow-compare-documents",
           "markdownDescription": "Enables the compare_documents command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the cancel_compare_documents command without any pre-configured scope.",
+          "type": "string",
+          "const": "compare:deny-cancel-compare-documents",
+          "markdownDescription": "Denies the cancel_compare_documents command without any pre-configured scope."
         },
         {
           "description": "Denies the compare_documents command without any pre-configured scope.",
@@ -6741,6 +6753,12 @@
           "markdownDescription": "Enables the override_learning_quiz_grade command without any pre-configured scope."
         },
         {
+          "description": "Enables the pick_learning_pack_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "learning:allow-pick-learning-pack-file",
+          "markdownDescription": "Enables the pick_learning_pack_file command without any pre-configured scope."
+        },
+        {
           "description": "Enables the plan_learning_course command without any pre-configured scope.",
           "type": "string",
           "const": "learning:allow-plan-learning-course",
@@ -7831,6 +7849,12 @@
           "type": "string",
           "const": "learning:deny-override-learning-quiz-grade",
           "markdownDescription": "Denies the override_learning_quiz_grade command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the pick_learning_pack_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "learning:deny-pick-learning-pack-file",
+          "markdownDescription": "Denies the pick_learning_pack_file command without any pre-configured scope."
         },
         {
           "description": "Denies the plan_learning_course command without any pre-configured scope.",

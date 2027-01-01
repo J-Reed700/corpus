@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 
 import {
   AudioViewer,
@@ -7,11 +7,36 @@ import {
   parseSectionStartMs,
 } from '@/features/reading/components/viewers/AudioViewer';
 
+const { readFileBytes } = vi.hoisted(() => ({
+  readFileBytes: vi.fn(),
+}));
+
 // The global setup mocks `@tauri-apps/api/core` as `{ invoke }` only, so
 // `convertFileSrc` is otherwise undefined here.
 vi.mock('@tauri-apps/api/core', () => ({
   convertFileSrc: (path: string) => `tauri://localhost${path}`,
 }));
+
+vi.mock('@/lib/api/api', () => {
+  const api = { readFileBytes };
+  return { VaultAPI: api, default: api };
+});
+
+const SCOPED_AUDIO = '/Users/test/.sourcework/files/abc/standup.m4a';
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  (window as { __TAURI_INTERNALS__?: { convertFileSrc?: (path: string) => string } }).__TAURI_INTERNALS__ = {
+    convertFileSrc: (path: string) => `tauri://localhost${path}`,
+  };
+  readFileBytes.mockResolvedValue({ ok: true, data: new Uint8Array([0, 1, 2, 3]) });
+});
+
+afterEach(() => {
+  cleanup();
+  delete (window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
+  vi.restoreAllMocks();
+});
 
 function audioElement(container: HTMLElement): HTMLAudioElement {
   const audio = container.querySelector('audio');
@@ -20,16 +45,51 @@ function audioElement(container: HTMLElement): HTMLAudioElement {
 }
 
 describe('AudioViewer', () => {
-  it('renders an audio element pointing at the converted path', () => {
-    const { container } = render(<AudioViewer filePath="/vault/standup.m4a" />);
+  it('renders an audio element pointing at the converted path for scoped files', () => {
+    const { container } = render(<AudioViewer filePath={SCOPED_AUDIO} />);
 
     const audio = audioElement(container);
-    expect(audio.getAttribute('src')).toBe('tauri://localhost/vault/standup.m4a');
+    expect(audio.getAttribute('src')).toBe(`tauri://localhost${SCOPED_AUDIO}`);
+    expect(readFileBytes).not.toHaveBeenCalled();
+  });
+
+  it('loads unscoped local audio via IPC readFileBytes and revokes its object URL on unmount', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:ipc-audio');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    const view = render(<AudioViewer filePath="/vault/standup.m4a" mimeType="audio/mp4" />);
+
+    await waitFor(() => {
+      expect(readFileBytes).toHaveBeenCalledWith('/vault/standup.m4a');
+      expect(audioElement(view.container).getAttribute('src')).toBe('blob:ipc-audio');
+    });
+
+    view.unmount();
+    expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:ipc-audio');
+  });
+
+  it('falls back to IPC readFileBytes when the asset protocol returns an error', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:fallback-audio');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+
+    const view = render(<AudioViewer filePath={SCOPED_AUDIO} />);
+    const audio = audioElement(view.container);
+    expect(audio.getAttribute('src')).toBe(`tauri://localhost${SCOPED_AUDIO}`);
+
+    fireEvent(audio, new Event('error'));
+
+    await waitFor(() => {
+      expect(readFileBytes).toHaveBeenCalledWith(SCOPED_AUDIO);
+      expect(audioElement(view.container).getAttribute('src')).toBe('blob:fallback-audio');
+    });
+
+    view.unmount();
+    expect(revoke).toHaveBeenCalledExactlyOnceWith('blob:fallback-audio');
   });
 
   it('seeks to the cited moment once metadata loads', () => {
     const { container } = render(
-      <AudioViewer filePath="/vault/standup.m4a" seekToMs={760000} />
+      <AudioViewer filePath={SCOPED_AUDIO} seekToMs={760000} />
     );
 
     const audio = audioElement(container);
@@ -43,7 +103,7 @@ describe('AudioViewer', () => {
 
     const { container } = render(
       <AudioViewer
-        filePath="/vault/standup.m4a"
+        filePath={SCOPED_AUDIO}
         segments={[
           { startMs: 0, endMs: 45000, text: 'opening remarks' },
           { startMs: 45000, endMs: 90000, text: 'the numbers' },
@@ -93,7 +153,7 @@ describe('AudioViewer', () => {
   });
 
   it('renders no list when there are no parseable segments', () => {
-    render(<AudioViewer filePath="/vault/standup.m4a" seekToMs={760000} />);
+    render(<AudioViewer filePath={SCOPED_AUDIO} seekToMs={760000} />);
 
     expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.getByText('Cited at 12:40')).toBeTruthy();

@@ -1,23 +1,50 @@
 //! Batch plugin: file and URL imports, run as jobs.
 
-use super::dto::{
+use super::file_job::{EmbeddingLoader, FileImporter};
+use super::imports::{BatchImports, FileImport};
+use super::repository::BatchItems;
+use super::url_job::UrlImporter;
+use crate::features::batch::dto::{
     BatchJobStatusDto, CancelBatchJobRequestDto, CancelBatchJobResponseDto,
     DeleteBatchJobResponseDto, GetBatchJobStatusRequestDto, ListBatchJobsRequestDto,
     ListBatchJobsResponseDto, RetryFailedItemsResponseDto, StartBatchFileImportRequestDto,
     StartBatchFileImportResponseDto, StartBatchUrlImportRequestDto, StartBatchUrlImportResponseDto,
 };
-use super::file_job::{EmbeddingLoader, FileImporter};
-use super::imports::{BatchImports, FileImport};
-use super::repository::BatchItems;
-use super::url_job::UrlImporter;
 use crate::infrastructure::persistence::repositories::document_scope::SqliteDocumentScope;
+use crate::infrastructure::security::validated_file::PathSecurityValidator;
+use crate::infrastructure::security::FileAccessConfig;
 use crate::interfaces::di::states::BatchState;
 use sourcework_core::shared::{error::AppError, ipc::ApiError};
+use std::path::Path;
 use std::sync::Arc;
 use tauri::{
     plugin::{Builder, TauriPlugin},
     Manager, Runtime, State,
 };
+
+/// Validates a user-supplied batch import file path before opening or queueing it.
+///
+/// Enforces syntax/traversal/ADS/UNC checks via `PathSecurityValidator` (while
+/// permitting UNC paths under an explicitly allowed network-share root in
+/// `FileAccessConfig`) and blocks OS system directories, credential stores,
+/// symlinks to sensitive locations, and Sourcework's internal `data_dir` via
+/// `reject_sensitive_path`, without breaking drag-and-drop or file-picker
+/// imports from arbitrary user folders outside `allowed_roots`.
+pub(crate) fn validate_batch_import_path(
+    path: &str,
+    data_dir: &Path,
+    file_access_config: &FileAccessConfig,
+) -> Result<(), AppError> {
+    let path_ref = Path::new(path);
+    if let Err(validation_err) = PathSecurityValidator::validate(path_ref) {
+        if file_access_config.validate_path(path_ref).is_err() {
+            return Err(AppError::InvalidInput(format!(
+                "Path validation failed: {validation_err}"
+            )));
+        }
+    }
+    sourcework_core::shared::fs::confinement::reject_sensitive_path(path_ref, Some(data_dir))
+}
 
 fn imports(state: &BatchState) -> BatchImports {
     BatchImports::new(
@@ -43,11 +70,8 @@ pub async fn batch_import_files(
     state: State<'_, BatchState>,
 ) -> Result<StartBatchFileImportResponseDto, ApiError> {
     for path in &request.file_paths {
-        sourcework_core::shared::fs::confinement::reject_sensitive_path(
-            std::path::Path::new(path),
-            Some(state.data_dir.as_path()),
-        )
-        .map_err(ApiError::from)?;
+        validate_batch_import_path(path, state.data_dir.as_path(), &state.file_access_config)
+            .map_err(ApiError::from)?;
     }
     let started = match require_embedding(&state).await {
         Ok(()) => {
@@ -134,11 +158,8 @@ pub async fn retry_failed_items(
     state: State<'_, BatchState>,
 ) -> Result<RetryFailedItemsResponseDto, ApiError> {
     if let Some(ref path) = replacement_path {
-        sourcework_core::shared::fs::confinement::reject_sensitive_path(
-            std::path::Path::new(path),
-            Some(state.data_dir.as_path()),
-        )
-        .map_err(ApiError::from)?;
+        validate_batch_import_path(path, state.data_dir.as_path(), &state.file_access_config)
+            .map_err(ApiError::from)?;
     }
     let (new_job_id, retried_count) = imports(&state)
         .retry(&job_id, item_id.as_deref(), replacement_path.as_deref())
@@ -165,6 +186,8 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 index_file: Arc::clone(&state.index_file_use_case),
                 document_scope: Arc::new(SqliteDocumentScope::new(state.database.clone())),
                 load_embedding: embedding_loader(&state),
+                settings_repo: Some(Arc::clone(&state.settings_repo)),
+                hub_spoke_trigger: Some(Arc::clone(&state.hub_spoke_trigger)),
             };
             let urls = UrlImporter {
                 ingest: Arc::clone(&state.ingest_web_url_use_case),

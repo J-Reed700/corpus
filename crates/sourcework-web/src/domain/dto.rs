@@ -67,6 +67,32 @@ pub struct UrlPreviewDto {
     /// Site name (from og:site_name)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub site_name: Option<String>,
+
+    /// Author name (from meta author, Schema.org, or article byline)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+
+    /// Publication date (from Schema.org or article metadata)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub published_date: Option<chrono::DateTime<chrono::Utc>>,
+
+    /// Estimated word count
+    pub word_count: usize,
+
+    /// Estimated reading time in minutes
+    pub reading_time_minutes: i64,
+
+    /// Page language (from `<html lang>` or meta)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
+
+    /// Content type (e.g., "article", "website", "video")
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_type: Option<String>,
+
+    /// Keywords/tags extracted from meta keywords
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub keywords: Vec<String>,
 }
 
 /// Request to extract clean article content from raw HTML.

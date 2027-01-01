@@ -144,8 +144,14 @@ export function fromSearchResult(result: SearchResult): ResolvedReaderTarget {
       : typeof meta.pageNumber === 'number'
         ? meta.pageNumber
         : undefined;
-  const section = typeof meta.section === 'string' ? meta.section : undefined;
-  const chunkId = result.id || `${documentId}#${result.position ?? 0}`;
+  const section = typeof meta.section === 'string' && meta.section.trim().length > 0 ? meta.section : undefined;
+  const chunkIndex =
+    typeof result.position === 'number'
+      ? result.position
+      : typeof meta.chunk_index === 'number'
+        ? meta.chunk_index
+        : undefined;
+  const chunkId = result.chunkId || result.id || `${documentId}#${chunkIndex ?? 0}`;
   const snippet = (result.content ?? '').trim();
 
   const source: SourceWithMetadata = {
@@ -160,7 +166,7 @@ export function fromSearchResult(result: SearchResult): ResolvedReaderTarget {
     excerpt: snippet || undefined,
     highlights: result.highlights,
     section,
-    chunkIndex: typeof result.position === 'number' ? result.position : undefined,
+    chunkIndex,
     pageNumber,
     score: Number.isFinite(result.score) ? Math.max(0, result.score) : 1,
     fileSizeBytes: Math.max(0, fileSize),
@@ -168,11 +174,11 @@ export function fromSearchResult(result: SearchResult): ResolvedReaderTarget {
   };
 
   const locator: PassageLocator | null =
-    snippet || pageNumber !== undefined || typeof result.position === 'number'
+    snippet || pageNumber !== undefined || chunkIndex !== undefined
       ? {
           text: snippet,
           chunkId,
-          chunkIndex: typeof result.position === 'number' ? result.position : undefined,
+          chunkIndex,
           page: pageNumber,
           highlights: result.highlights,
           label: formatSourceLocation({ section, chunkId, pageNumber }) ?? undefined,

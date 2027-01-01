@@ -95,14 +95,15 @@ describe('useArchiveQuery', () => {
 
   it('refreshes status and backups only after a real restore', async () => {
     api.restoreArchive.mockResolvedValueOnce({ ok: true, data: { outcome: 'needs_secret' } } as never);
-    await run(() => useRestoreArchiveMutation(), null);
+    await run(() => useRestoreArchiveMutation(), { secret: null, reuseRememberedSource: false });
+    expect(api.restoreArchive).toHaveBeenLastCalledWith(null, false);
     expect(client.invalidateQueries).not.toHaveBeenCalled();
     api.restoreArchive.mockResolvedValueOnce({ ok: true, data: { outcome: 'restored' } } as never);
-    await run(() => useRestoreArchiveMutation(), 'moss and stone');
-    expect(api.restoreArchive).toHaveBeenLastCalledWith('moss and stone');
+    await run(() => useRestoreArchiveMutation(), { secret: 'moss and stone', reuseRememberedSource: true });
+    expect(api.restoreArchive).toHaveBeenLastCalledWith('moss and stone', true);
     expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: ARCHIVE_STATUS_QUERY_KEY });
     expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: BACKUPS_QUERY_KEY });
     api.restoreArchive.mockResolvedValueOnce(refused('wrong passphrase') as never);
-    expect(((await run(() => useRestoreArchiveMutation(), 'x')).error as Error).message).toBe('wrong passphrase');
+    expect(((await run(() => useRestoreArchiveMutation(), { secret: 'x', reuseRememberedSource: true })).error as Error).message).toBe('wrong passphrase');
   });
 });

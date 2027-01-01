@@ -11,8 +11,11 @@ use crate::features::indexing::use_cases::{
 };
 use async_trait::async_trait;
 use futures::future::BoxFuture;
-use sourcework_core::application::ports::{document_scope::DocumentScopePort, EmbeddingPort};
+use sourcework_core::application::ports::{
+    document_scope::DocumentScopePort, EmbeddingPort, HubSpokeTriggerPort, SettingsRepositoryPort,
+};
 use sourcework_core::shared::error::{AppError, Result};
+use sourcework_indexing::ports::{chunk_tokens_for, DEFAULT_CHUNK_TOKENS};
 use sourcework_runtime::jobs::JobContext;
 use std::sync::Arc;
 
@@ -38,13 +41,35 @@ pub(crate) struct FileImporter {
     pub document_scope: Arc<dyn DocumentScopePort>,
     /// Loads the active embedding model; imports wait for it.
     pub load_embedding: EmbeddingLoader,
+    /// Resolves user indexing settings (such as `chunk_size`); falls back to
+    /// [`DEFAULT_CHUNK_TOKENS`] when omitted or unreadable.
+    pub settings_repo: Option<Arc<dyn SettingsRepositoryPort>>,
+    /// Notifies hub/spoke sync when library documents are filed into a space.
+    pub hub_spoke_trigger: Option<Arc<dyn HubSpokeTriggerPort>>,
 }
 
 impl FileImporter {
+    async fn resolve_chunk_tokens(&self) -> usize {
+        let Some(settings_repo) = &self.settings_repo else {
+            return DEFAULT_CHUNK_TOKENS;
+        };
+        match settings_repo.get_all().await {
+            Ok(settings) => chunk_tokens_for(settings.indexing.chunk_size),
+            Err(error) => {
+                tracing::warn!(
+                    error = %error,
+                    "Failed to resolve indexing settings for batch file import; using default chunk size"
+                );
+                DEFAULT_CHUNK_TOKENS
+            }
+        }
+    }
+
     fn index_request(
         &self,
         request: &FileImportRequest,
         item: &BatchItem,
+        chunk_tokens: usize,
     ) -> Result<IndexFileRequestDto> {
         let mut metadata = std::collections::HashMap::new();
         if let Some(group) = request
@@ -60,7 +85,9 @@ impl FileImporter {
         }
         Ok(IndexFileRequestDto {
             path: item.target.clone(),
-            chunking_strategy: ChunkingStrategyDto::Semantic { max_tokens: 800 },
+            chunking_strategy: ChunkingStrategyDto::Semantic {
+                max_tokens: chunk_tokens,
+            },
             tags: None,
             metadata: Some(metadata),
             space_id: request.space_id.clone(),
@@ -90,6 +117,15 @@ impl FileImporter {
             )
             .await
             .map_err(|error| (error, Some(document_id.clone())))?;
+        if request.owner_conversation_id.is_none() {
+            if let (Some(trigger), Some(space_id)) =
+                (&self.hub_spoke_trigger, request.space_id.as_deref())
+            {
+                trigger
+                    .on_documents_assigned_to_space(space_id, std::slice::from_ref(&document_id))
+                    .await;
+            }
+        }
         Ok(document_id)
     }
 }
@@ -104,7 +140,8 @@ impl ItemImporter for FileImporter {
 
     async fn import(&self, context: &JobContext, item: &BatchItem) -> Result<ItemResult> {
         let request: FileImportRequest = serde_json::from_value(context.job().requested.clone())?;
-        let index_request = self.index_request(&request, item)?;
+        let chunk_tokens = self.resolve_chunk_tokens().await;
+        let index_request = self.index_request(&request, item, chunk_tokens)?;
         // Held for this file, so the model is not unloaded as idle midway.
         // Without one the import says so.
         let _model = (self.load_embedding)().await;

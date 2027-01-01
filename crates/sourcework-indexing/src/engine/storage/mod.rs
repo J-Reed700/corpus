@@ -13,7 +13,7 @@
 //! - `checksum`: File checksum utilities
 //! - `stats`: Statistics queries
 
-mod checksum;
+pub(crate) mod checksum;
 mod chunks;
 #[cfg(test)]
 mod chunks_write_tests;
@@ -28,7 +28,7 @@ use crate::engine::chunker::TextChunk;
 use crate::engine::error::Result;
 use crate::IndexStorageTrait;
 use async_trait::async_trait;
-use sourcework_core::application::ports::IngestedDocumentStorePort;
+use sourcework_core::application::ports::{IngestedDocumentStorePort, StoredIngestedDocument};
 use sourcework_core::domain::ports::article_archive::ArticleArchive;
 use sourcework_core::domain::value_objects::ContextualizedChunk;
 use sourcework_runtime::persistence::Database;
@@ -118,6 +118,28 @@ impl IndexStorage {
             mime_type,
             chunks,
             embeddings,
+        )
+        .await
+    }
+
+    /// Store document with contextualized chunks under an explicit embedding
+    /// model identity, also returning any prior chunk IDs replaced on upsert.
+    pub async fn store_document_with_context_for_model_replacing(
+        &self,
+        path: &Path,
+        mime_type: &str,
+        chunks: Vec<ContextualizedChunk>,
+        embeddings: Vec<Vec<f32>>,
+        model_identity: &str,
+    ) -> Result<StoredIngestedDocument> {
+        context::store_document_with_context_for_model_replacing(
+            &self.db,
+            self.archive.as_ref(),
+            path,
+            mime_type,
+            chunks,
+            embeddings,
+            model_identity,
         )
         .await
     }
@@ -244,6 +266,25 @@ impl IngestedDocumentStorePort for IndexStorage {
         model_identity: &str,
     ) -> sourcework_core::shared::error::Result<String> {
         <Self as IndexStorageTrait>::store_document_with_context_for_model(
+            self,
+            path,
+            mime_type,
+            chunks,
+            embeddings,
+            model_identity,
+        )
+        .await
+    }
+
+    async fn store_document_with_context_for_model_replacing(
+        &self,
+        path: &Path,
+        mime_type: &str,
+        chunks: Vec<ContextualizedChunk>,
+        embeddings: Vec<Vec<f32>>,
+        model_identity: &str,
+    ) -> sourcework_core::shared::error::Result<StoredIngestedDocument> {
+        IndexStorage::store_document_with_context_for_model_replacing(
             self,
             path,
             mime_type,

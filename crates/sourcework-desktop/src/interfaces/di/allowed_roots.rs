@@ -86,12 +86,14 @@ impl AllowedRoots {
             use tauri::Manager;
             let scope = handle.asset_protocol_scope();
             for root in &roots {
-                scope.allow_directory(root, true).map_err(|e| {
-                    sourcework_core::shared::error::AppError::InternalError(format!(
-                        "could not open {} to the asset protocol: {e}",
-                        root.display()
-                    ))
-                })?;
+                if let Err(err) = scope.allow_directory(root, true) {
+                    tracing::warn!(
+                        path = %root.display(),
+                        error = %err,
+                        "could not open directory to the asset protocol; continuing with remaining roots"
+                    );
+                    continue;
+                }
             }
         }
 

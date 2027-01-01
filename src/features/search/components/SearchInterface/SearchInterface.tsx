@@ -162,6 +162,7 @@ function SearchInterfaceBody({
 
     for (const rawResult of results) {
       const key = rawResult.documentId || rawResult.id;
+      const rawChunkId = rawResult.chunkId || rawResult.id;
       const excerpt = rawResult.content?.trim();
       const existing = grouped.get(key);
 
@@ -169,6 +170,7 @@ function SearchInterfaceBody({
         grouped.set(key, {
           ...rawResult,
           id: key,
+          chunkId: rawChunkId,
           documentId: rawResult.documentId || key,
           highlights: excerpt ? [excerpt] : [],
         });
@@ -176,23 +178,30 @@ function SearchInterfaceBody({
       }
 
       const isHigherRanked = rawResult.score > existing.score;
+      const hasRawMetadata = Object.keys(rawResult.metadata || {}).length > 0;
+      const hasExistingMetadata = Object.keys(existing.metadata || {}).length > 0;
       if (isHigherRanked) {
         existing.score = rawResult.score;
+        existing.chunkId = rawChunkId;
         existing.content = rawResult.content;
+        existing.position = rawResult.position ?? existing.position;
         existing.path = rawResult.path ?? existing.path;
         existing.title = rawResult.title || existing.title;
+        if (hasRawMetadata) {
+          existing.metadata = rawResult.metadata;
+        }
       } else {
         existing.path = existing.path ?? rawResult.path;
         existing.title = existing.title || rawResult.title;
+        if (!hasExistingMetadata && hasRawMetadata) {
+          existing.metadata = rawResult.metadata;
+        }
       }
 
       existing.vectorScore = mergeMaxScore(existing.vectorScore, rawResult.vectorScore);
       existing.bm25Score = mergeMaxScore(existing.bm25Score, rawResult.bm25Score);
       existing.vectorRank = mergeMinRank(existing.vectorRank, rawResult.vectorRank);
       existing.bm25Rank = mergeMinRank(existing.bm25Rank, rawResult.bm25Rank);
-      existing.metadata = Object.keys(existing.metadata || {}).length > 0
-        ? existing.metadata
-        : rawResult.metadata;
 
       if (excerpt) {
         const currentHighlights = existing.highlights || [];

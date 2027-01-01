@@ -95,11 +95,7 @@ impl ChatImageService {
             .repository
             .insert_draft_copy(image_id, &id, conversation_id, &request_id)
             .await?
-            .ok_or_else(|| {
-                AppError::NotFound(format!(
-                    "picture {image_id} is not in conversation {conversation_id}"
-                ))
-            })?;
+            .ok_or_else(|| AppError::NotFound(format!("picture {image_id} no longer exists")))?;
         if let Err(error) = self.store.copy(image_id, &id, &row.ext).await {
             if let Err(rollback_err) = self.repository.delete_ids(std::slice::from_ref(&id)).await {
                 tracing::warn!(

@@ -171,6 +171,11 @@ export function useCreateArchiveNowMutation() {
   });
 }
 
+export interface RestoreArchiveVariables {
+  secret: string | null;
+  reuseRememberedSource?: boolean;
+}
+
 /**
  * Restores from an archive file the user picks on the Rust side.
  *
@@ -182,9 +187,9 @@ export function useRestoreArchiveMutation() {
   const api = useApi();
   const queryClient = useQueryClient();
 
-  return useMutation<RestoreArchiveResult, Error, string | null>({
-    mutationFn: async (secret) => {
-      const result = await api.restoreArchive(secret);
+  return useMutation<RestoreArchiveResult, Error, RestoreArchiveVariables>({
+    mutationFn: async ({ secret, reuseRememberedSource = false }) => {
+      const result = await api.restoreArchive(secret, reuseRememberedSource);
       if (!result.ok) {
         throw new Error(result.error);
       }

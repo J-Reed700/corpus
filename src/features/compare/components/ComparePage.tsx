@@ -35,16 +35,39 @@ export function ComparePage() {
   const quickCapture = useQuickCapture();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const documentIds = useMemo(() => parseIds(searchParams.get('ids')), [searchParams]);
-  const [columnDraft, setColumnDraft] = useState(() => searchParams.get('columns') ?? '');
-  const [columns, setColumns] = useState<string[]>(() =>
-    parseColumns(searchParams.get('columns') ?? ''),
-  );
-  const [hasRun, setHasRun] = useState(() => columns.length > 0);
+  const urlIdsParam = searchParams.get('ids') ?? '';
+  const urlColumnsParam = searchParams.get('columns') ?? '';
+  const documentIds = useMemo(() => parseIds(urlIdsParam), [urlIdsParam]);
+  const [syncedParams, setSyncedParams] = useState(() => ({
+    ids: urlIdsParam,
+    columns: urlColumnsParam,
+  }));
+  const [columnDraft, setColumnDraft] = useState(() => urlColumnsParam);
+  const [columns, setColumns] = useState<string[]>(() => parseColumns(urlColumnsParam));
+  const [hasRun, setHasRun] = useState(() => parseColumns(urlColumnsParam).length > 0);
   const [previewSource, setPreviewSource] = useState<SourceWithMetadata | null>(null);
   const [previewLocator, setPreviewLocator] = useState<PassageLocator | null>(null);
 
-  const query = useCompareQuery(documentIds, columns, hasRun);
+  const isUrlSynced =
+    syncedParams.ids === urlIdsParam && syncedParams.columns === urlColumnsParam;
+
+  // Synchronize draft, active columns, and run state immediately when URL
+  // parameters change externally so React Query never fires an unintended LLM
+  // compare run with stale columns on the transition render.
+  if (!isUrlSynced) {
+    const idsChanged = syncedParams.ids !== urlIdsParam;
+    const nextColumns = parseColumns(urlColumnsParam);
+    setSyncedParams({ ids: urlIdsParam, columns: urlColumnsParam });
+    setColumnDraft(urlColumnsParam);
+    setColumns(nextColumns);
+    setHasRun(nextColumns.length > 0);
+    if (idsChanged) {
+      setPreviewSource(null);
+      setPreviewLocator(null);
+    }
+  }
+
+  const query = useCompareQuery(documentIds, columns, hasRun && isUrlSynced);
   const table = query.data ?? null;
 
   const refetchCompare = query.refetch;
@@ -58,17 +81,19 @@ export function ComparePage() {
         next.length === columns.length &&
         next.every((column, index) => column === columns[index]);
 
+      const nextColumnsParam = next.join(', ');
+      setSyncedParams({ ids: urlIdsParam, columns: nextColumnsParam });
       setColumns(next);
       setHasRun(true);
       const params = new URLSearchParams(searchParams);
-      params.set('columns', next.join(', '));
+      params.set('columns', nextColumnsParam);
       setSearchParams(params, { replace: true });
 
       if (unchanged) {
         void refetchCompare();
       }
     },
-    [columns, hasRun, refetchCompare, searchParams, setSearchParams],
+    [columns, hasRun, refetchCompare, searchParams, setSearchParams, urlIdsParam],
   );
 
   const openCitation = useCallback((row: CompareRowDto, cell: CompareCellDto) => {

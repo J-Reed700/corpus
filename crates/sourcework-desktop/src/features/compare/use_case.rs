@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures::{stream, StreamExt};
+use tokio_util::sync::CancellationToken;
 use tracing::debug;
 
 use crate::features::compare::di::CompareDeps;
@@ -258,6 +259,18 @@ pub async fn compare_documents_impl(
     deps: &CompareDeps,
     request: CompareDocumentsRequestDto,
 ) -> Result<CompareTableDto> {
+    compare_documents_with_cancel(deps, request, CancellationToken::new()).await
+}
+
+pub async fn compare_documents_with_cancel(
+    deps: &CompareDeps,
+    request: CompareDocumentsRequestDto,
+    cancel: CancellationToken,
+) -> Result<CompareTableDto> {
+    if cancel.is_cancelled() {
+        return Err(AppError::Cancelled("Comparison cancelled.".to_string()));
+    }
+
     let columns = sanitize_columns(request.columns);
     if columns.is_empty() {
         return Err(AppError::InvalidInput(
@@ -300,26 +313,40 @@ pub async fn compare_documents_impl(
     }
 
     // Without a model there is no table: this is the one whole-request failure.
-    let llm = deps.load_llm.load().await.map_err(|error| {
-        debug!(%error, "compare: no language model available");
-        AppError::ServiceNotAvailable(
-            "No language model is loaded. Pick one in Settings → Models & AI → Models & Roles."
-                .to_string(),
-        )
-    })?;
+    let llm = tokio::select! {
+        biased;
+        _ = cancel.cancelled() => {
+            return Err(AppError::Cancelled("Comparison cancelled.".to_string()));
+        }
+        loaded = deps.load_llm.load() => loaded.map_err(|error| {
+            debug!(%error, "compare: no language model available");
+            AppError::ServiceNotAvailable(
+                "No language model is loaded. Pick one in Settings → Models & AI → Models & Roles."
+                    .to_string(),
+            )
+        })?,
+    };
     let model_name = llm.model_name().to_string();
 
-    let rows: Vec<CompareRowDto> = stream::iter(documents)
+    let rows: Vec<Option<CompareRowDto>> = stream::iter(documents)
         .map(|document| {
             let llm = Arc::clone(&llm);
             let columns = columns.clone();
+            let cancel = cancel.clone();
             async move {
-                if let Some(error) = document.error.clone() {
-                    return empty_row(&document, &columns, error);
+                if cancel.is_cancelled() {
+                    return None;
                 }
-                match build_row(deps, &llm, &document, &columns).await {
-                    Ok(row) => row,
-                    Err(error) => empty_row(&document, &columns, error.to_string()),
+                if let Some(error) = document.error.clone() {
+                    return Some(empty_row(&document, &columns, error));
+                }
+                tokio::select! {
+                    biased;
+                    _ = cancel.cancelled() => None,
+                    result = build_row(deps, &llm, &document, &columns) => Some(match result {
+                        Ok(row) => row,
+                        Err(error) => empty_row(&document, &columns, error.to_string()),
+                    }),
                 }
             }
         })
@@ -327,9 +354,14 @@ pub async fn compare_documents_impl(
         .collect()
         .await;
 
+    if cancel.is_cancelled() {
+        return Err(AppError::Cancelled("Comparison cancelled.".to_string()));
+    }
+
     // `buffer_unordered` reorders. The user picked the order; honour it.
     let mut by_id: std::collections::HashMap<String, CompareRowDto> = rows
         .into_iter()
+        .flatten()
         .map(|row| (row.document_id.clone(), row))
         .collect();
     let mut ordered_rows: Vec<CompareRowDto> = document_ids

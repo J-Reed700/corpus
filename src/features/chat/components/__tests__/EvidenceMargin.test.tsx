@@ -76,6 +76,21 @@ describe('EvidenceMargin', () => {
     expect(screen.getByText('contradicts 1 · 1 not found here')).toBeInTheDocument();
   });
 
+  it('counts unverified claims as not checked rather than backed', () => {
+    renderMargin({
+      claimVerdicts: [
+        verdict([1], 'unverified'),
+        verdict([2], 'supported'),
+        verdict([2], 'unverified'),
+        verdict([2], 'unverified'),
+      ],
+    });
+
+    expect(screen.getByText('1 not checked')).toBeInTheDocument();
+    expect(screen.getByText('backs 1 claim · 2 not checked')).toBeInTheDocument();
+    expect(screen.queryByText('backs 3 claims')).not.toBeInTheDocument();
+  });
+
   it('lights the note for the citation under the pointer', () => {
     renderMargin({ activeNumbers: [2] });
 

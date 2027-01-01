@@ -58,14 +58,17 @@ describe('backupApi', () => {
     useRestoreLockoutStore.getState().resetRestoreLockout();
     mockIPC.mockResolvedValueOnce({ outcome: 'needs_secret', restartRequired: false });
     await backupApi.restoreArchive(null);
+    expect(lastCall()[1]).toEqual({ request: { secret: null, reuseRememberedSource: false } });
     expect(useRestoreLockoutStore.getState().isDatabaseRestoredRestartRequired).toBe(false);
 
     mockIPC.mockResolvedValueOnce({ outcome: 'cancelled', restartRequired: false });
-    await backupApi.restoreArchive(null);
+    await backupApi.restoreArchive(null, false);
+    expect(lastCall()[1]).toEqual({ request: { secret: null, reuseRememberedSource: false } });
     expect(useRestoreLockoutStore.getState().isDatabaseRestoredRestartRequired).toBe(false);
 
     mockIPC.mockResolvedValueOnce({ outcome: 'restored', restartRequired: true });
-    await backupApi.restoreArchive('secret');
+    await backupApi.restoreArchive('secret', true);
+    expect(lastCall()[1]).toEqual({ request: { secret: 'secret', reuseRememberedSource: true } });
     expect(useRestoreLockoutStore.getState().isDatabaseRestoredRestartRequired).toBe(true);
     expect(useRestoreLockoutStore.getState().restoredFromArchive).toBe(true);
     expect(useRestoreLockoutStore.getState().restoreFailed).toBe(false);

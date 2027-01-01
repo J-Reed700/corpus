@@ -79,7 +79,7 @@ async fn is_known_explorer_folder(
         .map_err(ApiError::from)
 }
 
-async fn require_authorized_review_folder(
+pub(super) async fn require_authorized_review_folder(
     state: &GitReviewState,
     raw: &str,
 ) -> Result<PathBuf, ApiError> {
@@ -273,7 +273,20 @@ pub async fn git_review_list_refs(
     limit: Option<u32>,
     state: State<'_, GitReviewState>,
 ) -> Result<Vec<RefSummaryDto>, ApiError> {
-    Ok(state.git_review.list_refs(&root, query, limit).await?)
+    list_authorized_refs(state.inner(), &root, query, limit).await
+}
+
+async fn list_authorized_refs(
+    state: &GitReviewState,
+    root: &str,
+    query: Option<String>,
+    limit: Option<u32>,
+) -> Result<Vec<RefSummaryDto>, ApiError> {
+    let canonical = require_authorized_review_folder(state, root).await?;
+    Ok(state
+        .git_review
+        .list_refs(&canonical.to_string_lossy(), query, limit)
+        .await?)
 }
 
 /// Commits reachable from `head` and not from `exclude`, newest first; only
@@ -288,12 +301,24 @@ pub async fn git_review_list_commits(
     limit: Option<u32>,
     state: State<'_, GitReviewState>,
 ) -> Result<Vec<CommitSummaryDto>, ApiError> {
-    let head = args::rev_spec(&head)?;
+    list_authorized_commits(state.inner(), &root, &head, exclude, path, limit).await
+}
+
+async fn list_authorized_commits(
+    state: &GitReviewState,
+    root: &str,
+    head: &str,
+    exclude: Option<String>,
+    path: Option<String>,
+    limit: Option<u32>,
+) -> Result<Vec<CommitSummaryDto>, ApiError> {
+    let canonical = require_authorized_review_folder(state, root).await?;
+    let head = args::rev_spec(head)?;
     let exclude = args::optional_rev(exclude)?;
     let path = args::optional_path(path)?;
     Ok(state
         .git_review
-        .list_commits(&root, head, exclude, path, limit)
+        .list_commits(&canonical.to_string_lossy(), head, exclude, path, limit)
         .await?)
 }
 
@@ -500,5 +525,36 @@ mod tests {
                 .unwrap(),
             std::fs::canonicalize(repository.path()).unwrap()
         );
+    }
+
+    #[tokio::test]
+    async fn list_refs_and_list_commits_reject_unpicked_repositories() {
+        let container = setup_test_container().await.expect("test container");
+        let state = GitReviewState::from_container(&container);
+        let repository = tempfile::tempdir().unwrap();
+        let status = std::process::Command::new("git")
+            .args(["init", "-q"])
+            .current_dir(repository.path())
+            .status()
+            .unwrap();
+        assert!(status.success());
+
+        let refs_err =
+            list_authorized_refs(&state, repository.path().to_str().unwrap(), None, None)
+                .await
+                .unwrap_err();
+        assert_eq!(refs_err.code, ErrorCode::PermissionDenied);
+
+        let commits_err = list_authorized_commits(
+            &state,
+            repository.path().to_str().unwrap(),
+            "HEAD",
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(commits_err.code, ErrorCode::PermissionDenied);
     }
 }

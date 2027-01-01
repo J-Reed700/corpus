@@ -186,9 +186,11 @@ pub fn validate_transport_security(url: &Url, allow_insecure_http: bool) -> Resu
     Err(CliError::InsecureHttp { host })
 }
 
-fn is_loopback_host(url: &Url) -> bool {
+pub fn is_loopback_host(url: &Url) -> bool {
     match url.host() {
-        Some(url::Host::Domain(domain)) => domain.eq_ignore_ascii_case("localhost"),
+        Some(url::Host::Domain(domain)) => domain
+            .trim_end_matches('.')
+            .eq_ignore_ascii_case("localhost"),
         Some(url::Host::Ipv4(addr)) => addr.is_loopback(),
         Some(url::Host::Ipv6(addr)) => addr.is_loopback(),
         None => false,

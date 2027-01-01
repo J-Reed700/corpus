@@ -180,16 +180,18 @@ macro_rules! sessions {
     };
 }
 
-/// Binds `$sessions` for a command that never reaches the model or the runner.
+/// Binds `$sessions` for a command that reaches neither the model nor `CodingAids`
+/// (coding runs still execute through `DesktopRuns`).
 macro_rules! plain_sessions {
     ($sessions:ident, $state:expr, $runtimes:expr, $kinds:expr, $repo:expr) => {
         sessions!($sessions, $state, $runtimes, $kinds, $repo, &NoAids, &NoAids, &NoDebrief);
     };
 }
 
-/// Binds `$sessions` and the aids for a command that asks the model and runs code.
-macro_rules! live_sessions {
-    ($sessions:ident, $request:expr, $state:expr, $runtimes:expr, $kinds:expr, $repo:expr, $debriefer:expr) => {
+/// Binds `$sessions` for a command that executes code on the session's runner
+/// without requiring a loaded Learning model.
+macro_rules! runner_sessions {
+    ($sessions:ident, $request:expr, $state:expr, $runtimes:expr, $kinds:expr, $repo:expr) => {
         let runner = runner_of(
             &$repo,
             &$request.program_id,
@@ -197,6 +199,18 @@ macro_rules! live_sessions {
             &$runtimes,
         )
         .await?;
+        let own = LiveCodingAids {
+            runner: runner.as_ref(),
+            cancel: $state.background().token(),
+        };
+        sessions!($sessions, $state, $runtimes, $kinds, $repo, &NoAids, &own, &NoDebrief);
+    };
+}
+
+/// Binds `$sessions` for a command that asks the Learning model without
+/// requiring a code runner.
+macro_rules! llm_sessions {
+    ($sessions:ident, $state:expr, $runtimes:expr, $kinds:expr, $repo:expr) => {
         let pin = $state
             .learning_llm(Default::default())
             .await
@@ -205,11 +219,21 @@ macro_rules! live_sessions {
             llm: pin.llm.as_ref(),
             cancel: $state.background().token(),
         };
-        let own = LiveCodingAids {
-            runner: runner.as_ref(),
+        sessions!($sessions, $state, $runtimes, $kinds, $repo, &aids, &NoAids, &NoDebrief);
+    };
+    ($sessions:ident, $state:expr, $runtimes:expr, $kinds:expr, $repo:expr, debrief) => {
+        let pin = $state
+            .learning_llm(Default::default())
+            .await
+            .map_err(ApiError::from)?;
+        let aids = LiveAids {
+            llm: pin.llm.as_ref(),
             cancel: $state.background().token(),
         };
-        sessions!($sessions, $state, $runtimes, $kinds, $repo, &aids, &own, $debriefer);
+        let debriefer = LiveDebriefer {
+            llm: pin.llm.as_ref(),
+        };
+        sessions!($sessions, $state, $runtimes, $kinds, $repo, &aids, &NoAids, &debriefer);
     };
 }
 
@@ -331,7 +355,7 @@ pub async fn check_coding_example(
     kinds: State<'_, Kinds>,
 ) -> Result<PracticeSessionDto, ApiError> {
     let repo = repo_of(&state);
-    live_sessions!(sessions, request, state, runtimes, kinds, repo, &NoDebrief);
+    runner_sessions!(sessions, request, state, runtimes, kinds, repo);
     sessions
         .check_example(&request)
         .await
@@ -363,7 +387,7 @@ pub async fn check_practice_piece(
     kinds: State<'_, Kinds>,
 ) -> Result<PracticeSessionDto, ApiError> {
     let repo = repo_of(&state);
-    live_sessions!(sessions, request, state, runtimes, kinds, repo, &NoDebrief);
+    plain_sessions!(sessions, state, runtimes, kinds, repo);
     sessions.run(&request).await.map_err(ApiError::from)
 }
 
@@ -377,7 +401,7 @@ pub async fn run_coding_input(
     kinds: State<'_, Kinds>,
 ) -> Result<PracticeSessionDto, ApiError> {
     let repo = repo_of(&state);
-    live_sessions!(sessions, request, state, runtimes, kinds, repo, &NoDebrief);
+    runner_sessions!(sessions, request, state, runtimes, kinds, repo);
     sessions.run_input(&request).await.map_err(ApiError::from)
 }
 
@@ -390,7 +414,7 @@ pub async fn ask_practice_hint(
     kinds: State<'_, Kinds>,
 ) -> Result<PracticeSessionDto, ApiError> {
     let repo = repo_of(&state);
-    live_sessions!(sessions, request, state, runtimes, kinds, repo, &NoDebrief);
+    llm_sessions!(sessions, state, runtimes, kinds, repo);
     sessions.ask_hint(&request).await.map_err(ApiError::from)
 }
 
@@ -416,7 +440,7 @@ pub async fn respond_practice_session(
     kinds: State<'_, Kinds>,
 ) -> Result<PracticeSessionDto, ApiError> {
     let repo = repo_of(&state);
-    live_sessions!(sessions, request, state, runtimes, kinds, repo, &NoDebrief);
+    llm_sessions!(sessions, state, runtimes, kinds, repo);
     sessions.respond(&request).await.map_err(ApiError::from)
 }
 
@@ -487,23 +511,7 @@ pub async fn finish_practice_session(
     kinds: State<'_, Kinds>,
 ) -> Result<PracticeSessionDto, ApiError> {
     let repo = repo_of(&state);
-    let runner = runner_of(&repo, &request.program_id, &request.session_id, &runtimes).await?;
-    let pin = state
-        .learning_llm(Default::default())
-        .await
-        .map_err(ApiError::from)?;
-    let aids = LiveAids {
-        llm: pin.llm.as_ref(),
-        cancel: state.background().token(),
-    };
-    let own = LiveCodingAids {
-        runner: runner.as_ref(),
-        cancel: state.background().token(),
-    };
-    let debriefer = LiveDebriefer {
-        llm: pin.llm.as_ref(),
-    };
-    sessions!(sessions, state, runtimes, kinds, repo, &aids, &own, &debriefer);
+    llm_sessions!(sessions, state, runtimes, kinds, repo, debrief);
     sessions.finish(&request).await.map_err(ApiError::from)
 }
 

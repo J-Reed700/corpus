@@ -1312,6 +1312,19 @@ async exportLearningPack(request: ExportLearningPackRequestDto) : Promise<Result
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Opens the native OS file picker from Rust filtered to course pack files,
+ * validates the chosen file against sensitive-path rules, authorizes it for
+ * import in this session, and returns its canonical path (`None` when cancelled).
+ */
+async pickLearningPackFile() : Promise<Result<string | null, ApiError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("plugin:learning|pick_learning_pack_file") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async previewLearningPackImport(request: PreviewLearningPackImportRequestDto) : Promise<Result<LearningPortabilityWorkspaceDto, ApiError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("plugin:learning|preview_learning_pack_import", { request }) };
@@ -3801,9 +3814,17 @@ async getDocument(documentId: string) : Promise<Result<DocumentMetadataDto, ApiE
     else return { status: "error", error: e  as any };
 }
 },
-async compareDocuments(request: CompareDocumentsRequestDto) : Promise<Result<CompareTableDto, ApiError>> {
+async compareDocuments(request: CompareDocumentsRequestDto, runId: string) : Promise<Result<CompareTableDto, ApiError>> {
     try {
-    return { status: "ok", data: await TAURI_INVOKE("plugin:compare|compare_documents", { request }) };
+    return { status: "ok", data: await TAURI_INVOKE("plugin:compare|compare_documents", { request, runId }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+async cancelCompareDocuments(runId: string) : Promise<Result<boolean, ApiError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("plugin:compare|cancel_compare_documents", { runId }) };
 } catch (e) {
     if(e instanceof Error) throw e;
     else return { status: "error", error: e  as any };
@@ -4935,9 +4956,10 @@ async pluginCreateArchiveNow() : Promise<Result<ArchiveRunDto, ApiError>> {
 },
 /**
  * Restore is a conversation, not one call: the first attempt often comes
- * back `needs_secret`, and the UI then re-invokes with the passphrase. The
- * file the user already chose is remembered for the duration, so the picker
- * opens once and only once per restore.
+ * back `needs_secret` or `not_hydrated`, and the UI then re-invokes with
+ * `reuse_remembered_source: true` so the picker does not open a second time
+ * for the same attempt. Fresh "Restore from file" clicks pass
+ * `reuse_remembered_source: false` and always open the picker.
  */
 async pluginRestoreArchive(request: RestoreArchiveRequestDto) : Promise<Result<RestoreArchiveResultDto, ApiError>> {
     try {
@@ -12821,7 +12843,15 @@ export type ResolvedLinkDto = { link: WikiLinkDto; resolvedDocumentId: string | 
  * The source file is picked in Rust, so the renderer only ever supplies the
  * secret — never a path.
  */
-export type RestoreArchiveRequestDto = { secret?: string | null }
+export type RestoreArchiveRequestDto = { secret?: string | null;
+/**
+ * When `true`, continue an in-progress restore (passphrase entry or cloud
+ * hydration retry) against the file already picked in this conversation.
+ * When `false` (a fresh "Restore from file" action), always open the
+ * native file picker so cancelling a prior prompt never traps future
+ * restores on the stale file.
+ */
+reuseRememberedSource?: boolean }
 export type RestoreArchiveResultDto = {
 /**
  * `"restored"` | `"cancelled"` | `"needs_secret"` | `"not_hydrated"`.
@@ -15233,6 +15263,7 @@ export type CommandArgs = {
 	batch_search: { queries: string[]; limit?: number | null; searchMode?: string | null };
 	bookmark_conversation_message: { request: BookmarkConversationMessageRequestDto };
 	cancel_batch: { request: CancelBatchJobRequestDto };
+	cancel_compare_documents: { runId: string };
 	cancel_conversation_compaction: { conversationId: string };
 	cancel_download: { id: string };
 	cancel_indexing: void;
@@ -15267,7 +15298,7 @@ export type CommandArgs = {
 	code_review_languages: void;
 	code_review_result: { attemptId: string };
 	compact_conversation: { request: CompactConversationRequestDto };
-	compare_documents: { request: CompareDocumentsRequestDto };
+	compare_documents: { request: CompareDocumentsRequestDto; runId: string };
 	complete_learning_lesson: { request: CompleteLearningLessonRequestDto };
 	contest_learning_quiz_grade: { request: ContestLearningQuizGradeRequestDto };
 	continue_in_new_conversation: { request: ContinueInNewConversationRequestDto };
@@ -15617,6 +15648,7 @@ export type CommandArgs = {
 	parse_wikilinks: { text: string; sourcePath?: string | null };
 	pause_download: { id: string };
 	pause_indexing: void;
+	pick_learning_pack_file: void;
 	plan_learning_course: { request: PlanLearningCourseRequestDto };
 	plugin_begin_archive_setup: void;
 	plugin_choose_archive_destination: void;
@@ -15829,6 +15861,7 @@ export type CommandResults = {
 	batch_search: SearchResultDto[][];
 	bookmark_conversation_message: RenameConversationResponseDto;
 	cancel_batch: CancelBatchJobResponseDto;
+	cancel_compare_documents: boolean;
 	cancel_conversation_compaction: boolean;
 	cancel_download: null;
 	cancel_indexing: null;
@@ -16213,6 +16246,7 @@ export type CommandResults = {
 	parse_wikilinks: ParsedLinksResponse;
 	pause_download: null;
 	pause_indexing: null;
+	pick_learning_pack_file: string | null;
 	plan_learning_course: CoursePlanViewDto;
 	plugin_begin_archive_setup: ArchiveSetupDto;
 	plugin_choose_archive_destination: ArchiveStatusDto;

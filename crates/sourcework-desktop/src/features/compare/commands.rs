@@ -1,3 +1,3 @@
 //! Pure command implementations for comparison tables.
 
-pub use super::use_case::compare_documents_impl;
+pub use super::use_case::{compare_documents_impl, compare_documents_with_cancel};

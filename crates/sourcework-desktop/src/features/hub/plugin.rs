@@ -21,7 +21,7 @@ use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::ipc::ApiError;
 use tauri::{
     plugin::{Builder, TauriPlugin},
-    AppHandle, Manager, Runtime, State,
+    AppHandle, Runtime, State,
 };
 use tauri_plugin_dialog::DialogExt;
 
@@ -97,13 +97,24 @@ pub async fn hub_list_clients(hub: State<'_, HubState>) -> Result<Vec<HubClientD
         .map_err(ApiError::from)
 }
 
+async fn running_bound_addr(controller: &HubHostController) -> Option<String> {
+    match controller.status().await {
+        crate::features::hub::runtime_host::HubHostRuntimeState::Running { bound_addr, .. } => {
+            Some(bound_addr)
+        }
+        _ => None,
+    }
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn hub_create_client(
     request: HubCreateClientRequestDto,
     hub: State<'_, HubState>,
+    controller: State<'_, HubHostController>,
 ) -> Result<HubClientTokenResultDto, ApiError> {
-    commands::clients::hub_create_client_impl(&hub.database, request)
+    let bound_addr = running_bound_addr(controller.inner()).await;
+    commands::clients::hub_create_client_impl(&hub.database, request, bound_addr.as_deref())
         .await
         .map_err(ApiError::from)
 }
@@ -125,8 +136,10 @@ pub async fn hub_update_client_grant(
 pub async fn hub_rotate_client_token(
     client_id: String,
     hub: State<'_, HubState>,
+    controller: State<'_, HubHostController>,
 ) -> Result<HubClientTokenResultDto, ApiError> {
-    commands::clients::hub_rotate_client_token_impl(&hub.database, client_id)
+    let bound_addr = running_bound_addr(controller.inner()).await;
+    commands::clients::hub_rotate_client_token_impl(&hub.database, client_id, bound_addr.as_deref())
         .await
         .map_err(ApiError::from)
 }
@@ -461,10 +474,6 @@ pub async fn hub_sweep_staged_blobs(hub: State<'_, HubState>) -> Result<u32, Api
 
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("hub")
-        .setup(|app, _api| {
-            app.manage(HubHostController::new());
-            Ok(())
-        })
         .invoke_handler(tauri::generate_handler![
             hub_list_proposals,
             hub_pending_proposal_count,

@@ -41,11 +41,13 @@ impl RecentDocumentsRepositoryPort for RecentDocumentsRepository {
         let now = Utc::now().to_rfc3339();
 
         let mut tx = self.db.begin_write().await?;
-        let exists: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM documents WHERE id = ?")
-            .bind(document_id)
-            .fetch_one(&mut *tx)
-            .await
-            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+        let exists: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM documents WHERE id = ? AND owner_conversation_id IS NULL",
+        )
+        .bind(document_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         if exists == 0 {
             return Err(AppError::NotFound("Document not found".into()));
         }
@@ -86,6 +88,7 @@ impl RecentDocumentsRepositoryPort for RecentDocumentsRepository {
                 d.mime_type as file_type
             FROM recent_documents rd
             INNER JOIN documents d ON rd.document_id = d.id
+            WHERE d.owner_conversation_id IS NULL
             ORDER BY rd.last_accessed_at DESC, rd.rowid DESC
             LIMIT ?
             "#,
@@ -400,5 +403,49 @@ mod tests {
         // doc2 should be second
         assert_eq!(recent[1].document_id, "doc2");
         assert_eq!(recent[1].access_count, 1);
+    }
+
+    #[tokio::test]
+    async fn private_chat_attachments_are_not_tracked_or_listed() {
+        let pool = create_test_pool().await;
+        setup_schema(&pool).await;
+        sqlx::query(
+            "INSERT INTO conversations (id, title, space_id, created_at, updated_at) \
+             VALUES ('conv-1', 'Chat', 'space_general', '2026-09-15T00:00:00Z', '2026-09-15T00:00:00Z')",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            r#"
+            INSERT INTO documents (id, file_path, file_name, mime_type, size_bytes,
+                modified_at, checksum, status, owner_conversation_id)
+            VALUES ('priv-1', '/chat/secret.pdf', 'secret.pdf', 'application/pdf', 512,
+                '2026-09-15T00:00:00Z', 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'indexed', 'conv-1')
+            "#,
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let repo = RecentDocumentsRepository::new(Database::new(pool.clone()));
+        assert!(matches!(
+            repo.track_access("priv-1").await,
+            Err(AppError::NotFound(_))
+        ));
+
+        // Even if a pre-existing recent_documents row points to a private attachment, list hides it.
+        sqlx::query(
+            "INSERT INTO recent_documents (id, document_id, last_accessed_at, access_count) \
+             VALUES ('rec-priv', 'priv-1', '2026-09-16T00:00:00Z', 1)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        repo.track_access("doc1").await.unwrap();
+
+        let recent = repo.get_recent_documents(10).await.unwrap();
+        assert_eq!(recent.len(), 1);
+        assert_eq!(recent[0].document_id, "doc1");
     }
 }

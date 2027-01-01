@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 
 import { Eye, EyeOff } from 'lucide-react';
 
-import { Button, Input, SettingsRow, SettingsSection } from '@/components/ui';
+import { Button, ExternalLink, Input, SettingsRow, SettingsSection } from '@/components/ui';
 import { toast } from '@/stores/toastStore';
 
 import {
@@ -152,14 +152,12 @@ export function HuggingFaceSettings() {
       </SettingsRow>
 
       <SettingsRow label="Create a token" stacked>
-        <a
+        <ExternalLink
           href="https://huggingface.co/settings/tokens"
-          target="_blank"
-          rel="noopener noreferrer"
           className="text-sm text-accent hover:underline"
         >
           huggingface.co/settings/tokens
-        </a>
+        </ExternalLink>
       </SettingsRow>
     </SettingsSection>
   );

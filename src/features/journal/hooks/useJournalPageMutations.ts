@@ -9,7 +9,7 @@ import {
 } from '@/features/journal/api/queries';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 
-import { sortPages, UNTITLED_PAGE } from './journalNoteStorage';
+import { rememberNoteId, sortPages, UNTITLED_PAGE } from './journalNoteStorage';
 
 export interface UseJournalPageMutationsOptions {
   journalSpaceId: string | null;
@@ -86,6 +86,11 @@ export function useJournalPageMutations({
     async (noteId: string): Promise<void> => {
       if (noteRef.current?.id === noteId) return;
       const requestSeq = ++selectionSeqRef.current;
+      // When the save below also releases a held-back journal switch, that load
+      // takes over from this one and opens the remembered page.
+      if (journalSpaceId && activeNoteSpaceIdRef.current !== journalSpaceId) {
+        rememberNoteId(journalSpaceId, noteId);
+      }
       // Leaving a page must not drop its unsaved edits.
       if (!(await saveNow())) return;
       if (selectionSeqRef.current !== requestSeq) return;
@@ -102,7 +107,7 @@ export function useJournalPageMutations({
       if (selectionSeqRef.current !== requestSeq) return;
       openPage(target);
     },
-    [noteRef, openPage, refreshPages, saveNow, selectionSeqRef, setSaveError],
+    [activeNoteSpaceIdRef, journalSpaceId, noteRef, openPage, refreshPages, saveNow, selectionSeqRef, setSaveError],
   );
 
   const createPage = useCallback(

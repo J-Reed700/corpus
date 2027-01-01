@@ -9,6 +9,8 @@ pub(super) struct ChunkMetadataRow {
     pub chunk_index: i64,
     pub start_char: Option<i64>,
     pub end_char: Option<i64>,
+    pub page_number: Option<i64>,
+    pub section: Option<String>,
     pub file_name: String,
     pub file_path: String,
     pub file_type: Option<String>,
@@ -33,6 +35,8 @@ pub(super) async fn chunk_metadata(
             tc.chunk_index,
             tc.start_char,
             tc.end_char,
+            tc.page_number,
+            tc.section,
             d.file_name,
             d.file_path,
             d.file_type,
@@ -73,6 +77,8 @@ pub(super) async fn chunk_metadata(
             chunk_index: row.get("chunk_index"),
             start_char: row.try_get("start_char").ok(),
             end_char: row.try_get("end_char").ok(),
+            page_number: row.try_get::<Option<i64>, _>("page_number").ok().flatten(),
+            section: row.try_get::<Option<String>, _>("section").ok().flatten(),
             file_name: row.get("file_name"),
             file_path: row.get("file_path"),
             file_type: row.get("file_type"),
@@ -83,18 +89,23 @@ pub(super) async fn chunk_metadata(
         .collect())
 }
 
-/// All vault document IDs filed in `space_id`.
+/// All vault document IDs filed in `space_id`, excluding private chat attachments.
 pub async fn document_ids_in_space(
     db: &Database,
     space_id: &str,
 ) -> Result<std::collections::HashSet<String>, AppError> {
     let mut read = db.begin_read().await?;
-    let ids: Vec<String> =
-        sqlx::query_scalar("SELECT document_id FROM document_space_memberships WHERE space_id = ?")
-            .bind(space_id)
-            .fetch_all(&mut *read)
-            .await
-            .map_err(|e| AppError::Database(format!("Failed to query space documents: {e}")))?;
+    let ids: Vec<String> = sqlx::query_scalar(
+        "SELECT m.document_id \
+         FROM document_space_memberships m \
+         JOIN documents d ON d.id = m.document_id \
+         WHERE m.space_id = ? \
+           AND d.owner_conversation_id IS NULL",
+    )
+    .bind(space_id)
+    .fetch_all(&mut *read)
+    .await
+    .map_err(|e| AppError::Database(format!("Failed to query space documents: {e}")))?;
     read.commit().await?;
     Ok(ids.into_iter().collect())
 }

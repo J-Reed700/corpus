@@ -115,6 +115,7 @@ async fn client_lifecycle_live_grant_update_token_rotation_and_restricted_reject
                 auto_accept_pool_memory: false,
             }),
         },
+        None,
     )
     .await;
     assert!(bad.is_err());
@@ -127,6 +128,7 @@ async fn client_lifecycle_live_grant_update_token_rotation_and_restricted_reject
             preset: Some("builder".into()),
             grant: None,
         },
+        None,
     )
     .await
     .unwrap();
@@ -156,7 +158,7 @@ async fn client_lifecycle_live_grant_update_token_rotation_and_restricted_reject
     assert_eq!(updated_grant.read_ceiling().unwrap().as_str(), "sensitive");
 
     // Token rotation invalidates old token immediately and activates new token.
-    let rotated = clients::hub_rotate_client_token_impl(&db, created.client_id.clone())
+    let rotated = clients::hub_rotate_client_token_impl(&db, created.client_id.clone(), None)
         .await
         .unwrap();
     assert_ne!(rotated.token, created.token);
@@ -174,6 +176,50 @@ async fn client_lifecycle_live_grant_update_token_rotation_and_restricted_reject
 }
 
 #[tokio::test]
+async fn ephemeral_bind_addr_uses_running_bound_addr_for_client_mcp_endpoint() {
+    let (db, _pool) = setup().await;
+    control_store::save_host_config(
+        &db,
+        &control_store::HubHostConfig {
+            enabled: true,
+            auto_start: false,
+            bind_addr: "127.0.0.1:0".into(),
+            allow_hosts: vec![],
+            allow_origins: vec![],
+        },
+    )
+    .await
+    .unwrap();
+
+    let created = clients::hub_create_client_impl(
+        &db,
+        HubCreateClientRequestDto {
+            name: "Ephemeral Client".into(),
+            preset: Some("builder".into()),
+            grant: None,
+        },
+        Some("127.0.0.1:54321"),
+    )
+    .await
+    .unwrap();
+    assert_eq!(created.mcp_endpoint, "http://127.0.0.1:54321/mcp");
+
+    let rotated = clients::hub_rotate_client_token_impl(
+        &db,
+        created.client_id.clone(),
+        Some("0.0.0.0:54322"),
+    )
+    .await
+    .unwrap();
+    assert_eq!(rotated.mcp_endpoint, "http://127.0.0.1:54322/mcp");
+
+    let fallback = clients::hub_rotate_client_token_impl(&db, created.client_id, None)
+        .await
+        .unwrap();
+    assert_eq!(fallback.mcp_endpoint, "http://127.0.0.1:0/mcp");
+}
+
+#[tokio::test]
 async fn vault_sensitivity_change_bumps_scope_generation_and_reports_impact() {
     let (db, pool) = setup().await;
     insert_space(&pool, "sp_health", "Health", "restricted").await;
@@ -185,6 +231,7 @@ async fn vault_sensitivity_change_bumps_scope_generation_and_reports_impact() {
             preset: Some("owner".into()),
             grant: None,
         },
+        None,
     )
     .await
     .unwrap();
@@ -1047,10 +1094,10 @@ async fn a_sensitivity_change_counts_personal_memories_and_shared_documents() {
             auto_accept_pool_memory: false,
         }),
     };
-    let only_b = clients::hub_create_client_impl(&db, client("sp_b", false))
+    let only_b = clients::hub_create_client_impl(&db, client("sp_b", false), None)
         .await
         .unwrap();
-    let reads_personal = clients::hub_create_client_impl(&db, client("sp_b", true))
+    let reads_personal = clients::hub_create_client_impl(&db, client("sp_b", true), None)
         .await
         .unwrap();
     let gaining = || async {
@@ -1253,6 +1300,7 @@ async fn lowering_default_vault_sensitivity_requires_confirmation_for_gaining_cl
                 auto_accept_pool_memory: false,
             }),
         },
+        None,
     )
     .await
     .unwrap();
@@ -1273,6 +1321,7 @@ async fn lowering_default_vault_sensitivity_requires_confirmation_for_gaining_cl
                 auto_accept_pool_memory: false,
             }),
         },
+        None,
     )
     .await
     .unwrap();

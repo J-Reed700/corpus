@@ -33,7 +33,7 @@ async fn hub_inbox_memories_can_be_verified_rescoped_and_dated_from_readable_poo
     let mut dates = request("one", "dates");
     dates.item_id = Some(item_id.clone());
     dates.valid_from = Some("2026-01-01T00:00:00Z".into());
-    dates.valid_until = Some("2027-01-01T00:00:00Z".into());
+    dates.valid_until = Some("2999-01-01T00:00:00Z".into());
     repo.knowledge(&dates).await.unwrap();
 
     let mut scope = request("one", "scope");
@@ -53,7 +53,7 @@ async fn hub_inbox_memories_can_be_verified_rescoped_and_dated_from_readable_poo
     );
     assert_eq!(
         visible.items[0].valid_until.as_deref(),
-        Some("2027-01-01T00:00:00.000Z")
+        Some("2999-01-01T00:00:00.000Z")
     );
     repo.knowledge(&foreign).await.unwrap();
 }

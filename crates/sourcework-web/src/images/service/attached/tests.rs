@@ -313,7 +313,20 @@ async fn restage_copies_the_picture_into_a_new_draft() {
         .unwrap();
     assert!(row.request_id.starts_with("draft:"));
     assert_eq!(row.message_id, None);
-    assert!(fx.service.restage(OTHER, &picture.id).await.is_err());
+
+    // A branch of a branch, or a new chat made from an edited first message,
+    // names a picture another conversation holds.
+    let elsewhere = fx.service.restage(OTHER, &picture.id).await.unwrap();
+    let row = fx
+        .service
+        .repository()
+        .get(&elsewhere.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(row.conversation_id, OTHER);
+    assert!(fx.root().join(&elsewhere.file_name).is_file());
+    assert!(fx.service.restage(OTHER, "missing").await.is_err());
 }
 
 #[tokio::test]

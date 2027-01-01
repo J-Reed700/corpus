@@ -35,7 +35,7 @@ async fn main() -> ExitCode {
         }
     };
 
-    let transport = match ReqwestTransport::new() {
+    let transport = match ReqwestTransport::new(&config.hub_url) {
         Ok(transport) => transport,
         Err(err) => {
             eprintln!("sourcework-mcp-stdio: failed to initialize HTTP client: {err}");

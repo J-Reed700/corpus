@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 
-import { Check, ExternalLink } from 'lucide-react';
+import { Check, ExternalLink as ExternalLinkIcon } from 'lucide-react';
 
-import { Button, Input } from '@/components/ui';
+import { Button, ExternalLink, Input } from '@/components/ui';
 import { fitLabel, useModelVariantsQuery, useShownFits } from '@/features/model';
 import { cn } from '@/lib/dom/utils';
 import type { ModelMetadata } from '@/types/models/modelCatalog';
@@ -71,14 +71,12 @@ export function ModelVariantPicker({ model, selected, onSelect }: Props) {
             Same model, different weight precision and download size.
           </p>
         </div>
-        <a
+        <ExternalLink
           href={`https://huggingface.co/${repoId}`}
-          target="_blank"
-          rel="noreferrer"
           className="inline-flex items-center gap-1 text-sm text-accent hover:underline"
         >
-          Publisher &amp; model card <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-        </a>
+          Publisher &amp; model card <ExternalLinkIcon className="h-3.5 w-3.5" aria-hidden="true" />
+        </ExternalLink>
       </div>
       <details className="mt-3 text-sm text-text-secondary">
         <summary className="cursor-pointer">What does quantization mean?</summary>
@@ -91,14 +89,12 @@ export function ModelVariantPicker({ model, selected, onSelect }: Props) {
         <p className="mt-2">
           IQ and UD labels describe other quantization methods. Compare the publisher’s notes; these
           labels are not benchmark scores.{' '}
-          <a
+          <ExternalLink
             className="text-accent hover:underline"
             href="https://huggingface.co/docs/hub/gguf"
-            target="_blank"
-            rel="noreferrer"
           >
             Quantization reference
-          </a>
+          </ExternalLink>
         </p>
       </details>
       {variants.isPending ? (

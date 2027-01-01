@@ -20,7 +20,8 @@ pub trait DocumentScopePort: Send + Sync {
     async fn assign_documents(&self, document_ids: &[String], space_id: &str) -> Result<()>;
 
     /// Mark these documents as owned by one conversation, or, with `None`,
-    /// release them into the library.
+    /// release them into the library, in the space of the conversation that
+    /// owned them, where it goes on searching them.
     ///
     /// Atomic and idempotent, like [`Self::assign_documents`]: a half-stamped
     /// batch would leave some of one message's attachments in the library.

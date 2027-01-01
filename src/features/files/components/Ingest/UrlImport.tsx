@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, type ChangeEvent } from 'react';
+import { useState, useCallback, useEffect, useRef, type ChangeEvent } from 'react';
 
 import { Globe, Loader2 } from 'lucide-react';
 
@@ -47,17 +47,6 @@ function normalizeUrl(text: string): string | null {
   return null;
 }
 
-function debounce<T extends (..._args: never[]) => unknown>(
-  func: T,
-  delay: number
-): (..._args: Parameters<T>) => void {
-  let timeoutId: ReturnType<typeof setTimeout>;
-  return (...args: Parameters<T>) => {
-    clearTimeout(timeoutId);
-    timeoutId = setTimeout(() => func(...args), delay);
-  };
-}
-
 function previewMeta(preview: UrlPreview): string {
   const parts: string[] = [];
   if (preview.siteName) parts.push(preview.siteName);
@@ -72,50 +61,75 @@ export const UrlImport: React.FC<UrlImportProps> = ({ onImport, onImportComplete
   const [url, setUrl] = useState('');
   const [resolvedUrl, setResolvedUrl] = useState<string | null>(null);
   const [preview, setPreview] = useState<UrlPreview | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const previewRequestIdRef = useRef(0);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const fetchPreview = useCallback(async (url: string) => {
-    setLoading(true);
+  const cancelPendingPreview = useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    previewRequestIdRef.current += 1;
+    setIsPreviewLoading(false);
+  }, []);
+
+  useEffect(() => () => {
+    if (debounceTimerRef.current !== null) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    previewRequestIdRef.current += 1;
+  }, []);
+
+  const fetchPreview = useCallback(async (targetUrl: string) => {
+    const requestId = ++previewRequestIdRef.current;
+    setIsPreviewLoading(true);
     setError(null);
     try {
-      const result = await fetchUrlPreview(url);
+      const result = await fetchUrlPreview(targetUrl);
+      if (previewRequestIdRef.current !== requestId) return;
       if (!result.ok) {
         throw new Error(result.error);
       }
       setPreview(result.data);
     } catch (err) {
+      if (previewRequestIdRef.current !== requestId) return;
       console.error('Preview failed:', err);
       setError(formatInvokeError(err));
       setPreview(null);
     } finally {
-      setLoading(false);
+      if (previewRequestIdRef.current === requestId) {
+        setIsPreviewLoading(false);
+      }
     }
   }, [fetchUrlPreview]);
-
-  const debouncedFetchPreview = useMemo(
-    () => debounce(fetchPreview, 500),
-    [fetchPreview]
-  );
 
   const handleUrlChange = (e: ChangeEvent<HTMLInputElement>) => {
     const newUrl = e.target.value;
     setUrl(newUrl);
     setError(null);
 
+    cancelPendingPreview();
     const normalized = normalizeUrl(newUrl);
     setResolvedUrl(normalized);
 
     if (normalized) {
-      debouncedFetchPreview(normalized);
+      debounceTimerRef.current = setTimeout(() => {
+        debounceTimerRef.current = null;
+        void fetchPreview(normalized);
+      }, 500);
     } else {
       setPreview(null);
     }
   };
 
   const handleImport = async () => {
-    if (resolvedUrl) {
-      setLoading(true);
+    if (resolvedUrl && !isImporting) {
+      cancelPendingPreview();
+      setIsImporting(true);
       setError(null);
       try {
         const result = await importPage(resolvedUrl);
@@ -137,7 +151,7 @@ export const UrlImport: React.FC<UrlImportProps> = ({ onImport, onImportComplete
         setError(errorMessage);
         onImportComplete?.(false, resolvedUrl);
       } finally {
-        setLoading(false);
+        setIsImporting(false);
       }
     }
   };
@@ -170,10 +184,10 @@ export const UrlImport: React.FC<UrlImportProps> = ({ onImport, onImportComplete
         </div>
         <Button
           onClick={handleAsyncEvent(handleImport)}
-          disabled={!resolvedUrl || loading}
+          disabled={!resolvedUrl || isImporting}
           className="shrink-0"
         >
-          {loading ? (
+          {isImporting ? (
             <>
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
               Importing…
@@ -185,6 +199,13 @@ export const UrlImport: React.FC<UrlImportProps> = ({ onImport, onImportComplete
       </div>
 
       {error && <p className="text-sm text-danger-fg">{error}</p>}
+
+      {isPreviewLoading && !preview && (
+        <p className="inline-flex items-center gap-1.5 text-xs text-text-muted">
+          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+          Loading preview…
+        </p>
+      )}
 
       {preview ? (
         <div className="rounded-lg border border-border-subtle bg-bg/60 p-4">

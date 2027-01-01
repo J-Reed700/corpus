@@ -6,6 +6,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tokio::sync::watch;
+use tokio_util::sync::CancellationToken;
 
 use crate::features::backup::archive::service::ArchiveService;
 use crate::features::backup::use_cases::{
@@ -67,8 +68,9 @@ use sourcework_core::application::ports::file_library::FileLibraryPort;
 use sourcework_core::application::ports::llm_port::{InvalidationCause, PinnedModel};
 use sourcework_core::application::ports::{
     ActivitySource, BackupPort, ChunkRepositoryPort, CredentialsPort, DocumentRepository,
-    EmbeddingPort, FavoritesRepositoryPort, LLMPort, RecentDocumentsRepositoryPort,
-    SettingsRepositoryPort, SettingsSideEffectsPort, TranscriptionPort,
+    EmbeddingPort, FavoritesRepositoryPort, HubSpokeTriggerPort, LLMPort,
+    RecentDocumentsRepositoryPort, SettingsRepositoryPort, SettingsSideEffectsPort,
+    TranscriptionPort,
 };
 use sourcework_core::domain::repositories::DownloadedModelRepository;
 use sourcework_core::shared::error::{AppError, Result};
@@ -154,6 +156,9 @@ impl BackupState {
 pub struct BatchState {
     pub database: Database,
     pub data_dir: PathBuf,
+    pub file_access_config: Arc<FileAccessConfig>,
+    pub settings_repo: Arc<dyn SettingsRepositoryPort>,
+    pub hub_spoke_trigger: Arc<dyn HubSpokeTriggerPort>,
     pub jobs: Arc<JobRuntime>,
     pub active_embedding: ActiveEmbedding,
     pub index_file_use_case: Arc<IndexFileUseCase>,
@@ -165,6 +170,9 @@ impl BatchState {
         Self {
             database: container.database().clone(),
             data_dir: container.core.data_dir().to_path_buf(),
+            file_access_config: container.file_access_config(),
+            settings_repo: Arc::clone(container.settings_repository()),
+            hub_spoke_trigger: container.hub_spoke_trigger(),
             jobs: Arc::clone(container.jobs()),
             active_embedding: container.active_embedding(),
             index_file_use_case: Arc::clone(container.indexing.index_file_use_case()),
@@ -191,6 +199,21 @@ impl CacheState {
     }
 }
 
+/// Releases the active compare run slot when the run finishes or is dropped.
+pub struct CompareRunGuard {
+    run_id: String,
+    active_run: Arc<parking_lot::Mutex<Option<(String, CancellationToken)>>>,
+}
+
+impl Drop for CompareRunGuard {
+    fn drop(&mut self) {
+        let mut slot = self.active_run.lock();
+        if slot.as_ref().is_some_and(|(id, _)| *id == self.run_id) {
+            *slot = None;
+        }
+    }
+}
+
 /// Narrow state for the `compare` plugin.
 #[derive(Clone)]
 pub struct CompareState {
@@ -198,6 +221,7 @@ pub struct CompareState {
     pub hybrid_search_use_case: Arc<HybridSearchUseCase>,
     pub chunk_repository: Arc<dyn ChunkRepositoryPort>,
     role_models: RoleModels,
+    active_run: Arc<parking_lot::Mutex<Option<(String, CancellationToken)>>>,
 }
 
 impl CompareState {
@@ -207,6 +231,7 @@ impl CompareState {
             hybrid_search_use_case: container.hybrid_search_use_case(),
             chunk_repository: container.chunk_repository(),
             role_models: container.role_models(),
+            active_run: Arc::new(parking_lot::Mutex::new(None)),
         }
     }
 
@@ -216,6 +241,39 @@ impl CompareState {
             .llm_for(&ModelRequest::default_chat())
             .await?
             .llm)
+    }
+
+    /// Starts the compare run the page named `run_id`, cancelling any previous
+    /// in-flight run.
+    pub fn begin_run(&self, run_id: String) -> (CancellationToken, CompareRunGuard) {
+        let token = CancellationToken::new();
+        let previous = self
+            .active_run
+            .lock()
+            .replace((run_id.clone(), token.clone()));
+        if let Some((_, old_token)) = previous {
+            old_token.cancel();
+        }
+        (
+            token,
+            CompareRunGuard {
+                run_id,
+                active_run: Arc::clone(&self.active_run),
+            },
+        )
+    }
+
+    /// Cancels the compare run named `run_id`. False when it is no longer the
+    /// one running: a late cancel never stops the run that replaced it.
+    pub fn cancel_run(&self, run_id: &str) -> bool {
+        let slot = self.active_run.lock();
+        match slot.as_ref().filter(|(active, _)| active == run_id) {
+            Some((_, token)) => {
+                token.cancel();
+                true
+            }
+            None => false,
+        }
     }
 }
 

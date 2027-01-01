@@ -81,7 +81,7 @@ pub use file_system_port::FileSystemPort;
 pub use hub_spoke_trigger_port::{
     HubSpokeTriggerPort, MemoryRevisionForwardKind, NoopHubSpokeTrigger,
 };
-pub use ingested_document_store::IngestedDocumentStorePort;
+pub use ingested_document_store::{IngestedDocumentStorePort, StoredIngestedDocument};
 pub use library_passages::{
     LibraryChunk, LibraryDocumentText, LibraryPassageHit, LibraryPassagesPort,
 };

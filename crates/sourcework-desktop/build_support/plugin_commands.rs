@@ -525,6 +525,7 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
             "get_learning_plan",
             "get_learning_portability_workspace",
             "export_learning_pack",
+            "pick_learning_pack_file",
             "preview_learning_pack_import",
             "apply_learning_pack_import",
             "cancel_learning_pack_import_preview",
@@ -706,7 +707,10 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
             "critique_lesson_response",
         ],
     ),
-    ("compare", &["compare_documents"]),
+    (
+        "compare",
+        &["compare_documents", "cancel_compare_documents"],
+    ),
     (
         "vault",
         &[

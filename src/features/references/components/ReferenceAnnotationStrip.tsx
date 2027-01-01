@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Loader2, Pencil } from 'lucide-react';
 
@@ -34,6 +34,8 @@ export function ReferenceAnnotationStrip({
   const [editingNote, setEditingNote] = useState(false);
   const [titleState, setTitleState] = useState<FieldState>('idle');
   const [noteState, setNoteState] = useState<FieldState>('idle');
+  const idRef = useRef(id);
+  idRef.current = id;
 
   useEffect(() => {
     setTitleDraft(title ?? '');
@@ -52,8 +54,10 @@ export function ReferenceAnnotationStrip({
       setTitleState('idle');
       return;
     }
+    const capturedId = id;
     setTitleState('saving');
     const ok = await onSave({ title: next, note: note ?? null });
+    if (idRef.current !== capturedId) return;
     setTitleState(ok ? 'idle' : 'error');
   };
 
@@ -65,8 +69,10 @@ export function ReferenceAnnotationStrip({
       setNoteState('idle');
       return;
     }
+    const capturedId = id;
     setNoteState('saving');
     const ok = await onSave({ title: title ?? null, note: next });
+    if (idRef.current !== capturedId) return;
     setNoteState(ok ? 'idle' : 'error');
   };
 

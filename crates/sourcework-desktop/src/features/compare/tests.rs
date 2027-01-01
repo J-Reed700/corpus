@@ -489,3 +489,51 @@ async fn stated_cells_receive_sequential_backend_numbers_and_cites_support() {
     assert_eq!(third.support.relation, Relation::Cites);
     assert_eq!(third.support.anchors[0].exact, third.excerpt);
 }
+
+#[tokio::test]
+async fn cancelling_compare_aborts_in_flight_run() {
+    use super::dto::CompareDocumentsRequestDto;
+    use super::use_case::compare_documents_with_cancel;
+    use tokio_util::sync::CancellationToken;
+
+    let container = container_with_chunks(&[format!("{KILN} {CRANES}")]).await;
+    let deps = retrieval_deps(&container);
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+
+    let err = compare_documents_with_cancel(
+        &deps,
+        CompareDocumentsRequestDto {
+            document_ids: vec!["doc-a".into(), "doc-b".into()],
+            columns: row_columns(),
+        },
+        cancel,
+    )
+    .await
+    .unwrap_err();
+
+    assert!(
+        matches!(err, AppError::Cancelled(_)),
+        "expected Cancelled error, got {err:?}"
+    );
+}
+
+/// Leaving one comparison for another cancels the first and starts the second
+/// at once, so the cancel can arrive after the second has begun.
+#[tokio::test]
+async fn a_late_cancel_leaves_the_run_that_replaced_it_alone() {
+    let container = crate::tests::common::setup_test_container()
+        .await
+        .expect("container");
+    let state = crate::interfaces::di::states::CompareState::from_container(&container);
+
+    let (first, first_guard) = state.begin_run("first".into());
+    let (second, _second_guard) = state.begin_run("second".into());
+    assert!(first.is_cancelled());
+    drop(first_guard);
+
+    assert!(!state.cancel_run("first"));
+    assert!(!second.is_cancelled());
+    assert!(state.cancel_run("second"));
+    assert!(second.is_cancelled());
+}

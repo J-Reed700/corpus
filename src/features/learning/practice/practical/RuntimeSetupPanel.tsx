@@ -5,12 +5,13 @@ import {
   Check,
   ChevronDown,
   Code2,
-  ExternalLink,
+  ExternalLink as ExternalLinkIcon,
   LoaderCircle,
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
 
+import { ExternalLink } from '@/components/ui/ExternalLink';
 import { useApi } from '@/contexts/ApiContext';
 import type {
   LearningContainerEngine,
@@ -316,27 +317,23 @@ export function RuntimeSetupPanel({
             {docker && !docker.available && (
               <p className="mt-3 text-xs leading-4 text-text-muted">
                 C#, Rust, and React projects use Docker or Podman.{" "}
-                <a
+                <ExternalLink
                   href={dockerDocsUrl}
-                  target="_blank"
-                  rel="noreferrer"
                   className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
                 >
-                  Docker Desktop setup <ExternalLink size={10} />
-                </a>
+                  Docker Desktop setup <ExternalLinkIcon size={10} />
+                </ExternalLink>
               </p>
             )}
             {!docker && !podman && (
               <p className="mt-3 text-xs leading-4 text-text-muted">
                 Install Docker Desktop to prepare local code environments.{" "}
-                <a
+                <ExternalLink
                   href={dockerDocsUrl}
-                  target="_blank"
-                  rel="noreferrer"
                   className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
                 >
-                  Read Docker setup instructions <ExternalLink size={10} />
-                </a>
+                  Read Docker setup instructions <ExternalLinkIcon size={10} />
+                </ExternalLink>
               </p>
             )}
           </div>

@@ -48,7 +48,7 @@ use super::threads::{comment_from, is_resolved, position_of, timeline_comment};
 use super::wire::{Discussion, DraftNote, Note, RefsOnly};
 use super::GitlabForge;
 use crate::common::{same_host, unusable, PER_PAGE};
-use crate::markers::{comment_marker, review_marker, with_marker};
+use crate::markers::{comment_marker, matches_marker, review_marker, with_marker};
 use crate::positions::{
     append_suggestion, gitlab_position, gitlab_suggestion, last_line_only, quoted_span,
     suggestible_lines,
@@ -330,7 +330,7 @@ impl GitlabForge {
                     && note
                         .body
                         .as_deref()
-                        .is_some_and(|body| body.contains(marker))
+                        .is_some_and(|body| matches_marker(body, marker))
             }) {
                 let note = note.clone();
                 return Ok(Some((discussion, note)));
@@ -793,7 +793,7 @@ fn made_earlier(review: &OutgoingReview, held: &Drafts, owned: &[&str]) -> Adopt
         }
         // A second draft with the same mark stays a draft the review doesn't
         // know, which refuses the review for the person to sort out.
-        if note.contains(&summary_mark) {
+        if matches_marker(note, &summary_mark) {
             if found.summary.is_none() {
                 found.summary = Some(id.clone());
             }
@@ -802,7 +802,7 @@ fn made_earlier(review: &OutgoingReview, held: &Drafts, owned: &[&str]) -> Adopt
         let comment = review
             .comments
             .iter()
-            .find(|comment| note.contains(&comment_marker(&comment.local_id)));
+            .find(|comment| matches_marker(note, &comment_marker(&comment.local_id)));
         if let Some(comment) = comment {
             if !found.has_comment(&comment.local_id) {
                 found.comments.push((comment.local_id.clone(), id.clone()));

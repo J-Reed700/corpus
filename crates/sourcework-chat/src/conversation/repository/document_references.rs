@@ -31,8 +31,10 @@ impl ConversationRepository {
             .collect();
         let rows = serde_json::to_string(&rows)?;
 
-        // Both inserts commit together, so a document linked to the conversation
-        // is always also a member of its space.
+        // Both inserts commit together, so a library document linked to the
+        // conversation is also a member of its space. Private conversation
+        // attachments (`owner_conversation_id IS NOT NULL`) stay scoped to
+        // their owning conversation until explicitly filed into the library.
         let mut tx = self.db.begin_write().await.map_err(|e| {
             AppError::Database(format!(
                 "Failed to open tx for add_document_references: {}",
@@ -72,6 +74,7 @@ impl ConversationRepository {
             WHERE c.id = ?
               AND c.space_id IS NOT NULL
               AND TRIM(c.space_id) <> ''
+              AND d.owner_conversation_id IS NULL
             "#,
         )
         .bind(&rows)

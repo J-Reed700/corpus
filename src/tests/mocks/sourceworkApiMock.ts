@@ -139,6 +139,14 @@ export function createVaultAPIMock() {
       ok: true,
       data: { messages: [], total: 0 },
     }),
+    restageMessageImage: vi.fn<VaultClients['restageMessageImage']>().mockResolvedValue({
+      ok: false,
+      error: 'No image fixture configured',
+    }),
+    releaseMessageImages: vi.fn<VaultClients['releaseMessageImages']>().mockResolvedValue({
+      ok: true,
+      data: null,
+    }),
 
     // Workspace note operations
     listWorkspaceNotes: vi.fn<VaultClients['listWorkspaceNotes']>().mockResolvedValue({
@@ -531,6 +539,8 @@ export function createVaultAPIMock() {
       data: { items: [], running: 0 },
     }),
     explorerPickFolder: vi.fn<VaultClients['explorerPickFolder']>().mockResolvedValue({ ok: true, data: null }),
+    pickLearningPackFile: vi.fn<VaultClients['pickLearningPackFile']>().mockResolvedValue({ ok: true, data: null }),
+    cancelCompareDocuments: vi.fn<VaultClients['cancelCompareDocuments']>().mockResolvedValue({ ok: true, data: false }),
     getWebPageSnapshot: vi.fn<VaultClients['getWebPageSnapshot']>().mockResolvedValue({ ok: true, data: null }),
     captureWebPageSnapshot: vi.fn<VaultClients['captureWebPageSnapshot']>().mockResolvedValue({
       ok: false,

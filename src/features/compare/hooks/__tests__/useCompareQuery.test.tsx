@@ -9,9 +9,13 @@ import type { CompareTableDto } from '@/types/api/compare';
 import { compareQueryKey, useCompareQuery } from '../useCompareQuery';
 
 const compareDocuments = vi.fn();
+const cancelCompareDocuments = vi.fn();
 
 vi.mock('@/lib/api/api', () => {
-  const api = { compareDocuments: (...args: unknown[]) => compareDocuments(...args) };
+  const api = {
+    compareDocuments: (...args: unknown[]) => compareDocuments(...args),
+    cancelCompareDocuments: (...args: unknown[]) => cancelCompareDocuments(...args),
+  };
   return { VaultAPI: api, default: api };
 });
 
@@ -31,17 +35,19 @@ const table: CompareTableDto = {
   generatedAt: '2026-09-06T12:00:00.000Z',
 };
 
-const wrapper = ({ children }: { children: ReactNode }) => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, gcTime: 0 } },
-  });
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-};
+let client: QueryClient;
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={client}>{children}</QueryClientProvider>
+);
 
 describe('useCompareQuery', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    });
     compareDocuments.mockResolvedValue({ ok: true, data: table });
+    cancelCompareDocuments.mockResolvedValue({ ok: true, data: true });
   });
 
   it('keys one cache entry per (documents, columns)', () => {
@@ -59,10 +65,27 @@ describe('useCompareQuery', () => {
     );
 
     await waitFor(() => expect(result.current.data).toEqual(table));
-    expect(compareDocuments).toHaveBeenCalledWith({
-      documentIds: ['doc_1', 'doc_2'],
-      columns: ['method'],
-    });
+    expect(compareDocuments).toHaveBeenCalledWith(
+      { documentIds: ['doc_1', 'doc_2'], columns: ['method'] },
+      expect.any(String),
+    );
+    expect(cancelCompareDocuments).not.toHaveBeenCalled();
+  });
+
+  it('cancels the run it leaves, by that run’s own id', async () => {
+    compareDocuments.mockReturnValueOnce(new Promise(() => {}));
+    const { result, rerender } = renderHook(
+      ({ columns }) => useCompareQuery(['doc_1', 'doc_2'], columns, true),
+      { wrapper, initialProps: { columns: ['method'] } },
+    );
+    await waitFor(() => expect(compareDocuments).toHaveBeenCalledTimes(1));
+
+    rerender({ columns: ['outcome'] });
+
+    await waitFor(() => expect(result.current.data).toEqual(table));
+    const [left, next] = compareDocuments.mock.calls.map((call) => call[1] as string);
+    expect(left).not.toBe(next);
+    expect(cancelCompareDocuments).toHaveBeenCalledExactlyOnceWith(left);
   });
 
   it('does not run until it is asked to', () => {

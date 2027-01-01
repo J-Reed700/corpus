@@ -74,15 +74,31 @@ interface AttachmentImportOptions {
   /** Where files can be dropped. */
   dropTargetRef: RefObject<HTMLElement | null>;
   conversationId: string | null;
-  /** The conversation's own space, when it has one; attachments join it. */
-  scopedSpaceId: string | null;
+}
+
+function basenameOf(targetPath: string): string {
+  const parts = targetPath.split(/[\\/]/);
+  return parts[parts.length - 1] || targetPath;
+}
+
+function attachedNamesFor(
+  stagedSnapshot: readonly StagedFile[],
+  succeededTargets?: readonly string[],
+): string[] {
+  if (!succeededTargets || succeededTargets.length === 0) {
+    return stagedSnapshot.map((file) => file.name);
+  }
+  const succeeded = new Set(succeededTargets);
+  const matched = stagedSnapshot
+    .filter((file) => succeeded.has(file.path))
+    .map((file) => file.name);
+  return matched.length > 0 ? matched : succeededTargets.map(basenameOf);
 }
 
 /** Files staged on a conversation, and the import that attaches them to it. */
 export function useAttachmentImport({
   dropTargetRef,
   conversationId,
-  scopedSpaceId,
 }: AttachmentImportOptions): AttachmentImport {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -178,12 +194,10 @@ export function useAttachmentImport({
 
   const importStaged = useCallback(async (): Promise<ImportedAttachments | null> => {
     const targetConversationId = conversationId;
-    const targetSpaceId = scopedSpaceId;
     if (!targetConversationId || staged.length === 0 || isImporting || activeJobsRef.current.has(targetConversationId)) {
       return null;
     }
     const stagedSnapshot = [...staged];
-    const stagedNames = stagedSnapshot.map((file) => file.name);
     const controller = new AbortController();
     const jobState = {
       jobId: null as string | null,
@@ -230,13 +244,7 @@ export function useAttachmentImport({
         return null;
       }
       const { documentIds } = outcome;
-
-      // Scoping only applies to a conversation that already has its own space.
-      // Creating one behind the user's back would silently narrow every future
-      // answer in this thread.
-      if (documentIds.length > 0 && targetSpaceId) {
-        await api.setDocumentsSpaceMembership(documentIds, targetSpaceId, true);
-      }
+      const attachedNames = attachedNamesFor(stagedSnapshot, outcome.succeededTargets);
 
       await queryClient.invalidateQueries({
         queryKey: conversationKeys.linkedDocuments(targetConversationId),
@@ -273,7 +281,7 @@ export function useAttachmentImport({
         toast.info(`Still attaching ${requested} file${requested !== 1 ? 's' : ''}`, {
           message: "They'll appear in this conversation when indexing finishes.",
         });
-        result = { names: stagedNames, documentIds };
+        result = { names: attachedNames, documentIds };
       } else if (outcome.added === 0) {
         toast.error("Couldn't attach these files", {
           message: `${outcome.failed || requested} failed to import.`,
@@ -287,7 +295,7 @@ export function useAttachmentImport({
               ? `${outcome.failed} couldn't be read. The rest are indexing now.`
               : 'Only this conversation can see them. Add them to your library from Sources.',
         });
-        result = { names: stagedNames, documentIds };
+        result = { names: attachedNames, documentIds };
       }
 
       // If the user switched conversations before the import finished, keep the
@@ -302,7 +310,7 @@ export function useAttachmentImport({
       }
       useStagedFilesStore.getState().setImporting(targetConversationId, false);
     }
-  }, [conversationId, staged, isImporting, api, scopedSpaceId, queryClient, loadConversationLinkedDocuments, clearStagedFiles]);
+  }, [conversationId, staged, isImporting, api, queryClient, loadConversationLinkedDocuments, clearStagedFiles]);
 
   return {
     isDragging,

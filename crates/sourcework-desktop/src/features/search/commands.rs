@@ -335,12 +335,25 @@ pub async fn batch_search(
         _ => LibraryMode::Hybrid,
     };
 
-    if mode != LibraryMode::Keyword {
-        state
-            .get_or_load_embedding()
-            .await
-            .map_err(ApiError::from)?;
-    }
+    let _embedding = match mode {
+        LibraryMode::Vector => Some(
+            state
+                .get_or_load_embedding()
+                .await
+                .map_err(ApiError::from)?,
+        ),
+        LibraryMode::Hybrid => match state.get_or_load_embedding().await {
+            Ok(service) => Some(service),
+            Err(e) => {
+                tracing::debug!(
+                    error = %e,
+                    "Embedding unavailable for batch hybrid search; falling back to BM25"
+                );
+                None
+            }
+        },
+        LibraryMode::Keyword => None,
+    };
 
     let mut all_enriched_results = Vec::new();
     for query in &queries {

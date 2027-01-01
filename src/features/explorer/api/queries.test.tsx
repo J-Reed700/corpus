@@ -147,6 +147,8 @@ describe('index status in the query cache', () => {
     await waitFor(() => expect(open.result.current).toEqual(saved));
     await waitFor(() => expect(mocks.api.explorerFoldersList).toHaveBeenCalledTimes(2));
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: explorerKeys.dirRoot(ROOT) });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: explorerKeys.fileRoot(ROOT) });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: explorerKeys.imagePreviewRoot(ROOT) });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: explorerKeys.searchRoot(ROOT) });
   });
 

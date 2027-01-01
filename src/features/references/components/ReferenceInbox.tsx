@@ -175,12 +175,17 @@ export function ReferenceInbox() {
   );
 
   const openPassageSource = useCallback((passage: PassageReferenceDto) => {
+    const pageMatch = passage.locator ? /^\s*p\.\s*(\d+)\s*$/i.exec(passage.locator) : null;
+    const parsedPage = pageMatch ? Number.parseInt(pageMatch[1], 10) : undefined;
+    const page = parsedPage !== undefined && Number.isInteger(parsedPage) && parsedPage >= 1 ? parsedPage : undefined;
+
     setPreviewOccurrence(null);
     // `section` is the label the reader shows; `initialLocator` is what makes
     // it land on the saved passage rather than the top of the file.
     setPreviewLocator({
       text: passage.text,
       chunkId: passage.chunkId ?? undefined,
+      page,
       label: passage.locator ?? undefined,
     });
     setPreviewSource({
@@ -194,6 +199,7 @@ export function ReferenceInbox() {
       excerpt: passage.text,
       highlights: [],
       section: passage.locator ?? undefined,
+      pageNumber: page,
       score: 1,
       fileSizeBytes: 0,
       modifiedAt: passage.createdAt,

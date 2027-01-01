@@ -287,6 +287,109 @@ async fn assigning_documents_one_of_which_is_deleted_meanwhile_finds_it_gone() {
 }
 
 #[tokio::test]
+async fn private_chat_attachments_are_excluded_from_document_space_memberships() {
+    let (_directory, pool, repo) = open().await;
+    run(
+        &pool,
+        "INSERT INTO conversation_spaces (id, name) VALUES ('space-1', 'Team')",
+    )
+    .await;
+    let conversation = repo.create("Private chat", None).await.unwrap();
+    let conv_id = conversation.id.to_string();
+    sqlx::query("UPDATE conversations SET space_id = 'space-1' WHERE id = ?")
+        .bind(&conv_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    seed_document(&pool, "doc-lib").await;
+    seed_document(&pool, "doc-priv").await;
+    sqlx::query("UPDATE documents SET owner_conversation_id = ? WHERE id = 'doc-priv'")
+        .bind(&conv_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let (_, single_assigned) = repo
+        .set_document_space_membership_with_assigned("doc-priv".into(), "space-1".into(), true)
+        .await
+        .unwrap();
+    assert!(
+        !single_assigned,
+        "private attachment must not be reported as assigned to library space"
+    );
+    assert_eq!(
+        count(&pool, "SELECT COUNT(*) FROM document_space_memberships").await,
+        0
+    );
+
+    let (_, batch_assigned) = repo
+        .set_documents_space_membership_with_assigned(
+            vec!["doc-lib".into(), "doc-priv".into()],
+            "space-1".into(),
+            true,
+        )
+        .await
+        .unwrap();
+    assert_eq!(batch_assigned, vec!["doc-lib".to_string()]);
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM document_space_memberships WHERE document_id = 'doc-priv'"
+        )
+        .await,
+        0
+    );
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM document_space_memberships WHERE document_id = 'doc-lib'"
+        )
+        .await,
+        1
+    );
+
+    // Clearing memberships and citing both documents via add_document_references
+    // must likewise only add the library document to document_space_memberships.
+    run(&pool, "DELETE FROM document_space_memberships").await;
+    let now = chrono::Utc::now();
+    repo.add_document_references(
+        &conv_id,
+        &[
+            sourcework_core::domain::conversation::DocumentReference {
+                document_id: "doc-lib".into(),
+                chunk_id: Some("chunk-lib".into()),
+                relevance_score: Some(0.9),
+                added_at: now,
+            },
+            sourcework_core::domain::conversation::DocumentReference {
+                document_id: "doc-priv".into(),
+                chunk_id: Some("chunk-priv".into()),
+                relevance_score: Some(0.9),
+                added_at: now,
+            },
+        ],
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM document_space_memberships WHERE document_id = 'doc-priv'"
+        )
+        .await,
+        0
+    );
+    assert_eq!(
+        count(
+            &pool,
+            "SELECT COUNT(*) FROM document_space_memberships WHERE document_id = 'doc-lib'"
+        )
+        .await,
+        1
+    );
+}
+
+#[tokio::test]
 async fn a_title_is_not_kept_when_the_system_prompt_change_is_refused() {
     let (_directory, pool, repo) = open().await;
     let conversation = repo.create("Chat", None).await.unwrap();

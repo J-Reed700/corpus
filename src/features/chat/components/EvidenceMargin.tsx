@@ -34,13 +34,16 @@ interface EvidenceMarginProps {
 function claimLine(number: number, verdicts: readonly ClaimVerdict[]): { text: string; flagged: boolean } | null {
   const citing = verdicts.filter((verdict) => verdict.citationIds.includes(number));
   if (citing.length === 0) return null;
+  const supported = citing.filter((verdict) => verdict.verdict === 'supported').length;
   const contradicted = citing.filter((verdict) => verdict.verdict === 'contradicted').length;
   const missing = citing.filter((verdict) => verdict.verdict === 'unsupported').length;
-  const backed = citing.length - contradicted - missing;
+  const unverified = citing.filter((verdict) => verdict.verdict === 'unverified').length;
   const parts: string[] = [];
-  if (backed > 0) parts.push(`backs ${backed} ${backed === 1 ? 'claim' : 'claims'}`);
+  if (supported > 0) parts.push(`backs ${supported} ${supported === 1 ? 'claim' : 'claims'}`);
   if (contradicted > 0) parts.push(`contradicts ${contradicted}`);
   if (missing > 0) parts.push(`${missing} not found here`);
+  if (unverified > 0) parts.push(`${unverified} not checked`);
+  if (parts.length === 0) return null;
   return { text: parts.join(' · '), flagged: contradicted + missing > 0 };
 }
 

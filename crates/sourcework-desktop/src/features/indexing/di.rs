@@ -155,7 +155,8 @@ pub fn build(
             vector_search.clone(),
         )
         .with_content_extractor(content_extractor.clone())
-        .with_query_cache(Arc::clone(&query_cache)),
+        .with_query_cache(Arc::clone(&query_cache))
+        .with_index_observer(Arc::clone(&index_observer)),
     );
     let delete_document_use_case = Arc::new(
         DeleteDocumentUseCase::new(
@@ -165,12 +166,13 @@ pub fn build(
             Arc::clone(&library_gc),
             web_archive,
         )
-        .with_query_cache(query_cache)
+        .with_query_cache(Arc::clone(&query_cache))
         .with_index_observer(index_observer),
     );
-    let rename_document_use_case = Arc::new(RenameDocumentUseCase::new(
-        sqlite_document_repo as Arc<dyn DocumentMetadataRepository>,
-    ));
+    let rename_document_use_case = Arc::new(
+        RenameDocumentUseCase::new(sqlite_document_repo as Arc<dyn DocumentMetadataRepository>)
+            .with_query_cache(query_cache),
+    );
 
     Ok(IndexingDi {
         indexing_state,

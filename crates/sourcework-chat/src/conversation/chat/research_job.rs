@@ -23,8 +23,8 @@ use sourcework_core::shared::encoding::{from_json_value as decode, to_json_value
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_core::shared::hash::sha256_hex;
 use sourcework_runtime::jobs::{
-    JobContext, JobHandler, JobKindConfig, JobOutcome, JobRecord, JobStatus, JobStore, NewJob,
-    RecoveryPolicy,
+    JobContext, JobHandler, JobKindConfig, JobOutcome, JobRecord, JobRuntime, JobStatus, JobStore,
+    NewJob, RecoveryPolicy,
 };
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -281,6 +281,52 @@ fn rounds_total() -> u32 {
     u32::try_from(tool_loop::max_tool_rounds(true, None)).unwrap_or(u32::MAX)
 }
 
+/// Cancels the conversation's live research jobs, or only the one whose
+/// operation is `wanted`, and returns them as they were. A job that never
+/// started has no turn to answer its waiting command, so its handle is dropped.
+async fn cancel_live(
+    jobs: &JobRuntime,
+    waiters: &ResearchWaiters,
+    conversation_id: &str,
+    wanted: Option<&str>,
+) -> Result<Vec<JobRecord>> {
+    let prefix = operation_id("");
+    let mut cancelled = Vec::new();
+    for job in jobs
+        .store()
+        .list_for_subject(DEEP_RESEARCH, conversation_id)
+        .await?
+    {
+        if job.status.is_finished() || wanted.is_some_and(|wanted| job.operation_id != wanted) {
+            continue;
+        }
+        if let Err(error) = jobs.cancel(&job.id).await {
+            // It finished between the read and the cancel.
+            debug!(job_id = job.id.as_str(), %error, "Research job ended before its stop");
+            continue;
+        }
+        if job.status == JobStatus::Pending {
+            if let Some(request_id) = job.operation_id.strip_prefix(&prefix) {
+                waiters.take(request_id);
+            }
+        }
+        cancelled.push(job);
+    }
+    Ok(cancelled)
+}
+
+/// Cancels every live `chat.deep_research` job belonging to `conversation_id`
+/// and drops any waiting command handle for pending jobs. Intended for
+/// conversation deletion where no `ChatRuntime` is required.
+pub async fn cancel_live_for_conversation(
+    jobs: &JobRuntime,
+    waiters: &ResearchWaiters,
+    conversation_id: &str,
+) -> Result<bool> {
+    let cancelled = cancel_live(jobs, waiters, conversation_id, None).await?;
+    Ok(!cancelled.is_empty())
+}
+
 /// Cancels the research job of `request_id` in a conversation, or every live
 /// one when no request is named. True when one was live.
 pub(super) async fn stop(
@@ -291,35 +337,14 @@ pub(super) async fn stop(
     let jobs = container.jobs();
     let waiters = container.research_waiters();
     let wanted = request_id.map(operation_id);
-    let mut stopped = false;
-    for job in jobs
-        .store()
-        .list_for_subject(DEEP_RESEARCH, conversation_id)
-        .await?
-    {
-        if job.status.is_finished()
-            || wanted
-                .as_deref()
-                .is_some_and(|wanted| job.operation_id != wanted)
-        {
-            continue;
-        }
-        if let Err(error) = jobs.cancel(&job.id).await {
-            // It finished between the read and the cancel.
-            debug!(job_id = job.id.as_str(), %error, "Research job ended before its stop");
-            continue;
-        }
-        stopped = true;
-        // A job that never started has no turn to answer its command or to
-        // settle its question.
+    let cancelled = cancel_live(&jobs, &waiters, conversation_id, wanted.as_deref()).await?;
+    for job in &cancelled {
+        // Nor anyone to settle its question.
         if job.status == JobStatus::Pending {
-            if let Some(request_id) = job.operation_id.strip_prefix(&operation_id("")) {
-                waiters.take(request_id);
-            }
             cancel_saved_question(container, jobs.store(), &job.id).await;
         }
     }
-    Ok(stopped)
+    Ok(!cancelled.is_empty())
 }
 
 /// Runs saved research turns.

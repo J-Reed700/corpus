@@ -72,4 +72,29 @@ describe('pollAttachmentImport', () => {
     expect(Date.now() - startedAt).toBeLessThan(1_000);
     expect(getStatus).not.toHaveBeenCalled();
   });
+
+  it('returns only succeeded document ids and target paths on partial failure', async () => {
+    const getStatus = vi.fn().mockResolvedValue({
+      ok: true,
+      data: job({
+        status: 'completed',
+        totalItems: 2,
+        completedItems: 1,
+        failedItems: 1,
+        items: [
+          { itemId: '1', target: '/tmp/good.pdf', status: 'completed', documentId: 'doc-good' },
+          { itemId: '2', target: '/tmp/bad.pdf', status: 'failed', documentId: null, errorMessage: 'corrupt' },
+        ] as BatchJobStatus['items'],
+      }),
+    });
+
+    const outcome = await pollAttachmentImport('job', options(getStatus));
+    expect(outcome).toEqual({
+      kind: 'finished',
+      documentIds: ['doc-good'],
+      added: 1,
+      failed: 1,
+      succeededTargets: ['/tmp/good.pdf'],
+    });
+  });
 });

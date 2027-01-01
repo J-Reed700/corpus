@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { ArrowUpRight, X } from 'lucide-react';
 
-import { Button, Input, PageHeader, SettingsRow, SettingsSection, Switch } from '@/components/ui';
+import { Button, ExternalLink, Input, PageHeader, SettingsRow, SettingsSection, Switch } from '@/components/ui';
 import { useApi } from '@/contexts/ApiContext';
 import { probeCustomTool } from '@/features/settings/hooks/connectionProbes';
 import { useJsonFileDialogs } from '@/features/settings/hooks/useJsonFileDialogs';
@@ -335,14 +335,12 @@ export function ToolsTab() {
             </dd>
           </dl>
           {selectedPreset.docsUrl ? (
-            <a
+            <ExternalLink
               href={selectedPreset.docsUrl}
-              target="_blank"
-              rel="noreferrer"
               className="mt-2 inline-block text-xs text-accent hover:underline"
             >
               Open docs
-            </a>
+            </ExternalLink>
           ) : null}
         </SettingsRow>
       </SettingsSection>

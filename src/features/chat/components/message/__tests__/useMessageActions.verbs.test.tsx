@@ -2,8 +2,9 @@ import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useMessageActions } from '@/features/chat/components/message/useMessageActions';
+import { VaultAPI } from '@/lib/api/api';
 import { renderHook } from '@/tests/helpers/renderWithQueryClient';
-import type { DisplayMessage } from '@/types/domain/conversation';
+import type { ChatImage, DisplayMessage, ToolPreferences } from '@/types/domain/conversation';
 
 const h = vi.hoisted(() => ({
   state: {} as Record<string, any>,
@@ -153,7 +154,7 @@ describe('useMessageActions verbs', () => {
       await act(() => result.current.handleEditSend('When did the Silk Road decline?'));
       expect(result.current.isEditing).toBe(false);
       expect(h.state.truncateAfter).toHaveBeenCalledWith('c1', 'm2', true);
-      expect(h.state.sendMessage).toHaveBeenCalledWith('When did the Silk Road decline?', 'c1');
+      expect(h.state.sendMessage).toHaveBeenCalledWith('When did the Silk Road decline?', 'c1', undefined, undefined, undefined, undefined);
     });
 
     it('sends nothing when the truncate fails or there is nothing to edit', async () => {
@@ -169,7 +170,7 @@ describe('useMessageActions verbs', () => {
       const r11 = render();
       await act(() => r11.current.handleEditSendAsBranch('Who used it most?'));
       expect(h.state.forkConversation).toHaveBeenCalledWith('c1', 'm1');
-      expect(h.state.sendMessage).toHaveBeenCalledWith('Who used it most?', 'b1');
+      expect(h.state.sendMessage).toHaveBeenCalledWith('Who used it most?', 'b1', undefined, undefined, undefined, undefined);
       expect(h.toast.success).toHaveBeenCalledWith('Branched', expect.anything());
     });
 
@@ -177,7 +178,7 @@ describe('useMessageActions verbs', () => {
       const r12 = render({ previousMessageId: undefined });
       await act(() => r12.current.handleEditSendAsBranch('Who used it most?'));
       expect(h.state.createConversation).toHaveBeenCalledWith('New chat', 's-hist');
-      expect(h.state.sendMessage).toHaveBeenCalledWith('Who used it most?', 'n1');
+      expect(h.state.sendMessage).toHaveBeenCalledWith('Who used it most?', 'n1', undefined, undefined, undefined, undefined);
     });
 
     it('stops when no branch could be made', async () => {
@@ -187,6 +188,187 @@ describe('useMessageActions verbs', () => {
       const r14 = render({ conversationId: undefined });
       await act(() => r14.current.handleEditSendAsBranch('x'));
       expect(h.state.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('preserves attached files, restages pictures before truncating, and forwards tool preferences on edit', async () => {
+      const originalPic: ChatImage = {
+        id: '1'.repeat(32),
+        ref: 'att-1',
+        fileName: `${'1'.repeat(32)}.png`,
+        mime: 'image/png',
+        width: 800,
+        height: 600,
+        byteSize: 1200,
+        caption: 'diagram.png',
+        sourceUrl: null,
+        sourceTitle: null,
+        origin: 'attachment',
+        license: null,
+        attribution: null,
+        originalName: 'diagram.png',
+      };
+      const restagedPic = {
+        ...originalPic,
+        id: '2'.repeat(32),
+        fileName: `${'2'.repeat(32)}.png`,
+        originalName: originalPic.originalName ?? null,
+      };
+      const callOrder: string[] = [];
+      const restageSpy = vi
+        .spyOn(VaultAPI, 'restageMessageImage')
+        .mockImplementation(async () => {
+          callOrder.push('restage');
+          return { ok: true, data: restagedPic };
+        });
+      h.state.truncateAfter.mockImplementation(async () => {
+        callOrder.push('truncate');
+        return true;
+      });
+      const prefs: ToolPreferences = { knowledgeBase: true, webSearch: true, turnMode: 'query' };
+      const editedMessage = {
+        id: 'm2',
+        conversationId: 'c1',
+        role: 'user',
+        content: 'Original question',
+        metadata: JSON.stringify({
+          attachments: ['notes.pdf'],
+          attachmentDocumentIds: ['doc-notes'],
+          images: [originalPic],
+        }),
+      } as DisplayMessage;
+
+      const result = render({
+        message: editedMessage,
+        resolveEffectiveToolPreferences: () => prefs,
+      });
+      await act(() => result.current.handleEditSend('Updated question'));
+
+      expect(callOrder).toEqual(['restage', 'truncate']);
+      expect(restageSpy).toHaveBeenCalledWith('c1', originalPic.id);
+      expect(h.state.sendMessage).toHaveBeenCalledWith(
+        'Updated question',
+        'c1',
+        prefs,
+        ['notes.pdf'],
+        ['doc-notes'],
+        [restagedPic],
+      );
+    });
+
+    it('still sends the edit, and says so, when a picture could not be kept', async () => {
+      vi.spyOn(VaultAPI, 'restageMessageImage').mockResolvedValueOnce({ ok: false, error: 'gone' });
+      const picture = {
+        id: '7'.repeat(32), ref: 'att-1', fileName: `${'7'.repeat(32)}.png`, mime: 'image/png',
+        width: 10, height: 10, byteSize: 10, caption: 'gone.png', sourceUrl: null, sourceTitle: null,
+        origin: 'attachment', license: null, attribution: null, originalName: 'gone.png',
+      };
+      const result = render({
+        message: { ...answer, role: 'user', metadata: JSON.stringify({ images: [picture] }) } as DisplayMessage,
+      });
+      await act(() => result.current.handleEditSend('Updated question'));
+
+      expect(h.toast.error).toHaveBeenCalledWith("Couldn't keep a picture", expect.anything());
+      expect(h.state.sendMessage).toHaveBeenCalledWith('Updated question', 'c1', undefined, undefined, undefined, undefined);
+    });
+
+    it('releases restaged pictures when truncateAfter fails during in-place edit', async () => {
+      const originalPic: ChatImage = {
+        id: '3'.repeat(32),
+        ref: 'att-1',
+        fileName: `${'3'.repeat(32)}.jpg`,
+        mime: 'image/jpeg',
+        width: 400,
+        height: 300,
+        byteSize: 800,
+        caption: 'photo.jpg',
+        sourceUrl: null,
+        sourceTitle: null,
+        origin: 'attachment',
+        license: null,
+        attribution: null,
+        originalName: 'photo.jpg',
+      };
+      const restagedPic = {
+        ...originalPic,
+        id: '4'.repeat(32),
+        fileName: `${'4'.repeat(32)}.jpg`,
+        originalName: originalPic.originalName ?? null,
+      };
+      vi.spyOn(VaultAPI, 'restageMessageImage').mockResolvedValueOnce({ ok: true, data: restagedPic });
+      const releaseSpy = vi
+        .spyOn(VaultAPI, 'releaseMessageImages')
+        .mockResolvedValueOnce({ ok: true, data: undefined as never });
+      h.state.truncateAfter.mockResolvedValueOnce(false);
+      const editedMessage = {
+        id: 'm2',
+        conversationId: 'c1',
+        role: 'user',
+        content: 'Original question',
+        metadata: JSON.stringify({ images: [originalPic] }),
+      } as DisplayMessage;
+
+      const result = render({ message: editedMessage });
+      await act(() => result.current.handleEditSend('Updated question'));
+
+      expect(releaseSpy).toHaveBeenCalledWith('c1', [restagedPic.id]);
+      expect(h.state.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('preserves attached files, restaged pictures, and tool preferences when editing as a branch', async () => {
+      const originalPic: ChatImage = {
+        id: '5'.repeat(32),
+        ref: 'att-1',
+        fileName: `${'5'.repeat(32)}.png`,
+        mime: 'image/png',
+        width: 640,
+        height: 480,
+        byteSize: 900,
+        caption: 'chart.png',
+        sourceUrl: null,
+        sourceTitle: null,
+        origin: 'attachment',
+        license: null,
+        attribution: null,
+        originalName: 'chart.png',
+      };
+      const restagedPic = {
+        ...originalPic,
+        id: '6'.repeat(32),
+        fileName: `${'6'.repeat(32)}.png`,
+        originalName: originalPic.originalName ?? null,
+      };
+      const restageSpy = vi
+        .spyOn(VaultAPI, 'restageMessageImage')
+        .mockResolvedValueOnce({ ok: true, data: restagedPic });
+      const prefs: ToolPreferences = { knowledgeBase: false, webSearch: true, turnMode: 'auto' };
+      const editedMessage = {
+        id: 'm2',
+        conversationId: 'c1',
+        role: 'user',
+        content: 'Original',
+        metadata: JSON.stringify({
+          attachments: ['paper.pdf'],
+          attachmentDocumentIds: ['doc-paper'],
+          images: [originalPic],
+        }),
+      } as DisplayMessage;
+
+      const result = render({
+        message: editedMessage,
+        resolveEffectiveToolPreferences: () => prefs,
+      });
+      await act(() => result.current.handleEditSendAsBranch('Branched question'));
+
+      expect(h.state.forkConversation).toHaveBeenCalledWith('c1', 'm1');
+      expect(restageSpy).toHaveBeenCalledWith('b1', originalPic.id);
+      expect(h.state.sendMessage).toHaveBeenCalledWith(
+        'Branched question',
+        'b1',
+        prefs,
+        ['paper.pdf'],
+        ['doc-paper'],
+        [restagedPic],
+      );
     });
   });
 

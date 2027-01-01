@@ -265,6 +265,7 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
             get_learning_plan,
             get_learning_portability_workspace,
             export_learning_pack,
+            pick_learning_pack_file,
             preview_learning_pack_import,
             apply_learning_pack_import,
             cancel_learning_pack_import_preview,

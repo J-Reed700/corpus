@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { FIRST_RUN_STATUS_QUERY_KEY } from '@/features/model/hooks/useFirstRunSetup';
+import { LEARNING_COURSE_INDEX_ROOT } from '@/shared/queryKeys/learningQueryKeys';
 import { SETTINGS_QUERY_KEY } from '@/shared/settings/useSettingsQuery';
 import { toast } from '@/stores/toastStore';
 import type { DownloadedModel } from '@/types/models/downloadedModels';
@@ -169,13 +171,42 @@ describe('useDownloadedModelsListener', () => {
     await waitFor(() => expect(mocks.api.warmUpActiveUtilityModel).toHaveBeenCalled());
   });
 
-  it('marks the settings stale on a finished download, so a Learning model the backend set shows', async () => {
+  it('marks the settings, first-run status, and learning course index stale on a finished download', async () => {
     client.setQueryData(SETTINGS_QUERY_KEY, { learningModel: null });
+    client.setQueryData(FIRST_RUN_STATUS_QUERY_KEY, { needs_setup: true });
+    client.setQueryData(LEARNING_COURSE_INDEX_ROOT, []);
     await mount();
     expect(client.getQueryState(SETTINGS_QUERY_KEY)?.isInvalidated).toBe(false);
+    expect(client.getQueryState(FIRST_RUN_STATUS_QUERY_KEY)?.isInvalidated).toBe(false);
+    expect(client.getQueryState(LEARNING_COURSE_INDEX_ROOT)?.isInvalidated).toBe(false);
     await act(async () => { await mocks.handlers.get('download:completed')!({ payload: completed('herb') }); });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('herb ready'));
     await waitFor(() => expect(client.getQueryState(SETTINGS_QUERY_KEY)?.isInvalidated).toBe(true));
+    expect(client.getQueryState(FIRST_RUN_STATUS_QUERY_KEY)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(LEARNING_COURSE_INDEX_ROOT)?.isInvalidated).toBe(true);
+  });
+
+  it('matches the completed model by model_id before falling back to model_name', async () => {
+    mocks.api.getDownloadedModels.mockResolvedValue({
+      ok: true,
+      data: [
+        model('other', { model_id: 'org/other', model_name: 'Display Name', is_active_for_chat: false }),
+        model('target', { model_id: 'org/target-id', model_name: 'Different Stored Name', is_active_for_chat: true }),
+      ],
+    });
+    await mount();
+    await act(async () => {
+      await mocks.handlers.get('download:completed')!({
+        payload: {
+          modelId: 'org/target-id',
+          modelName: 'Display Name',
+          totalSize: 10,
+          fileCount: 2,
+          timestamp: '2026-10-24T00:00:00Z',
+        },
+      });
+    });
+    await waitFor(() => expect(mocks.api.warmUpActiveChatModel).toHaveBeenCalledTimes(1));
   });
 
   it('does not warm up a model with no role', async () => {
