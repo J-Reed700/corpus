@@ -67,6 +67,9 @@ function packagedExcalidrawFonts(): Plugin {
 
 export default defineConfig({
   plugins: [react(), packagedExcalidrawFonts()],
+  worker: {
+    format: 'es',
+  },
   clearScreen: false,
   server: {
     port: 5173,

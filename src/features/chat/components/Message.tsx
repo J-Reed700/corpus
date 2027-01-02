@@ -1,6 +1,7 @@
 import { memo, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { GitBranch, Paperclip } from 'lucide-react';
+import { shallow } from 'zustand/shallow';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ContextualHint } from '@/components/Discoverability/ContextualHint';
@@ -32,6 +33,7 @@ import {
   useReaderStore,
 } from '@/features/reading';
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import type { ChatModelChoice } from '@/lib/bindings';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
 import { useDrawnReply } from '@/shared/conversations/useDrawnReply';
@@ -44,6 +46,31 @@ const lookupConversation = (s: ConversationsState, id: string | undefined) => (
 );
 
 const NO_SOURCES: SourceWithMetadata[] = [];
+
+const MESSAGE_TIME_FORMATTER = new Intl.DateTimeFormat(undefined, {
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+function formatMessageTimestamp(iso: string): string {
+  const parsed = Date.parse(iso);
+  return Number.isNaN(parsed) ? '' : MESSAGE_TIME_FORMATTER.format(parsed);
+}
+
+/**
+ * Conversation-level metadata read once by `ChatPanel` / `ChatThreadRegion`
+ * and passed as stable primitives so mounted `Message` rows avoid subscribing
+ * to `conversations` and `inFlightGenerations` per row.
+ */
+export interface MessageConversationMeta {
+  activeConversationId: string | null;
+  title: string | null;
+  spaceId: string | null;
+  explorerRoot: string | null;
+  reviewId: string | null;
+  modelChoice?: ChatModelChoice;
+  isBusy: boolean;
+}
 
 /** The answer as the reader sees it, each formula as its source. */
 function readAnswer(answer: HTMLElement | null): string {
@@ -62,6 +89,8 @@ interface MessageProps {
   nextMessageId?: string;
   /** The model answering this chat's next turn can see pictures. */
   chatModelSeesImages?: boolean;
+  /** Stable conversation-level metadata read once at the thread level. */
+  conversationMeta?: MessageConversationMeta;
   /** Resolves the conversation's active composer tool preferences for edited sends. */
   resolveEffectiveToolPreferences?: () => ToolPreferences;
 }
@@ -73,6 +102,7 @@ export const Message = memo(({
   previousMessageId,
   nextMessageId,
   chatModelSeesImages = false,
+  conversationMeta,
   resolveEffectiveToolPreferences,
 }: MessageProps) => {
   const navigate = useAppNavigate();
@@ -113,41 +143,57 @@ export const Message = memo(({
 
   const messageId = 'id' in message ? message.id : undefined;
   const conversationId = 'conversationId' in message ? message.conversationId : undefined;
+  const matchesMeta = Boolean(
+    conversationMeta && (!conversationId || conversationMeta.activeConversationId === conversationId),
+  );
 
-  const activeConversationId = useConversationsStore((s) => s.activeConversationId);
-  const messageBookmark = useConversationsStore((s) =>
-    messageId ? s.messageBookmarkMap.get(messageId) : undefined,
-  );
-  const verificationSummary = useConversationsStore((s) =>
-    messageId ? s.messageVerification.get(messageId) : undefined,
-  );
-  const dismissFailedMessage = useConversationsStore((s) => s.dismissFailedMessage);
-  const retryFailedMessage = useConversationsStore((s) => s.retryFailedMessage);
-  const storedSources = useConversationsStore((s) =>
-    messageId ? s.lastMessageSources.get(messageId) : undefined,
-  );
-  const persistedRetrieval = useConversationsStore((s) =>
-    !isUser && !isPending && messageId ? s.messageRetrieval.get(messageId) ?? null : null,
-  );
-  const liveRetrievalForTurn = useConversationsStore((s) =>
-    !isUser && isPending && conversationId ? s.liveRetrieval.get(conversationId) ?? null : null,
-  );
-  const liveStepsForTurn = useConversationsStore((s) =>
-    isPending && conversationId ? s.liveSteps.get(conversationId) ?? null : null,
-  );
-  const liveModelForTurn = useConversationsStore((s) =>
-    isPending && conversationId ? s.liveModel.get(conversationId) ?? null : null,
-  );
-  const turnRecord = useConversationsStore((s) =>
-    messageId ? s.messageTurn.get(messageId) ?? null : null,
-  );
-  const answeredBy = useConversationsStore((s) =>
-    isUser && nextMessageId ? s.messageTurn.get(nextMessageId)?.model?.name ?? null : null,
-  );
-  const isBusy = useConversationsStore((s) =>
-    Boolean(conversationId && s.inFlightGenerations.has(conversationId)),
-  );
-  const selectConversation = useConversationsStore((s) => s.selectConversation);
+  // Single shallow-compared subscription per row (replaces 18 per-field subscriptions).
+  // Historical (!isPending) rows ignore live-streaming maps completely so token
+  // commits never re-render settled messages.
+  const {
+    activeConversationId,
+    messageBookmark,
+    verificationSummary,
+    dismissFailedMessage,
+    retryFailedMessage,
+    storedSources,
+    persistedRetrieval,
+    liveRetrievalForTurn,
+    liveStepsForTurn,
+    liveModelForTurn,
+    turnRecord,
+    answeredBy,
+    isBusy,
+    selectConversation,
+    conversationTitle,
+    conversationSpaceId,
+    explorerRoot,
+    reviewId,
+    conversationModelChoice,
+  } = useConversationsStore((s) => {
+    const conv = matchesMeta ? undefined : lookupConversation(s, conversationId);
+    return {
+      activeConversationId: matchesMeta ? conversationMeta!.activeConversationId : s.activeConversationId,
+      messageBookmark: messageId ? s.messageBookmarkMap?.get(messageId) : undefined,
+      verificationSummary: messageId ? s.messageVerification?.get(messageId) : undefined,
+      dismissFailedMessage: s.dismissFailedMessage,
+      retryFailedMessage: s.retryFailedMessage,
+      storedSources: messageId ? s.lastMessageSources?.get(messageId) : undefined,
+      persistedRetrieval: !isUser && !isPending && messageId ? s.messageRetrieval?.get(messageId) ?? null : null,
+      liveRetrievalForTurn: !isUser && isPending && conversationId ? s.liveRetrieval?.get(conversationId) ?? null : null,
+      liveStepsForTurn: isPending && conversationId ? s.liveSteps?.get(conversationId) ?? null : null,
+      liveModelForTurn: isPending && conversationId ? s.liveModel?.get(conversationId) ?? null : null,
+      turnRecord: messageId ? s.messageTurn?.get(messageId) ?? null : null,
+      answeredBy: isUser && nextMessageId ? s.messageTurn?.get(nextMessageId)?.model?.name ?? null : null,
+      isBusy: matchesMeta ? conversationMeta!.isBusy : Boolean(conversationId && s.inFlightGenerations?.has(conversationId)),
+      selectConversation: s.selectConversation,
+      conversationTitle: matchesMeta ? conversationMeta!.title : conv?.title ?? null,
+      conversationSpaceId: matchesMeta ? conversationMeta!.spaceId : conv?.spaceId ?? null,
+      explorerRoot: matchesMeta ? conversationMeta!.explorerRoot : conv?.explorerRoot ?? null,
+      reviewId: matchesMeta ? conversationMeta!.reviewId : conv?.reviewId ?? null,
+      conversationModelChoice: matchesMeta ? conversationMeta!.modelChoice : conv?.modelChoice,
+    };
+  }, shallow);
 
   // One reader serves the whole thread. A message hands it a citation to show
   // and reads back where the viewer found it.
@@ -175,21 +221,7 @@ export const Message = memo(({
 
   const { attachmentNames, pictures, picturesSeen, continuedFrom } = useMessageMetadata(message, isUser);
 
-  const conversationTitle = useConversationsStore(
-    (s) => lookupConversation(s, conversationId)?.title ?? null,
-  );
-  const conversationSpaceId = useConversationsStore(
-    (s) => lookupConversation(s, conversationId)?.spaceId ?? null,
-  );
-  // An Explorer thread: its answers' line references open the folder's files.
-  const explorerRoot = useConversationsStore(
-    (s) => lookupConversation(s, conversationId)?.explorerRoot ?? null,
-  );
-  // A review's thread is bound to its repository's folder as well, so it shows
-  // the same chips; they open in the review, which the folder's surface isn't showing.
-  const reviewId = useConversationsStore(
-    (s) => lookupConversation(s, conversationId)?.reviewId ?? null,
-  );
+  // An Explorer or Review thread draws line references as clickable file chips.
   const showsCodeRefs = !isUser && Boolean(explorerRoot || reviewId);
 
   // In flight, the live event stream is the trace; once persisted, the message
@@ -247,6 +279,7 @@ export const Message = memo(({
     messageId,
     conversationId,
     conversationSpaceId,
+    conversationModelChoice,
     previousMessageId,
     activeConversationId,
     isMessageBookmarked,
@@ -309,10 +342,7 @@ export const Message = memo(({
     );
   }, [showCitations, isAssistantWithSources, citationMap, provenanceBySource, resolvedLocations, openCitation]);
 
-  const timestamp = new Date(message.createdAt).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const timestamp = formatMessageTimestamp(message.createdAt);
 
   const tangentSource = !isUser && !isPending && !isFailed && message.status !== 'processing' && conversationId && messageId
     ? {

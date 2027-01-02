@@ -1,9 +1,11 @@
 import { onlineManager } from '@tanstack/react-query';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { queryClient } from './queryClient';
-import { diagnostics } from '../../utils/diagnostics/diagnostics';
+import { ErrorCode } from '@/types/api/errorCodes';
+import { ApiRequestError } from '@/types/api/result';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
+import { queryClient, shouldRetryQuery } from './queryClient';
 
 describe('queryClient', () => {
   afterEach(() => {
@@ -30,5 +32,51 @@ describe('queryClient', () => {
     expect(queryClient.getDefaultOptions().mutations?.retry).toBe(false);
     const retryDelay = queryClient.getDefaultOptions().queries?.retryDelay as (attempt: number) => number;
     expect([0, 1, 2, 10].map((attempt) => retryDelay(attempt))).toEqual([1000, 2000, 4000, 30000]);
+  });
+
+  it('fails fast on deterministic local SQLite and filesystem IPC errors', async () => {
+    const deterministicCodes = [
+      ErrorCode.NOT_FOUND,
+      ErrorCode.FILE_NOT_FOUND,
+      ErrorCode.FILE_READ_ERROR,
+      ErrorCode.FILE_SYSTEM_ERROR,
+      ErrorCode.DATABASE_ERROR,
+      ErrorCode.PERMISSION_DENIED,
+      ErrorCode.VALIDATION_ERROR,
+      ErrorCode.INVALID_INPUT,
+      ErrorCode.CANCELLED,
+      ErrorCode.UNKNOWN,
+    ];
+    for (const code of deterministicCodes) {
+      expect(shouldRetryQuery(0, new ApiRequestError({ code, message: 'local failure' }))).toBe(false);
+    }
+    expect(shouldRetryQuery(0, new Error('plain local error'))).toBe(false);
+    expect(shouldRetryQuery(0, null)).toBe(false);
+
+    const queryFn = vi.fn().mockRejectedValue(
+      new ApiRequestError({ code: ErrorCode.FILE_NOT_FOUND, message: 'Missing file' }),
+    );
+    await expect(
+      queryClient.fetchQuery({ queryKey: ['test', 'deterministic-fail-fast'], queryFn }),
+    ).rejects.toThrow('Missing file');
+    expect(queryFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries only transient network and busy error codes up to 3 times', () => {
+    const transientCodes = [
+      ErrorCode.NETWORK_ERROR,
+      ErrorCode.TIMEOUT,
+      ErrorCode.RATE_LIMIT_EXCEEDED,
+      ErrorCode.SERVICE_NOT_AVAILABLE,
+      ErrorCode.DATABASE_BUSY,
+    ];
+    for (const code of transientCodes) {
+      const err = new ApiRequestError({ code, message: 'transient' });
+      expect(shouldRetryQuery(0, err)).toBe(true);
+      expect(shouldRetryQuery(1, err)).toBe(true);
+      expect(shouldRetryQuery(2, err)).toBe(true);
+      expect(shouldRetryQuery(3, err)).toBe(false);
+    }
+    expect(shouldRetryQuery(0, { details: { code: ErrorCode.NETWORK_ERROR } })).toBe(true);
   });
 });

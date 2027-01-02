@@ -46,7 +46,7 @@ describe('code blocks in the read-only viewer', () => {
     try {
       const view = render(<TiptapViewer content={fence('js', 'const answer = 42;')} />);
       await waitFor(() => expect(view.container.querySelector('pre code.language-js')).not.toBeNull());
-      expect(view.container.querySelector('pre .hljs-keyword')).not.toBeNull();
+      await waitFor(() => expect(view.container.querySelector('pre .code-tok-keyword')).not.toBeNull());
       expect(view.container.querySelector('.diagram-figure')).toBeNull();
       expect(view.container.querySelector('.code-block-lang')).toHaveTextContent('js');
 

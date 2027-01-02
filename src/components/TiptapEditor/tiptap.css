@@ -754,6 +754,108 @@
 }
 
 /* ------------------------------------------------------------------ *
+ * 6.1 Unified Lezer syntax tokens for read-only Markdown code blocks
+ *     Shares `--code-*` tokens with CodeMirror views (src/lib/code/code.css).
+ * ------------------------------------------------------------------ */
+
+.tiptap-viewer pre .code-tok-keyword {
+  color: var(--code-keyword);
+  font-weight: var(--code-keyword-weight, 400);
+}
+
+.tiptap-viewer pre .code-tok-identifier {
+  color: var(--code-identifier);
+}
+
+.tiptap-viewer pre .code-tok-property {
+  color: var(--code-property);
+}
+
+.tiptap-viewer pre .code-tok-function {
+  color: var(--code-function);
+}
+
+.tiptap-viewer pre .code-tok-type {
+  color: var(--code-type);
+}
+
+.tiptap-viewer pre .code-tok-tag {
+  color: var(--code-tag);
+}
+
+.tiptap-viewer pre .code-tok-string {
+  color: var(--code-string);
+}
+
+.tiptap-viewer pre .code-tok-number {
+  color: var(--code-number);
+}
+
+.tiptap-viewer pre .code-tok-regexp {
+  color: var(--code-regexp);
+}
+
+.tiptap-viewer pre .code-tok-escape {
+  color: var(--code-escape);
+}
+
+.tiptap-viewer pre .code-tok-meta {
+  color: var(--code-meta);
+}
+
+.tiptap-viewer pre .code-tok-comment,
+.tiptap-viewer pre .code-tok-quote {
+  color: var(--code-comment);
+  font-style: italic;
+}
+
+.tiptap-viewer pre .code-tok-punctuation {
+  color: var(--code-punctuation);
+}
+
+.tiptap-viewer pre .code-tok-heading {
+  color: var(--code-heading);
+  font-weight: 600;
+}
+
+.tiptap-viewer pre .code-tok-emphasis {
+  font-style: italic;
+}
+
+.tiptap-viewer pre .code-tok-strong {
+  font-weight: 600;
+}
+
+.tiptap-viewer pre .code-tok-strikethrough {
+  text-decoration: line-through;
+}
+
+.tiptap-viewer pre .code-tok-link {
+  color: var(--code-link);
+  text-decoration: underline;
+}
+
+.tiptap-viewer pre .code-tok-url {
+  color: var(--code-link);
+}
+
+.tiptap-viewer pre .code-tok-inserted {
+  color: var(--code-inserted);
+}
+
+.tiptap-viewer pre .code-tok-deleted {
+  color: var(--code-deleted);
+}
+
+.tiptap-viewer pre .code-tok-changed {
+  color: var(--code-changed);
+}
+
+.tiptap-viewer pre .code-tok-invalid {
+  color: var(--code-invalid);
+}
+
+/* ------------------------------------------------------------------ *
  * 7. Links — violet accent with subtle underline.
  *    Higher specificity than the Link extension's inline Tailwind classes.
  * ------------------------------------------------------------------ */

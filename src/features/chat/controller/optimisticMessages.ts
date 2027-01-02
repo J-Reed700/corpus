@@ -26,8 +26,12 @@ export function prepareOptimisticMessages(
   return next;
 }
 
+const persistedRequestIdsCache = new WeakMap<readonly ConversationMessage[], Set<string>>();
+
 /** Match the actual request, never an older question with the same wording. */
-export function persistedRequestIds(messages: ConversationMessage[]): Set<string> {
+export function persistedRequestIds(messages: readonly ConversationMessage[]): Set<string> {
+  const cached = persistedRequestIdsCache.get(messages);
+  if (cached) return cached;
   const ids = new Set<string>();
   for (const message of messages) {
     if (message.role !== 'user' || !message.metadata) continue;
@@ -37,6 +41,7 @@ export function persistedRequestIds(messages: ConversationMessage[]): Set<string
         && typeof metadata.requestId === 'string') ids.add(metadata.requestId);
     } catch { /* Malformed historical metadata must not drop an unsaved prompt. */ }
   }
+  persistedRequestIdsCache.set(messages, ids);
   return ids;
 }
 

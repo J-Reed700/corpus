@@ -36,7 +36,7 @@ describe('SourceLines', () => {
 
     expect(annotated.container.querySelector('h1')).toHaveAttribute('data-source-lines', '0-1');
 
-    const topParagraphs = Array.from(annotated.container.querySelectorAll('.ProseMirror > p'));
+    const topParagraphs = Array.from(annotated.container.querySelectorAll('.tiptap-viewer > p'));
     expect(topParagraphs.map((el) => el.getAttribute('data-source-lines'))).toEqual(['2-3', '4-5']);
 
     const listItems = Array.from(annotated.container.querySelectorAll('ol > li'));

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   AlertCircle,
@@ -61,7 +61,8 @@ export function ConversationSidebar({ onCollapse, createFlashcards }: Conversati
   const [isFilterOverflowOpen, setIsFilterOverflowOpen] = useState(false);
   const sidebarRef = useRef<HTMLDivElement | null>(null);
   const [localQuery, setLocalQuery] = useState(searchQuery);
-  const debouncedQuery = useDebounce(localQuery, 250);
+  const deferredLocalQuery = useDeferredValue(localQuery);
+  const debouncedQuery = useDebounce(deferredLocalQuery, 250);
   const { journals, isLoading: isLoadingJournals, error: journalsError, refetch } = useJournalsQuery();
   const journalsLoadError = journalsError?.message ?? null;
   const loadJournals = async () => { await refetch(); };
@@ -136,7 +137,9 @@ export function ConversationSidebar({ onCollapse, createFlashcards }: Conversati
   const handleFilterSelect = async (
     mode: 'all' | 'saved' | 'bookmarked' | 'pinned' | 'archived' | 'snippets'
   ) => {
-    setFilterMode(mode);
+    startTransition(() => {
+      setFilterMode(mode);
+    });
     await loadConversations({ filterMode: mode });
   };
 

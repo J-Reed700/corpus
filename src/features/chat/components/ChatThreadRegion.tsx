@@ -1,13 +1,13 @@
 import { useCallback, type RefObject } from 'react';
 
-import { motion } from 'framer-motion';
+import { domAnimation, LazyMotion, m } from 'framer-motion';
 
 import { ChatEmptyStateIngestDelta } from '@/features/chat/components/ChatEmptyStateIngestDelta';
 import { ChatStarters } from '@/features/chat/components/ChatStarters';
 import { CompactionStatus } from '@/features/chat/components/CompactionStatus';
 import { ConversationLinkedDocumentsPanel } from '@/features/chat/components/ConversationLinkedDocumentsPanel';
 import { ConversationNavigator } from '@/features/chat/components/ConversationNavigator';
-import { Message } from '@/features/chat/components/Message';
+import { Message, type MessageConversationMeta } from '@/features/chat/components/Message';
 import { StarterList } from '@/features/chat/components/StarterList';
 import {
   VirtualizedMessageList,
@@ -39,6 +39,7 @@ interface ChatThreadRegionProps {
   prefersReducedMotion: boolean | null;
   threadStartsAfter: string | undefined;
   chatModelSeesImages: boolean;
+  conversationMeta?: MessageConversationMeta;
   starters?: string[];
   effectiveStartersNote?: string;
   startersSpaceId: string | null;
@@ -68,6 +69,7 @@ export function ChatThreadRegion({
   prefersReducedMotion,
   threadStartsAfter,
   chatModelSeesImages,
+  conversationMeta,
   starters,
   effectiveStartersNote,
   startersSpaceId,
@@ -100,6 +102,7 @@ export function ChatThreadRegion({
             }
             nextMessageId={next && 'id' in next ? next.id : undefined}
             chatModelSeesImages={chatModelSeesImages}
+            conversationMeta={conversationMeta}
             resolveEffectiveToolPreferences={resolveEffectiveToolPreferences}
           />
           {showCompactionDivider && compactionRecord && (
@@ -121,6 +124,7 @@ export function ChatThreadRegion({
     [
       chatModelSeesImages,
       compactionRecord,
+      conversationMeta,
       freshMessageKeys,
       getMessageKey,
       messages,
@@ -157,22 +161,24 @@ export function ChatThreadRegion({
               </div>
             </div>
           ) : (
-            <motion.div
-              key={activeConversationId}
-              initial={prefersReducedMotion ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <VirtualizedMessageList
-                ref={messageListRef}
-                items={messages}
-                scrollElementRef={scrollContainerRef}
-                getKey={getMessageKey}
-                getMessageId={getPersistedMessageId}
-                onVisibleIndexChange={onVisibleIndexChange}
-                renderItem={renderMessageItem}
-              />
-            </motion.div>
+            <LazyMotion features={domAnimation}>
+              <m.div
+                key={activeConversationId}
+                initial={prefersReducedMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <VirtualizedMessageList
+                  ref={messageListRef}
+                  items={messages}
+                  scrollElementRef={scrollContainerRef}
+                  getKey={getMessageKey}
+                  getMessageId={getPersistedMessageId}
+                  onVisibleIndexChange={onVisibleIndexChange}
+                  renderItem={renderMessageItem}
+                />
+              </m.div>
+            </LazyMotion>
           )}
 
           {/* Where a /compact stands: running, then what it did or why not. */}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -207,7 +207,9 @@ export function useBoundThread({
   const select = useCallback(
     (id: string) => {
       if (!scopeKey) return;
-      setSelectedByScope((prev) => ({ ...prev, [scopeKey]: id }));
+      startTransition(() => {
+        setSelectedByScope((prev) => ({ ...prev, [scopeKey]: id }));
+      });
       onThreadActive?.(scopeKey, id);
     },
     [onThreadActive, scopeKey],

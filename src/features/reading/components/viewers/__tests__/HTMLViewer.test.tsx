@@ -106,3 +106,19 @@ it('reads only the file it is given for a plain HTML path, even one named page.h
   expect(mocks.readFileContent.mock.calls).toEqual([['/docs/page.html']]);
   expect(screen.queryByRole('button', { name: /Open Original URL/ })).toBeNull();
 });
+
+it('reuses cached HTML across remounts without re-reading unchanged documents', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactElement }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  mocks.readFileContent.mockResolvedValue({ ok: true, data: '<p>Cached article</p>' });
+
+  const first = render(<HTMLViewer htmlPath="/docs/cached.html" title="Cached" />, { wrapper });
+  await screen.findByTitle('Cached');
+  first.unmount();
+
+  render(<HTMLViewer htmlPath="/docs/cached.html" title="Cached" />, { wrapper });
+  await screen.findByTitle('Cached');
+  expect(mocks.readFileContent).toHaveBeenCalledTimes(1);
+});

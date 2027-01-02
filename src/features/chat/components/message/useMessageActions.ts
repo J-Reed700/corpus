@@ -1,6 +1,7 @@
 import { useCallback, useContext, useState } from 'react';
 
 import { QueryClientContext } from '@tanstack/react-query';
+import { shallow } from 'zustand/shallow';
 
 import { useApi } from '@/contexts/ApiContext';
 import { messageImages, parseImages } from '@/features/chat/controller/messageMetadata';
@@ -109,6 +110,7 @@ export function useMessageActions({
   messageId,
   conversationId,
   conversationSpaceId,
+  conversationModelChoice,
   previousMessageId,
   activeConversationId,
   isMessageBookmarked,
@@ -119,6 +121,7 @@ export function useMessageActions({
   messageId: string | undefined;
   conversationId: string | undefined;
   conversationSpaceId: string | null;
+  conversationModelChoice?: ChatModelChoice;
   previousMessageId: string | undefined;
   activeConversationId: string | null;
   isMessageBookmarked: boolean;
@@ -129,21 +132,38 @@ export function useMessageActions({
   const queryClient = useContext(QueryClientContext);
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const bookmarkMessage = useConversationsStore((s) => s.bookmarkMessage);
-  const unbookmarkMessage = useConversationsStore((s) => s.unbookmarkMessage);
-  const deleteMessage = useConversationsStore((s) => s.deleteMessage);
-  const regenerateResponse = useConversationsStore((s) => s.regenerateResponse);
-  const truncateAfter = useConversationsStore((s) => s.truncateAfter);
-  const forkConversation = useConversationsStore((s) => s.forkConversation);
-  const sendMessage = useConversationsStore((s) => s.sendMessage);
-  const createConversation = useConversationsStore((s) => s.createConversation);
-  const setConversationModelChoice = useConversationsStore((s) => s.setConversationModelChoice);
-  const conversationMessages = useConversationsStore(
-    (s) => s.conversations.find((conversation) => conversation.id === conversationId)?.messages
-  );
-  const modelChoice = useConversationsStore(
-    (s) => s.conversations.find((conversation) => conversation.id === conversationId)?.modelChoice
-  );
+  const {
+    bookmarkMessage,
+    unbookmarkMessage,
+    deleteMessage,
+    regenerateResponse,
+    truncateAfter,
+    forkConversation,
+    sendMessage,
+    createConversation,
+    setConversationModelChoice,
+    conversationMessages,
+    storedModelChoice,
+  } = useConversationsStore((s) => {
+    const conv = conversationId
+      ? (s.conversationsById?.get(conversationId)
+        ?? s.conversations?.find((conversation) => conversation.id === conversationId))
+      : undefined;
+    return {
+      bookmarkMessage: s.bookmarkMessage,
+      unbookmarkMessage: s.unbookmarkMessage,
+      deleteMessage: s.deleteMessage,
+      regenerateResponse: s.regenerateResponse,
+      truncateAfter: s.truncateAfter,
+      forkConversation: s.forkConversation,
+      sendMessage: s.sendMessage,
+      createConversation: s.createConversation,
+      setConversationModelChoice: s.setConversationModelChoice,
+      conversationMessages: conv?.messages,
+      storedModelChoice: conversationModelChoice !== undefined ? undefined : conv?.modelChoice,
+    };
+  }, shallow);
+  const modelChoice = conversationModelChoice ?? storedModelChoice;
 
   const isFailedUserInThread = useCallback(
     (targetId: string) => {

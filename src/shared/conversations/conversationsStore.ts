@@ -81,7 +81,8 @@ function useStore(): ConversationsSnapshot {
 }
 
 export function useConversationsStore<T>(
-  selector: (_state: ConversationsState) => T
+  selector: (_state: ConversationsState) => T,
+  equalityFn: (_a: T, _b: T) => boolean = Object.is,
 ): T {
   const store = useStore();
   return useSyncExternalStoreWithSelector(
@@ -89,7 +90,7 @@ export function useConversationsStore<T>(
     store.getState,
     store.getState,
     selector,
-    Object.is
+    equalityFn,
   );
 }
 
@@ -97,7 +98,8 @@ const NOOP_SUBSCRIBE = () => () => {};
 const GET_NULL = () => null;
 
 export function useOptionalConversationsStore<T>(
-  selector: (_state: ConversationsState) => T
+  selector: (_state: ConversationsState) => T,
+  equalityFn: (_a: T | null, _b: T | null) => boolean = Object.is,
 ): T | null {
   const store = useContext(ConversationsContext);
   const subscribe = store ? store.subscribe : NOOP_SUBSCRIBE;
@@ -107,7 +109,7 @@ export function useOptionalConversationsStore<T>(
     getSnapshot,
     getSnapshot,
     (state) => (state ? selector(state) : null),
-    Object.is
+    equalityFn,
   );
 }
 

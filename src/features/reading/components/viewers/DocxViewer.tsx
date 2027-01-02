@@ -5,6 +5,7 @@ import { useApi } from '@/contexts/ApiContext';
 import { readingKeys, readSourceBytes } from '@/features/reading/hooks/readSourceFile';
 import { useEffectiveTheme } from '@/hooks/app/useApplyTheme';
 import type { ApiClient } from '@/lib/api/api';
+import { convertDocxToHtml } from '@/lib/workers/convertDocx';
 import { sanitizeReadingHtml } from '@/shared/sanitize/sanitize';
 import type { ApiResult } from '@/types';
 import type { CorpusSourceRef } from '@/types/domain/corpus';
@@ -29,11 +30,8 @@ async function loadDocxHtml(
     throw new Error(fileResult.error || 'Failed to read DOCX bytes');
   }
 
-  const bytes = fileResult.data;
-  const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  const mammoth = await import('mammoth');
-  const result = await mammoth.convertToHtml({ arrayBuffer });
-  const sanitized = sanitizeReadingHtml(result.value);
+  const rawHtml = await convertDocxToHtml(fileResult.data);
+  const sanitized = sanitizeReadingHtml(rawHtml);
 
   const wrapped = `<!DOCTYPE html>
 <html>
@@ -59,16 +57,19 @@ ${sanitized}
   return wrapped;
 }
 
+const DOCX_CACHE_STALE_TIME_MS = 5 * 60 * 1000;
+
 export function DocxViewer({ filePath, corpusRef, title, loadBytes }: DocxViewerProps) {
   const api = useApi();
   const theme = useEffectiveTheme();
+  const baseKey = corpusRef
+    ? readingKeys.corpusDocxHtml(corpusRef.sourceId, corpusRef.entryPath)
+    : readingKeys.docxHtml(filePath);
   const docxQuery = useQuery({
-    queryKey: corpusRef
-      ? readingKeys.corpusDocxHtml(corpusRef.sourceId, corpusRef.entryPath)
-      : readingKeys.docxHtml(filePath),
+    queryKey: loadBytes ? ([...baseKey, 'custom-loader'] as const) : baseKey,
     queryFn: () => loadDocxHtml(filePath, api, corpusRef, loadBytes),
     retry: false,
-    staleTime: 0,
+    staleTime: DOCX_CACHE_STALE_TIME_MS,
   });
   const htmlContent = docxQuery.data ?? '';
   const isLoading = docxQuery.isPending;

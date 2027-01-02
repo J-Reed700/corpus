@@ -104,3 +104,21 @@ it('prefers custom loadBytes over corpusRef and falls back to corpusRef when loa
   expect(mocks.corpusReadEntryBytes).toHaveBeenCalledWith('explorer:abc', 'docs/spec.docx');
   expect(mocks.readFileBytes).not.toHaveBeenCalled();
 });
+
+it('reuses cached HTML across remounts without re-reading unchanged DOCX files', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactElement }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  mocks.readFileBytes.mockResolvedValue({ ok: true, data: new Uint8Array([1, 2, 3]) });
+  mocks.convertToHtml.mockResolvedValue({ value: '<p>Cached docx</p>' });
+
+  const first = render(<DocxViewer filePath="/cached.docx" />, { wrapper });
+  expect((await screen.findByTitle<HTMLIFrameElement>('DOCX Document')).srcdoc).toContain('Cached docx');
+  first.unmount();
+
+  render(<DocxViewer filePath="/cached.docx" />, { wrapper });
+  expect((await screen.findByTitle<HTMLIFrameElement>('DOCX Document')).srcdoc).toContain('Cached docx');
+  expect(mocks.readFileBytes).toHaveBeenCalledTimes(1);
+  expect(mocks.convertToHtml).toHaveBeenCalledTimes(1);
+});

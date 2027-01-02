@@ -19,6 +19,7 @@ type HTMLViewerProps =
   | { article: SavedWebArticleDto; showTitle?: boolean };
 
 const EMPTY_LINKS: string[] = [];
+const HTML_CACHE_STALE_TIME_MS = 5 * 60 * 1000;
 
 interface LoadedPage {
   html: string;
@@ -78,7 +79,7 @@ export function HTMLViewer(props: HTMLViewerProps) {
     const { article } = props;
     return (
       <ReadingPage
-        readPath={article.pagePath ?? article.textPath}
+        readPath={`article:${article.pagePath ?? ''}:${article.textPath}`}
         load={() => loadSavedArticle(article, api)}
         title={article.title}
         showTitle={props.showTitle}
@@ -89,8 +90,8 @@ export function HTMLViewer(props: HTMLViewerProps) {
   }
   const { htmlPath, corpusRef } = props;
   const readKey = corpusRef
-    ? `${corpusRef.sourceId}:${corpusRef.entryPath}`
-    : htmlPath;
+    ? `corpus:${corpusRef.sourceId}:${corpusRef.entryPath}`
+    : `file:${htmlPath}`;
   return (
     <ReadingPage
       readPath={readKey}
@@ -119,7 +120,7 @@ function ReadingPage({ readPath, load, title, showTitle = false, originalUrl, li
     queryKey: readingKeys.archivedPage(readPath),
     queryFn: load,
     retry: false,
-    staleTime: 0,
+    staleTime: HTML_CACHE_STALE_TIME_MS,
   });
   const page = pageQuery.data;
   const htmlContent = page?.html ?? '';

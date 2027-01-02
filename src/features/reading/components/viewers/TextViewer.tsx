@@ -1,76 +1,187 @@
-import { type FC } from 'react';
+import { type FC, useEffect, useLayoutEffect, useRef } from 'react';
 
-import { Light as SyntaxHighlighter } from 'react-syntax-highlighter';
-// Import only needed languages for performance
-import bash from 'react-syntax-highlighter/dist/esm/languages/hljs/bash';
-import c from 'react-syntax-highlighter/dist/esm/languages/hljs/c';
-import cpp from 'react-syntax-highlighter/dist/esm/languages/hljs/cpp';
-import csharp from 'react-syntax-highlighter/dist/esm/languages/hljs/csharp';
-import css from 'react-syntax-highlighter/dist/esm/languages/hljs/css';
-import go from 'react-syntax-highlighter/dist/esm/languages/hljs/go';
-import ini from 'react-syntax-highlighter/dist/esm/languages/hljs/ini';
-import java from 'react-syntax-highlighter/dist/esm/languages/hljs/java';
-import javascript from 'react-syntax-highlighter/dist/esm/languages/hljs/javascript';
-import json from 'react-syntax-highlighter/dist/esm/languages/hljs/json';
-import markdown from 'react-syntax-highlighter/dist/esm/languages/hljs/markdown';
-import python from 'react-syntax-highlighter/dist/esm/languages/hljs/python';
-import rust from 'react-syntax-highlighter/dist/esm/languages/hljs/rust';
-import scss from 'react-syntax-highlighter/dist/esm/languages/hljs/scss';
-import sql from 'react-syntax-highlighter/dist/esm/languages/hljs/sql';
-import typescript from 'react-syntax-highlighter/dist/esm/languages/hljs/typescript';
-import xml from 'react-syntax-highlighter/dist/esm/languages/hljs/xml';
-import yaml from 'react-syntax-highlighter/dist/esm/languages/hljs/yaml';
-import { atomOneDark, atomOneLight } from 'react-syntax-highlighter/dist/esm/styles/hljs';
+import { EditorState, RangeSetBuilder } from '@codemirror/state';
+import {
+  Decoration,
+  type DecorationSet,
+  EditorView,
+  lineNumbers,
+  ViewPlugin,
+  type ViewUpdate,
+} from '@codemirror/view';
 
-import { useEffectiveTheme } from '@/hooks/app/useApplyTheme';
-
-// Register languages
-SyntaxHighlighter.registerLanguage('javascript', javascript);
-SyntaxHighlighter.registerLanguage('typescript', typescript);
-SyntaxHighlighter.registerLanguage('python', python);
-SyntaxHighlighter.registerLanguage('rust', rust);
-SyntaxHighlighter.registerLanguage('go', go);
-SyntaxHighlighter.registerLanguage('java', java);
-SyntaxHighlighter.registerLanguage('json', json);
-SyntaxHighlighter.registerLanguage('markdown', markdown);
-SyntaxHighlighter.registerLanguage('cpp', cpp);
-SyntaxHighlighter.registerLanguage('c', c);
-SyntaxHighlighter.registerLanguage('csharp', csharp);
-SyntaxHighlighter.registerLanguage('yaml', yaml);
-SyntaxHighlighter.registerLanguage('xml', xml);
-SyntaxHighlighter.registerLanguage('css', css);
-SyntaxHighlighter.registerLanguage('scss', scss);
-SyntaxHighlighter.registerLanguage('bash', bash);
-SyntaxHighlighter.registerLanguage('sql', sql);
-SyntaxHighlighter.registerLanguage('ini', ini);
+import { findPanel } from '@/lib/code/findPanel';
+import { codeHighlighting } from '@/lib/code/highlight';
+import { languageForFence, resolveLanguage, type CodeLanguage } from '@/lib/code/languages';
+import { fillLanguageSlot, languageSlot } from '@/lib/code/languageSlot';
+import { viewerTheme } from '@/lib/code/viewerTheme';
 
 interface TextViewerProps {
   content: string;
   language?: string;
 }
 
+const sourceworkLineDecoration = Decoration.line({ class: 'sourcework-line' });
+
+/**
+ * Marks every rendered line in the active CodeMirror viewport with
+ * `sourcework-line` so `PassageHighlighter` can locate and highlight cited
+ * passages without disabling CodeMirror's viewport virtualization.
+ */
+function buildSourceworkLines(view: EditorView): DecorationSet {
+  const builder = new RangeSetBuilder<Decoration>();
+  for (const { from, to } of view.visibleRanges) {
+    for (let pos = from; pos <= to; ) {
+      const line = view.state.doc.lineAt(pos);
+      builder.add(line.from, line.from, sourceworkLineDecoration);
+      pos = line.to + 1;
+    }
+  }
+  return builder.finish();
+}
+
+const sourceworkLinesPlugin = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet;
+
+    constructor(view: EditorView) {
+      this.decorations = buildSourceworkLines(view);
+    }
+
+    update(update: ViewUpdate) {
+      if (update.docChanged || update.viewportChanged) {
+        this.decorations = buildSourceworkLines(update.view);
+      }
+    }
+  },
+  { decorations: (plugin) => plugin.decorations },
+);
+
+const textViewerTheme = EditorView.theme({
+  '&': {
+    height: 'auto',
+    fontSize: '0.875rem',
+  },
+  '.cm-scroller': {
+    maxHeight: '75vh',
+    overflow: 'auto',
+  },
+  '.cm-content': {
+    padding: '0.5rem 0',
+  },
+  '.cm-gutters': {
+    cursor: 'default',
+  },
+});
+
+function resolveViewerLanguage(language: string): CodeLanguage | null {
+  const normalized = language.trim().toLowerCase();
+  if (!normalized || normalized === 'text' || normalized === 'plaintext' || normalized === 'plain') {
+    return null;
+  }
+  return languageForFence(normalized) ?? resolveLanguage('', normalized);
+}
+
+function incrementalChange(current: string, next: string): { from: number; to: number; insert: string } | null {
+  if (current === next) return null;
+  const minLength = Math.min(current.length, next.length);
+  let start = 0;
+  while (start < minLength && current.charCodeAt(start) === next.charCodeAt(start)) {
+    start += 1;
+  }
+  let endCurrent = current.length;
+  let endNext = next.length;
+  while (
+    endCurrent > start
+    && endNext > start
+    && current.charCodeAt(endCurrent - 1) === next.charCodeAt(endNext - 1)
+  ) {
+    endCurrent -= 1;
+    endNext -= 1;
+  }
+  return {
+    from: start,
+    to: endCurrent,
+    insert: next.slice(start, endNext),
+  };
+}
+
+/**
+ * Virtualized read-only source/text viewer backed by CodeMirror 6.
+ * Lazily loads grammars through the shared `src/lib/code/languages.ts` registry
+ * and reuses `--code-*` syntax tokens so every code surface shares one palette
+ * and zero eager highlight.js grammars enter the bundle.
+ */
 export const TextViewer: FC<TextViewerProps> = ({ content, language = 'text' }) => {
-  const theme = useEffectiveTheme();
-  const style = theme === 'dark' ? atomOneDark : atomOneLight;
+  const hostRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
+  const contentRef = useRef(content);
+  const languageRef = useRef(language);
+  contentRef.current = content;
+  languageRef.current = language;
+
+  useLayoutEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const codeLanguage = resolveViewerLanguage(languageRef.current);
+    const view = new EditorView({
+      parent: host,
+      state: EditorState.create({
+        doc: contentRef.current,
+        extensions: [
+          EditorState.readOnly.of(true),
+          EditorView.editable.of(false),
+          EditorView.lineWrapping,
+          lineNumbers(),
+          sourceworkLinesPlugin,
+          languageSlot(codeLanguage),
+          codeHighlighting,
+          findPanel(),
+          viewerTheme,
+          textViewerTheme,
+          EditorView.contentAttributes.of({
+            'aria-label': `Source text (${languageRef.current})`,
+            tabindex: '0',
+          }),
+        ],
+      }),
+    });
+    viewRef.current = view;
+    return () => {
+      view.destroy();
+      viewRef.current = null;
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    const current = view.state.doc.toString();
+    const change = incrementalChange(current, content);
+    if (change) {
+      view.dispatch({ changes: change });
+    }
+  }, [content]);
+
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+    view.contentDOM.setAttribute('aria-label', `Source text (${language})`);
+    let active = true;
+    fillLanguageSlot(view, resolveViewerLanguage(language), () => active && viewRef.current === view);
+    return () => {
+      active = false;
+    };
+  }, [language]);
 
   return (
-    <div className="rounded-lg overflow-hidden border border-[hsl(var(--border-subtle))]">
-      <SyntaxHighlighter
-        language={language}
-        style={style}
-        showLineNumbers
-        wrapLines
-        // Gives PassageHighlighter a block to attach to: without a stable class
-        // a highlighted code passage would have nothing to mark.
-        lineProps={{ className: 'sourcework-line' }}
-        customStyle={{
-          margin: 0,
-          borderRadius: 0,
-          fontSize: '0.875rem',
-        }}
-      >
-        {content}
-      </SyntaxHighlighter>
+    <div
+      role="region"
+      aria-label={`Text viewer (${language})`}
+      data-language={language}
+      className="overflow-hidden rounded-lg border border-border-subtle"
+    >
+      <div ref={hostRef} />
     </div>
   );
 };

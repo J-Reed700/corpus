@@ -1,22 +1,31 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
-
-import { useEditor, EditorContent, type Editor } from '@tiptap/react';
-import { Markdown } from 'tiptap-markdown';
+import { useCallback, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
 
 import { MediaLightbox } from '@/components/MediaLightbox/MediaLightbox';
 import { hasUnclosedFence } from '@/utils/chat/assistantMarkdown';
-import { fileLabel, findReplyMarks, writeMarksAsNumbers, type FileTarget } from '@/utils/chat/replyPieces';
+import {
+  FILE_MARK,
+  MARK,
+  markIndex,
+  QUOTE_END,
+  QUOTE_START,
+  writeMarksAsNumbers,
+  type FileTarget,
+} from '@/utils/chat/replyPieces';
 import { openExternalUrl } from '@/utils/ui/openExternalUrl';
 
-import { createExtensions } from './extensions';
-import { chatImagesKey, figureCredit, type ChatFigure, type ChatImageHost } from './extensions/chatImage';
-import { CitationMarks, citationMarksKey } from './extensions/citationMarks';
-import { ClaimMarks, claimMarksKey, type ClaimMark } from './extensions/claimMarks';
-import { Diagrams, diagramsKey } from './extensions/codeBlockView';
-import { CodeRefMarks, codeRefMarksKey } from './extensions/codeRefMarks';
-import { ViewerMath } from './extensions/math';
-import { SourceLines } from './extensions/sourceLines';
+import { figureCredit, type ChatFigure } from './extensions/chatImage';
+import { selectedTextWithFormulas } from './extensions/math';
 import { splitStreamingMarkdown } from './streamingMarkdownSplit';
+import {
+  countCitationsInBlocks,
+  matchClaimsAcrossChunks,
+  parseMarkdownBlocks,
+  type BlockClaimSpan,
+  type MdBlockNode,
+} from './viewer/markdownParser';
+import { MarkdownChunkView } from './viewer/markdownRenderer';
+
+import type { ClaimMark } from './extensions/claimMarks';
 
 import './tiptap.css';
 
@@ -30,7 +39,7 @@ export interface TiptapViewerProps {
   marks?: readonly number[];
   /** Checked sentences of this answer. When given, each is drawn with its verdict. */
   claims?: readonly ClaimMark[];
-  /** The host acts on a clicked claim, so each is drawn as a button (default false). Read when the viewer is created. */
+  /** The host acts on a clicked claim, so each is drawn as a button (default false). */
   claimsActivatable?: boolean;
   /** Presentation-only clean reading mode. The markdown and evidence remain intact. */
   showEvidence?: boolean;
@@ -40,14 +49,13 @@ export interface TiptapViewerProps {
   files?: readonly FileTarget[];
   /** The text is still arriving. A fence it has not closed yet is not drawn as a diagram. */
   streaming?: boolean;
-  /** Draw ```mermaid fences as diagrams (default on). Read when the viewer is created. */
+  /** Draw ```mermaid fences as diagrams (default on). */
   diagrams?: boolean;
-  /** Attach `data-source-lines` to rendered markdown blocks (default false). Read when the viewer is created. */
+  /** Attach `data-source-lines` to rendered markdown blocks (default false). */
   sourceLines?: boolean;
   /**
    * A chat answer's pictures, for its `![caption](img-N)` refs. Given (even
    * empty), no other image address is loaded; absent, images render plainly.
-   * Whether it is given is read when the viewer is created.
    */
   images?: readonly ChatFigure[];
 }
@@ -55,300 +63,225 @@ export interface TiptapViewerProps {
 const NO_CLAIMS: readonly ClaimMark[] = [];
 const NO_MARKS: readonly number[] = [];
 const NO_FILES: readonly FileTarget[] = [];
-const NO_FIGURES: readonly ChatFigure[] = [];
+const NO_CLAIM_SPANS: readonly BlockClaimSpan[] = [];
+const EMPTY_OFFSETS: ReadonlyMap<number, number> = new Map();
+const REFERENCE_DEF_REGEX = /^ {0,3}\[[^\]]+\]:/m;
+const OPEN_QUOTE_PAIR = new RegExp(`\u201c${QUOTE_START}`, 'g');
+const CLOSE_QUOTE_PAIR = new RegExp(`\u201d${QUOTE_END}`, 'g');
 
-interface TiptapViewerCoreProps extends TiptapViewerProps {
-  onOpenFigure: (_figure: ChatFigure) => void;
+interface ParsedChunk {
+  blocks: MdBlockNode[];
+  maxMarkIndex: number;
+  maxFileIndex: number;
 }
 
-function sameNumberList(a?: readonly number[], b?: readonly number[]): boolean {
-  if (a === b) return true;
-  if (!a || !b) return false;
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i += 1) {
-    if (a[i] !== b[i]) return false;
+function scanChunkMarkBounds(chunk: string): { maxMarkIndex: number; maxFileIndex: number } {
+  let maxMarkIndex = -1;
+  if (chunk.includes('\uE000')) {
+    for (const match of chunk.matchAll(MARK)) {
+      const idx = markIndex(match[1]);
+      if (idx > maxMarkIndex) maxMarkIndex = idx;
+    }
   }
-  return true;
+  let maxFileIndex = -1;
+  if (chunk.includes('\uE00C')) {
+    for (const match of chunk.matchAll(FILE_MARK)) {
+      const idx = markIndex(match[1]);
+      if (idx > maxFileIndex) maxFileIndex = idx;
+    }
+  }
+  return { maxMarkIndex, maxFileIndex };
 }
 
-function TiptapViewerCore({
+function cleanCopiedViewerText(rawText: string, marks: readonly number[]): string {
+  // Quotes render a visible curly quote immediately before the hidden private-use
+  // marker, and unlinked marks render `[n]` immediately after their hidden marker.
+  // Collapse those adjacent pairs before expanding remaining citation marks so
+  // copied prose never duplicates quotes or bracketed numbers.
+  let normalized = rawText
+    .replace(OPEN_QUOTE_PAIR, '\u201c')
+    .replace(CLOSE_QUOTE_PAIR, '\u201d');
+  if (marks.length > 0 && normalized.includes('\uE000')) {
+    normalized = normalized.replace(
+      /\uE000([\uE001-\uE00A]+)\uE00B\[(\d+)\]/g,
+      (whole, captured: string, written: string) => {
+        const number = marks[markIndex(captured)];
+        return number !== undefined && String(number) === written ? `[${written}]` : whole;
+      },
+    );
+  }
+  return writeMarksAsNumbers(normalized, marks);
+}
+
+/**
+ * Pure-React incremental read-only Markdown renderer.
+ *
+ * Splits streaming and completed documents into memoized top-level block chunks
+ * without mounting ProseMirror instances or tearing down settled DOM nodes when
+ * `streaming` transitions from `true` to `false`. Raw HTML is disabled (`html: false`).
+ */
+export function StreamingMarkdownViewer({
   content,
   className = '',
   onWikilinkClick,
   citationNumbers,
-  marks,
+  marks = NO_MARKS,
   claims,
   claimsActivatable = false,
   showEvidence = true,
   codeRefs = false,
-  files,
+  files = NO_FILES,
   streaming = false,
   diagrams = true,
   sourceLines = false,
   images,
-  onOpenFigure,
-}: TiptapViewerCoreProps) {
-  // Read through a ref so sources that arrive after the text still light up.
-  const citationNumbersRef = useRef<readonly number[]>(citationNumbers ?? []);
-  const marksRef = useRef<readonly number[]>(marks ?? NO_MARKS);
-  const evidenceVisibleRef = useRef(showEvidence);
-  const citationSignature = `${showEvidence ? 'visible' : 'hidden'}:${(citationNumbers ?? []).join(',')}`;
-  const marksSignature = (marks ?? NO_MARKS).join(',');
-  const filesSignature = (files ?? NO_FILES).map(fileLabel).join('|');
-  const decorationSignature = `${citationSignature};${marksSignature};${filesSignature}`;
-  const claimsRef = useRef<readonly ClaimMark[]>(showEvidence ? claims ?? NO_CLAIMS : NO_CLAIMS);
-  const codeRefsRef = useRef(codeRefs);
-  const filesRef = useRef<readonly FileTarget[]>(files ?? NO_FILES);
-  const lastAppliedContentRef = useRef<string | null>(null);
-  const lastContentEditorRef = useRef<Editor | null>(null);
-  const lastDecorationRef = useRef<{ editor: Editor; signature: string } | null>(null);
-  const suspendLastBlock = streaming && hasUnclosedFence(content);
-  const suspendLastBlockRef = useRef(suspendLastBlock);
-  const figuresRef = useRef<readonly ChatFigure[]>(images ?? NO_FIGURES);
-  const streamingRef = useRef(streaming);
-  const onOpenFigureRef = useRef(onOpenFigure);
-  onOpenFigureRef.current = onOpenFigure;
-  const [chatImages] = useState<ChatImageHost | undefined>(() => images === undefined ? undefined : {
-    figures: () => figuresRef.current,
-    pending: () => streamingRef.current,
-    citationsVisible: () => evidenceVisibleRef.current,
-    onOpen: (figure) => onOpenFigureRef.current(figure),
-  });
+}: TiptapViewerProps) {
+  const [openFigure, setOpenFigure] = useState<ChatFigure | null>(null);
+  const parseCacheRef = useRef<Map<string, ParsedChunk>>(new Map());
 
-  const editor = useEditor({
-    extensions: [
-      ...createExtensions({ onWikilinkClick, diagrams, chatImages, fileLinks: () => codeRefsRef.current }),
-      Diagrams.configure({ suspendLastBlock: () => suspendLastBlockRef.current }),
-      // Viewer only: the note editor keeps a typed `$` as text (extensions/math.ts).
-      ...ViewerMath,
-      CitationMarks.configure({
-        isCitation: (number) => citationNumbersRef.current.includes(number),
-        findMarks: (text) => findReplyMarks(text, marksRef.current),
-        copyText: (text) => writeMarksAsNumbers(text, marksRef.current),
-        isVisible: () => evidenceVisibleRef.current,
-      }),
-      ClaimMarks.configure({ getClaims: () => claimsRef.current, activatable: claimsActivatable }),
-      CodeRefMarks.configure({ isEnabled: () => codeRefsRef.current, getFiles: () => filesRef.current }),
-      ...(sourceLines ? [SourceLines] : []),
-      Markdown.configure({
-        html: false,
-        transformPastedText: false,
-        transformCopiedText: false,
-      }),
-    ],
-    content,
-    editable: false,
-    editorProps: {
-      attributes: {
-        class: `tiptap-viewer ${className}`,
-      },
-    },
-  });
+  const citationSignature = (citationNumbers ?? NO_MARKS).join(',');
+  const citationSet = useMemo<ReadonlySet<number>>(
+    () => new Set(citationNumbers ?? NO_MARKS),
+    // `citationNumbers` contents are captured by `citationSignature` so fresh array
+    // literals from callers never bust settled chunk memoization.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [citationSignature],
+  );
 
-  // Before the content effect below: a chunk that opens a fence must arrive
-  // already marked unfinished, or its partial source would start a drawing.
-  useEffect(() => {
-    if (suspendLastBlockRef.current === suspendLastBlock) return;
-    suspendLastBlockRef.current = suspendLastBlock;
-    if (!editor || editor.isDestroyed) return;
-    editor.view.dispatch(editor.state.tr.setMeta(diagramsKey, suspendLastBlock));
-  }, [editor, suspendLastBlock]);
-
-  // Also before the content effect: text naming `img-2` must find it.
-  useEffect(() => {
-    const figures = images ?? NO_FIGURES;
-    if (figuresRef.current === figures && streamingRef.current === streaming) return;
-    figuresRef.current = figures;
-    streamingRef.current = streaming;
-    if (!chatImages || !editor || editor.isDestroyed) return;
-    editor.view.dispatch(editor.state.tr.setMeta(chatImagesKey, true));
-  }, [editor, chatImages, images, streaming]);
-
-  useEffect(() => {
-    // useEditor can replace an instance after this render captured it. Its
-    // destroyed instance has no command manager; wait for the replacement
-    // render, which reruns this effect with the latest content.
-    if (!editor || editor.isDestroyed) return;
-    if (lastContentEditorRef.current !== editor) {
-      lastContentEditorRef.current = editor;
-      if (lastAppliedContentRef.current === null) {
-        lastAppliedContentRef.current = content;
-        return;
-      }
+  // Split into settled + active tail chunks identically during and after streaming
+  // (except when global `sourceLines` or cross-block reference link definitions
+  // require whole-document parsing) so settled chunks never unmount on stream end.
+  const rawChunks = useMemo<string[]>(() => {
+    if (!content) return [];
+    if (sourceLines || REFERENCE_DEF_REGEX.test(content)) {
+      return [content];
     }
-    if (lastAppliedContentRef.current === content) return;
-    lastAppliedContentRef.current = content;
-    editor.commands.setContent(content);
-  }, [editor, content]);
+    const { settled, tail } = splitStreamingMarkdown(content);
+    return tail ? [...settled, tail] : settled;
+  }, [content, sourceLines]);
 
-  useEffect(() => {
-    citationNumbersRef.current = citationNumbers ?? [];
-    marksRef.current = marks ?? NO_MARKS;
-    filesRef.current = files ?? NO_FILES;
-    evidenceVisibleRef.current = showEvidence;
-    if (!editor || editor.isDestroyed) return;
+  // Cache parsed ASTs by exact chunk string, keeping only chunks currently in the
+  // document so settled blocks reuse object identity while stale prefixes are freed.
+  const parsedChunks = useMemo<ParsedChunk[]>(() => {
+    const previous = parseCacheRef.current;
+    const nextCache = new Map<string, ParsedChunk>();
+    const list: ParsedChunk[] = [];
+    for (const chunk of rawChunks) {
+      let parsed = nextCache.get(chunk) ?? previous.get(chunk);
+      if (!parsed) {
+        const bounds = scanChunkMarkBounds(chunk);
+        parsed = {
+          blocks: parseMarkdownBlocks(chunk),
+          maxMarkIndex: bounds.maxMarkIndex,
+          maxFileIndex: bounds.maxFileIndex,
+        };
+      }
+      nextCache.set(chunk, parsed);
+      list.push(parsed);
+    }
+    parseCacheRef.current = nextCache;
+    return list;
+  }, [rawChunks]);
+
+  const citationOffsetsPerChunk = useMemo<ReadonlyMap<number, number>[]>(() => {
+    if (marks.length === 0 || citationSet.size === 0) {
+      return parsedChunks.map(() => EMPTY_OFFSETS);
+    }
+    const running = new Map<number, number>();
+    return parsedChunks.map((chunk) => {
+      const snapshot: ReadonlyMap<number, number> = running.size === 0 ? EMPTY_OFFSETS : new Map(running);
+      if (chunk.maxMarkIndex >= 0) {
+        const counts = countCitationsInBlocks(chunk.blocks, marks, citationSet);
+        for (const [num, delta] of counts) {
+          running.set(num, (running.get(num) ?? 0) + delta);
+        }
+      }
+      return snapshot;
+    });
+  }, [parsedChunks, marks, citationSet]);
+
+  const activeClaims = showEvidence ? (claims ?? NO_CLAIMS) : NO_CLAIMS;
+  const claimSpansPerChunk = useMemo<readonly (readonly BlockClaimSpan[])[]>(() => {
+    if (activeClaims.length === 0) {
+      return parsedChunks.map(() => NO_CLAIM_SPANS);
+    }
+    return matchClaimsAcrossChunks(
+      parsedChunks.map((chunk) => chunk.blocks),
+      activeClaims,
+    );
+  }, [parsedChunks, activeClaims]);
+
+  const suspendLastBlock = streaming && hasUnclosedFence(content);
+  const imagesPending = streaming && images !== undefined;
+
+  const handleKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
     if (
-      lastDecorationRef.current?.editor === editor &&
-      lastDecorationRef.current.signature === decorationSignature
+      event.defaultPrevented
+      || event.isComposing
+      || event.altKey
+      || event.ctrlKey
+      || event.metaKey
+      || (event.key !== 'Enter' && event.key !== ' ')
     ) {
       return;
     }
-    const isInitialMount = lastDecorationRef.current === null;
-    lastDecorationRef.current = { editor, signature: decorationSignature };
-    if (isInitialMount) return;
-    // An empty transaction: nothing changes but the decorations are redrawn.
-    // Pictures' caption chips follow the same switch.
-    const tr = editor.state.tr.setMeta(citationMarksKey, citationSignature);
-    editor.view.dispatch(chatImages ? tr.setMeta(chatImagesKey, true) : tr);
-    // `citationNumbers`, `marks`, `files`, and `showEvidence` are captured by `decorationSignature`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editor, chatImages, citationSignature, decorationSignature]);
+    const target = event.target as Element | null;
+    if (!target) return;
+    const selector = claimsActivatable
+      ? '[data-cite], [data-code-ref], [data-claim]'
+      : '[data-cite], [data-code-ref]';
+    const interactive = target.closest<HTMLElement>(selector);
+    if (!interactive || !event.currentTarget.contains(interactive)) return;
+    event.preventDefault();
+    if (!event.repeat) interactive.click();
+  }, [claimsActivatable]);
 
-  useEffect(() => {
-    const previous = claimsRef.current;
-    claimsRef.current = showEvidence ? claims ?? NO_CLAIMS : NO_CLAIMS;
-    if (!editor || editor.isDestroyed) return;
-    // Most messages have no verdicts and never will; they need no redraw.
-    if (previous.length === 0 && claimsRef.current.length === 0) return;
-    editor.view.dispatch(editor.state.tr.setMeta(claimMarksKey, true));
-  }, [editor, claims, showEvidence]);
+  const handleCopy = useCallback((event: ClipboardEvent<HTMLDivElement>) => {
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
+    const range = selection.getRangeAt(0);
+    if (!event.currentTarget.contains(range.commonAncestorContainer)) return;
+    const withFormulas = selectedTextWithFormulas(range);
+    const rawText = withFormulas ?? selection.toString();
+    const cleaned = cleanCopiedViewerText(rawText, marks);
+    if (cleaned === rawText && withFormulas === null) return;
+    event.clipboardData.setData('text/plain', cleaned);
+    event.preventDefault();
+  }, [marks]);
 
-  useEffect(() => {
-    if (codeRefsRef.current === codeRefs) return;
-    codeRefsRef.current = codeRefs;
-    if (!editor || editor.isDestroyed) return;
-    editor.view.dispatch(editor.state.tr.setMeta(codeRefMarksKey, codeRefs));
-  }, [editor, codeRefs]);
-
-  useEffect(() => {
-    if (!editor || editor.isDestroyed) return;
-    editor.view.dom.classList.toggle('tiptap-viewer-mid-top', className.includes('tiptap-viewer-mid-top'));
-    editor.view.dom.classList.toggle('tiptap-viewer-mid-bottom', className.includes('tiptap-viewer-mid-bottom'));
-  }, [editor, className]);
-
-  if (!editor) return null;
-
-  return <EditorContent editor={editor} />;
-}
-
-/**
- * Memoized viewer for a completed top-level Markdown block during streaming.
- * Once a block has settled, new marks/files appended to later blocks do not
- * change indices inside this block, so skipping re-renders avoids O(N^2)
- * ProseMirror/highlight.js/KaTeX re-parsing on every streamed chunk.
- */
-const SettledTiptapBlock = memo(TiptapViewerCore, (prev, next) => (
-  prev.content === next.content &&
-  prev.className === next.className &&
-  prev.claimsActivatable === next.claimsActivatable &&
-  prev.showEvidence === next.showEvidence &&
-  prev.codeRefs === next.codeRefs &&
-  prev.streaming === next.streaming &&
-  prev.diagrams === next.diagrams &&
-  prev.images === next.images &&
-  prev.onWikilinkClick === next.onWikilinkClick &&
-  sameNumberList(prev.citationNumbers, next.citationNumbers)
-));
-
-/**
- * Read-only Tiptap renderer for displaying markdown content.
- * html is disabled — Tiptap's ProseMirror schema only renders known node types,
- * and tiptap-markdown with html:false strips raw HTML from input.
- */
-export function TiptapViewer(props: TiptapViewerProps) {
-  const {
-    content,
-    className = '',
-    onWikilinkClick,
-    citationNumbers,
-    marks,
-    claims,
-    claimsActivatable = false,
-    showEvidence = true,
-    codeRefs = false,
-    files,
-    streaming = false,
-    diagrams = true,
-    sourceLines = false,
-    images,
-  } = props;
-  const [openFigure, setOpenFigure] = useState<ChatFigure | null>(null);
-  const streamingBlocks = useMemo(
-    () => (streaming && !sourceLines ? splitStreamingMarkdown(content) : null),
-    [content, sourceLines, streaming],
-  );
-  const useSplitStreaming = Boolean(streamingBlocks && streamingBlocks.settled.length > 0);
+  const viewerClassName = className ? `tiptap-viewer ${className}` : 'tiptap-viewer';
 
   return (
     <>
-      {useSplitStreaming && streamingBlocks ? (
-        <div className="tiptap-viewer-stream">
-          {streamingBlocks.settled.map((block, index) => {
-            const hasTail = Boolean(streamingBlocks.tail);
-            const isFirst = index === 0;
-            const isLast = !hasTail && index === streamingBlocks.settled.length - 1;
-            const blockClassName = [
-              className,
-              !isFirst && 'tiptap-viewer-mid-top',
-              !isLast && 'tiptap-viewer-mid-bottom',
-            ].filter(Boolean).join(' ');
-            return (
-              <SettledTiptapBlock
-                key={index}
-                content={block}
-                className={blockClassName}
-                onWikilinkClick={onWikilinkClick}
-                citationNumbers={citationNumbers}
-                marks={marks}
-                claimsActivatable={claimsActivatable}
-                showEvidence={showEvidence}
-                codeRefs={codeRefs}
-                files={files}
-                streaming={streaming}
-                diagrams={diagrams}
-                images={images}
-                onOpenFigure={setOpenFigure}
-              />
-            );
-          })}
-          {streamingBlocks.tail && (
-            <TiptapViewerCore
-              content={streamingBlocks.tail}
-              className={[className, 'tiptap-viewer-mid-top'].filter(Boolean).join(' ')}
-              onWikilinkClick={onWikilinkClick}
-              citationNumbers={citationNumbers}
-              marks={marks}
-              claims={claims}
-              claimsActivatable={claimsActivatable}
-              showEvidence={showEvidence}
-              codeRefs={codeRefs}
-              files={files}
-              streaming
-              diagrams={diagrams}
-              images={images}
-              onOpenFigure={setOpenFigure}
-            />
-          )}
-        </div>
-      ) : (
-        <TiptapViewerCore
-          content={content}
-          className={className}
-          onWikilinkClick={onWikilinkClick}
-          citationNumbers={citationNumbers}
-          marks={marks}
-          claims={claims}
-          claimsActivatable={claimsActivatable}
-          showEvidence={showEvidence}
-          codeRefs={codeRefs}
-          files={files}
-          streaming={streaming}
-          diagrams={diagrams}
-          sourceLines={sourceLines}
-          images={images}
-          onOpenFigure={setOpenFigure}
-        />
-      )}
+      <div
+        className={viewerClassName}
+        onKeyDown={handleKeyDown}
+        onCopy={handleCopy}
+      >
+        {parsedChunks.map((chunk, index) => (
+          <MarkdownChunkView
+            key={index}
+            blocks={chunk.blocks}
+            onWikilinkClick={onWikilinkClick}
+            citationSet={citationSet}
+            marks={marks}
+            maxMarkIndex={chunk.maxMarkIndex}
+            citationOffsets={citationOffsetsPerChunk[index] ?? EMPTY_OFFSETS}
+            showEvidence={showEvidence}
+            claimsActivatable={claimsActivatable}
+            claimSpans={claimSpansPerChunk[index] ?? NO_CLAIM_SPANS}
+            codeRefs={codeRefs}
+            files={files}
+            maxFileIndex={chunk.maxFileIndex}
+            streaming={imagesPending}
+            diagrams={diagrams}
+            sourceLines={sourceLines}
+            images={images}
+            onOpenFigure={setOpenFigure}
+            suspendLastCodeBlock={suspendLastBlock && index === parsedChunks.length - 1}
+          />
+        ))}
+      </div>
       {openFigure && (
         <MediaLightbox
           open
@@ -394,4 +327,6 @@ export function TiptapViewer(props: TiptapViewerProps) {
   );
 }
 
-TiptapViewer.displayName = 'TiptapViewer';
+StreamingMarkdownViewer.displayName = 'StreamingMarkdownViewer';
+
+export const TiptapViewer = StreamingMarkdownViewer;

@@ -16,8 +16,11 @@ const api = vi.hoisted(() => ({
   createLearningCanvasSnapshot: vi.fn(), restoreLearningCanvasSnapshot: vi.fn(),
   exportScene: vi.fn(),
 }));
+const excalidrawSerialize = vi.hoisted(() => vi.fn(() => {
+  throw new Error('Excalidraw should remain lazy until CanvasSurface loads');
+}));
 vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: api }));
-vi.mock('@excalidraw/excalidraw', () => ({ serializeAsJSON: (elements: unknown[], _state: unknown, _files: unknown, source: string) => JSON.stringify({ type: 'excalidraw', version: 2, source, elements, appState: {}, files: {} }) }));
+vi.mock('@excalidraw/excalidraw', () => ({ serializeAsJSON: excalidrawSerialize }));
 vi.mock('@/features/learning/canvas/CanvasSurface', async () => {
   const React = await import('react');
   const MockCanvasSurface = React.forwardRef<CanvasSurfaceHandle, { sceneJson: string; onSceneChange: (scene: { sceneJson: string; outline: string[]; elementCount: number }) => void; onSceneError: (message: string) => void }>((props, ref) => {
@@ -78,6 +81,7 @@ describe('Learning Studio Canvas workspace', () => {
     expect(await screen.findByTestId('mock-canvas')).toBeVisible();
     expect(api.createLearningCanvas).toHaveBeenCalledWith(expect.objectContaining({ title: 'A map of the argument', description: 'Claims connect to evidence.', lessonId: 'lesson-1' }));
     expect(screen.getByLabelText('Describe your drawing or its meaning')).toHaveValue('Claims connect to evidence.');
+    expect(excalidrawSerialize).not.toHaveBeenCalled();
   });
 
   it('saves a stroke the surface still holds when the panel closes', async () => {

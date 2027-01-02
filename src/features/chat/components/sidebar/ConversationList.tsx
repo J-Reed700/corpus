@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
@@ -18,7 +18,6 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { flushSync } from 'react-dom';
 
 import { IconButton } from '@/components/ui/controls/IconButton';
 import { InlineTitleEditor } from '@/components/ui/controls/InlineTitleEditor';
@@ -92,6 +91,7 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
     () => allConversations.filter((conversation) => !isBoundChat(conversation)),
     [allConversations]
   );
+  const deferredConversations = useDeferredValue(conversations);
   const { journals } = useJournalsQuery();
   const forkLineage = useForkLineage(conversations);
   const { synthesizeConversationToJournal, synthesizingConversationId, isSynthesizing, continueConversationInNewChat, continuingConversationId } = synthesis;
@@ -138,8 +138,8 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
   const journalConversationGroups = useMemo(() => {
     if (!isJournalScope) {
       const now = new Date();
-      const buckets = new Map<TimeBucketKey, typeof conversations>();
-      for (const conversation of conversations) {
+      const buckets = new Map<TimeBucketKey, typeof deferredConversations>();
+      for (const conversation of deferredConversations) {
         const updatedAt = new Date(conversation.updatedAt);
         const baseDate = Number.isNaN(updatedAt.getTime()) ? now : updatedAt;
         const bucket = getTimeBucket(baseDate, now);
@@ -167,8 +167,8 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
         });
     }
 
-    const groups = new Map<string, { label: string; dayValue: Date; items: typeof conversations }>();
-    for (const conversation of conversations) {
+    const groups = new Map<string, { label: string; dayValue: Date; items: typeof deferredConversations }>();
+    for (const conversation of deferredConversations) {
       const updatedAt = new Date(conversation.updatedAt);
       const baseDate = Number.isNaN(updatedAt.getTime()) ? new Date() : updatedAt;
       const dayValue = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
@@ -192,7 +192,7 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
         label: group.label,
         items: group.items,
       }));
-  }, [conversations, isJournalScope]);
+  }, [deferredConversations, isJournalScope]);
 
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -260,7 +260,10 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
       nav.getBoundingClientRect().top - scroller.getBoundingClientRect().top - scroller.clientTop + scroller.scrollTop;
     setListOffset(offset());
     if (typeof ResizeObserver === 'undefined') return;
-    const remeasure = () => flushSync(() => setListOffset(offset()));
+    const remeasure = () => {
+      const next = offset();
+      setListOffset((prev) => (prev === next ? prev : next));
+    };
     const sizes = new ResizeObserver(remeasure);
     const observeContentAbove = () => {
       sizes.disconnect();

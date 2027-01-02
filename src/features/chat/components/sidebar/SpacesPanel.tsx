@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { startTransition, useCallback, useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { domAnimation, LazyMotion, m, useReducedMotion } from 'framer-motion';
 import {
   Archive,
   Check,
@@ -64,7 +64,12 @@ export function SpacesPanel({ anchorRef, onClose, editor, newSpace }: SpacesPane
   const standardSpaces = openSpacesInOrder(spaces);
   const archivedSpaces = spaces.filter(space => space.isArchived);
   const [spacesPanelFrame, setSpacesPanelFrame] = useState<{ left: number; top: number; height: number; width: number } | null>(null);
-  const handleSpaceSelect = async (spaceId: string | null) => { setSelectedSpace(spaceId); await loadConversations({ spaceId }); };
+  const handleSpaceSelect = async (spaceId: string | null) => {
+    startTransition(() => {
+      setSelectedSpace(spaceId);
+    });
+    await loadConversations({ spaceId });
+  };
   const {
     isCreateSpaceOpen,
     setIsCreateSpaceOpen,
@@ -135,22 +140,23 @@ export function SpacesPanel({ anchorRef, onClose, editor, newSpace }: SpacesPane
   }, [updateSpacesPanelFrame]);
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent
-        unstyled
-        hideClose
-        asChild
-        aria-describedby={undefined}
-        // The normal dialog layer, so menus and confirmations opened from here stack above it.
-        overlayClassName="overlay-fade fixed inset-0 z-50 bg-[hsl(var(--overlay))]"
-      >
-        <motion.aside
-          className="fixed z-50 border-r border-border-subtle bg-surface-overlay shadow-lg"
-          style={spacesPanelFrame ?? undefined}
-          initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
+    <LazyMotion features={domAnimation}>
+      <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+        <DialogContent
+          unstyled
+          hideClose
+          asChild
+          aria-describedby={undefined}
+          // The normal dialog layer, so menus and confirmations opened from here stack above it.
+          overlayClassName="overlay-fade fixed inset-0 z-50 bg-[hsl(var(--overlay))]"
         >
+          <m.aside
+            className="fixed z-50 border-r border-border-subtle bg-surface-overlay shadow-lg"
+            style={spacesPanelFrame ?? undefined}
+            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
+          >
           <div className="flex h-full flex-col overflow-hidden">
             <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-4">
               <DialogTitle asChild>
@@ -557,9 +563,10 @@ export function SpacesPanel({ anchorRef, onClose, editor, newSpace }: SpacesPane
                 {standardSpaces.length} space{standardSpaces.length !== 1 ? 's' : ''}
               </p>
             </div>
-          </div>
-        </motion.aside>
-      </DialogContent>
-    </Dialog>
+            </div>
+          </m.aside>
+        </DialogContent>
+      </Dialog>
+    </LazyMotion>
   );
 }

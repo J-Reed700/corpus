@@ -3,7 +3,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { AlertCircle, ArrowDownToLine, Check, Clock3, FileJson2, ImageDown, LoaderCircle, Plus, Sparkles } from 'lucide-react';
 
 import { CanvasRestoreDialog } from '@/features/learning/canvas/CanvasRestoreDialog';
-import { serializeCanvasScene } from '@/features/learning/canvas/canvasScene';
+import { createEmptyCanvasSceneJson } from '@/features/learning/canvas/canvasScene';
 import { CanvasSidebar, formatCanvasTimestamp } from '@/features/learning/canvas/CanvasSidebar';
 import type { CanvasSurfaceHandle } from '@/features/learning/canvas/CanvasSurface';
 import DiagramTemplatesToolbar from '@/features/learning/canvas/DiagramTemplatesToolbar';
@@ -115,7 +115,7 @@ export default function CanvasPanel({
     if (selectedId && !await flush()) return;
     const title = createTitle.trim();
     if (!title) { setError('Give this canvas a title before creating it.'); return; }
-    const sceneJson = serializeCanvasScene([], {}, {});
+    const sceneJson = createEmptyCanvasSceneJson();
     const request = createRetry.current ?? {
       operationId: makeId(), canvasId: makeId(), programId, lessonId: lessonId ?? null,
       title, description: createDescription.trim(), sceneJson: JSON.parse(sceneJson) as JsonValue,
