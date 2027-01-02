@@ -15,7 +15,7 @@ use uuid::Uuid;
 use crate::error::{AppError, AppResult};
 use crate::http::auth::{AuthenticatedPrincipal, ensure_principal_device};
 use crate::http::state::AppState;
-use crate::sync::events::SyncDeltaEvent;
+use crate::sync::events::{RecvOutcome, SyncHubEvent, SyncSubscription};
 use crate::sync::service::MAX_ENCRYPTED_CHUNK_BYTES;
 use crate::sync::types::{
     AckRequest, AckResponse, ChunkUploadResponse, ListConflictsResponse, PullChangesRequest,
@@ -272,10 +272,12 @@ fn parse_last_event_id(headers: &HeaderMap) -> AppResult<Option<i64>> {
 }
 
 struct SseStreamState {
-    rx: tokio::sync::broadcast::Receiver<SyncDeltaEvent>,
+    sub: SyncSubscription,
     pending_catch_up_seq: Option<i64>,
     last_emitted_seq: i64,
+    authenticated_device_id: Option<Uuid>,
     exclude_device_id: Option<Uuid>,
+    close_after_emit: bool,
 }
 
 fn build_delta_sse_event(
@@ -327,24 +329,31 @@ async fn stream_deltas(
         (None, req_dev) => req_dev,
     };
 
-    // Subscribe BEFORE querying the high watermark so no commit between the
-    // read and subscription open can be missed.
-    let rx = state.sync_service.event_hub().subscribe(principal.user_id);
+    // Subscribe BEFORE querying the high watermark so no commit or revocation
+    // between the read and subscription open can be missed.
+    let event_hub = state.sync_service.event_hub();
+    let sub = event_hub.subscribe(principal.user_id);
     let current_watermark = state
         .sync_service
         .get_high_watermark(principal.user_id)
         .await?;
+    let is_shutdown = event_hub.is_shutdown();
     let pending_catch_up_seq =
-        (current_watermark > effective_since_seq).then_some(current_watermark);
+        (!is_shutdown && current_watermark > effective_since_seq).then_some(current_watermark);
 
     let initial_state = SseStreamState {
-        rx,
+        sub,
         pending_catch_up_seq,
         last_emitted_seq: effective_since_seq,
+        authenticated_device_id: principal.device_id,
         exclude_device_id,
+        close_after_emit: is_shutdown,
     };
 
     let stream = futures_util::stream::unfold(initial_state, |mut stream_state| async move {
+        if stream_state.close_after_emit {
+            return None;
+        }
         if let Some(catch_up_seq) = stream_state.pending_catch_up_seq.take() {
             stream_state.last_emitted_seq = stream_state.last_emitted_seq.max(catch_up_seq);
             let event = build_delta_sse_event(catch_up_seq, 0, None, true);
@@ -352,8 +361,13 @@ async fn stream_deltas(
         }
 
         loop {
-            match stream_state.rx.recv().await {
-                Ok(delta) => {
+            match stream_state.sub.recv().await {
+                RecvOutcome::Event(SyncHubEvent::DeviceRevoked { device_id, .. }) => {
+                    if stream_state.authenticated_device_id == Some(device_id) {
+                        return None;
+                    }
+                }
+                RecvOutcome::Event(SyncHubEvent::Delta(delta)) => {
                     if stream_state.exclude_device_id == Some(delta.device_id) {
                         continue;
                     }
@@ -369,11 +383,16 @@ async fn stream_deltas(
                     );
                     return Some((Ok::<Event, Infallible>(event), stream_state));
                 }
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                RecvOutcome::Lagged(skipped) => {
+                    if stream_state.authenticated_device_id.is_some() {
+                        // Force device-authenticated clients to reconnect after resync
+                        // so a lagged buffer can never mask an intermediate revocation.
+                        stream_state.close_after_emit = true;
+                    }
                     let event = build_resync_sse_event(skipped);
                     return Some((Ok::<Event, Infallible>(event), stream_state));
                 }
-                Err(tokio::sync::broadcast::error::RecvError::Closed) => {
+                RecvOutcome::Closed => {
                     return None;
                 }
             }

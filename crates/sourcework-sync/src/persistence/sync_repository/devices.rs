@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use super::PgSyncRepository;
 use crate::error::{AppError, AppResult};
+use crate::sync::events::SyncHubEvent;
 use crate::sync::repository::{DeviceCredentialRegistration, DeviceRecord, SyncDeviceAuthRecord};
 
 #[derive(sqlx::FromRow)]
@@ -118,6 +119,9 @@ impl PgSyncRepository {
         .await;
 
         match result {
+            Ok(done) if done.rows_affected() == 0 => Err(AppError::Conflict(format!(
+                "device {device_id} is revoked or belongs to another tenant",
+            ))),
             Ok(_) => Ok(()),
             Err(sqlx::Error::Database(db_err)) if db_err.code().as_deref() == Some("23505") => Err(
                 AppError::Conflict("device token hash is already registered".to_string()),
@@ -126,17 +130,16 @@ impl PgSyncRepository {
         }
     }
 
+    /// Lock-free active credential lookup used by auth middleware so concurrent
+    /// requests from the same device never serialize behind a row lock or write
+    /// WAL on every read.
     pub(super) async fn find_active_device_token(
         &self,
         token_hash: &str,
     ) -> AppResult<Option<SyncDeviceAuthRecord>> {
         let row = sqlx::query_as::<_, SyncDeviceRow>(
             r#"
-            UPDATE sync_devices
-            SET last_seen_at = now()
-            WHERE token_hash = $1
-              AND revoked_at IS NULL
-            RETURNING
+            SELECT
               device_id,
               user_id,
               token_hash,
@@ -144,6 +147,9 @@ impl PgSyncRepository {
               revoked_at,
               created_at,
               last_seen_at
+            FROM sync_devices
+            WHERE token_hash = $1
+              AND revoked_at IS NULL
             "#,
         )
         .bind(token_hash)
@@ -161,12 +167,31 @@ impl PgSyncRepository {
         }))
     }
 
+    /// Throttled `last_seen_at` update guarded by a 60-second staleness window
+    /// in SQL so concurrent requests never contend on the same device row.
+    pub(super) async fn touch_device_last_seen(&self, device_id: Uuid) -> AppResult<()> {
+        let _ = sqlx::query(
+            r#"
+            UPDATE sync_devices
+            SET last_seen_at = now()
+            WHERE device_id = $1
+              AND revoked_at IS NULL
+              AND last_seen_at < now() - interval '60 seconds'
+            "#,
+        )
+        .bind(device_id)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
     pub(super) async fn revoke_sync_device(
         &self,
         user_id: i64,
         device_id: Uuid,
     ) -> AppResult<DateTime<Utc>> {
-        sqlx::query_scalar::<_, DateTime<Utc>>(
+        let mut tx = self.pool.begin().await?;
+        let revoked_at = sqlx::query_scalar::<_, DateTime<Utc>>(
             r#"
             UPDATE sync_devices
             SET revoked_at = COALESCE(revoked_at, now())
@@ -176,8 +201,18 @@ impl PgSyncRepository {
         )
         .bind(user_id)
         .bind(device_id)
-        .fetch_optional(&self.pool)
+        .fetch_optional(tx.as_mut())
         .await?
-        .ok_or_else(|| AppError::NotFound(format!("sync device not found: {device_id}")))
+        .ok_or_else(|| AppError::NotFound(format!("sync device not found: {device_id}")))?;
+
+        Self::notify_sync_event_tx(
+            &mut tx,
+            self.instance_id,
+            SyncHubEvent::DeviceRevoked { user_id, device_id },
+        )
+        .await?;
+
+        tx.commit().await?;
+        Ok(revoked_at)
     }
 }

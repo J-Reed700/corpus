@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use chrono::{Duration, Utc};
+use tracing::warn;
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
@@ -42,6 +44,11 @@ const MAX_PULL_PAGE_LIMIT: i64 = 1000;
 /// allocation on HTTP upload while imposing zero cap on total document or vault
 /// size (large documents split across arbitrarily many chunks).
 pub const MAX_ENCRYPTED_CHUNK_BYTES: usize = 16 * 1024 * 1024;
+
+/// Minimum elapsed time before auth middleware issues a conditional
+/// `last_seen_at` write on `sync_devices`, keeping high-concurrency `PUT`/`GET`/
+/// `HEAD` chunk requests lock-free and WAL-free on the hot path.
+const DEVICE_LAST_SEEN_TOUCH_INTERVAL_SECS: i64 = 60;
 
 pub struct SyncServiceImpl {
     repository: Arc<dyn SyncRepository>,
@@ -143,6 +150,19 @@ impl SyncServiceImpl {
         if record.revoked_at.is_some() || !token_matches {
             return Ok(None);
         }
+        let stale_cutoff = Utc::now() - Duration::seconds(DEVICE_LAST_SEEN_TOUCH_INTERVAL_SECS);
+        if record.last_seen_at < stale_cutoff
+            && let Err(error) = self
+                .repository
+                .touch_sync_device_last_seen(record.device_id)
+                .await
+        {
+            warn!(
+                %error,
+                device_id = %record.device_id,
+                "failed to refresh stale sync_devices.last_seen_at"
+            );
+        }
         Ok(Some(record))
     }
 
@@ -152,6 +172,7 @@ impl SyncServiceImpl {
         device_id: Uuid,
     ) -> AppResult<RevokeDeviceResponse> {
         let revoked_at = self.repository.revoke_device(user_id, device_id).await?;
+        self.event_hub.publish_revocation(user_id, device_id);
         Ok(RevokeDeviceResponse {
             device_id,
             revoked_at,
@@ -208,7 +229,7 @@ impl SyncServiceImpl {
             .await?;
 
         if result.newly_applied_count > 0 {
-            self.event_hub.publish(SyncDeltaEvent {
+            self.event_hub.publish_delta(SyncDeltaEvent {
                 user_id,
                 device_id: request.device_id,
                 high_watermark_seq: result.high_watermark_seq,
@@ -354,7 +375,7 @@ impl SyncServiceImpl {
             .await?;
 
         if let Some(seq) = committed_seq {
-            self.event_hub.publish(SyncDeltaEvent {
+            self.event_hub.publish_delta(SyncDeltaEvent {
                 user_id,
                 device_id: request.device_id,
                 high_watermark_seq: seq,

@@ -132,6 +132,10 @@ pub trait SyncRepository: Send + Sync {
         token_hash: &str,
     ) -> AppResult<Option<SyncDeviceAuthRecord>>;
 
+    async fn touch_sync_device_last_seen(&self, _device_id: Uuid) -> AppResult<()> {
+        Ok(())
+    }
+
     async fn revoke_device(&self, user_id: i64, device_id: Uuid) -> AppResult<DateTime<Utc>>;
 
     async fn pull_changes_page(&self, params: PullChangesParams) -> AppResult<PullBatch>;

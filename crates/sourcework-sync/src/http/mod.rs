@@ -6,7 +6,7 @@ pub mod state;
 use axum::extract::{Request, State};
 use axum::http::{
     Method, StatusCode,
-    header::{AUTHORIZATION, CONTENT_TYPE, HOST, HeaderName},
+    header::{AUTHORIZATION, CONTENT_TYPE, ETAG, HOST, HeaderName},
 };
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
@@ -92,7 +92,8 @@ pub fn router(state: AppState) -> Router {
                     AUTHORIZATION,
                     CONTENT_TYPE,
                     HeaderName::from_static("last-event-id"),
-                ]),
+                ])
+                .expose_headers([ETAG, HeaderName::from_static("x-chunk-sha256")]),
         )
         // Outer layer runs before CORS so forged Host preflight OPTIONS are rejected.
         .layer(middleware::from_fn_with_state(
@@ -759,5 +760,112 @@ mod tests {
         assert!(live_text.contains("event: delta"), "{live_text}");
         assert!(live_text.contains("id: 6"), "{live_text}");
         assert!(live_text.contains("\"catch_up\":false"), "{live_text}");
+    }
+
+    #[tokio::test]
+    async fn sse_stream_disconnects_on_device_revoke_and_shutdown_and_prunes_channel() {
+        let repo = Arc::new(InMemoryRepo::default());
+        let (app, hub) = test_app(repo);
+
+        let device_a = Uuid::now_v7();
+        let device_token = "sse-device-secret-token-with-sufficient-entropy-0123456789";
+
+        let reg_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri("/v1/sync/devices/register")
+                    .header(AUTHORIZATION, format!("Bearer {STATIC_TOKEN}"))
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        serde_json::json!({
+                            "device_id": device_a,
+                            "device_name": "SSE Device",
+                            "device_token": device_token
+                        })
+                        .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(reg_resp.status(), StatusCode::OK);
+
+        // Open SSE stream using device A's per-device bearer token.
+        let stream_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::GET)
+                    .uri("/v1/sync/stream")
+                    .header(AUTHORIZATION, format!("Bearer {device_token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(stream_resp.status(), StatusCode::OK);
+        assert_eq!(hub.channel_count(), 1);
+        let mut device_stream = stream_resp.into_body().into_data_stream();
+
+        // Revoking device A immediately closes its active SSE stream.
+        let revoke_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::POST)
+                    .uri(format!("/v1/sync/devices/{device_a}/revoke"))
+                    .header(AUTHORIZATION, format!("Bearer {STATIC_TOKEN}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(revoke_resp.status(), StatusCode::OK);
+
+        let closed = tokio::time::timeout(Duration::from_secs(2), device_stream.next())
+            .await
+            .unwrap();
+        assert!(closed.is_none(), "revoked device SSE stream must close");
+        drop(device_stream);
+        assert_eq!(hub.channel_count(), 0);
+
+        // Open a second SSE stream with the static token and verify graceful shutdown closes it.
+        let static_stream_resp = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::GET)
+                    .uri("/v1/sync/stream")
+                    .header(AUTHORIZATION, format!("Bearer {STATIC_TOKEN}"))
+                    .header("origin", "http://localhost:5173")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(static_stream_resp.status(), StatusCode::OK);
+        let exposed = static_stream_resp
+            .headers()
+            .get("access-control-expose-headers")
+            .unwrap()
+            .to_str()
+            .unwrap()
+            .to_ascii_lowercase();
+        assert!(exposed.contains("etag"), "{exposed}");
+        assert!(exposed.contains("x-chunk-sha256"), "{exposed}");
+
+        let mut static_stream = static_stream_resp.into_body().into_data_stream();
+        hub.shutdown();
+        let after_shutdown = tokio::time::timeout(Duration::from_secs(2), static_stream.next())
+            .await
+            .unwrap();
+        assert!(
+            after_shutdown.is_none(),
+            "SSE stream must close cleanly on hub shutdown"
+        );
+        drop(static_stream);
+        assert_eq!(hub.channel_count(), 0);
     }
 }

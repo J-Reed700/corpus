@@ -11,7 +11,7 @@ use super::{
     has_version_conflict, resolve_effective_base_version,
 };
 use crate::error::{AppError, AppResult};
-use crate::sync::events::SyncDeltaEvent;
+use crate::sync::events::{SyncDeltaEvent, SyncHubEvent};
 use crate::sync::repository::{DeviceRecord, PushBatchResult};
 use crate::sync::types::{ConflictInfo, PushChange, SyncAction};
 
@@ -131,13 +131,13 @@ impl PgSyncRepository {
             Self::notify_sync_event_tx(
                 &mut tx,
                 self.instance_id,
-                SyncDeltaEvent {
+                SyncHubEvent::Delta(SyncDeltaEvent {
                     user_id,
                     device_id: device.device_uuid,
                     high_watermark_seq: max_seq,
                     op_count: newly_applied_count,
                     conflict_id: None,
-                },
+                }),
             )
             .await?;
         }

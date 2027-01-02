@@ -1,5 +1,6 @@
 //! PostgreSQL `LISTEN`/`NOTIFY` bridge forwarding cross-instance sync delta
-//! wakeups on channel `sourcework_sync_events` into the in-process `SyncEventHub`.
+//! and revocation events on channel `sourcework_sync_events` into the
+//! in-process `SyncEventHub`.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -11,6 +12,9 @@ use tracing::{debug, warn};
 use crate::persistence::db::Database;
 use crate::sync::events::{PG_NOTIFY_CHANNEL, PgNotifyEnvelope, SyncEventHub};
 
+const INITIAL_BACKOFF: Duration = Duration::from_millis(250);
+const MAX_BACKOFF: Duration = Duration::from_secs(10);
+
 /// Spawns a background PostgreSQL `LISTEN` task forwarding cross-instance
 /// `sourcework_sync_events` notifications into the in-process [`SyncEventHub`].
 ///
@@ -20,8 +24,7 @@ use crate::sync::events::{PG_NOTIFY_CHANNEL, PgNotifyEnvelope, SyncEventHub};
 pub fn spawn_pg_notify_bridge(database: Database, hub: Arc<SyncEventHub>) -> JoinHandle<()> {
     // raw-spawn: long-lived PostgreSQL LISTEN/NOTIFY bridge owned and aborted by main.rs on shutdown
     tokio::spawn(async move {
-        let mut backoff = Duration::from_millis(250);
-        let max_backoff = Duration::from_secs(10);
+        let mut backoff = INITIAL_BACKOFF;
 
         loop {
             let pool = database.sqlx_pool();
@@ -34,7 +37,7 @@ pub fn spawn_pg_notify_bridge(database: Database, hub: Arc<SyncEventHub>) -> Joi
                 Err(error) => {
                     warn!(%error, "failed to attach PgListener; retrying");
                     tokio::time::sleep(backoff).await;
-                    backoff = (backoff * 2).min(max_backoff);
+                    backoff = (backoff * 2).min(MAX_BACKOFF);
                     continue;
                 }
             };
@@ -46,16 +49,16 @@ pub fn spawn_pg_notify_bridge(database: Database, hub: Arc<SyncEventHub>) -> Joi
                 }
                 warn!(%error, channel = PG_NOTIFY_CHANNEL, "failed to LISTEN; retrying");
                 tokio::time::sleep(backoff).await;
-                backoff = (backoff * 2).min(max_backoff);
+                backoff = (backoff * 2).min(MAX_BACKOFF);
                 continue;
             }
 
-            backoff = Duration::from_millis(250);
             debug!(channel = PG_NOTIFY_CHANNEL, "pg notify bridge listening");
 
             loop {
                 match listener.recv().await {
                     Ok(notification) => {
+                        backoff = INITIAL_BACKOFF;
                         match serde_json::from_str::<PgNotifyEnvelope>(notification.payload()) {
                             Ok(envelope) => {
                                 if envelope.origin_instance_id != hub.instance_id() {
@@ -76,7 +79,13 @@ pub fn spawn_pg_notify_bridge(database: Database, hub: Arc<SyncEventHub>) -> Joi
                         return;
                     }
                     Err(error) => {
-                        warn!(%error, "pg notify listener recv failed; reconnecting");
+                        warn!(
+                            %error,
+                            backoff_ms = backoff.as_millis(),
+                            "pg notify listener recv failed; backing off before reconnect"
+                        );
+                        tokio::time::sleep(backoff).await;
+                        backoff = (backoff * 2).min(MAX_BACKOFF);
                         break;
                     }
                 }

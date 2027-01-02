@@ -1,4 +1,5 @@
 use super::*;
+use crate::sync::events::SyncHubEvent;
 use crate::sync::repository::{
     AckResult, DeviceRecord, PendingConflictsPage, PullBatch, PushBatchResult,
 };
@@ -15,6 +16,7 @@ struct Repository {
     fail_push: bool,
     chunks: Mutex<HashMap<(i64, String), Vec<u8>>>,
     sync_devices: Mutex<HashMap<Uuid, SyncDeviceAuthRecord>>,
+    last_seen_touches: Mutex<Vec<Uuid>>,
 }
 
 impl Repository {
@@ -83,6 +85,11 @@ impl SyncRepository for Repository {
             .values()
             .find(|record| record.token_hash == token_hash && record.revoked_at.is_none())
             .cloned())
+    }
+
+    async fn touch_sync_device_last_seen(&self, device_id: Uuid) -> AppResult<()> {
+        self.last_seen_touches.lock().unwrap().push(device_id);
+        Ok(())
     }
 
     async fn revoke_device(&self, user: i64, device: Uuid) -> AppResult<DateTime<Utc>> {
@@ -544,7 +551,9 @@ async fn e2ee_envelopes_reject_plaintext_mixing_and_emit_hub_events() {
         .await
         .unwrap();
 
-    let pushed_event = rx.try_recv().unwrap();
+    let SyncHubEvent::Delta(pushed_event) = rx.try_recv().unwrap() else {
+        panic!("expected delta hub event");
+    };
     assert_eq!(pushed_event.user_id, 42);
     assert_eq!(pushed_event.high_watermark_seq, 19);
     assert_eq!(pushed_event.op_count, 1);
@@ -564,7 +573,9 @@ async fn e2ee_envelopes_reject_plaintext_mixing_and_emit_hub_events() {
         .await
         .unwrap();
 
-    let resolved_event = rx.try_recv().unwrap();
+    let SyncHubEvent::Delta(resolved_event) = rx.try_recv().unwrap() else {
+        panic!("expected resolved delta hub event");
+    };
     assert_eq!(resolved_event.conflict_id, Some(9));
     assert_eq!(resolved_event.high_watermark_seq, 25);
 }
@@ -623,11 +634,12 @@ async fn encrypted_chunks_verify_sha256_and_isolate_tenants() {
 }
 
 #[tokio::test]
-async fn per_device_tokens_authenticate_until_revoked() {
+async fn per_device_tokens_authenticate_throttle_last_seen_and_publish_revocation() {
     let repo = Arc::new(Repository::default());
-    let service = SyncServiceImpl::new(repo);
+    let service = SyncServiceImpl::new(repo.clone());
     let device_id = Uuid::now_v7();
     let token = "device-secret-token-with-sufficient-entropy-0123456789";
+    let mut sub = service.event_hub().subscribe(42);
 
     service
         .register_device(
@@ -649,6 +661,26 @@ async fn per_device_tokens_authenticate_until_revoked() {
         .unwrap();
     assert_eq!(record.user_id, 42);
     assert_eq!(record.device_id, device_id);
+    // Freshly registered device should NOT trigger a last_seen_at write on hot-path auth.
+    assert!(repo.last_seen_touches.lock().unwrap().is_empty());
+
+    // Backdate last_seen_at past the 60s threshold and verify auth refreshes it.
+    repo.sync_devices
+        .lock()
+        .unwrap()
+        .get_mut(&device_id)
+        .unwrap()
+        .last_seen_at = Utc::now() - chrono::Duration::seconds(120);
+    service
+        .authenticate_device_token(token)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        repo.last_seen_touches.lock().unwrap().as_slice(),
+        &[device_id]
+    );
+
     assert!(
         service
             .authenticate_device_token("wrong-secret-token-with-sufficient-entropy-0123456789")
@@ -664,6 +696,13 @@ async fn per_device_tokens_authenticate_until_revoked() {
     ));
 
     service.revoke_device(42, device_id).await.unwrap();
+    assert_eq!(
+        sub.try_recv().unwrap(),
+        SyncHubEvent::DeviceRevoked {
+            user_id: 42,
+            device_id,
+        }
+    );
     assert!(
         service
             .authenticate_device_token(token)

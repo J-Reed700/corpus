@@ -10,7 +10,7 @@ use super::{
 };
 use crate::error::{AppError, AppResult};
 use crate::sync::crypto::sha256_hex;
-use crate::sync::events::SyncDeltaEvent;
+use crate::sync::events::{SyncDeltaEvent, SyncHubEvent};
 use crate::sync::repository::{DeviceRecord, ResolveConflictParams};
 use crate::sync::types::{ConflictResolution, E2eeEnvelope, SyncAction};
 
@@ -31,6 +31,8 @@ FOR UPDATE
 
 /// Marks a pending conflict as resolved. Enforces `AND status = 'pending'` so
 /// a conflict cannot be resolved twice or overwritten after resolution.
+/// Updates E2EE envelope columns atomically as a unit when `$3` (`ciphertext`)
+/// is supplied so a merge with `chunk_refs: None` clears stale `chunk_refs`.
 const RESOLVE_CONFLICT_UPDATE_SQL: &str = r#"
 UPDATE conflicts
 SET
@@ -40,7 +42,7 @@ SET
   nonce = COALESCE($4, nonce),
   key_epoch = COALESCE($5, key_epoch),
   aad_version = COALESCE($6, aad_version),
-  chunk_refs = COALESCE($7, chunk_refs),
+  chunk_refs = CASE WHEN $3 IS NOT NULL THEN $7 ELSE chunk_refs END,
   resolved_at = now()
 WHERE user_id = $8 AND id = $9 AND status = 'pending'
 "#;
@@ -630,13 +632,13 @@ impl PgSyncRepository {
         Self::notify_sync_event_tx(
             tx,
             payload.origin_instance_id,
-            SyncDeltaEvent {
+            SyncHubEvent::Delta(SyncDeltaEvent {
                 user_id: payload.user_id,
                 device_id: payload.device_uuid,
                 high_watermark_seq: op_seq,
                 op_count: 1,
                 conflict_id: Some(payload.conflict_id),
-            },
+            }),
         )
         .await?;
 
@@ -697,6 +699,10 @@ mod tests {
         assert!(
             update_upper.contains("AND STATUS = 'PENDING'"),
             "resolve_conflict must enforce pending status to prevent re-resolving"
+        );
+        assert!(
+            update_upper.contains("CASE WHEN $3 IS NOT NULL THEN $7 ELSE CHUNK_REFS END"),
+            "resolve_conflict must replace chunk_refs atomically when a merged envelope is supplied"
         );
 
         let op_upper = INSERT_RESOLVED_OP_SQL.to_ascii_uppercase();

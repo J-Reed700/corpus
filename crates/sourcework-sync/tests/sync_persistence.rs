@@ -17,7 +17,7 @@ use sourcework_sync::{
     },
     sync::{
         crypto::sha256_hex,
-        events::{PG_NOTIFY_CHANNEL, PgNotifyEnvelope, SyncEventHub},
+        events::{PG_NOTIFY_CHANNEL, PgNotifyEnvelope, RecvOutcome, SyncEventHub, SyncHubEvent},
         repository::{DeviceCredentialRegistration, ResolveConflictParams, SyncRepository},
         types::{ConflictResolution, E2eeEnvelope, PushChange, SyncAction},
     },
@@ -386,13 +386,14 @@ async fn e2ee_envelopes_persist_across_push_pull_conflict_resolve_and_delete(poo
         b"ciphertext-branch"
     );
 
-    // Resolve via E2EE merge envelope.
+    // Resolve via E2EE merge envelope with chunk_refs: None over a conflict that
+    // had chunk_refs: Some(...) to verify stale chunk_refs are atomically cleared.
     let merged_env = E2eeEnvelope {
         ciphertext: b"ciphertext-merged-v2".to_vec(),
         nonce: vec![0x99; 24],
         key_epoch: 2,
         aad_version: 1,
-        chunk_refs: Some(vec![sha256_hex(b"delta-chunk-a")]),
+        chunk_refs: None,
     };
     let committed_seq = repo
         .resolve_conflict_with_params(ResolveConflictParams {
@@ -407,6 +408,17 @@ async fn e2ee_envelopes_persist_across_push_pull_conflict_resolve_and_delete(poo
         .await
         .unwrap();
     assert!(committed_seq.is_some());
+
+    let conflict_chunk_refs: Option<serde_json::Value> =
+        sqlx::query_scalar("SELECT chunk_refs FROM conflicts WHERE id = $1")
+            .bind(pushed.conflicts[0].id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert!(
+        conflict_chunk_refs.is_none(),
+        "merged E2EE envelope with chunk_refs: None must clear stale conflict chunk_refs"
+    );
 
     let after_merge = repo
         .pull_changes(55, reader, pulled.next_seq, 50)
@@ -489,7 +501,7 @@ async fn encrypted_chunks_are_content_addressed_idempotent_and_tenant_isolated(p
 #[sqlx::test(migrations = "./migrations")]
 #[ignore = "requires a disposable PostgreSQL DATABASE_URL"]
 async fn sync_devices_authenticate_and_revoke_instantly(pool: PgPool) {
-    let repo = PgSyncRepository::new(Database::from(pool));
+    let repo = PgSyncRepository::new(Database::from(pool.clone()));
     let device_id = Uuid::now_v7();
     let token_hash = sha256_hex(b"per-device-bearer-token-high-entropy-0123456789");
 
@@ -513,6 +525,35 @@ async fn sync_devices_authenticate_and_revoke_instantly(pool: PgPool) {
     assert_eq!(found.user_id, 80);
     assert_eq!(found.device_id, device_id);
     assert!(found.revoked_at.is_none());
+
+    // Throttled touch keeps fresh last_seen_at unchanged and updates stale rows.
+    repo.touch_sync_device_last_seen(device_id).await.unwrap();
+    let still_fresh = repo
+        .find_active_device_by_token_hash(&token_hash)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(still_fresh.last_seen_at, found.last_seen_at);
+
+    sqlx::query(
+        "UPDATE sync_devices SET last_seen_at = now() - interval '2 minutes' WHERE device_id = $1",
+    )
+    .bind(device_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+    let stale_before = repo
+        .find_active_device_by_token_hash(&token_hash)
+        .await
+        .unwrap()
+        .unwrap();
+    repo.touch_sync_device_last_seen(device_id).await.unwrap();
+    let refreshed = repo
+        .find_active_device_by_token_hash(&token_hash)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(refreshed.last_seen_at > stale_before.last_seen_at);
 
     // Cross-tenant revoke must fail with NotFound.
     assert!(matches!(
@@ -576,15 +617,45 @@ async fn pg_notify_emits_on_commit_and_bridges_cross_instance_hub(pool: PgPool) 
     assert_eq!(notification.channel(), PG_NOTIFY_CHANNEL);
     let envelope: PgNotifyEnvelope = serde_json::from_str(notification.payload()).unwrap();
     assert_eq!(envelope.origin_instance_id, writer_instance);
-    assert_eq!(envelope.event.user_id, 91);
-    assert_eq!(envelope.event.high_watermark_seq, pushed.high_watermark_seq);
+    let SyncHubEvent::Delta(delta) = envelope.event else {
+        panic!("expected delta notify event");
+    };
+    assert_eq!(delta.user_id, 91);
+    assert_eq!(delta.high_watermark_seq, pushed.high_watermark_seq);
 
     let bridged = tokio::time::timeout(Duration::from_secs(3), hub_rx.recv())
         .await
-        .unwrap()
         .unwrap();
-    assert_eq!(bridged.user_id, 91);
-    assert_eq!(bridged.high_watermark_seq, pushed.high_watermark_seq);
+    let RecvOutcome::Event(SyncHubEvent::Delta(bridged_delta)) = bridged else {
+        panic!("expected bridged delta event");
+    };
+    assert_eq!(bridged_delta.user_id, 91);
+    assert_eq!(bridged_delta.high_watermark_seq, pushed.high_watermark_seq);
+
+    // Revoking a device emits a cross-instance DeviceRevoked notification too.
+    let revoked_device = Uuid::now_v7();
+    repo.upsert_device_with_auth(
+        91,
+        revoked_device,
+        "Revokable".into(),
+        Some(DeviceCredentialRegistration {
+            token_hash: sha256_hex(b"notify-revoke-test-token-with-enough-entropy-012345"),
+            public_key: None,
+        }),
+    )
+    .await
+    .unwrap();
+    repo.revoke_device(91, revoked_device).await.unwrap();
+    let revoke_event = tokio::time::timeout(Duration::from_secs(3), hub_rx.recv())
+        .await
+        .unwrap();
+    assert_eq!(
+        revoke_event,
+        RecvOutcome::Event(SyncHubEvent::DeviceRevoked {
+            user_id: 91,
+            device_id: revoked_device,
+        })
+    );
 
     bridge.abort();
 }

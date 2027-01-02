@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use super::db::Database;
 use crate::error::{AppError, AppResult};
-use crate::sync::events::{PG_NOTIFY_CHANNEL, PgNotifyEnvelope, SyncDeltaEvent};
+use crate::sync::events::{PG_NOTIFY_CHANNEL, PgNotifyEnvelope, SyncHubEvent};
 use crate::sync::repository::{
     AckResult, ChunkPutOutcome, DeviceCredentialRegistration, DeviceRecord, PendingConflictsPage,
     PullBatch, PullChangesParams, PushBatchResult, ResolveConflictParams, StoredChunk,
@@ -350,7 +350,7 @@ impl PgSyncRepository {
     pub(super) async fn notify_sync_event_tx(
         tx: &mut Transaction<'_, Postgres>,
         origin_instance_id: Uuid,
-        event: SyncDeltaEvent,
+        event: SyncHubEvent,
     ) -> AppResult<()> {
         let envelope = PgNotifyEnvelope {
             origin_instance_id,
@@ -522,6 +522,10 @@ impl SyncRepository for PgSyncRepository {
         token_hash: &str,
     ) -> AppResult<Option<SyncDeviceAuthRecord>> {
         self.find_active_device_token(token_hash).await
+    }
+
+    async fn touch_sync_device_last_seen(&self, device_id: Uuid) -> AppResult<()> {
+        self.touch_device_last_seen(device_id).await
     }
 
     async fn revoke_device(&self, user_id: i64, device_id: Uuid) -> AppResult<DateTime<Utc>> {

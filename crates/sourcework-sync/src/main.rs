@@ -36,7 +36,8 @@ async fn main() -> anyhow::Result<()> {
     let hub_for_service = Arc::clone(&event_hub);
     let sync_service = Arc::new(SyncServiceImpl::with_event_hub(sync_repo, hub_for_service));
     let notify_bridge = if config.enable_pg_notify_bridge {
-        Some(spawn_pg_notify_bridge(database.clone(), event_hub))
+        let hub_for_bridge = Arc::clone(&event_hub);
+        Some(spawn_pg_notify_bridge(database.clone(), hub_for_bridge))
     } else {
         None
     };
@@ -60,7 +61,7 @@ async fn main() -> anyhow::Result<()> {
     info!("sourcework-sync service listening on {}", socket);
 
     let serve_result = axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(shutdown_signal(event_hub))
         .await
         .context("server terminated with error");
 
@@ -82,7 +83,7 @@ fn init_tracing() {
         .init();
 }
 
-async fn shutdown_signal() {
+async fn shutdown_signal(event_hub: Arc<SyncEventHub>) {
     let ctrl_c = async {
         if let Err(error) = tokio::signal::ctrl_c().await {
             tracing::error!(%error, "failed to install ctrl+c handler");
@@ -109,4 +110,5 @@ async fn shutdown_signal() {
         _ = ctrl_c => {},
         _ = terminate => {},
     }
+    event_hub.shutdown();
 }
