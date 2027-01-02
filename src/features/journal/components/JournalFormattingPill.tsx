@@ -80,7 +80,7 @@ export function JournalFormattingPill({ editor }: JournalFormattingPillProps) {
     <div
       role="toolbar"
       aria-label="Text formatting"
-      className="inline-flex items-center gap-0.5 rounded-full border border-border-subtle bg-surface/95 px-1.5 py-0.5 shadow-control backdrop-blur-sm dark:bg-surface-overlay/95"
+      className="liquid-glass inline-flex items-center gap-0.5 rounded-full border border-border-subtle px-1.5 py-0.5"
     >
       <PillButton
         label="Heading 1"

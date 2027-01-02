@@ -68,8 +68,8 @@ export function ContinueLearningSection({
 
   return (
     <section>
-      <div className="mb-2.5 flex items-baseline justify-between px-0.5">
-        <h2 className="text-ui font-medium tracking-[-0.01em] text-text-secondary">Continue learning</h2>
+      <div className="mb-3 flex items-baseline justify-between border-b border-border-subtle pb-2">
+        <h2 className="font-mono text-[10.5px] font-medium uppercase tracking-[0.11em] text-text-tertiary">Continue learning</h2>
         <button
           type="button"
           onClick={() => onNavigate('/studio')}
@@ -99,10 +99,10 @@ export function ContinueLearningSection({
         <button
           type="button"
           onClick={() => onNavigate('/studio?new=1')}
-          className="pressable group flex w-full items-center gap-3.5 rounded-xl border border-border-subtle bg-surface px-4 py-3.5 text-left shadow-sm transition-[border-color,background-color,scale] duration-fast hover:border-border-default hover:bg-surface-raised/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className="row-hover pressable group flex w-full items-center gap-3.5 rounded-xl px-2.5 py-3 text-left transition-[background-color,scale] duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-muted text-accent ring-1 ring-inset ring-accent/12">
-            <BookOpenCheck className="h-[17px] w-[17px]" strokeWidth={1.65} />
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-accent-muted text-accent ring-1 ring-inset ring-accent/15">
+            <BookOpenCheck className="h-4 w-4" strokeWidth={1.65} />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block font-sans text-ui font-semibold tracking-[-0.015em] text-text-primary">

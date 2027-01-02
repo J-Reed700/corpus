@@ -244,8 +244,8 @@
 .tiptap-viewer .code-block-frame {
   margin: 1.25em 0;
   overflow: hidden;
-  border: 1px solid hsl(var(--border-default));
-  border-radius: var(--radius-lg);
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: var(--radius-xl);
   background: hsl(var(--surface-sunken));
   box-shadow: var(--shadow-sm);
 }
@@ -255,9 +255,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  padding: 0.4rem 0.75rem;
+  padding: 0.45rem 0.85rem;
   border-bottom: 1px solid hsl(var(--border-subtle));
-  background: hsl(var(--surface));
+  background: hsl(var(--surface) / 0.75);
   font-family: var(--font-sans);
   user-select: none;
 }

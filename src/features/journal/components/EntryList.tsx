@@ -220,10 +220,11 @@ export function EntryList({
         <div className="mt-2 flex items-center gap-1">
           <Button
             type="button"
+            variant="secondary"
             onClick={onNewPage}
-            className="min-w-0 flex-1 gap-1.5"
+            className="min-w-0 flex-1 gap-1.5 border border-border-subtle bg-surface text-text-primary shadow-control hover:border-border-default hover:bg-surface-raised/60"
           >
-            <PenLine className="h-3.5 w-3.5" strokeWidth={1.75} />
+            <PenLine className="h-3.5 w-3.5 text-accent" strokeWidth={1.75} />
             New page
           </Button>
           <JournalCalendarPopover

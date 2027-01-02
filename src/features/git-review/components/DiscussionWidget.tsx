@@ -103,10 +103,10 @@ export function DiscussionWidget({
       data-discussion={discussion.id}
       aria-label={`Discussion on ${place}, ${hasDrafts(discussion) ? 'draft' : resolved ? 'resolved' : 'open'}`}
       className={cn(
-        'review-discussion flex flex-col gap-2 rounded-lg border bg-surface p-2.5 text-left',
+        'review-discussion flex flex-col gap-2.5 rounded-xl border bg-surface p-3.5 text-left shadow-md',
         'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-        focused ? 'border-accent' : 'border-border-default',
-        resolved && 'opacity-80',
+        focused ? 'border-accent/65' : 'border-border-default',
+        resolved && 'opacity-75',
       )}
       onFocusCapture={onFocusDiscussion}
       onPointerDownCapture={onFocusDiscussion}
