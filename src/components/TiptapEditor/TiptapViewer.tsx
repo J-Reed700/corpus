@@ -2,6 +2,7 @@ import { useCallback, useMemo, useRef, useState, type ClipboardEvent, type Keybo
 
 import { MediaLightbox } from '@/components/MediaLightbox/MediaLightbox';
 import { hasUnclosedFence } from '@/utils/chat/assistantMarkdown';
+import { MarkdownFenceReader } from '@/utils/chat/markdownFences';
 import {
   FILE_MARK,
   MARK,
@@ -62,38 +63,13 @@ const NO_MARKS: readonly number[] = [];
 const NO_FILES: readonly FileTarget[] = [];
 const NO_CLAIM_SPANS: readonly BlockClaimSpan[] = [];
 const EMPTY_OFFSETS: ReadonlyMap<number, number> = new Map();
-const FENCE_OPEN_LINE = /^ {0,3}(`{3,}|~{3,})/;
-const FENCE_CLOSE_LINE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
 /** Also inside a list or a quote, where a definition still serves the whole document. */
 const REFERENCE_DEF_LINE = /^(?:[ \t]*(?:>|[-*+]|\d+[.)]))*[ \t]*\[[^\]]+\]:/;
 
 function hasReferenceDefinitionOutsideCode(content: string): boolean {
   if (!content.includes(']:')) return false;
-  const lines = content.split('\n');
-  let fenceChar: '`' | '~' | null = null;
-  let fenceLen = 0;
-  for (const line of lines) {
-    if (fenceChar !== null) {
-      const closeMarker = FENCE_CLOSE_LINE.exec(line)?.[1];
-      if (closeMarker?.[0] === fenceChar && closeMarker.length >= fenceLen) {
-        fenceChar = null;
-        fenceLen = 0;
-      }
-      continue;
-    }
-    const openMatch = FENCE_OPEN_LINE.exec(line);
-    if (openMatch) {
-      const marker = openMatch[1]!;
-      const char = marker[0] as '`' | '~';
-      if (!(char === '`' && line.slice(openMatch.index + openMatch[0].length).includes('`'))) {
-        fenceChar = char;
-        fenceLen = marker.length;
-        continue;
-      }
-    }
-    if (REFERENCE_DEF_LINE.test(line)) return true;
-  }
-  return false;
+  const fences = new MarkdownFenceReader();
+  return content.split('\n').some((line) => !fences.read(line) && REFERENCE_DEF_LINE.test(line));
 }
 
 interface ParsedChunk {

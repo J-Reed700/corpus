@@ -1,3 +1,5 @@
+import { MarkdownFenceReader } from './markdownFences';
+
 const ZERO_WIDTH_REGEX = /[\u200B-\u200D\uFEFF]/g;
 const BULLET_MARKER_REGEX = /^(\s{0,3})[•◦▪●○■□▸▹►‣⁃∙·]\s+/u;
 const DASH_MARKER_REGEX = /^(\s{0,3})[–—−]\s+/u;
@@ -10,18 +12,16 @@ function togglesFence(line: string): boolean {
 }
 
 /**
- * True when the text ends inside a ``` fence that has not been closed yet.
+ * True when the text ends inside a fence that has not been closed yet.
  *
  * A streaming answer is cut at an arbitrary point, and markdown runs an
  * unclosed fence to the end of the document, so the viewer holds back
  * anything that would treat that last code block as finished (a diagram).
  */
 export function hasUnclosedFence(content: string): boolean {
-  let inCodeFence = false;
-  for (const line of content.split('\n')) {
-    if (togglesFence(line)) inCodeFence = !inCodeFence;
-  }
-  return inCodeFence;
+  const fences = new MarkdownFenceReader();
+  for (const line of content.split('\n')) fences.read(line);
+  return fences.insideFence;
 }
 
 /**

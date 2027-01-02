@@ -41,6 +41,8 @@ describe('normalizeAssistantMarkdown', () => {
 describe('hasUnclosedFence', () => {
   it('is false for text without fences or with every fence closed', () => {
     expect(hasUnclosedFence('Plain answer.')).toBe(false);
+    expect(hasUnclosedFence('1. ```mermaid\n   flowchart LR')).toBe(true);
+    expect(hasUnclosedFence('1. ```mermaid\n   flowchart LR\n   ```\nAfter')).toBe(false);
     expect(hasUnclosedFence('Before\n```mermaid\nflowchart LR\nA --> B\n```\nAfter')).toBe(false);
   });
 

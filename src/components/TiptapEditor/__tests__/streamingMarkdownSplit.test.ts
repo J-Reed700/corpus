@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import { splitStreamingMarkdown } from '../streamingMarkdownSplit';
+import { parseMarkdownBlocks } from '../viewer/markdownParser';
+
+/** The parsed blocks without their line numbers, which count from the start of whatever was parsed. */
+function blocksWithoutLines(markdown: string): unknown {
+  return JSON.parse(JSON.stringify(parseMarkdownBlocks(markdown), (key, value: unknown) => (key === 'sourceLines' ? undefined : value)));
+}
 
 describe('splitStreamingMarkdown', () => {
   it('keeps single-block content in the tail without splitting', () => {
@@ -109,5 +115,18 @@ describe('splitStreamingMarkdown', () => {
       before = settled;
     }
     expect(before).toEqual([]);
+  });
+
+  it.each([
+    ['a fence on a numbered marker', '1. ```\n   npm install\n   ```\n\nSome text.\n\n```\nline one\n\nline two\n```\n\nThe end.'],
+    ['a fence on nested markers', '- - ```sh\n    ls\n\n    pwd\n    ```\n\nAfter.\n\n```\na\n\nb\n```\n\nEnd.'],
+    ['a fence deep inside a list', '- a\n  - b\n\n    ```\n    one\n\n    $$\n    ```\n\nAfter.\n\nEnd.'],
+    ['a fence the list item ends without closing', '- item\n\n  ```\n  code\n\nAfter.\n\n```\na\n\nb\n```\n\nEnd.'],
+    ['a closing fence written outside its list item', '1. ```\n   npm install\n```\n\nstill code\n\nmore code'],
+    ['a fence indented less than the item text', '1. foo\n  ```\ncode\n\nmore\n  ```\n\nAfter.\n\nEnd.'],
+    ['a tab-indented fence', '-\t```\n\tcode\n\n\tmore\n\t```\n\nAfter.\n\nEnd.'],
+  ])('splits %s into blocks that parse as the whole does', (_name, markdown) => {
+    const { settled, tail } = splitStreamingMarkdown(markdown);
+    expect([...settled, tail].flatMap(blocksWithoutLines)).toEqual(blocksWithoutLines(markdown));
   });
 });

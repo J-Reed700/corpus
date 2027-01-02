@@ -1,5 +1,5 @@
-const FENCE_OPEN_REGEX = /^ {0,3}(`{3,}|~{3,})/;
-const FENCE_CLOSE_REGEX = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+import { MarkdownFenceReader } from '@/utils/chat/markdownFences';
+
 const MATH_FENCE_REGEX = /^\s*\$\$\s*$/;
 const BLANK_LINE_REGEX = /^\s*$/;
 const CONTINUATION_LINE_REGEX = /^(?:(?: {2,}|\t)|\s{0,3}(?:(?:[-*+]|\d+[.)])\s|>|\[[^\]]+\]:)|\s*\|)/;
@@ -8,25 +8,12 @@ const CONTINUATION_LINE_REGEX = /^(?:(?: {2,}|\t)|\s{0,3}(?:(?:[-*+]|\d+[.)])\s|
  * and `2.` are paragraphs until the space after them arrives.
  */
 const UNFINISHED_CONTINUATION_REGEX = /^ {0,3}(?:[-*+]|\d+[.)]?|\[[^\]]*\]?)$/;
-const LIST_ITEM_REGEX = /^ {0,3}(?:[-*+]|\d+[.)])\s/;
 
 export interface StreamingMarkdownBlocks {
   /** Completed top-level Markdown blocks whose content will not change as more tokens arrive. */
   settled: string[];
   /** The active trailing block still receiving streamed tokens. */
   tail: string;
-}
-
-function matchFenceOpen(line: string): { char: '`' | '~'; len: number } | null {
-  const fenceMatch = FENCE_OPEN_REGEX.exec(line);
-  if (!fenceMatch) return null;
-  const marker = fenceMatch[1]!;
-  const char = marker[0] as '`' | '~';
-  // Backtick info strings cannot contain backticks in CommonMark.
-  if (char === '`' && line.slice(fenceMatch.index + fenceMatch[0].length).includes('`')) {
-    return null;
-  }
-  return { char, len: marker.length };
 }
 
 /**
@@ -44,20 +31,14 @@ export function splitStreamingMarkdown(content: string): StreamingMarkdownBlocks
   const lines = content.split('\n');
   const settled: string[] = [];
 
-  let fenceChar: '`' | '~' | null = null;
-  let fenceLen = 0;
+  const fences = new MarkdownFenceReader();
   let inMathBlock = false;
   let blockStart = 0;
 
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i]!;
 
-    if (fenceChar !== null) {
-      const closeMarker = FENCE_CLOSE_REGEX.exec(line)?.[1];
-      if (closeMarker?.[0] === fenceChar && closeMarker.length >= fenceLen) {
-        fenceChar = null;
-        fenceLen = 0;
-      }
+    if (!inMathBlock && fences.read(line)) {
       continue;
     }
 
@@ -70,13 +51,6 @@ export function splitStreamingMarkdown(content: string): StreamingMarkdownBlocks
       continue;
     }
 
-    const openFence = matchFenceOpen(line);
-    if (openFence) {
-      fenceChar = openFence.char;
-      fenceLen = openFence.len;
-      continue;
-    }
-
     if (BLANK_LINE_REGEX.test(line)) {
       let nextIdx = i + 1;
       while (nextIdx < lines.length && BLANK_LINE_REGEX.test(lines[nextIdx]!)) {
@@ -85,14 +59,13 @@ export function splitStreamingMarkdown(content: string): StreamingMarkdownBlocks
 
       if (nextIdx < lines.length) {
         const nextLine = lines[nextIdx]!;
-        const openNextFence = matchFenceOpen(nextLine);
+        const openNextFence = fences.fenceOpenedBy(nextLine);
         const mayStillContinue = nextIdx === lines.length - 1
           && (UNFINISHED_CONTINUATION_REGEX.test(nextLine) || openNextFence?.char === '`');
         // An indented fence belongs to the list item above it, and starts a
         // block of its own under anything else.
         const continues = CONTINUATION_LINE_REGEX.test(nextLine)
-          && (openNextFence === null
-            || lines.slice(blockStart, i).some((blockLine) => LIST_ITEM_REGEX.test(blockLine)));
+          && (openNextFence === null || openNextFence.container > 0);
         if (!mayStillContinue && !continues) {
           const block = lines.slice(blockStart, i).join('\n');
           if (block.trim().length > 0) {

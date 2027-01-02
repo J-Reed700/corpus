@@ -106,6 +106,9 @@ export function textWithFormulas(root: Element | DocumentFragment): string | nul
   const copy = root.cloneNode(true) as Element | DocumentFragment;
   copy.querySelectorAll(VIEWER_CONTROLS).forEach((control) => control.remove());
   copy.querySelectorAll(FORMULA).forEach((formula) => formula.replaceWith(formulaSource(formula)));
+  copy.querySelectorAll('br').forEach((lineBreak) => lineBreak.replaceWith('\n'));
+  // As a browser copies a table: cells apart by tabs, rows on lines of their own.
+  copy.querySelectorAll('td, th').forEach((cell) => { if (cell.nextElementSibling) cell.append('\t'); });
   copy.querySelectorAll(TEXT_BLOCKS).forEach((block) => block.append('\n'));
   return copy.textContent ?? '';
 }

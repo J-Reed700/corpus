@@ -546,7 +546,7 @@ function renderBlocks(nodes: readonly MdBlockNode[], ctx: RenderContext, keyPref
                     data-source-lines={ctx.sourceLines ? item.sourceLines : undefined}
                   >
                     <label>
-                      <input type="checkbox" checked={item.checked} readOnly />
+                      <input type="checkbox" aria-label="Done" checked={item.checked} readOnly />
                     </label>
                     <div>{renderBlocks(item.children, ctx, itemKey)}</div>
                   </li>

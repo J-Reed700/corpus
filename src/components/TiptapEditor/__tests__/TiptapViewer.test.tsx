@@ -131,6 +131,17 @@ describe('StreamingMarkdownViewer / TiptapViewer', () => {
     expect(onWikilinkClick).toHaveBeenCalledExactlyOnceWith('Study Notes');
   });
 
+  it('keeps table cells and line breaks apart in text taken from an answer with a formula', () => {
+    const view = render(<TiptapViewer content={'| Algorithm | Cost |\n|---|---|\n| Merge sort | $n$ |\n\nOne  \ntwo.'} />);
+    expect(textWithFormulas(view.container)).toBe('Algorithm\tCost\nMerge sort\t$n$\nOne\ntwo.\n');
+  });
+
+  it('names each task box and leaves a plain item among tasks as it is', () => {
+    const view = render(<TiptapViewer content={'- [x] Task\n- Note'} />);
+    expect(view.getByRole('checkbox', { name: 'Done' })).toBeChecked();
+    expect(view.container.querySelectorAll('li:not([data-type])')).toHaveLength(1);
+  });
+
   it('copies citations and curly quotes cleanly without duplicating visible glyphs', () => {
     const drawn = drawReply([
       said('She wrote '),

@@ -1086,15 +1086,21 @@
 }
 
 .tiptap-editor ul[data-type='taskList'] li,
-.tiptap-viewer ul[data-type='taskList'] li {
+.tiptap-viewer ul[data-type='taskList'] > li[data-type='taskItem'] {
   display: flex;
   align-items: flex-start;
   gap: 0.5em;
   margin: 0.4em 0;
 }
 
+/* A plain item between tasks keeps its bullet. */
+.tiptap-viewer ul[data-type='taskList'] > li:not([data-type='taskItem']) {
+  margin-left: 1.25em;
+  list-style: disc;
+}
+
 .tiptap-editor ul[data-type='taskList'] li::marker,
-.tiptap-viewer ul[data-type='taskList'] li::marker {
+.tiptap-viewer ul[data-type='taskList'] > li[data-type='taskItem']::marker {
   content: '';
 }
 
