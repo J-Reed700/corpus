@@ -1211,3 +1211,228 @@ async fn notifications_cancelled_aborts_active_request_for_matching_client_only(
     assert_eq!(cancelled_body["id"], "req-cancel-1");
     assert_eq!(cancelled_body["error"]["code"], REQUEST_CANCELLED);
 }
+
+#[tokio::test]
+async fn resources_and_prompts_paginate_all_pages_enforce_budget_and_canonicalize_uri() {
+    struct MultiPageReader;
+
+    #[async_trait]
+    impl SourceReader for MultiPageReader {
+        async fn read(
+            &self,
+            at: &SourceRef,
+            cursor: Option<&Cursor>,
+            _scope: &EffectiveScope,
+        ) -> HubResult<ListPage<SourceText>> {
+            match at {
+                SourceRef::Document { id } if id == "multi-doc" => {
+                    let (pid, body, next) = match cursor.map(Cursor::as_str) {
+                        None => ("p-1", "Page one body.", Some("cur-2")),
+                        Some("cur-2") => ("p-2", "Page two body.", Some("cur-3")),
+                        Some("cur-3") => ("p-3", "Page three body.", None),
+                        _ => return Err(HubError::InvalidCursor),
+                    };
+                    Ok(ListPage::new(
+                        vec![SourceText {
+                            id: PassageId::new(pid).unwrap(),
+                            document: DocumentRef {
+                                id: id.clone(),
+                                title: "Multi Page Spec".to_owned(),
+                                path_or_url: None,
+                            },
+                            locator: Locator::default(),
+                            text: body.to_owned(),
+                            vaults: vec![VaultId::new("work").unwrap()],
+                            provenance: sample_provenance(),
+                        }],
+                        next.map(|c| Cursor::new(c).unwrap()),
+                    ))
+                }
+                SourceRef::Document { id } if id == "huge-doc" => {
+                    let step = cursor
+                        .and_then(|c| c.as_str().parse::<usize>().ok())
+                        .unwrap_or(0);
+                    Ok(ListPage::new(
+                        vec![SourceText {
+                            id: PassageId::new(format!("huge-{step}")).unwrap(),
+                            document: DocumentRef {
+                                id: id.clone(),
+                                title: "Huge Spec".to_owned(),
+                                path_or_url: None,
+                            },
+                            locator: Locator::default(),
+                            text: "X".repeat(300 * 1024),
+                            vaults: vec![VaultId::new("work").unwrap()],
+                            provenance: sample_provenance(),
+                        }],
+                        Some(Cursor::new(format!("{}", step + 1)).unwrap()),
+                    ))
+                }
+                _ => Err(HubError::NotFound),
+            }
+        }
+    }
+
+    struct MultiPageRecall;
+
+    #[async_trait]
+    impl MemoryRecall for MultiPageRecall {
+        async fn recall(
+            &self,
+            q: &RecallQuery,
+            _scope: &EffectiveScope,
+        ) -> HubResult<ListPage<MemoryFact>> {
+            let (id, statement, next) = match q.cursor.as_ref().map(Cursor::as_str) {
+                None => ("mem-1", "First remembered fact.", Some("mem-p2")),
+                Some("mem-p2") => ("mem-2", "Second remembered fact.", None),
+                _ => return Err(HubError::InvalidCursor),
+            };
+            Ok(ListPage::new(
+                vec![MemoryFact {
+                    id: MemoryId::new(id).unwrap(),
+                    statement: statement.to_owned(),
+                    kind: FactKind::Preference,
+                    scope: FactScope::Personal,
+                    validity: Validity::default(),
+                    evidence: Vec::new(),
+                    provenance: sample_provenance(),
+                }],
+                next.map(|c| Cursor::new(c).unwrap()),
+            ))
+        }
+
+        async fn get_by_id(
+            &self,
+            _id: &MemoryId,
+            _scope: &EffectiveScope,
+        ) -> HubResult<Option<MemoryFact>> {
+            Ok(None)
+        }
+    }
+
+    let grants = Arc::new(InMemoryGrants::default());
+    let (token, digest) = generate_bearer_token();
+    grants.insert(
+        digest,
+        "reader-client",
+        Grant::read_only(VaultSelector::all(), GrantableSensitivity::PERSONAL),
+    );
+    let hub = Hub::builder(
+        InstanceId::new("inst-hub").unwrap(),
+        ReadPorts {
+            search: Arc::new(FakeSearch { degraded: false }),
+            reader: Arc::new(MultiPageReader),
+            recall: Arc::new(MultiPageRecall),
+        },
+        Arc::new(NoopAudit),
+    )
+    .build();
+    let auth = Arc::new(BearerTokens::new(Arc::clone(&grants) as Arc<dyn GrantStore>));
+    let app = router(hub, auth, OriginHostPolicy::loopback());
+
+    let call = |payload: Value| {
+        let app = app.clone();
+        let auth_hdr = format!("Bearer {token}");
+        async move {
+            let req = Request::builder()
+                .method("POST")
+                .uri("/mcp")
+                .header(header::HOST, "127.0.0.1:7420")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::AUTHORIZATION, auth_hdr)
+                .header(MCP_PROTOCOL_VERSION_HEADER, "2025-11-25")
+                .body(Body::from(payload.to_string()))
+                .unwrap();
+            let resp = app.oneshot(req).await.unwrap();
+            let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+            serde_json::from_slice::<Value>(&bytes).unwrap()
+        }
+    };
+
+    // 1. Multi-page document resource reads all 3 pages and echoes trimmed canonical URI.
+    let doc_res = call(json!({
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "resources/read",
+        "params": { "uri": "  sourcework://document/multi-doc  " }
+    }))
+    .await;
+    assert_eq!(
+        doc_res["result"]["contents"][0]["uri"],
+        "sourcework://document/multi-doc"
+    );
+    let doc_text = doc_res["result"]["contents"][0]["text"].as_str().unwrap();
+    assert!(doc_text.contains("Page one body."));
+    assert!(doc_text.contains("Page two body."));
+    assert!(doc_text.contains("Page three body."));
+    assert!(!doc_text.contains("truncated"));
+
+    // 2. Multi-page memories resource and review-source/recall-context prompts read all pages.
+    let mem_res = call(json!({
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "resources/read",
+        "params": { "uri": "sourcework://memories" }
+    }))
+    .await;
+    let mem_text = mem_res["result"]["contents"][0]["text"].as_str().unwrap();
+    assert!(mem_text.contains("First remembered fact."));
+    assert!(mem_text.contains("Second remembered fact."));
+
+    let prompt_doc = call(json!({
+        "jsonrpc": "2.0",
+        "id": 3,
+        "method": "prompts/get",
+        "params": { "name": "review-source", "arguments": { "documentId": "multi-doc" } }
+    }))
+    .await;
+    let prompt_doc_text = prompt_doc["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .unwrap();
+    assert!(prompt_doc_text.contains("Page one body."));
+    assert!(prompt_doc_text.contains("Page three body."));
+
+    let prompt_mem = call(json!({
+        "jsonrpc": "2.0",
+        "id": 4,
+        "method": "prompts/get",
+        "params": { "name": "recall-context" }
+    }))
+    .await;
+    let prompt_mem_text = prompt_mem["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .unwrap();
+    assert!(prompt_mem_text.contains("First remembered fact."));
+    assert!(prompt_mem_text.contains("Second remembered fact."));
+
+    // 3. Oversized multi-page document caps at MAX_RESOURCE_TEXT_BYTES with explicit nextCursor notice.
+    let huge_res = call(json!({
+        "jsonrpc": "2.0",
+        "id": 5,
+        "method": "resources/read",
+        "params": { "uri": "sourcework://document/huge-doc" }
+    }))
+    .await;
+    let huge_text = huge_res["result"]["contents"][0]["text"].as_str().unwrap();
+    assert!(huge_text.contains("truncated at"));
+    assert!(huge_text.contains("nextCursor: 2"));
+
+    // 4. Malformed URIs (userinfo / trailing slash / empty segments) rejected with -32602.
+    for bad in [
+        "sourcework://user:pass@document/multi-doc",
+        "sourcework://document/multi-doc/",
+        "sourcework://document///multi-doc",
+    ] {
+        let bad_res = call(json!({
+            "jsonrpc": "2.0",
+            "id": 6,
+            "method": "resources/read",
+            "params": { "uri": bad }
+        }))
+        .await;
+        assert_eq!(
+            bad_res["error"]["code"], -32602,
+            "expected -32602 for {bad}"
+        );
+    }
+}

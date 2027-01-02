@@ -7,11 +7,12 @@ use std::fmt::Write as _;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sourcework_hub::domain::{
-    HubError, PassageQuery, Principal, RecallQuery, SourceRef, VaultId, VaultSelector,
+    HubError, PassageQuery, Principal, SourceRef, VaultId, VaultSelector,
 };
 use sourcework_hub::{AvailableOperations, Hub};
 
 use crate::jsonrpc::{INTERNAL_ERROR, INVALID_PARAMS};
+use crate::resources::{collect_memories_text, collect_source_text, MAX_RESOURCE_TEXT_BYTES};
 
 pub const PROMPT_SEARCH_LIBRARY: &str = "search-library";
 pub const PROMPT_RECALL_CONTEXT: &str = "recall-context";
@@ -158,31 +159,24 @@ async fn build_recall_prompt(
     args: &BTreeMap<String, String>,
 ) -> Result<Value, (i64, String)> {
     let vaults = parse_optional_vault(args.get("vault"))?;
-    let mut query = RecallQuery::new(vaults);
-    if let Some(topic) = args
+    let topic = args
         .get("topic")
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
-    {
-        query = query.with_text(topic.to_owned());
-    }
-    let page = hub.recall(principal, query).await.map_err(map_hub_error)?;
+        .map(str::to_owned);
+    let memories_text = collect_memories_text(
+        hub,
+        principal,
+        vaults,
+        topic,
+        MAX_RESOURCE_TEXT_BYTES,
+        map_hub_error,
+    )
+    .await?;
 
-    let mut prompt =
-        String::from("Use the following remembered facts from Sourcework as active context:\n\n");
-    if page.items.is_empty() {
-        prompt.push_str("(no matching remembered facts)");
-    } else {
-        for fact in &page.items {
-            let _ = writeln!(
-                prompt,
-                "- [{}] {} (id={})",
-                fact.kind,
-                fact.statement.trim(),
-                fact.id
-            );
-        }
-    }
+    let prompt = format!(
+        "Use the following remembered facts from Sourcework as active context:\n\n{memories_text}"
+    );
 
     Ok(json!({
         "description": "Working memory briefing from granted Sourcework scopes.",
@@ -204,29 +198,20 @@ async fn build_review_source_prompt(
     args: &BTreeMap<String, String>,
 ) -> Result<Value, (i64, String)> {
     let document_id = require_arg(args, "documentId")?;
-    let page = hub
-        .read(
-            principal,
-            SourceRef::Document {
-                id: document_id.clone(),
-            },
-            None,
-        )
-        .await
-        .map_err(map_hub_error)?;
+    let source_text = collect_source_text(
+        hub,
+        principal,
+        SourceRef::Document {
+            id: document_id.clone(),
+        },
+        MAX_RESOURCE_TEXT_BYTES,
+        map_hub_error,
+    )
+    .await?;
 
-    let mut prompt = format!(
-        "Summarize the key claims, evidence, and open questions in Sourcework document `{document_id}`:\n\n"
+    let prompt = format!(
+        "Summarize the key claims, evidence, and open questions in Sourcework document `{document_id}`:\n\n{source_text}"
     );
-    for chunk in &page.items {
-        let _ = writeln!(
-            prompt,
-            "## {} (passage={})\n{}\n",
-            chunk.document.title,
-            chunk.id,
-            chunk.text.trim()
-        );
-    }
 
     Ok(json!({
         "description": "Source document reading and synthesis prompt.",

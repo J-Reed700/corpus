@@ -19,7 +19,6 @@ use crate::features::hub::di::{app_indexer, maybe_auto_start_in_app_host};
 use crate::features::hub::runtime_host::HubHostController;
 use crate::infrastructure::setup::{setup_app_directories, setup_database, setup_model_directory};
 use crate::interfaces::di::Container;
-use sourcework_core::application::ports::download_manager::DownloadManager;
 use sourcework_core::application::ports::SettingsRepositoryPort;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
@@ -85,15 +84,18 @@ fn give_up(app: &AppHandle, failure: &StartupFailure) -> ! {
     std::process::exit(1);
 }
 
-/// Synchronous pre-paint critical path: only what Tauri IPC commands and the
-/// initial window render strictly require before returning from `setup()`.
+/// Synchronous pre-paint critical path: only what Tauri IPC commands, shutdown
+/// tracking, and the initial window render strictly require before returning
+/// from `setup()`.
 ///
-/// Non-critical work (`refresh_allowed_roots`, `sweep_backup_scratch` +
-/// auto-backup scheduler, `settle_before_workers` + background reconciliation +
-/// download workers, `register_hub_uplink` + `maybe_auto_start_in_app_host`,
-/// and summary tier registration) runs asynchronously on [`BackgroundTasks`]
-/// once the container and feature states are managed, preserving every ordering
-/// invariant and cancelling cleanly on shutdown.
+/// The three independent pre-paint setup tasks (`refresh_allowed_roots`,
+/// `settle_before_workers`, and `register_hub_uplink`) execute concurrently so
+/// initial file-read IPC, download reconciliation, `BackgroundWorkers`
+/// registration, and `HubSpokeTriggerPort` installation are all settled before
+/// `setup()` returns. Non-critical work (`sweep_backup_scratch` + auto-backup
+/// scheduler, `start_in_background` sweeps, `maybe_auto_start_in_app_host`, and
+/// summary tier registration) runs asynchronously on [`BackgroundTasks`] once
+/// the container and feature states are managed, cancelling cleanly on shutdown.
 #[tracing::instrument(skip(app_handle))]
 async fn initialize_app_async(app_handle: AppHandle) -> Result<(), StartupFailure> {
     let background = Arc::new(BackgroundTasks::default());
@@ -111,22 +113,47 @@ async fn initialize_app_async(app_handle: AppHandle) -> Result<(), StartupFailur
         StartupFailure::initialization(error.with_context("Failed to get shared download manager"))
     })?;
 
+    // Run independent pre-paint invariants concurrently:
+    // - widen file-access allowed roots before webview IPC opens vault/indexed docs
+    // - settle ownership sweep gate & stale downloads before download listeners/IPC
+    // - register Hub spoke uplink jobs so HubSpokeTriggerPort is live immediately
+    tokio::join!(
+        async {
+            if let Err(error) = container.refresh_allowed_roots().await {
+                tracing::warn!(%error, "failed to compute file-access allowed roots");
+            }
+        },
+        settle_before_workers(&container, &downloads),
+        register_hub_uplink(&app_handle, &container, &background),
+    );
+
+    // Start download listeners synchronously after `settle_before_workers` so
+    // `BackgroundWorkers` is always registered before `DownloadCommandState`
+    // accepts IPC or `graceful_shutdown` inspects `BackgroundWorkers`.
+    super::downloads::start(
+        &app_handle,
+        &container,
+        Arc::clone(&downloads),
+        &download_manager,
+        &background,
+    );
     start_idle_maintenance(&container, &background);
 
     let embedding_state = EmbeddingState::new(container.embedding_runtime().clone());
     crate::interfaces::di::states::manage_feature_states(&app_handle, &container);
-    container.prewarm_embedding_model(app_handle.clone());
     app_handle.manage(container);
     app_handle.manage(embedding_state);
-    app_handle.manage(DownloadCommandState::new(Arc::clone(&download_manager)));
+    app_handle.manage(DownloadCommandState::new(download_manager));
 
-    spawn_deferred_startup(
-        app_handle,
-        downloads,
-        download_manager,
-        directories.models,
-        background,
-    );
+    // Prewarm strictly after `app_handle.manage(container)` so its background
+    // task always observes `try_state::<Container>() == Some(...)`.
+    if let Some(container) = app_handle.try_state::<Container>() {
+        container.prewarm_embedding_model(app_handle.clone());
+    } else {
+        tracing::warn!("prewarm: Container missing from Tauri state immediately after manage()");
+    }
+
+    spawn_deferred_startup(app_handle, downloads, directories.models, background);
 
     Ok(())
 }
@@ -137,28 +164,10 @@ async fn initialize_app_async(app_handle: AppHandle) -> Result<(), StartupFailur
 fn spawn_deferred_startup(
     app_handle: AppHandle,
     downloads: Arc<dyn DownloadRepository>,
-    download_manager: Arc<dyn DownloadManager>,
     models_dir: PathBuf,
     background: Arc<BackgroundTasks>,
 ) {
-    // 1. Widen file-access allowed roots to the user's vault and indexed folders.
-    {
-        let app_handle = app_handle.clone();
-        let cancel = background.token();
-        background.spawn(async move {
-            run_if_active(&cancel, async {
-                let Some(container) = app_handle.try_state::<Container>() else {
-                    return;
-                };
-                if let Err(error) = container.refresh_allowed_roots().await {
-                    tracing::warn!(%error, "failed to compute file-access allowed roots");
-                }
-            })
-            .await;
-        });
-    }
-
-    // 2. Sweep stale unencrypted backup scratch dirs BEFORE starting the
+    // 1. Sweep stale unencrypted backup scratch dirs BEFORE starting the
     //    auto-backup scheduler so new scratch dirs are never raced.
     {
         let app_handle = app_handle.clone();
@@ -174,8 +183,9 @@ fn spawn_deferred_startup(
         });
     }
 
-    // 3. Settle ownership gate + stale downloads BEFORE launching background
-    //    library sweeps and download event listeners.
+    // 2. Launch background reconciliation sweeps (model files, library GC,
+    //    orphaned attachments, stuck turns) now that `settle_before_workers`
+    //    has already settled the ownership gate synchronously.
     {
         let app_handle = app_handle.clone();
         let bg = Arc::clone(&background);
@@ -185,32 +195,18 @@ fn spawn_deferred_startup(
                 let Some(container) = app_handle.try_state::<Container>() else {
                     return;
                 };
-                settle_before_workers(&container, &downloads).await;
-                if cancel.is_cancelled() {
-                    return;
-                }
-                start_in_background(&container, Arc::clone(&downloads), models_dir, &bg);
-                super::downloads::start(&app_handle, &container, downloads, &download_manager, &bg);
+                start_in_background(&container, downloads, models_dir, &bg);
             })
             .await;
         });
     }
 
-    // 4. Register Hub spoke uplink jobs, then auto-start the in-app Memory Hub
-    //    host if configured.
+    // 3. Auto-start the optional in-app Memory Hub host if configured.
     {
         let app_handle = app_handle.clone();
-        let bg = Arc::clone(&background);
         let cancel = background.token();
         background.spawn(async move {
             run_if_active(&cancel, async {
-                let Some(container) = app_handle.try_state::<Container>() else {
-                    return;
-                };
-                register_hub_uplink(&app_handle, &container, &bg).await;
-                if cancel.is_cancelled() {
-                    return;
-                }
                 if let (Some(hub_state), Some(controller)) = (
                     app_handle.try_state::<crate::interfaces::di::states::HubState>(),
                     app_handle.try_state::<HubHostController>(),
@@ -222,7 +218,7 @@ fn spawn_deferred_startup(
         });
     }
 
-    // 5. Register the document summary tier once settings are read.
+    // 4. Register the document summary tier once settings are read.
     {
         let cancel = background.token();
         background.spawn(async move {

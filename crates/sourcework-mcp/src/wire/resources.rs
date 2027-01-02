@@ -7,13 +7,13 @@
 //! - `sourcework://passage/{passageId}` — source text of a granted passage
 //! - `sourcework://vault/{vaultId}/memories` — remembered facts within one vault
 
+use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sourcework_hub::domain::{
-    HubError, ListPage, MemoryFact, PassageId, Principal, RecallQuery, SourceRef, SourceText,
-    VaultId, VaultSelector,
+    Cursor, HubError, PassageId, Principal, RecallQuery, SourceRef, VaultId, VaultSelector,
 };
 use sourcework_hub::{AvailableOperations, Hub};
 use url::Url;
@@ -22,6 +22,16 @@ use crate::jsonrpc::{INTERNAL_ERROR, INVALID_PARAMS};
 
 /// Standard MCP JSON-RPC error code when a requested resource URI is not found.
 pub const RESOURCE_NOT_FOUND: i64 = -32002;
+
+/// Physical/protocol response-size budget for paginated `resources/read` and
+/// `prompts/get` text payloads (512 KiB).
+///
+/// Leaves JSON-escaping and JSON-RPC envelope headroom below
+/// [`crate::MAX_JSONRPC_BODY_BYTES`] (1 MiB) and protects LLM host context
+/// windows from unbounded single-response memory spikes. When additional pages
+/// remain beyond this budget, an explicit continuation notice carrying
+/// `nextCursor` is appended so truncation is never silent.
+pub const MAX_RESOURCE_TEXT_BYTES: usize = 512 * 1024;
 
 pub const URI_MEMORIES: &str = "sourcework://memories";
 pub const TEMPLATE_DOCUMENT: &str = "sourcework://document/{documentId}";
@@ -88,7 +98,7 @@ pub fn list_resource_templates(available: AvailableOperations) -> Value {
     json!({ "resourceTemplates": templates })
 }
 
-/// Parse and validate a `sourcework://` resource URI.
+/// Parse and strictly validate a canonical `sourcework://` resource URI.
 pub fn parse_resource_uri(raw: &str) -> Result<ResourceTarget, String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
@@ -101,17 +111,49 @@ pub fn parse_resource_uri(raw: &str) -> Result<ResourceTarget, String> {
             parsed.scheme()
         ));
     }
+    if !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err("resource uri must not contain userinfo".to_owned());
+    }
     if parsed.query().is_some() || parsed.fragment().is_some() || parsed.port().is_some() {
         return Err("resource uri must not contain port, query, or fragment".to_owned());
+    }
+
+    // Reject unnormalized dot-segments, empty segments, or trailing slashes in
+    // the raw URI before `Url::parse` collapses `/.` or `/..` segments.
+    if let Some((_, after_scheme)) = trimmed.split_once("://") {
+        if let Some((_, raw_path)) = after_scheme.split_once('/') {
+            if raw_path.is_empty() {
+                return Err("resource uri must not have a trailing slash".to_owned());
+            }
+            if raw_path
+                .split('/')
+                .any(|seg| seg.is_empty() || seg == "." || seg == "..")
+            {
+                return Err("resource uri must not contain empty or dot path segments".to_owned());
+            }
+        }
     }
 
     let Some(host) = parsed.host_str() else {
         return Err("resource uri is missing resource kind".to_owned());
     };
-    let segments: Vec<&str> = parsed
-        .path_segments()
-        .map(|iter| iter.filter(|seg| !seg.is_empty()).collect())
-        .unwrap_or_default();
+    let path = parsed.path();
+    if path.ends_with('/') {
+        return Err("resource uri must not have a trailing slash".to_owned());
+    }
+
+    let segments: Vec<&str> = if path.is_empty() {
+        Vec::new()
+    } else {
+        let Some(rest) = path.strip_prefix('/') else {
+            return Err("invalid resource uri path".to_owned());
+        };
+        let parts: Vec<&str> = rest.split('/').collect();
+        if parts.iter().any(|seg| seg.is_empty()) {
+            return Err("resource uri must not contain empty path segments".to_owned());
+        }
+        parts
+    };
 
     match (host, segments.as_slice()) {
         ("memories", []) => Ok(ResourceTarget::Memories),
@@ -141,6 +183,7 @@ fn decode_segment(raw: &str) -> Result<String, String> {
         || decoded == ".."
         || decoded.contains('/')
         || decoded.contains('\\')
+        || decoded.contains('\0')
     {
         return Err("invalid resource identifier segment".to_owned());
     }
@@ -210,48 +253,186 @@ pub async fn read_resource(
         )
     })?;
 
-    let target = parse_resource_uri(&parsed.uri).map_err(|msg| (INVALID_PARAMS, msg))?;
+    let canonical_uri = parsed.uri.trim();
+    let target = parse_resource_uri(canonical_uri).map_err(|msg| (INVALID_PARAMS, msg))?;
 
     let text = match target {
         ResourceTarget::Memories => {
-            let page = hub
-                .recall(principal, RecallQuery::new(VaultSelector::all()))
-                .await
-                .map_err(map_hub_error)?;
-            format_memories(&page)
+            collect_memories_text(
+                hub,
+                principal,
+                VaultSelector::all(),
+                None,
+                MAX_RESOURCE_TEXT_BYTES,
+                map_hub_error,
+            )
+            .await?
         }
         ResourceTarget::VaultMemories(vault) => {
-            let page = hub
-                .recall(principal, RecallQuery::new(VaultSelector::only([vault])))
-                .await
-                .map_err(map_hub_error)?;
-            format_memories(&page)
+            collect_memories_text(
+                hub,
+                principal,
+                VaultSelector::only([vault]),
+                None,
+                MAX_RESOURCE_TEXT_BYTES,
+                map_hub_error,
+            )
+            .await?
         }
         ResourceTarget::Document(id) => {
-            let page = hub
-                .read(principal, SourceRef::Document { id }, None)
-                .await
-                .map_err(map_hub_error)?;
-            format_source_text(&page)
+            collect_source_text(
+                hub,
+                principal,
+                SourceRef::Document { id },
+                MAX_RESOURCE_TEXT_BYTES,
+                map_hub_error,
+            )
+            .await?
         }
         ResourceTarget::Passage(pid) => {
-            let page = hub
-                .read(principal, SourceRef::Passage(pid), None)
-                .await
-                .map_err(map_hub_error)?;
-            format_source_text(&page)
+            collect_source_text(
+                hub,
+                principal,
+                SourceRef::Passage(pid),
+                MAX_RESOURCE_TEXT_BYTES,
+                map_hub_error,
+            )
+            .await?
         }
     };
 
     Ok(json!({
         "contents": [
             {
-                "uri": parsed.uri,
+                "uri": canonical_uri,
                 "mimeType": "text/plain",
                 "text": text,
             }
         ]
     }))
+}
+
+/// Paginate [`Hub::read`] across `page.next` with a cursor cycle guard up to
+/// `max_bytes`, appending an explicit `nextCursor` continuation footer when
+/// additional pages remain so truncation is never silent.
+pub(crate) async fn collect_source_text(
+    hub: &Hub,
+    principal: &Principal,
+    source_ref: SourceRef,
+    max_bytes: usize,
+    map_err: fn(HubError) -> (i64, String),
+) -> Result<String, (i64, String)> {
+    let mut text = String::new();
+    let mut cursor: Option<Cursor> = None;
+    let mut seen_cursors: HashSet<String> = HashSet::new();
+    let mut item_count = 0usize;
+
+    loop {
+        let page = hub
+            .read(principal, source_ref.clone(), cursor.take())
+            .await
+            .map_err(map_err)?;
+
+        for chunk in &page.items {
+            if item_count > 0 {
+                text.push_str("\n\n");
+            }
+            let _ = writeln!(text, "# {} (id={})", chunk.document.title, chunk.id);
+            text.push_str(chunk.text.trim());
+            item_count = item_count.saturating_add(1);
+        }
+
+        let Some(next) = page.next else {
+            break;
+        };
+        if !seen_cursors.insert(next.as_str().to_owned()) {
+            let _ = write!(
+                text,
+                "\n\n[pagination stopped: repeated cursor '{next}'; use tool `read` with nextCursor: {next}]"
+            );
+            break;
+        }
+        if text.len() >= max_bytes {
+            let _ = write!(
+                text,
+                "\n\n[truncated at {max_bytes} bytes; more content available via tool `read` with nextCursor: {next}]"
+            );
+            break;
+        }
+        cursor = Some(next);
+    }
+
+    if item_count == 0 {
+        return Ok("No source text returned.".to_owned());
+    }
+    Ok(text)
+}
+
+/// Paginate [`Hub::recall`] across `page.next` with a cursor cycle guard up to
+/// `max_bytes`, appending an explicit `nextCursor` continuation footer when
+/// additional pages remain so truncation is never silent.
+pub(crate) async fn collect_memories_text(
+    hub: &Hub,
+    principal: &Principal,
+    vaults: VaultSelector,
+    topic: Option<String>,
+    max_bytes: usize,
+    map_err: fn(HubError) -> (i64, String),
+) -> Result<String, (i64, String)> {
+    let mut text = String::new();
+    let mut cursor: Option<Cursor> = None;
+    let mut seen_cursors: HashSet<String> = HashSet::new();
+    let mut item_count = 0usize;
+
+    loop {
+        let mut query = RecallQuery::new(vaults.clone());
+        if let Some(ref topic_text) = topic {
+            query = query.with_text(topic_text.clone());
+        }
+        if let Some(active_cursor) = cursor.take() {
+            query = query.with_cursor(active_cursor);
+        }
+
+        let page = hub.recall(principal, query).await.map_err(map_err)?;
+
+        for fact in &page.items {
+            if item_count > 0 {
+                text.push('\n');
+            }
+            let _ = write!(
+                text,
+                "- [{}] {} (id={})",
+                fact.kind,
+                fact.statement.trim(),
+                fact.id
+            );
+            item_count = item_count.saturating_add(1);
+        }
+
+        let Some(next) = page.next else {
+            break;
+        };
+        if !seen_cursors.insert(next.as_str().to_owned()) {
+            let _ = write!(
+                text,
+                "\n\n[pagination stopped: repeated cursor '{next}'; use tool `recall` with nextCursor: {next}]"
+            );
+            break;
+        }
+        if text.len() >= max_bytes {
+            let _ = write!(
+                text,
+                "\n\n[truncated at {max_bytes} bytes; more memories available via tool `recall` with nextCursor: {next}]"
+            );
+            break;
+        }
+        cursor = Some(next);
+    }
+
+    if item_count == 0 {
+        return Ok("No remembered facts in scope.".to_owned());
+    }
+    Ok(text)
 }
 
 fn map_hub_error(err: HubError) -> (i64, String) {
@@ -267,49 +448,18 @@ fn map_hub_error(err: HubError) -> (i64, String) {
     }
 }
 
-fn format_memories(page: &ListPage<MemoryFact>) -> String {
-    if page.items.is_empty() {
-        return "No remembered facts in scope.".to_owned();
-    }
-    let mut out = String::new();
-    for (idx, fact) in page.items.iter().enumerate() {
-        if idx > 0 {
-            out.push('\n');
-        }
-        let _ = write!(
-            out,
-            "- [{}] {} (id={})",
-            fact.kind,
-            fact.statement.trim(),
-            fact.id
-        );
-    }
-    out
-}
-
-fn format_source_text(page: &ListPage<SourceText>) -> String {
-    if page.items.is_empty() {
-        return "No source text returned.".to_owned();
-    }
-    let mut out = String::new();
-    for (idx, chunk) in page.items.iter().enumerate() {
-        if idx > 0 {
-            out.push_str("\n\n");
-        }
-        let _ = writeln!(out, "# {} (id={})", chunk.document.title, chunk.id);
-        out.push_str(chunk.text.trim());
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn parses_valid_resource_uris_and_rejects_traversal() {
+    fn parses_valid_resource_uris_and_rejects_traversal_userinfo_and_empty_segments() {
         assert_eq!(
             parse_resource_uri("sourcework://memories"),
+            Ok(ResourceTarget::Memories)
+        );
+        assert_eq!(
+            parse_resource_uri("  sourcework://memories  "),
             Ok(ResourceTarget::Memories)
         );
         assert_eq!(
@@ -329,9 +479,26 @@ mod tests {
                 .map_err(|e| e.to_string())
         );
 
-        assert!(parse_resource_uri("https://example.com/doc").is_err());
-        assert!(parse_resource_uri("sourcework://document/..").is_err());
-        assert!(parse_resource_uri("sourcework://document/a%2Fb").is_err());
-        assert!(parse_resource_uri("sourcework://unknown/1").is_err());
+        for invalid in [
+            "https://example.com/doc",
+            "sourcework://document/..",
+            "sourcework://document/foo/../doc-1",
+            "sourcework://document/./doc-1",
+            "sourcework://document/a%2Fb",
+            "sourcework://document/a%00b",
+            "sourcework://unknown/1",
+            "sourcework://user:pass@document/doc-1",
+            "sourcework://user@memories",
+            "sourcework://memories/",
+            "sourcework://document/doc-1/",
+            "sourcework://document///doc-1",
+            "sourcework://vault//memories",
+            "sourcework://vault/work/memories/",
+        ] {
+            assert!(
+                parse_resource_uri(invalid).is_err(),
+                "expected URI rejection for '{invalid}'"
+            );
+        }
     }
 }

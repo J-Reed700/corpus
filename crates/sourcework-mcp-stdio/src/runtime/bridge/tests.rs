@@ -455,3 +455,49 @@ async fn extracts_jsonrpc_messages_from_sse_stream_responses() {
         r#"{"jsonrpc":"2.0","id":9,"result":{"ok":true}}"#
     );
 }
+
+#[tokio::test]
+async fn exits_promptly_when_stdout_is_closed_during_initialize() {
+    let calls = Arc::new(Mutex::new(Vec::new()));
+    let transport = FakeTransport {
+        replies: Mutex::new(VecDeque::from([Ok(HttpReply {
+            status: 200,
+            body: br#"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25"}}"#.to_vec(),
+        })])),
+        calls,
+    };
+
+    let Ok(url) = Url::parse("http://127.0.0.1:7420/mcp") else {
+        return;
+    };
+    let Ok(token) = BearerToken::new("tok-abc".to_owned()) else {
+        return;
+    };
+    let mut bridge = Bridge::new(url, token, transport);
+
+    let (mut stdin_tx, stdin_rx) = tokio::io::duplex(4096);
+    let (mut stdout_tx, stdout_rx) = tokio::io::duplex(64);
+    drop(stdout_rx);
+
+    assert!(stdin_tx
+        .write_all(
+            b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\"}}\n"
+        )
+        .await
+        .is_ok());
+
+    let res = tokio::time::timeout(Duration::from_secs(2), async {
+        let mut reader = BufReader::new(stdin_rx);
+        bridge.run(&mut reader, &mut stdout_tx).await
+    })
+    .await;
+    drop(stdin_tx);
+
+    assert!(
+        res.is_ok(),
+        "bridge must exit promptly when stdout is closed during initialize"
+    );
+    if let Ok(run_res) = res {
+        assert!(run_res.is_err());
+    }
+}

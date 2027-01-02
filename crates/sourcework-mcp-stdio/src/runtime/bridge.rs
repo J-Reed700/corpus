@@ -333,10 +333,15 @@ impl<T: HttpPostTransport + 'static> Bridge<T> {
                     if let Some(version) = negotiated {
                         self.protocol_version = Some(version);
                     }
+                    let mut stdout_closed = false;
                     for out_line in lines {
                         if out_tx.send(out_line).await.is_err() {
+                            stdout_closed = true;
                             break;
                         }
+                    }
+                    if stdout_closed {
+                        break;
                     }
                     continue;
                 }

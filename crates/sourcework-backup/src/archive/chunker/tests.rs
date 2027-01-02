@@ -53,14 +53,14 @@ fn chunking_is_deterministic_and_respects_physical_size_bounds() {
         let is_last = idx + 1 == first.len();
         if !is_last {
             assert!(
-                chunk.data.len() >= cfg.min_size && chunk.data.len() <= cfg.max_size,
+                chunk.data.len() >= cfg.min_size() && chunk.data.len() <= cfg.max_size(),
                 "chunk {idx} length {} outside {}..={}",
                 chunk.data.len(),
-                cfg.min_size,
-                cfg.max_size
+                cfg.min_size(),
+                cfg.max_size()
             );
         } else {
-            assert!(chunk.data.len() <= cfg.max_size);
+            assert!(chunk.data.len() <= cfg.max_size());
         }
         reconstructed.extend_from_slice(chunk.data);
     }
@@ -143,7 +143,7 @@ fn edge_cases_empty_tiny_and_all_zero_inputs() {
 
     let zeros = vec![0u8; 5000];
     let zero_chunks: Vec<_> = chunk_slice(&zeros, cfg).collect();
-    assert!(zero_chunks.iter().all(|c| c.data.len() <= cfg.max_size));
+    assert!(zero_chunks.iter().all(|c| c.data.len() <= cfg.max_size()));
     assert_eq!(
         zero_chunks.iter().map(|c| c.data.len()).sum::<usize>(),
         zeros.len()
@@ -286,4 +286,58 @@ fn manifest_validation_rejects_traversal_bad_magic_and_size_mismatch() {
         ChunkManifestV2::decode_zstd(b"SRCWBKP\x03xxxx"),
         Err(ArchiveError::UnsupportedVersion(3))
     ));
+}
+
+#[test]
+fn config_and_manifest_reject_invalid_bounds_duplicates_bad_parent_and_noncanonical_paths() {
+    assert!(ChunkingConfig::new(0, 0, 0).is_err());
+    assert!(ChunkingConfig::new(64, 32, 128).is_err());
+    assert!(ChunkingConfig::new(64, 256, 128).is_err());
+    assert!(ChunkingConfig::new(64, 128, MAX_ALLOWED_CHUNK_SIZE + 1).is_err());
+
+    let cfg = ChunkingConfig::default();
+    assert!(matches!(
+        ChunkManifestV2::new(
+            "2026-09-16T00:00:00Z",
+            "1.0.0",
+            Some("not-a-valid-sha256".to_string()),
+            cfg,
+        ),
+        Err(ArchiveError::Corrupt(_))
+    ));
+
+    let mut m = ChunkManifestV2::new("2026-09-16T00:00:00Z", "1.0.0", None, cfg).unwrap();
+    for bad_path in ["a/b/", "a//b", "a\0b", "./a.md", "a/./b.md", "/abs.md"] {
+        let res = m.push_entry(ChunkedEntry {
+            path: bad_path.to_string(),
+            size: 0,
+            mtime: None,
+            mode: None,
+            chunks: Vec::new(),
+        });
+        assert!(
+            matches!(res, Err(ArchiveError::Corrupt(_))),
+            "expected rejection for path '{bad_path}'"
+        );
+    }
+
+    let valid_entry = ChunkedEntry {
+        path: "vault/note.md".to_string(),
+        size: 0,
+        mtime: None,
+        mode: None,
+        chunks: Vec::new(),
+    };
+    m.push_entry(valid_entry.clone()).unwrap();
+    assert!(matches!(
+        m.push_entry(valid_entry.clone()),
+        Err(ArchiveError::Corrupt(_))
+    ));
+
+    // Also caught by `validate()` on a deserialized manifest with duplicates or bad parent.
+    m.entries.push(valid_entry);
+    assert!(matches!(m.validate(), Err(ArchiveError::Corrupt(_))));
+    m.entries.pop();
+    m.parent_manifest_id = Some("bad-parent".to_string());
+    assert!(matches!(m.validate(), Err(ArchiveError::Corrupt(_))));
 }

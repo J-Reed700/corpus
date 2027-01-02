@@ -321,12 +321,15 @@ const GEAR_TABLE: [u64; 256] = [
     0xe23f_a3d2_ba84_472e,
 ];
 
-/// FastCDC chunk sizing parameters.
+/// FastCDC chunk sizing parameters, valid by construction.
+///
+/// Fields are private so every instance satisfies
+/// `MIN_ALLOWED_CHUNK_SIZE <= min_size <= avg_size <= max_size <= MAX_ALLOWED_CHUNK_SIZE`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ChunkingConfig {
-    pub min_size: usize,
-    pub avg_size: usize,
-    pub max_size: usize,
+    min_size: usize,
+    avg_size: usize,
+    max_size: usize,
 }
 
 impl Default for ChunkingConfig {
@@ -362,6 +365,18 @@ impl ChunkingConfig {
             avg_size,
             max_size,
         })
+    }
+
+    pub const fn min_size(self) -> usize {
+        self.min_size
+    }
+
+    pub const fn avg_size(self) -> usize {
+        self.avg_size
+    }
+
+    pub const fn max_size(self) -> usize {
+        self.max_size
     }
 
     fn masks(self) -> (u64, u64) {
@@ -466,6 +481,9 @@ impl<'a> Iterator for ChunkIter<'a> {
             return None;
         }
         let cut = next_chunk_len(self.remaining, self.config);
+        if cut == 0 {
+            return None;
+        }
         let (head, tail) = self.remaining.split_at_checked(cut)?;
         let offset = self.offset;
         self.offset = self.offset.saturating_add(head.len() as u64);
@@ -585,6 +603,13 @@ impl ChunkManifestV2 {
         config: ChunkingConfig,
     ) -> Result<Self, ArchiveError> {
         let valid = ChunkingConfig::new(config.min_size, config.avg_size, config.max_size)?;
+        if let Some(ref parent_id) = parent_manifest_id {
+            if !is_valid_sha256_hex(parent_id) {
+                return Err(ArchiveError::Corrupt(format!(
+                    "invalid parent_manifest_id digest '{parent_id}'"
+                )));
+            }
+        }
         Ok(Self {
             version: FORMAT_VERSION_V2,
             created_at: created_at.into(),
@@ -604,7 +629,20 @@ impl ChunkManifestV2 {
     /// Add a chunked file entry and update `total_plaintext_bytes`.
     pub fn push_entry(&mut self, entry: ChunkedEntry) -> Result<(), ArchiveError> {
         validate_entry(&entry, self.max_chunk_size)?;
-        self.total_plaintext_bytes = self.total_plaintext_bytes.saturating_add(entry.size);
+        if self
+            .entries
+            .iter()
+            .any(|existing| existing.path == entry.path)
+        {
+            return Err(ArchiveError::Corrupt(format!(
+                "duplicate chunk manifest entry path '{}'",
+                entry.path
+            )));
+        }
+        self.total_plaintext_bytes = self
+            .total_plaintext_bytes
+            .checked_add(entry.size)
+            .ok_or_else(|| ArchiveError::Corrupt("manifest byte total overflow".to_string()))?;
         self.entries.push(entry);
         Ok(())
     }
@@ -614,14 +652,28 @@ impl ChunkManifestV2 {
         if self.version != FORMAT_VERSION_V2 {
             return Err(ArchiveError::UnsupportedVersion(self.version));
         }
+        if let Some(ref parent_id) = self.parent_manifest_id {
+            if !is_valid_sha256_hex(parent_id) {
+                return Err(ArchiveError::Corrupt(format!(
+                    "invalid parent_manifest_id digest '{parent_id}'"
+                )));
+            }
+        }
         let _ = ChunkingConfig::new(
             self.min_chunk_size as usize,
             self.avg_chunk_size as usize,
             self.max_chunk_size as usize,
         )?;
+        let mut seen_paths = HashSet::with_capacity(self.entries.len());
         let mut total = 0u64;
         for entry in &self.entries {
             validate_entry(entry, self.max_chunk_size)?;
+            if !seen_paths.insert(entry.path.as_str()) {
+                return Err(ArchiveError::Corrupt(format!(
+                    "duplicate chunk manifest entry path '{}'",
+                    entry.path
+                )));
+            }
             total = total
                 .checked_add(entry.size)
                 .ok_or_else(|| ArchiveError::Corrupt("manifest byte total overflow".to_string()))?;
@@ -775,15 +827,28 @@ fn validate_entry(entry: &ChunkedEntry, max_chunk_size: u32) -> Result<(), Archi
 }
 
 fn validate_entry_path(raw: &str) -> Result<(), ArchiveError> {
-    if raw.is_empty() || raw.contains('\\') || raw.starts_with('/') {
+    if raw.is_empty()
+        || raw.contains('\0')
+        || raw.contains('\\')
+        || raw.starts_with('/')
+        || raw.ends_with('/')
+        || raw.contains("//")
+    {
         return Err(ArchiveError::Corrupt(format!(
             "unsafe chunk manifest entry path '{raw}'"
         )));
     }
-    let mut has_normal = false;
+    let mut parts = Vec::new();
     for component in Path::new(raw).components() {
         match component {
-            Component::Normal(_) => has_normal = true,
+            Component::Normal(part) => {
+                let Some(segment) = part.to_str() else {
+                    return Err(ArchiveError::Corrupt(format!(
+                        "non-UTF-8 chunk manifest entry path '{raw}'"
+                    )));
+                };
+                parts.push(segment);
+            }
             _ => {
                 return Err(ArchiveError::Corrupt(format!(
                     "unsafe chunk manifest entry path '{raw}'"
@@ -791,9 +856,9 @@ fn validate_entry_path(raw: &str) -> Result<(), ArchiveError> {
             }
         }
     }
-    if !has_normal {
+    if parts.is_empty() || parts.join("/") != raw {
         return Err(ArchiveError::Corrupt(format!(
-            "empty chunk manifest entry path '{raw}'"
+            "non-canonical chunk manifest entry path '{raw}'"
         )));
     }
     Ok(())
