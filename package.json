@@ -173,7 +173,7 @@
     "sass": "^1.105.1",
     "katex": "$katex",
     "readdir-glob": {
-      "minimatch": "^11.0.13"
+      "minimatch": "^11.0.33"
     },
     "css-what": "^8.1.0",
     "parse5": "^8.1.1"
