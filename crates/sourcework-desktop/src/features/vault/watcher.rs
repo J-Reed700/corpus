@@ -239,7 +239,7 @@ impl VaultWatcherHandle {
 
         // notify doesn't follow symlinks; canonicalize so a vault
         // pointed at e.g. `~/Dropbox/Sourcework` watches the target.
-        let vault_root = match tokio::fs::canonicalize(&configured_root).await {
+        let watch_root = match tokio::fs::canonicalize(&configured_root).await {
             Ok(canonical) => canonical,
             Err(e) => {
                 tracing::warn!(
@@ -247,7 +247,7 @@ impl VaultWatcherHandle {
                     error = %e,
                     "vault watcher: failed to canonicalize vault root — using configured path verbatim"
                 );
-                configured_root
+                configured_root.clone()
             }
         };
 
@@ -265,7 +265,8 @@ impl VaultWatcherHandle {
         let task_cancel = cancel.clone();
         let handle = self.inner.background.spawn(async move {
             run_watcher(
-                vault_root,
+                watch_root,
+                configured_root,
                 database,
                 app_handle,
                 suppression,
@@ -296,6 +297,8 @@ impl VaultWatcherHandle {
 
 #[allow(clippy::too_many_arguments)]
 async fn run_watcher(
+    watch_root: PathBuf,
+    // The folder as the settings name it, which is how the mirror knows it.
     vault_root: PathBuf,
     database: Database,
     app_handle: AppHandleCell,
@@ -314,7 +317,6 @@ async fn run_watcher(
     let wake = Arc::new(tokio::sync::Notify::new());
     let callback_overflow = overflow.clone();
     let callback_wake = wake.clone();
-    let watch_root = vault_root.clone();
     let _debouncer = match tokio::task::spawn_blocking(move || {
         let mut watcher =
             notify::recommended_watcher(move |result: notify::Result<notify::Event>| {

@@ -210,6 +210,44 @@ describe('useJournalNote pages', () => {
     expect(result.current.activeNote?.content).toBe('unsaved work');
   });
 
+  describe('when the page changed outside the editor', () => {
+    const typed = async () => {
+      const mounted = mount();
+      const { result } = mounted;
+      await waitFor(() => expect(result.current.activeNote?.id).toBe('note_journal'));
+      updateWorkspaceNote.mockResolvedValueOnce({
+        ok: false, error: 'This page changed elsewhere.', details: { code: 'CONFLICT', message: 'This page changed elsewhere.' },
+      });
+      act(() => result.current.updateNote((current) => ({ ...current, content: 'my draft' })));
+      await act(async () => { await result.current.saveNow(); });
+      expect(result.current.draftBlock).toBe('changed');
+      expect(result.current.activeNote?.content).toBe('my draft');
+      return result;
+    };
+
+    it('keeps the draft as a new page, and leaves the saved page alone', async () => {
+      const result = await typed();
+      updateWorkspaceNote.mockClear();
+      await act(async () => { expect(await result.current.saveDraftAsNewPage()).toBe(true); });
+      expect(updateWorkspaceNote).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ id: 'note_new', content: 'my draft', title: 'Journal · Journal 1 (my draft)' }),
+      );
+      expect(result.current.activeNote).toMatchObject({ id: 'note_new', content: 'my draft' });
+      expect(result.current.hasPendingChanges).toBe(false);
+      expect(result.current.draftBlock).toBeNull();
+      expect(result.current.pages.find((page) => page.id === 'note_journal')?.content).toBe('today');
+    });
+
+    it('reloads the saved page when the draft is given up', async () => {
+      const result = await typed();
+      await act(async () => { await result.current.discardDraft(); });
+      await waitFor(() => expect(result.current.activeNote?.content).toBe('today'));
+      expect(result.current.hasPendingChanges).toBe(false);
+      expect(result.current.saveError).toBeNull();
+      expect(result.current.draftBlock).toBeNull();
+    });
+  });
+
   it('opens the newest page rather than minting another when none carries the journal’s name', async () => {
     // Renaming the journal, or its first page, used to leave no title match —
     // and every such load added one more "Journal · …" page to the list.

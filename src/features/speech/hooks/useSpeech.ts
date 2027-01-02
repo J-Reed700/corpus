@@ -51,6 +51,11 @@ export function useStopSpeechOnChange(key: unknown) {
   useEffect(() => () => speechPlayer.stop(), [key]);
 }
 
+/** Stops reading `sourceId` when the text it names leaves the screen. */
+export function useStopSpeechOnLeave(sourceId: string) {
+  useEffect(() => () => speechPlayer.stop(sourceId), [sourceId]);
+}
+
 /** The chosen voice, or the default once its files are gone. */
 function usableVoice(chosen: string, speech: SpeechStatusDto | undefined) {
   if (!speech || speech.voices.some((voice) => voice.id === chosen && voice.downloaded)) return chosen;

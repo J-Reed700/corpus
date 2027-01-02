@@ -6,10 +6,11 @@ import { Bookmark, Loader2, MessageSquare, Search } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
 import { SPOTLIGHT_PAGE_SIZE, useSpotlightSearch } from '@/features/chat/hooks/useSpotlightSearch';
 import { normalizeHexColor } from '@/features/spaces';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { useDebounce } from '@/hooks/ui/useDebounce';
+import { conversationMessageHref } from '@/shared/conversations/conversationHref';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationDto, ConversationMessageBookmarkDto } from '@/types';
-import { scrollToMessage } from '@/utils/chat/chatMessageNavigation';
 import { formatChatTimestamp } from '@/utils/formatting/dateUtils';
 
 
@@ -23,6 +24,7 @@ type SpotlightItem =
   | { kind: 'bookmark'; key: string; bookmark: ConversationMessageBookmarkDto };
 
 export function ConversationSpotlight({ isOpen, onClose }: ConversationSpotlightProps) {
+  const navigate = useAppNavigate();
   const prefersReducedMotion = useReducedMotion();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -79,10 +81,9 @@ export function ConversationSpotlight({ isOpen, onClose }: ConversationSpotlight
       return;
     }
 
-    await selectConversation(item.bookmark.conversationId);
     onClose();
-    scrollToMessage(item.bookmark.messageId);
-  }, [onClose, selectConversation]);
+    navigate(conversationMessageHref(item.bookmark.conversationId, item.bookmark.messageId));
+  }, [navigate, onClose, selectConversation]);
 
   useEffect(() => {
     if (!isOpen) return;

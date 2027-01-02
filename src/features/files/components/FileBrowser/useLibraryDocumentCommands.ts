@@ -8,7 +8,7 @@ import { type DocumentMetadata, type FileBrowserActions } from '@/types/domain/f
 
 import { errorMessage, plural } from './fileBrowserHelpers';
 
-/** Reindexing, unindexing, and adding the selection to a space, with their toasts. */
+/** Reindexing and adding the selection to a space, with their toasts. */
 export function useLibraryDocumentCommands({
   documentActions,
   selectedDocumentIds,
@@ -18,7 +18,6 @@ export function useLibraryDocumentCommands({
   selectedDocumentIds: Set<string>;
   clearSelection: FileBrowserActions['clearSelection'];
 }) {
-
   const isAssigningSpace = documentActions.addToSpace.isPending;
   const spacesQuery = useSpacesQuery();
   // Open spaces first, then archived ones, each by name.
@@ -30,7 +29,7 @@ export function useLibraryDocumentCommands({
   );
   const isLoadingSpaces = spacesQuery.isLoading;
 
-  const { reindex, removeFromIndex: unindex, addToSpace } = documentActions;
+  const { reindex, addToSpace } = documentActions;
 
   const reindexDocument = useCallback(
     async (doc: DocumentMetadata) => {
@@ -42,18 +41,6 @@ export function useLibraryDocumentCommands({
       }
     },
     [reindex]
-  );
-
-  const removeFromIndex = useCallback(
-    async (doc: DocumentMetadata) => {
-      try {
-        await unindex.mutateAsync(doc);
-        toast.success(`Removed ${doc.fileName} from the index`);
-      } catch (error) {
-        toast.error(`Couldn't remove ${doc.fileName} from the index`, { message: describeError(error) });
-      }
-    },
-    [unindex]
   );
 
   const handleBulkAssignToSpace = useCallback(async (spaceId: string) => {
@@ -77,7 +64,6 @@ export function useLibraryDocumentCommands({
     isLoadingSpaces,
     isAssigningSpace,
     reindexDocument,
-    removeFromIndex,
     handleBulkAssignToSpace,
   };
 }

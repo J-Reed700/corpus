@@ -16,7 +16,6 @@ const doc = { id: 'd1', fileName: 'medieval-trade.pdf' } as DocumentMetadata;
 
 const makeActions = () => ({
   reindex: { mutateAsync: vi.fn().mockResolvedValue(undefined) },
-  removeFromIndex: { mutateAsync: vi.fn().mockResolvedValue(undefined) },
   addToSpace: { mutateAsync: vi.fn().mockResolvedValue(undefined), isPending: false },
 });
 
@@ -63,15 +62,6 @@ describe('useLibraryDocumentCommands', () => {
     actions.reindex.mutateAsync.mockRejectedValueOnce(new Error('file moved'));
     await act(() => result.current.reindexDocument(doc));
     expect(h.toast.error).toHaveBeenCalledWith("Couldn't reindex medieval-trade.pdf", { message: 'file moved' });
-  });
-
-  it('removes from the index and reports either way', async () => {
-    const { result, actions } = setup();
-    await act(() => result.current.removeFromIndex(doc));
-    expect(h.toast.success).toHaveBeenCalledWith('Removed medieval-trade.pdf from the index');
-    actions.removeFromIndex.mutateAsync.mockRejectedValueOnce('locked');
-    await act(() => result.current.removeFromIndex(doc));
-    expect(h.toast.error).toHaveBeenCalledWith("Couldn't remove medieval-trade.pdf from the index", { message: 'locked' });
   });
 
   it('adds the selection to a space and clears it', async () => {

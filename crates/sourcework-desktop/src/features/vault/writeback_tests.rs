@@ -569,6 +569,46 @@ async fn a_file_that_is_no_longer_the_note_is_set_aside() {
     assert_eq!(note.content, "edited in Sourcework");
 }
 
+#[tokio::test]
+async fn a_restored_note_wins_over_the_newer_file_which_is_kept_beside_it() {
+    let (pool, db, dir, target, suppression, app_handle) = own_write_fixture().await;
+    pass_over_n1(&db, &suppression, &app_handle, &target).await;
+    let later = tokio::fs::read_to_string(&target)
+        .await
+        .unwrap()
+        .replace("tags: []", "tags: [\"baking\"]")
+        .replace("first", "written after the backup");
+    tokio::fs::write(&target, &later).await.unwrap();
+    for statement in [
+        "INSERT INTO vault_write_outbox(note_id, revision) VALUES ('n1', 'restore') \
+         ON CONFLICT(note_id) DO UPDATE SET revision = excluded.revision, mirror_complete = 0",
+        "UPDATE vault_mirror_state SET last_mirrored_sha256 = 'restored' WHERE note_id = 'n1'",
+    ] {
+        sqlx::query(statement).execute(&pool).await.unwrap();
+    }
+
+    pass_over_n1(&db, &suppression, &app_handle, &target).await;
+
+    let note = super::super::repository::workspace_notes(&db)
+        .get("n1")
+        .await
+        .unwrap();
+    assert_eq!(note.content, "first", "the restored text stays");
+    let on_disk = tokio::fs::read_to_string(&target).await.unwrap();
+    assert!(
+        on_disk.contains("first") && on_disk.contains("baking"),
+        "{on_disk}"
+    );
+    let mut kept = Vec::new();
+    let mut entries = tokio::fs::read_dir(dir.path().join("notes")).await.unwrap();
+    while let Some(entry) = entries.next_entry().await.unwrap() {
+        if entry.path() != target {
+            kept.push(tokio::fs::read_to_string(entry.path()).await.unwrap());
+        }
+    }
+    assert_eq!(kept, [later], "the newer file is kept beside the note");
+}
+
 /// Sourcework's write of one save lands but is never recorded, and the write of
 /// the next save is begun but never lands. The file then holds Sourcework's own
 /// earlier text, not an outside edit, so the newer save is written over it

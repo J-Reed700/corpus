@@ -26,7 +26,7 @@ vi.mock('@/lib/api/api', () => ({ default: {
 const label = (value: string) => CONFLICT_POLICIES.find((option) => option.value === value)!.label;
 const ok = <T,>(data: T) => ({ ok: true as const, data });
 const fail = (error: string) => ({ ok: false as const, error });
-const manifest = { format: 'lattice.learning-pack', version: 4, schemaVersion: 20261013000000, packId: 'pack-1', title: 'Field biology', createdAt: 1_790_000_000_000, applicationVersion: '1.0.0', rootSha256: 'root-checksum', privacy: { includesPrivateChat: false, includesCredentials: false, includesAnswerKeys: true, includesHiddenEvaluators: false, includesLearnerEvidence: true, includesPracticalArtifacts: true, includesFullSourceBodies: false, sourceBodyRedistributionConfirmed: false, omittedItems: [] }, entries: [] };
+const manifest = { format: 'lattice.learning-pack', version: 4, schemaVersion: 20261013000000, packId: 'pack-1', title: 'Field biology', createdAt: 1_790_000_000_000, applicationVersion: '1.0.0', rootSha256: 'root-checksum', privacy: { includesPrivateChat: false, includesCredentials: false, includesAnswerKeys: true, includesHiddenEvaluators: false, includesLearnerEvidence: true, includesPracticalArtifacts: true, includesFullSourceBodies: false, sourceBodyRedistributionConfirmed: false, omittedItems: [] }, entries: [{ path: 'evidence/attempts.json', kind: 'evidence', sha256: 'evidence-checksum', bytes: 1 }] };
 type Conflict = { kind: string; existingId: string | null; existingTitle: string | null; reason: string | null; clearsWith: string[] };
 // The choices the backend says clear each kind; every other kind clears only with a copy.
 const CLEARS_WITH: Record<string, string[]> = { program: ['replace_after_backup', 'create_copy'], pack_schema: [] };

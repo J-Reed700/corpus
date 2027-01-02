@@ -388,7 +388,7 @@ impl<'a> ForgeFacade<'a> {
             .await
     }
 
-    pub async fn remove_host(&self, host: &str) -> Result<()> {
+    pub async fn remove_host(&self, host: &str) -> Result<u32> {
         self.0.remove_forge_host(host).await
     }
 

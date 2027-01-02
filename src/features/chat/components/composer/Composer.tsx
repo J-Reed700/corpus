@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { ArrowUp, ChevronDown, Library, Loader2, Paperclip, Settings2, Square } from 'lucide-react';
 
+import { shortcutLabel } from '@/config/shortcuts';
 import { ChatDropStaging } from '@/features/chat/components/ChatDropStaging';
 import { ChatModelNotice, type ChatModelNoticeProps } from '@/features/chat/components/ChatModelNotice';
 import { ChatModelButton, type ChatModelButtonProps } from '@/features/chat/components/composer/ChatModelButton';
@@ -285,7 +286,7 @@ export function Composer({
                     : isCompacting
                       ? <span className="truncate">Compacting context…</span>
                       : input.trim()
-                        ? <span className="truncate">↵ send · ⇧↵ new line</span>
+                        ? <span className="truncate">{`↵ send · ${shortcutLabel('⇧↵')} new line`}</span>
                         : ''}
             </span>
 

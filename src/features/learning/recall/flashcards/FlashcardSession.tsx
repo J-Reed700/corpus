@@ -192,7 +192,7 @@ export function FlashcardSession({ cards, mode, title, onClose, targetAt }: { ca
     <div ref={sessionRef} className="mb-8 h-1 overflow-hidden rounded-full bg-surface-raised" role="progressbar" aria-label="Session progress" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}><div className="h-full bg-accent transition-all duration-fast" style={{ width: `${done / total * 100}%` }} /></div>
     {attemptNumber > 0 && !revealed && <p className="mb-4 text-xs text-text-muted">Back again: you missed this earlier in the session. Answer it from memory once more.</p>}
     {(revealed || seconds > 0) && <p className="mb-4 text-xs text-text-muted">{card.topic}</p>}
-    <div role="heading" aria-level={2} className="font-serif text-2xl leading-relaxed text-text-primary"><CardText text={card.question} /></div>
+    <div role="heading" aria-level={2} className="font-serif text-2xl leading-relaxed text-text-primary"><CardText text={revealed ? card.question : card.askedQuestion ?? card.question} /></div>
     {mode === 'flashcard' && !revealed && seconds > 0 && <AnswerClock key={`${card.id}:${attemptNumber}`} seconds={seconds} />}
     {mode === 'flashcard' && !revealed && <label className="mt-6 block text-xs text-text-muted">
       Your answer <span className="text-text-muted">· committing to one before you look is what makes it stick</span>

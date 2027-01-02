@@ -14,7 +14,7 @@ import { listAllBatchJobs, deleteBatchJob, retryFailedItems, getBatchJobDetails,
 import { validateIndexablePath } from '@/utils/files/indexingFileValidation';
 
 interface ImportHistoryProps { onRefresh?: () => void; }
-const isActive = (job: BatchJobSummary) => ['running', 'pending', 'processing'].includes(job.status);
+const isActive = (job: Pick<BatchJobSummary, 'status'>) => ['running', 'pending', 'processing'].includes(job.status);
 const message = (error: unknown) => error instanceof Error ? error.message : String(error);
 const itemPriority = (status: string) => ['processing', 'running'].includes(status) ? 0 : status === 'failed' ? 1 : status === 'pending' ? 2 : 3;
 /** When an import was added, or nothing when its time cannot be read. */
@@ -32,6 +32,9 @@ function jobStatusLabel(job: BatchJobSummary): string {
   if (job.status === 'failed') return 'Failed';
   return `${job.completedItems} imported`;
 }
+
+/** An import that stopped as a whole leaves files it never reached; they can be tried again too. */
+const stoppedEarly = (job: BatchJobSummary) => job.status === 'failed' && job.completedItems + job.failedItems < job.totalItems;
 
 function recoveryHint(error: string | null): string {
   if (/OCR|selectable text/i.test(error ?? '')) {
@@ -196,9 +199,10 @@ export const ImportHistory: FC<ImportHistoryProps> = ({ onRefresh }) => {
                   {addedAt(job.createdAt) && <div className="text-xs text-text-muted">{addedAt(job.createdAt)}</div>}
                 </button>
                 <span role="status" className="text-xs text-text-secondary">{detailError ? 'Status unavailable' : jobStatusLabel(job)}</span>
-                {job.failedItems > 0 && <button type="button" disabled={disabled} onClick={() => { void recover(job); }} className="text-xs text-accent hover:underline disabled:opacity-50">Retry all failed</button>}
+                {(job.failedItems > 0 || stoppedEarly(job)) && <button type="button" disabled={disabled} onClick={() => { void recover(job); }} className="text-xs text-accent hover:underline disabled:opacity-50">{stoppedEarly(job) ? 'Retry unfinished' : 'Retry all failed'}</button>}
                 {!isActive(job) && <button type="button" disabled={disabled} onClick={() => { void removeJob(job); }} className="text-xs text-text-tertiary hover:text-text-primary">Remove</button>}
               </div>
+              {stoppedEarly(job) && summary.error && <p role="alert" className="pb-3 text-sm text-text-secondary">{summary.error}</p>}
               {actionErrors[job.id] && <p role="alert" className="pb-3 text-sm text-text-secondary">{actionErrors[job.id]}</p>}
               {detailError && <p role="alert" className="pb-3 text-sm text-text-secondary">Could not load files: {message(detailError)}. Displayed results may be out of date.{' '}
                 <button type="button" onClick={() => { void refreshNow(); }} className="text-accent underline">Refresh files</button>

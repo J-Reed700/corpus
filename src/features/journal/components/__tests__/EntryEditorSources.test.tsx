@@ -124,9 +124,12 @@ function buildContext(
       isLoadingNote: false,
       loadError: null,
       saveError: null,
+      draftBlock: null,
       hasPendingChanges: false,
       isSaving: false,
       onSaveNow: vi.fn(),
+      onDiscardDraft: vi.fn(),
+      onSaveDraftAsNewPage: vi.fn(),
       onUpdateNoteContent: vi.fn(),
     },
     highlights: {

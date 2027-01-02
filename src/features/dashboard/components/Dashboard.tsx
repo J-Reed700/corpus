@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 
 import { RollingNumber } from '@/components/ui/display/RollingNumber';
+import { shortcutLabel } from '@/config/shortcuts';
 import { useApi } from '@/contexts/ApiContext';
 import { useCorpusShapeQuery } from '@/features/corpus-shape';
 import { useDashboardQuery } from '@/features/dashboard/hooks/useDashboardQuery';
@@ -34,6 +35,7 @@ import { toast } from '@/stores/toastStore';
 import type { RecentDocument } from '@/types';
 import type { ConversationMessageBookmarkDto } from '@/types/api/conversation';
 import type { SourceWithMetadata } from '@/types/domain/conversation';
+import { opensInReader } from '@/utils/files/fileTypeDetector';
 import { formatBytes, formatRelativeTime } from '@/utils/formatting/formatters';
 
 import { ActiveSpacesSection } from './ActiveSpacesSection';
@@ -170,7 +172,7 @@ export const Dashboard = () => {
 
   const openDocument = async (doc: RecentDocument) => {
     const { source } = fromRecentDocument(doc);
-    if (/^https?:\/\//i.test(source.filePath)) {
+    if (opensInReader(source.filePath)) {
       setPreviewSource(source);
       return;
     }
@@ -258,7 +260,7 @@ export const Dashboard = () => {
         >
           <Search className="h-4 w-4 text-text-tertiary transition-colors duration-fast group-hover:text-accent" strokeWidth={1.7} />
           <span className="flex-1 text-sm text-text-muted">Find a document, an idea, a connection…</span>
-          <kbd className="kbd">⌘K</kbd>
+          <kbd className="kbd">{shortcutLabel('⌘K')}</kbd>
         </button>
 
         <div className="mb-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
@@ -276,7 +278,7 @@ export const Dashboard = () => {
                 <span className="flex items-center justify-between gap-1">
                   <span className="truncate font-sans text-ui font-semibold tracking-[-0.015em] text-text-primary">{label}</span>
                   <kbd className="hidden font-sans text-xxs tabular-nums text-text-muted opacity-0 transition-opacity duration-fast group-hover:opacity-100 sm:inline">
-                    {shortcut}
+                    {shortcutLabel(shortcut)}
                   </kbd>
                 </span>
                 <span className="block truncate text-xxs text-text-muted">{detail}</span>

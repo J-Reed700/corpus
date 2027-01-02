@@ -39,6 +39,13 @@ impl SetApiKeyUseCase {
             message: Some(format!("API key for {} set successfully", service)),
         })
     }
+
+    /// Forget the key of `service`.
+    pub async fn remove(&self, service: &str) -> Result<(), AppError> {
+        self.credentials.delete_api_key(service).await?;
+        tracing::info!(service = %service, "API key removed");
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -231,5 +238,15 @@ mod tests {
 
         let stored = mock_port.get_api_key("服务名称").await.unwrap();
         assert_eq!(stored, Some("key".to_string()));
+    }
+
+    #[tokio::test]
+    async fn a_removed_key_is_gone_and_removing_it_again_is_no_error() {
+        let port = Arc::new(MockCredentialsPort::new());
+        port.set_api_key("cloud-llm-openai", "key").await.unwrap();
+        let use_case = SetApiKeyUseCase::new(port.clone());
+        use_case.remove("cloud-llm-openai").await.unwrap();
+        assert!(!port.has_api_key("cloud-llm-openai").await.unwrap());
+        use_case.remove("cloud-llm-openai").await.unwrap();
     }
 }

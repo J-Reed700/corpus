@@ -134,8 +134,9 @@ export function TiptapEditor({
     if (!isNewEditor && value === lastEmittedMarkdownRef.current) return;
     const currentMd = getMarkdownFromEditor(editor);
     if (currentMd !== value) {
-      // Loading content is not an edit; suppress updates on this transaction.
-      editor.commands.setContent(value, { emitUpdate: false });
+      // Loading content is not an edit: it emits no update, and undo never goes
+      // back past it to text that belonged to something else.
+      editor.chain().setMeta('addToHistory', false).setContent(value, { emitUpdate: false }).run();
     }
     lastEmittedMarkdownRef.current = value;
   }, [editor, value]);

@@ -46,20 +46,6 @@ export function RouterTuningSection({
         />
       </SettingsRow>
 
-      <SettingsRow label="Prefer the last document">
-        <Switch
-          className={SWITCH_CLASS}
-          checked={routerDraft.preferLastDocument}
-          onCheckedChange={(checked) => {
-            setRouterDraft((previous) =>
-              previous ? { ...previous, preferLastDocument: checked } : previous,
-            );
-            void saveRouterField('preferLastDocument', checked);
-          }}
-          aria-label="Prefer the last document"
-        />
-      </SettingsRow>
-
       <SettingsRow label="Router model" htmlFor="router-model">
         <div className="w-full max-w-[240px]">
           <Input

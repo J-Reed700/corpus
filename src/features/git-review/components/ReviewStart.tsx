@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { ArrowRight, FileText, FolderOpen, GitCompareArrows, Map, MessageSquarePlus, Pencil, Table2 } from 'lucide-react';
 
 import { PageHeader, SectionHeading } from '@/components/ui/layout/PageHeader';
-import { isMacOS } from '@/config/shortcuts';
+import { shortcutLabel } from '@/config/shortcuts';
 import { useExplorerFolders } from '@/features/explorer';
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type * as Wire from '@/lib/bindings';
@@ -61,7 +61,7 @@ export function ReviewStart({ root }: ReviewStartProps) {
   const looking = reviews.isPending || probes.some((probe) => probe.isPending);
   const unopened = root !== null ? probes[candidates.indexOf(root)] : undefined;
   const recent = reviews.data ?? [];
-  const editShortcut = isMacOS() ? '⌘E' : 'Ctrl+E';
+  const editShortcut = shortcutLabel('⌘E');
 
   return (
     <div

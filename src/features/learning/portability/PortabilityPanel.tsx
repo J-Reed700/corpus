@@ -19,6 +19,15 @@ const STAYS_BEHIND: Record<LearningPackStaysBehindKind, [one: string, many: stri
   notebook_notes: ['lesson note', 'lesson notes'],
   practical_drafts: ['lab draft', 'lab drafts'],
   unfinished_lesson_reviews: ['unfinished lesson review', 'unfinished lesson reviews'],
+  exercise_sessions: ['coding session', 'coding sessions'],
+  scorecards: ['interview scorecard', 'interview scorecards'],
+  drill_attempts: ['review drill result', 'review drill results'],
+  drills: ['review drill not tried yet', 'review drills not tried yet'],
+  deck_target: ['flashcard target date', 'flashcard target dates'],
+  practice_profile: ['“Preparing for” profile', '“Preparing for” profiles'],
+  plan_changes: ['change to the course plan', 'changes to the course plan'],
+  trust_choices: ['source trust choice', 'source trust choices'],
+  tutor_chats: ['tutor chat', 'tutor chats'],
   tangent_chats: ['tangent chat', 'tangent chats'],
   verifier_consent: ['Verifier audit consent', 'Verifier audit consents'],
 };
@@ -70,7 +79,7 @@ export function PortabilityPanel({ programId, onImported }: { programId: string;
 
   return <div className="space-y-5" data-testid="learning-portability-workspace">
     <header className="rounded-xl border border-border-subtle bg-surface p-5 sm:p-6">
-      <div className="flex items-start gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-muted text-accent"><Archive size={16} /></span><div><p className="text-xxs font-semibold uppercase tracking-[.16em] text-accent">Portable learning</p><h3 className="mt-1 font-sans text-xl font-semibold tracking-tight text-text-primary">Move this course to another computer</h3><p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">Save the course and your progress to a file, copy it across, and import it on the other computer. It opens at the lesson you left off, with your flashcard schedule and quiz history. Every import is previewed first; nothing is written until you apply it.</p></div></div>
+      <div className="flex items-start gap-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-muted text-accent"><Archive size={16} /></span><div><p className="text-xxs font-semibold uppercase tracking-[.16em] text-accent">Portable learning</p><h3 className="mt-1 font-sans text-xl font-semibold tracking-tight text-text-primary">Move this course to another computer</h3><p className="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">Save the course and your progress to a file, copy it across, and import it on the other computer. It opens at the lesson you left off, with your flashcard schedule and quiz history. Anything that stays on this computer is listed below. Every import is previewed first; nothing is written until you apply it.</p></div></div>
       <div className="mt-5 grid gap-3 border-t border-border-subtle pt-4 sm:grid-cols-3"><div className="space-y-1"><ShieldCheck size={15} className="text-success-fg" /><p className="text-xs font-medium text-text-primary">Private by default</p><p className="text-xs leading-4 text-text-muted">Credentials and Sourcework chat outside this program are never included.</p></div><div className="space-y-1"><LockKeyhole size={15} className="text-accent" /><p className="text-xs font-medium text-text-primary">Exact source versions</p><p className="text-xs leading-4 text-text-muted">The manifest records content checksums and source version IDs.</p></div><div className="space-y-1"><Archive size={15} className="text-text-muted" /><p className="text-xs font-medium text-text-primary">Review before writing</p><p className="text-xs leading-4 text-text-muted">Conflicts and actions are listed before you choose Apply.</p></div></div>
     </header>
 

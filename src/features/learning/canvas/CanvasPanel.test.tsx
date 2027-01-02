@@ -14,7 +14,7 @@ import { flushPendingSaves } from '@/lib/lifecycle/pendingSaves';
 const api = vi.hoisted(() => ({
   getLearningCanvasWorkspace: vi.fn(), createLearningCanvas: vi.fn(), saveLearningCanvas: vi.fn(),
   createLearningCanvasSnapshot: vi.fn(), restoreLearningCanvasSnapshot: vi.fn(),
-  exportScene: vi.fn(),
+  exportScene: vi.fn(), saveBinaryFile: vi.fn(),
 }));
 vi.mock('@/lib/api/api', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/api/api')>()), default: api }));
 vi.mock('@excalidraw/excalidraw', () => ({ serializeAsJSON: (elements: unknown[], _state: unknown, _files: unknown, source: string) => JSON.stringify({ type: 'excalidraw', version: 2, source, elements, appState: {}, files: {} }) }));
@@ -264,6 +264,15 @@ describe('Learning Studio Canvas workspace', () => {
     api.exportScene.mockRejectedValueOnce(new Error('Export is unavailable'));
     await user.click(screen.getByRole('button', { name: '.excalidraw' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Export is unavailable');
+
+    api.saveBinaryFile.mockResolvedValueOnce(ok(true));
+    await user.click(screen.getByRole('button', { name: 'PNG' }));
+    await waitFor(() => expect(api.saveBinaryFile).toHaveBeenCalledWith('first-sketch.png', [{ name: 'PNG image', extensions: ['png'] }], btoa('drawing')));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    api.saveBinaryFile.mockResolvedValueOnce(fail('The disk is full'));
+    await user.click(screen.getByRole('button', { name: 'SVG' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The disk is full');
   });
 
   it('exposes a keyboard-operable outline disclosure', async () => {

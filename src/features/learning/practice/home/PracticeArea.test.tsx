@@ -15,8 +15,9 @@ import { usePracticeView } from './usePracticeView';
 import type { HistoryTarget } from './historyItems';
 
 vi.mock('./PracticeHome', () => ({
-  PracticeHome: ({ onOpenTarget, onOpenWorkbench }: { onOpenTarget: (target: HistoryTarget) => void; onOpenWorkbench: () => void }) => (
+  PracticeHome: ({ onOpenTarget, onOpenWorkbench, onStartDue }: { onOpenTarget: (target: HistoryTarget) => void; onOpenWorkbench: () => void; onStartDue: (item: Wire.DueItemDto) => void }) => (
     <div>
+      <button type="button" onClick={() => onStartDue({ kind: 'drill_lesson', label: 'Spacing', count: 1, dueAt: 1, lessonId: 'lesson-2', material: null })}>start due lesson</button>
       <button type="button" onClick={() => onOpenTarget({ kind: 'attempt', sessionId: 'sess-9', lessonId: 'lesson-2', mode: 'practice' })}>open attempt</button>
       <button type="button" onClick={() => onOpenTarget({ kind: 'activity', activityId: 'act-2', lessonId: 'lesson-2' })}>open other lesson activity</button>
       <button type="button" onClick={() => onOpenTarget({ kind: 'activity', activityId: 'act-course', lessonId: null })}>open course activity</button>
@@ -36,8 +37,8 @@ vi.mock('@/features/learning/practice/practical/PracticalWorkbenchPanel', () => 
   ),
 }));
 vi.mock('@/features/learning/drills/CourseDrillsPanel', () => ({
-  CourseDrillsPanel: ({ attemptId, openNonce }: { attemptId?: string | null; openNonce?: number }) => (
-    <p>{`Drills ${attemptId ?? 'new'} #${openNonce ?? 0}`}</p>
+  CourseDrillsPanel: ({ attemptId, choices, openNonce }: { attemptId?: string | null; choices?: object; openNonce?: number }) => (
+    <p>{`Drills ${attemptId ?? 'new'} #${openNonce ?? 0}${choices ? ` ${JSON.stringify(choices)}` : ''}`}</p>
   ),
 }));
 vi.mock('@/features/learning/practice/kinds', () => ({
@@ -71,6 +72,13 @@ function Harness() {
 const tabs = () => screen.getAllByRole('tab');
 
 describe('PracticeArea', () => {
+  it('opens the drill of the lesson that is due, not whichever was chosen last', async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'start due lesson' }));
+    expect(screen.getByText('Drills new #1 {"material":"passage","lessonId":"lesson-2"}')).toBeVisible();
+  });
+
   it('reopens a written attempt on its own session and its own lesson', async () => {
     const user = userEvent.setup();
     render(<Harness />);

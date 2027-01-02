@@ -263,7 +263,7 @@ describe('testing and removing', () => {
   });
 
   it('removes a host, and its token with it, only after being asked twice', async () => {
-    const gitReviewRemoveForgeHost = vi.fn().mockResolvedValue(ok(null));
+    const gitReviewRemoveForgeHost = vi.fn().mockResolvedValue(ok(0));
     const { user } = settings({ gitReviewRemoveForgeHost });
     await screen.findByText('git.example.com', { selector: 'p' });
     await user.click(screen.getByRole('button', { name: 'Remove git.example.com' }));
@@ -272,6 +272,17 @@ describe('testing and removing', () => {
     expect(gitReviewRemoveForgeHost).not.toHaveBeenCalled();
     await user.click(within(dialog).getByRole('button', { name: /^Remove/ }));
     await waitFor(() => expect(gitReviewRemoveForgeHost).toHaveBeenCalledWith('git.example.com'));
+  });
+
+  it('says why a removed host is still listed', async () => {
+    const { user } = settings({ gitReviewRemoveForgeHost: vi.fn().mockResolvedValue(ok(2)) });
+    await screen.findByText('git.example.com', { selector: 'p' });
+    await user.click(screen.getByRole('button', { name: 'Remove git.example.com' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Remove/ }));
+    await waitFor(() => expect(toasts()[0]).toMatchObject({
+      title: 'git.example.com stays in the list',
+      message: 'Its token is deleted. 2 reviews are still linked to it.',
+    }));
   });
 
   it('keeps a host the person decided not to remove', async () => {

@@ -81,6 +81,7 @@ export function createVaultAPIMock() {
     getSettings: vi.fn<VaultClients['getSettings']>().mockResolvedValue({ ok: true, data: mockSettings }),
     updateSettings: vi.fn<VaultClients['updateSettings']>().mockResolvedValue({ ok: true, data: mockSettings }),
     setCloudApiKey: vi.fn<VaultClients['setCloudApiKey']>().mockResolvedValue({ ok: true, data: null }),
+    removeCloudApiKey: vi.fn<VaultClients['removeCloudApiKey']>().mockResolvedValue({ ok: true, data: null }),
     getSourcesStatus: vi.fn<VaultClients['getSourcesStatus']>().mockResolvedValue({ ok: true, data: { finders: [], keys: [] } }),
     saveSourceKey: vi.fn<VaultClients['saveSourceKey']>().mockResolvedValue({ ok: true, data: { finders: [], keys: [] } }),
     removeSourceKey: vi.fn<VaultClients['removeSourceKey']>().mockResolvedValue({ ok: true, data: { finders: [], keys: [] } }),

@@ -1,9 +1,16 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { useAppearanceStore } from '@/stores/appearanceStore';
 
 import { useApplyTheme, useEffectiveTheme } from '../app/useApplyTheme';
+
+const nativeWindow = vi.hoisted(() => ({ isTauri: false, setCurrentWindowTheme: vi.fn() }));
+vi.mock('@tauri-apps/api/core', async (original) => ({
+  ...(await original<typeof import('@tauri-apps/api/core')>()),
+  isTauri: () => nativeWindow.isTauri,
+}));
+vi.mock('@/shared/runtime/nativeWindow', () => ({ setCurrentWindowTheme: nativeWindow.setCurrentWindowTheme }));
 
 const settings = vi.hoisted(() => ({ theme: 'system', loaded: true }));
 vi.mock('@/shared/settings/useSettingsQuery', () => ({
@@ -13,6 +20,8 @@ vi.mock('@/shared/settings/useSettingsQuery', () => ({
 beforeEach(() => {
   settings.theme = 'system';
   settings.loaded = true;
+  nativeWindow.isTauri = false;
+  nativeWindow.setCurrentWindowTheme.mockReset().mockResolvedValue(undefined);
   localStorage.clear();
   useAppearanceStore.setState({ preset: 'copper', vibrancy: true });
 });
@@ -123,4 +132,14 @@ it('leaves the window see-through only where the system draws a material behind 
   window.__SOURCEWORK_WINDOW_MATERIAL__ = true;
   renderHook(useApplyTheme);
   expect(document.documentElement).toHaveAttribute('data-window-material');
+});
+
+it('gives the window frame the chosen theme, and leaves it to the system otherwise', async () => {
+  nativeWindow.isTauri = true;
+  settings.theme = 'dark';
+  const { rerender } = renderHook(useApplyTheme);
+  await waitFor(() => expect(nativeWindow.setCurrentWindowTheme).toHaveBeenLastCalledWith('dark'));
+  settings.theme = 'system';
+  rerender();
+  await waitFor(() => expect(nativeWindow.setCurrentWindowTheme).toHaveBeenLastCalledWith(null));
 });

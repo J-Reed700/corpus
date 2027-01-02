@@ -1,6 +1,8 @@
 import { Command } from 'cmdk'
 import { type LucideIcon } from 'lucide-react'
 
+import { shortcutLabel } from '@/config/shortcuts';
+
 export interface CommandItemProps {
   icon: LucideIcon
   label: string
@@ -33,7 +35,7 @@ export function CommandItem({ icon: Icon, label, shortcut, description, onSelect
         </div>
         {shortcut ? (
           <kbd className="kbd shrink-0 px-1.5 tabular-nums group-aria-selected:text-accent">
-            {shortcut}
+            {shortcutLabel(shortcut)}
           </kbd>
         ) : null}
       </div>

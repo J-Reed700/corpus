@@ -22,6 +22,7 @@ import { Outlet, useLocation } from 'react-router';
 
 import { AppMark } from '@/components/ui/display/AppMark';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/primitives/tooltip';
+import { shortcutLabel } from '@/config/shortcuts';
 import { IndexingStatusRail } from '@/features/files/shell';
 import { Iris } from '@/features/iris';
 import { DownloadsDrawerOnDemand, HeaderDownloadsIndicator, RailEnginePill } from '@/features/model/shell';
@@ -124,13 +125,13 @@ function NavButton({ item, isActive, onClick, compact }: NavButtonProps) {
           {!isActive && <span aria-hidden="true" className="row-hover absolute inset-0 rounded-lg" />}
           <span className={cn('relative flex', isActive && 'text-accent')}>{item.icon}</span>
           <span className={cn('relative hidden text-ui', !compact && 'xl:block', isActive && 'font-semibold')}>{item.label}</span>
-          <kbd aria-hidden="true" className={cn('relative ml-auto hidden font-sans text-xxs tabular-nums text-text-muted opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-visible:opacity-100', !compact && 'xl:block')}>{item.shortcut}</kbd>
+          <kbd aria-hidden="true" className={cn('relative ml-auto hidden font-sans text-xxs tabular-nums text-text-muted opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-visible:opacity-100', !compact && 'xl:block')}>{shortcutLabel(item.shortcut)}</kbd>
         </button>
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={10} className={compact ? undefined : 'xl:hidden'}>
         <span className="flex items-center gap-2">
           <span>{item.label}</span>
-          <kbd className="kbd">{item.shortcut}</kbd>
+          <kbd className="kbd">{shortcutLabel(item.shortcut)}</kbd>
         </span>
       </TooltipContent>
     </Tooltip>
@@ -192,7 +193,7 @@ export function Layout() {
           <Command className={cn('h-3.5 w-3.5 shrink-0', wide('xl:hidden'))} strokeWidth={STROKE} />
           <Search className={cn('hidden h-3.5 w-3.5 shrink-0', wide('xl:block'))} strokeWidth={STROKE} />
           <span className={cn('hidden text-ui', wide('xl:block'))}>Find anything</span>
-          <kbd className={cn('kbd ml-auto hidden', wide('xl:inline-flex'))}>⌘K</kbd>
+          <kbd className={cn('kbd ml-auto hidden', wide('xl:inline-flex'))}>{shortcutLabel('⌘K')}</kbd>
         </button>
 
         <nav ref={navRef} aria-label="Main navigation" className="relative flex min-h-0 flex-1 flex-col">

@@ -17,7 +17,7 @@ use super::{
     WriteSuppressionRegistry,
 };
 use crate::features::vault::events::{emit_note_imported, emit_rescan_blocked};
-use crate::features::vault::repository;
+use crate::features::vault::repository::{self, mirrored_folder};
 use crate::features::vault::writeback::{
     safe_note_id, spawn_delete_workspace_note, VaultWriterHandle,
 };
@@ -54,6 +54,9 @@ pub async fn rescan_vault(
     }
 
     let _rescan_lock = rescan_lock.0.lock().await;
+    mirrored_folder::follow_folder(&database, &vault_root)
+        .await
+        .map_err(|e| e.with_context("focus-rescan: could not follow the vault folder"))?;
     let (run_id, total_rows) = repository::begin_rescan(&database)
         .await
         .map_err(|e| e.with_context("focus-rescan: repository setup failed"))?;
@@ -81,6 +84,16 @@ pub async fn rescan_vault(
     // One moment for both passes, so no note is deleted that was not counted.
     let now = Utc::now();
     let candidates = rescan.count_missing(now).await?;
+    // The folder can be changed while this walks the one before it.
+    let same_folder = mirrored_folder::mirrors_into(&database, &vault_root).await?;
+    if !same_folder {
+        tracing::info!("focus-rescan: the vault folder changed during the walk; deleting nothing");
+        return Ok(RescanSummary {
+            scanned,
+            imported,
+            deleted: 0,
+        });
+    }
     if let Some(reason) = ghost_sweep_block_reason(complete, scanned, candidates, total_rows) {
         tracing::error!(
             scanned,

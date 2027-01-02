@@ -21,7 +21,7 @@ test('searching finds passages across documents, groups them per document, switc
   await expect(results.first()).toContainText('Photosynthesis turns light, water and carbon dioxide into glucose and oxygen.');
   await expect(results.first()).toContainText('Stomata close in drought, which slows photosynthesis.');
   await expect(results.nth(1)).toContainText('The light reactions');
-  await expect(results.nth(2)).toContainText('History of botany.pdf');
+  await expect(results.nth(2)).toContainText('History of botany.pages');
   expect(argsOf(backend, 'hybrid_search')).toEqual([{ args: { query: 'photosynthesis', limit: 10, search_mode: 'hybrid' } }]);
 
   await page.getByRole('tab', { name: 'Keyword', exact: true }).click();
@@ -38,10 +38,10 @@ test('searching finds passages across documents, groups them per document, switc
   await page.keyboard.press('Escape');
   await expect(reader).toBeHidden();
 
-  // A local note is handed to the system viewer.
+  // So does a local note the reader can show: nothing is handed to another app.
   await results.filter({ hasText: 'Plant biology notes.md' }).click();
-  await expect.poll(() => argsOf(backend, 'open_file_by_id')).toEqual([{ fileId: 'doc-plants' }]);
-  await expect(reader).toHaveCount(0);
+  await expect(reader).toContainText('Plant biology notes.md');
+  expect(argsOf(backend, 'open_file_by_id')).toEqual([]);
 });
 
 test('a search with no matches says so, and a recent search can be picked again', async ({ page, backend }) => {
@@ -66,10 +66,10 @@ test('a search with no matches says so, and a recent search can be picked again'
 test('a result whose file is no longer on disk says so instead of opening nothing', async ({ page, backend }) => {
   await page.goto('/search');
   await page.getByRole('textbox', { name: 'Search your documents' }).fill('photosynthesis');
-  await page.getByRole('main').getByRole('button').filter({ hasText: 'History of botany.pdf' }).click();
-  await expect(page.getByText('No file at /home/test/Archive/History of botany.pdf.', { exact: true })).toBeVisible();
+  await page.getByRole('main').getByRole('button').filter({ hasText: 'History of botany.pages' }).click();
+  await expect(page.getByText('No file at /home/test/Archive/History of botany.pages.', { exact: true })).toBeVisible();
   expect(argsOf(backend, 'open_file_by_id')).toEqual([{ fileId: 'doc-history' }]);
-  expect(argsOf(backend, 'open_file')).toEqual([{ path: '/home/test/Archive/History of botany.pdf' }]);
+  expect(argsOf(backend, 'open_file')).toEqual([{ path: '/home/test/Archive/History of botany.pages' }]);
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 

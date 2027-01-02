@@ -22,6 +22,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/primitives/dialog';
+import { shortcutLabel } from '@/config/shortcuts';
 import { sanitizeFileName } from '@/utils/formatting/sanitize';
 import { handleAsyncEvent, voidAsync } from '@/utils/ui/promiseHandlers';
 
@@ -212,7 +213,7 @@ export function ConfirmDialog({
             ) : (
               <>
                 {confirmLabel}
-                {!requireConfirmation && <kbd className="font-mono text-xxs font-normal">⌘↵</kbd>}
+                {!requireConfirmation && <kbd className="font-mono text-xxs font-normal">{shortcutLabel('⌘↵')}</kbd>}
               </>
             )}
           </button>

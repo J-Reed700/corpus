@@ -27,7 +27,7 @@ pub trait SettingsSideEffectsPort: Send + Sync {
         hints: SettingsTransitionHints,
     );
 
-    /// Runs before an update that turns the vault on. An error refuses the
+    /// Runs before an update that turns the vault on or changes its folder. An error refuses the
     /// update and nothing is written. `vault_path` is the configured folder,
     /// empty for the default. Accepts every folder unless overridden.
     async fn check_vault_enable(&self, _vault_path: &str) -> Result<()> {

@@ -7,6 +7,7 @@ import { CodeExcerpt } from '@/components/CodeExcerpt/CodeExcerpt';
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { IconButton } from '@/components/ui/controls/IconButton';
 import { usePromoteTangentMutation } from '@/features/chat/hooks/useConversationTangents';
+import { useOpenConversation } from '@/features/chat/hooks/useOpenConversation';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
 import type { CodeAnchorDto, ConversationTangentDto } from '@/lib/bindings';
 import { conversationKeys } from '@/shared/conversations/conversationKeys';
@@ -42,7 +43,7 @@ export function TangentPanel({ tangent, chat: Chat, onDeleted }: {
 }) {
   const id = tangent.conversationId;
   const isSending = useConversationsStore((state) => state.inFlightGenerations.has(id));
-  const selectConversation = useConversationsStore((state) => state.selectConversation);
+  const openConversation = useOpenConversation();
   const deleteConversation = useConversationsStore((state) => state.deleteConversation);
   const queryClient = useQueryClient();
   const { mutateAsync: promoteTangent } = usePromoteTangentMutation();
@@ -61,7 +62,7 @@ export function TangentPanel({ tangent, chat: Chat, onDeleted }: {
       if (action === 'promote') {
         const created = await promoteTangent(tangent);
         toast.success('Copied tangent to a new conversation', {
-          action: { label: 'Open conversation', onClick: () => { void selectConversation(created.id); } },
+          action: { label: 'Open conversation', onClick: () => { void openConversation(created.id); } },
         });
         return;
       }

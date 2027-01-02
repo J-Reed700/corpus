@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '@/components/ui/primitives/tooltip';
-import { deferred } from '@/tests/helpers/deferred';
 
 import { ConversationList } from './ConversationList';
 
@@ -410,20 +409,23 @@ describe('ConversationList', () => {
       }
     });
 
-    it('deletes and disables the delete while it runs', async () => {
-      const pending = deferred<void>();
+    it('asks before it deletes', async () => {
       h.store = store({
         conversations: [makeConversation('a', 'Volcanoes')],
-        deleteConversation: vi.fn(() => pending.promise),
+        deleteConversation: vi.fn().mockResolvedValue(true),
       });
       renderList();
-      let menu = await openActions('Volcanoes');
-      fireEvent.click(within(menu).getByRole('button', { name: 'Delete conversation' }));
-      expect(h.store.deleteConversation).toHaveBeenCalledWith('a');
-      menu = await openActions('Volcanoes');
-      expect(within(menu).getByRole('button', { name: 'Delete conversation' })).toBeDisabled();
-      pending.resolve();
-      await waitFor(() => expect(within(menu).getByRole('button', { name: 'Delete conversation' })).toBeEnabled());
+      const askToDelete = async () => {
+        const menu = await openActions('Volcanoes');
+        fireEvent.click(within(menu).getByRole('button', { name: 'Delete conversation…' }));
+        return screen.findByRole('dialog', { name: 'Delete this conversation?' });
+      };
+      fireEvent.click(within(await askToDelete()).getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(h.store.deleteConversation).not.toHaveBeenCalled();
+      fireEvent.click(within(await askToDelete()).getByRole('button', { name: 'Delete conversation' }));
+      await waitFor(() => expect(h.store.deleteConversation).toHaveBeenCalledWith('a'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
   });
 

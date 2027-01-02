@@ -8,7 +8,7 @@ import {
   WORKSPACE_NOTES_QUERY_KEY,
   workspaceNotesQueryOptions,
 } from '@/features/journal/api/queries';
-import { isConflict } from '@/lib/contracts/apiResult';
+import { isConflict, isNotFound } from '@/lib/contracts/apiResult';
 import { awaitPendingNoteFlushes, useNoteAutosave } from '@/shared/notes/useNoteAutosave';
 import type { WorkspaceNote } from '@/types/api/dailyNotes';
 import { unwrapApiResult } from '@/types/api/result';
@@ -25,6 +25,9 @@ import { useJournalPageMutations } from './useJournalPageMutations';
 
 export { defaultJournalTitle, rememberedJournalPageId, UNTITLED_PAGE };
 
+/** Why a draft can never be saved over its page: the page is newer, or gone. */
+export type DraftBlock = 'changed' | 'deleted';
+
 export interface UseJournalNoteResult {
   activeNote: WorkspaceNote | null;
   /** Every page in the workspace, most recently updated first. */
@@ -32,10 +35,16 @@ export interface UseJournalNoteResult {
   isLoadingNote: boolean;
   loadError: string | null;
   saveError: string | null;
+  /** Set while retrying the save cannot work and the user has to choose. */
+  draftBlock: DraftBlock | null;
   hasPendingChanges: boolean;
   isSavingNow: boolean;
   updateNote: (updater: (note: WorkspaceNote) => WorkspaceNote) => void;
   saveNow: () => Promise<boolean>;
+  /** Drops the draft and opens what is saved. */
+  discardDraft: () => Promise<void>;
+  /** Keeps the draft by giving it a page of its own; the saved page stays as it is. */
+  saveDraftAsNewPage: () => Promise<boolean>;
   deleteActiveNote: () => Promise<boolean>;
   /** Opens a page, flushing any unsaved edits on the one being left. */
   selectPage: (noteId: string) => Promise<void>;
@@ -99,6 +108,7 @@ export function useJournalNote(options: {
   const [isLoadingNote, setIsLoadingNote] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [draftBlock, setDraftBlock] = useState<DraftBlock | null>(null);
   const [hasPendingChanges, setHasPendingChanges] = useState(false);
   const [isSavingNow, setIsSavingNow] = useState(false);
 
@@ -182,6 +192,7 @@ export function useJournalNote(options: {
       // pending must remain dirty and must never be replaced by that response.
       if (noteRef.current === snapshot) {
         setSaveError(null);
+        setDraftBlock(null);
         dirtyRef.current = false;
         setHasPendingChanges(false);
         setActiveNote(saved);
@@ -207,13 +218,17 @@ export function useJournalNote(options: {
       });
       return true;
     } catch (error: unknown) {
-      setSaveError(
-        isConflict(error)
-          ? 'This page changed outside this editor. Your unsaved draft is preserved — copy or reload before saving.'
-          : error instanceof Error
-            ? error.message
-            : 'Could not save this page.',
-      );
+      // The page may have been switched while this save was under way.
+      if (noteRef.current?.id !== snapshot.id) return false;
+      if (isConflict(error)) {
+        setDraftBlock('changed');
+        setSaveError('This page changed outside this editor. Your draft is not saved yet.');
+      } else if (isNotFound(error)) {
+        setDraftBlock('deleted');
+        setSaveError('This page was deleted outside this editor. Your draft is not saved yet.');
+      } else {
+        setSaveError(error instanceof Error ? error.message : 'Could not save this page.');
+      }
       return false;
     }
   }, [queryClient, setPagesForSpace]);
@@ -264,6 +279,46 @@ export function useJournalNote(options: {
     [autosave],
   );
 
+  const discardDraft = useCallback(async (): Promise<void> => {
+    autosave.cancelTimer();
+    await autosave.drain();
+    autosave.cancelTimer();
+    dirtyRef.current = false;
+    setHasPendingChanges(false);
+    setSaveError(null);
+    setDraftBlock(null);
+    setLoadAttempt((attempt) => attempt + 1);
+  }, [autosave]);
+
+  const saveDraftAsNewPage = useCallback(async (): Promise<boolean> => {
+    const blocked = noteRef.current;
+    if (!blocked) return false;
+    autosave.cancelTimer();
+    await autosave.drain();
+    const spaceId = activeNoteSpaceIdRef.current ?? blocked.journalId ?? undefined;
+    const title = `${blocked.title} (my draft)`;
+    const created = await api.createWorkspaceNote(title, spaceId);
+    if (!created.ok) {
+      setSaveError(created.error);
+      return false;
+    }
+    const draft = noteRef.current;
+    if (draft?.id !== blocked.id) return false;
+    // The editor moves to the new page with everything typed so far, so the
+    // ordinary save writes it, including anything typed from here on.
+    const { id, revision, journalId, createdAt } = created.data;
+    const moved = { ...draft, title, id, revision, journalId, createdAt };
+    noteRef.current = moved;
+    selectionSeqRef.current += 1;
+    if (spaceId) rememberNoteId(spaceId, id);
+    setActiveNote(moved);
+    setSaveError(null);
+    setDraftBlock(null);
+    dirtyRef.current = true;
+    setHasPendingChanges(true);
+    return saveNow();
+  }, [api, autosave, saveNow]);
+
   useEffect(() => {
     let cancelled = false;
     selectionSeqRef.current += 1;
@@ -292,6 +347,7 @@ export function useJournalNote(options: {
         dirtyRef.current = false;
         setHasPendingChanges(false);
         setSaveError(null);
+        setDraftBlock(null);
         setIsLoadingNote(false);
         return;
       }
@@ -358,6 +414,7 @@ export function useJournalNote(options: {
       dirtyRef.current = false;
       setHasPendingChanges(false);
       setSaveError(null);
+      setDraftBlock(null);
       setIsLoadingNote(false);
     };
 
@@ -388,6 +445,7 @@ export function useJournalNote(options: {
       dirtyRef.current = false;
       setHasPendingChanges(false);
       setSaveError(null);
+      setDraftBlock(null);
     },
     [autosave, journalSpaceId],
   );
@@ -419,10 +477,13 @@ export function useJournalNote(options: {
     isLoadingNote,
     loadError,
     saveError,
+    draftBlock,
     hasPendingChanges,
     isSavingNow,
     updateNote,
     saveNow,
+    discardDraft,
+    saveDraftAsNewPage,
     ...mutations,
   };
 }

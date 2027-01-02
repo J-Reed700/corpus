@@ -14,6 +14,7 @@ import { useDebounce } from '@/hooks/ui/useDebounce';
 import { useMediaQuery } from '@/hooks/ui/useMediaQuery';
 import { cn } from '@/lib/dom/utils';
 import type { SearchResult } from '@/types';
+import { opensInReader } from '@/utils/files/fileTypeDetector';
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { SearchEmptyState } from './SearchEmptyState';
@@ -281,7 +282,7 @@ function SearchInterfaceBody({
       return;
     }
 
-    if (/^https?:\/\//i.test(target.source.filePath)) {
+    if (opensInReader(target.source.filePath)) {
       setPreviewTarget(target);
       return;
     }

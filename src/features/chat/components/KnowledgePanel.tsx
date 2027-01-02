@@ -70,7 +70,7 @@ export function KnowledgePanel({ conversationId, onOpenConversation }: { convers
   const act = (item: KnowledgeItemDto, action: string, extras: Partial<KnowledgeRequestDto> = {}) =>
     mutation.mutate({ ...requestFor(conversationId, action), itemId: item.id, ...extras });
   const beginEdit = (item: KnowledgeItemDto) => {
-    setEditing(item); setText(item.label); setScope(sharing(item));
+    setEditing(item); setText(item.label);
     setFrom(localDayOf(item.validFrom)); setUntil(localDayOf(item.validUntil));
   };
 
@@ -100,7 +100,8 @@ export function KnowledgePanel({ conversationId, onOpenConversation }: { convers
             ...requestFor(conversationId, editing ? 'correct' : 'remember'),
             itemId: editing?.id ?? null,
             text,
-            scope,
+            // A correction keeps the item's sharing, which its own row changes.
+            scope: editing ? null : scope,
             kind,
             ...dates,
           });
@@ -120,8 +121,8 @@ export function KnowledgePanel({ conversationId, onOpenConversation }: { convers
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {!editing && (
+        {!editing && (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div>
               <span className="mb-1.5 block text-xs font-medium text-text-secondary">Memory type</span>
               <Select value={kind} onValueChange={setKind}>
@@ -137,19 +138,19 @@ export function KnowledgePanel({ conversationId, onOpenConversation }: { convers
                 </SelectContent>
               </Select>
             </div>
-          )}
-          <div className={editing ? 'sm:col-span-2' : ''}>
-            <span className="mb-1.5 block text-xs font-medium text-text-secondary">Available in</span>
-            <Select value={scope} onValueChange={setScope}>
-              <SelectTrigger aria-label="Memory scope" className="h-8 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <ScopeSelectItems pool={pool} poolName={poolName} onChoose={setScope} />
-              </SelectContent>
-            </Select>
+            <div>
+              <span className="mb-1.5 block text-xs font-medium text-text-secondary">Available in</span>
+              <Select value={scope} onValueChange={setScope}>
+                <SelectTrigger aria-label="Memory scope" className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <ScopeSelectItems pool={pool} poolName={poolName} onChoose={setScope} />
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <div data-testid="knowledge-valid-from">

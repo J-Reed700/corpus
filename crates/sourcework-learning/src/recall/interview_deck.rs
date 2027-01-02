@@ -238,6 +238,7 @@ fn card(
         recall_format: None,
         deck_id: deck_id.to_owned(),
         question: question.question.trim().to_owned(),
+        asked_question: None,
         answer: if answer.trim().is_empty() {
             "Answer it aloud, then compare with the notes below.".into()
         } else {

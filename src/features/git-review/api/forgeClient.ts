@@ -43,8 +43,8 @@ export const gitReviewForgeApi = {
       readOnly: host.readOnly ?? null,
     }),
 
-  /** Forgets a host, and deletes its token from the keychain. */
-  gitReviewRemoveForgeHost: (host: string): Promise<ApiResult<null>> => apiCall('git_review_remove_forge_host', { host }),
+  /** Forgets a host, and deletes its token from the keychain. Answers how many linked reviews keep it listed. */
+  gitReviewRemoveForgeHost: (host: string): Promise<ApiResult<number>> => apiCall('git_review_remove_forge_host', { host }),
 
   /** Asks the host who the token belongs to. */
   gitReviewTestForgeHost: (host: string): Promise<ApiResult<Wire.ForgeUserDto>> =>

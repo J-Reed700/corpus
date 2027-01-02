@@ -3,33 +3,37 @@
 //! Left alone, WebView2 asks with a browser prompt and keeps a "Block" in its
 //! profile, with nowhere in the app to undo it. Pressing the mic is the asking
 //! here; Windows' privacy setting still has the last word.
+//!
+//! WebKitGTK keeps microphone capture switched off and refuses every request
+//! nothing answers, so on Linux both are set here.
 
 use url::Url;
 
 /// Whether a permission request comes from the app's own pages rather than a
 /// page shown inside them. Debug builds load from the dev server.
-#[cfg_attr(not(any(windows, test)), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux", test)), allow(dead_code))]
 fn is_own_page(uri: &str, dev_server: bool) -> bool {
     let Ok(url) = Url::parse(uri) else {
         return false;
     };
     match url.host_str() {
         Some("tauri.localhost") => true,
-        Some("localhost") => dev_server && url.scheme() == "http",
+        // Linux serves the packaged pages from `tauri://localhost`.
+        Some("localhost") => url.scheme() == "tauri" || (dev_server && url.scheme() == "http"),
         _ => false,
     }
 }
 
 /// What a page asking for the microphone is told: the app's own pages get it,
 /// and any other is refused rather than shown WebView2's prompt.
-#[cfg_attr(not(any(windows, test)), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux", test)), allow(dead_code))]
 #[derive(Debug, PartialEq, Eq)]
 enum MicrophoneAnswer {
     Allow,
     Refuse,
 }
 
-#[cfg_attr(not(any(windows, test)), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux", test)), allow(dead_code))]
 fn microphone_answer(uri: &str, dev_server: bool) -> MicrophoneAnswer {
     if is_own_page(uri, dev_server) {
         MicrophoneAnswer::Allow
@@ -92,6 +96,43 @@ pub fn allow_in_main_window(app: &tauri::App) {
     }
 }
 
+/// Lets the main window's own pages open the microphone.
+#[cfg(target_os = "linux")]
+pub fn allow_in_main_window(app: &tauri::App) {
+    use tauri::Manager;
+    use webkit2gtk::glib::prelude::Cast;
+    use webkit2gtk::{
+        PermissionRequestExt, SettingsExt, UserMediaPermissionRequest,
+        UserMediaPermissionRequestExt, WebViewExt,
+    };
+
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let reached = window.with_webview(|webview| {
+        let view = webview.inner();
+        if let Some(settings) = WebViewExt::settings(&view) {
+            settings.set_enable_media_stream(true);
+        }
+        view.connect_permission_request(|view, request| {
+            // Anything but the microphone keeps WebKitGTK's own answer.
+            let Some(media) = request.downcast_ref::<UserMediaPermissionRequest>() else {
+                return false;
+            };
+            let page = view.uri().unwrap_or_default();
+            let only_sound = media.is_for_audio_device() && !media.is_for_video_device();
+            match microphone_answer(&page, cfg!(debug_assertions)) {
+                MicrophoneAnswer::Allow if only_sound => request.allow(),
+                _ => request.deny(),
+            }
+            true
+        });
+    });
+    if let Err(error) = reached {
+        tracing::warn!(%error, "could not set up the microphone permission");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{is_own_page, microphone_answer, MicrophoneAnswer};
@@ -103,6 +144,7 @@ mod tests {
             "http://tauri.localhost/chat?id=1#message",
             false
         ));
+        assert!(is_own_page("tauri://localhost/chat?id=1", false));
     }
 
     #[test]
@@ -116,6 +158,7 @@ mod tests {
         for uri in [
             "http://lattice-snapshot.localhost/page",
             "https://tauri.localhost.example.com/",
+            "tauri://example.com/",
             "https://example.com/",
             "file:///C:/page.html",
             "not a url",

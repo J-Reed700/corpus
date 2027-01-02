@@ -2,12 +2,13 @@
 
 use super::binding::{CourseBinding, CourseRole};
 use super::cards::DueCard;
+use crate::recall::recall_content::asked_question;
 use futures::stream::BoxStream;
 use futures::{StreamExt, TryStreamExt};
 use sourcework_core::domain::conversation::Conversation;
 use sourcework_core::shared::error::{AppError, Result};
 use sourcework_runtime::persistence::{Database, WriteTx};
-use sqlx::{Row, SqliteConnection};
+use sqlx::{sqlite::SqliteRow, Row, SqliteConnection};
 
 pub(super) async fn lesson_in_program(
     conn: &mut SqliteConnection,
@@ -141,6 +142,14 @@ pub(super) async fn due_count(database: &Database, program_id: &str, at: i64) ->
     Ok(due)
 }
 
+/// A card's question without its answer, as the tutor may put it to the learner.
+fn asked(row: &SqliteRow) -> Result<String> {
+    asked_question(
+        row.get("question"),
+        row.get::<Option<String>, _>("answer_json").as_deref(),
+    )
+}
+
 /// The deck's cards due at `at`, soonest first.
 pub(super) async fn due_cards(
     database: &Database,
@@ -149,7 +158,7 @@ pub(super) async fn due_cards(
 ) -> Result<Vec<DueCard>> {
     let mut read = database.begin_read().await?;
     let rows = sqlx::query(
-        "SELECT c.id,c.question,c.options_json,COALESCE(l.module_id,c.topic) group_key FROM study_cards c JOIN learning_memory m ON m.deck_id=c.deck_id LEFT JOIN learning_card_origins o ON o.card_id=c.id AND o.program_id=m.program_id LEFT JOIN learning_lessons l ON l.id=o.lesson_id WHERE m.program_id=? AND c.suspended=0 AND c.due_at<=? ORDER BY c.due_at,c.id",
+        "SELECT c.id,c.question,p.answer_json,c.options_json,COALESCE(l.module_id,c.topic) group_key FROM study_cards c JOIN learning_memory m ON m.deck_id=c.deck_id LEFT JOIN learning_recall_card_profiles p ON p.card_id=c.id LEFT JOIN learning_card_origins o ON o.card_id=c.id AND o.program_id=m.program_id LEFT JOIN learning_lessons l ON l.id=o.lesson_id WHERE m.program_id=? AND c.suspended=0 AND c.due_at<=? ORDER BY c.due_at,c.id",
     )
     .bind(program_id)
     .bind(at)
@@ -160,7 +169,7 @@ pub(super) async fn due_cards(
         .map(|row| {
             Ok(DueCard {
                 id: row.get("id"),
-                front: row.get("question"),
+                front: asked(row)?,
                 options: serde_json::from_str(row.get("options_json")).map_err(|error| {
                     AppError::InvalidState(format!("Invalid recall options: {error}"))
                 })?,
@@ -187,7 +196,7 @@ pub(super) async fn card_to_rate(
 ) -> Result<Option<CardToRate>> {
     let mut read = database.begin_read().await?;
     let row = sqlx::query(
-        "SELECT c.due_at,c.review_count,c.format,c.question,c.options_json,c.suspended FROM study_cards c JOIN learning_memory m ON m.deck_id=c.deck_id WHERE c.id=? AND m.program_id=?",
+        "SELECT c.due_at,c.review_count,c.format,c.question,p.answer_json,c.options_json,c.suspended FROM study_cards c JOIN learning_memory m ON m.deck_id=c.deck_id LEFT JOIN learning_recall_card_profiles p ON p.card_id=c.id WHERE c.id=? AND m.program_id=?",
     )
     .bind(card_id)
     .bind(program_id)
@@ -199,7 +208,7 @@ pub(super) async fn card_to_rate(
             due_at: row.get("due_at"),
             review_count: row.get("review_count"),
             format: row.get("format"),
-            question: row.get("question"),
+            question: asked(&row)?,
             options: serde_json::from_str(row.get("options_json")).map_err(|error| {
                 AppError::InvalidState(format!("Invalid recall options: {error}"))
             })?,

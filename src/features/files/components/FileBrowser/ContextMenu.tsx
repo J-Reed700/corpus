@@ -9,7 +9,6 @@
  * - Open in system viewer
  * - Show in folder
  * - Rename / Copy path / Reindex
- * - Remove from index
  * - Delete file
  */
 
@@ -23,7 +22,6 @@ import {
   ExternalLink,
   Eye,
   Edit3,
-  EyeOff,
   MessageSquare,
   RefreshCw,
   FolderPlus,
@@ -80,7 +78,7 @@ export function ContextMenu({
   const corpusSourcesQuery = useCorpusSourcesQuery();
   const spacesQuery = useSpacesQuery();
   const membershipsQuery = useDocumentSpaceMembershipsQuery(doc.id);
-  const { reindex, removeFromIndex, setSpaceMembership } = useLibraryDocumentActions();
+  const { reindex, setSpaceMembership } = useLibraryDocumentActions();
 
   const explorerTarget = useMemo(() => {
     if (doc.web) return null;
@@ -297,21 +295,6 @@ export function ContextMenu({
       separator: true,
       action: () => {},
       disabled: false,
-    },
-    {
-      id: 'remove-from-index',
-      label: 'Remove from index',
-      icon: <EyeOff className="w-4 h-4" />,
-      action: async () => {
-        try {
-          await removeFromIndex.mutateAsync(doc);
-          toast.success(`Removed ${doc.fileName} from the index`);
-        } catch (error) {
-          toast.error(`Couldn't remove ${doc.fileName} from the index`, { message: describeError(error) });
-        }
-        onClose();
-      },
-      disabled: doc.web,
     },
     {
       id: 'delete',

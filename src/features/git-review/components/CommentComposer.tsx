@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 
 import { Button } from '@/components/ui/primitives/button';
-import { isMacOS } from '@/config/shortcuts';
+import { shortcutLabel } from '@/config/shortcuts';
 import { cn } from '@/lib/dom/utils';
 import { useDraft } from '@/shared/drafts/drafts';
 
@@ -204,7 +204,7 @@ export function CommentComposer({
         </p>
       )}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-text-muted">{isMacOS() ? '⌘↵' : 'Ctrl+↵'} posts</span>
+        <span className="text-xs text-text-muted">{shortcutLabel('⌘↵')} posts</span>
         <div className="flex items-center gap-1.5">
           <Button type="button" size="sm" variant="ghost" disabled={submitting} onClick={leave}>
             Cancel

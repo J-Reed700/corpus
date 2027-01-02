@@ -177,7 +177,7 @@ export function useMessageActions({
     const title = compact.length > 80 ? `${compact.slice(0, 80)}...` : compact;
     if (!(await bookmarkMessage(activeConversationId, messageId, title || null, null))) return;
     // Say where it went and what it is for; a silent save teaches nothing.
-    toast.success('Saved', { message: 'Sourcework will use this in future answers.' });
+    toast.success('Saved', { message: 'Find it again in References.' });
   };
 
   const handleRegenerate = useCallback(async () => {
