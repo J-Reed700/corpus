@@ -6,7 +6,9 @@ use sourcework_sync::config::AppConfig;
 use sourcework_sync::http::router;
 use sourcework_sync::http::state::AppState;
 use sourcework_sync::persistence::db::Database;
+use sourcework_sync::persistence::listener::spawn_pg_notify_bridge;
 use sourcework_sync::persistence::sync_repository::PgSyncRepository;
+use sourcework_sync::sync::events::SyncEventHub;
 use sourcework_sync::sync::service::SyncServiceImpl;
 use tracing::info;
 
@@ -27,8 +29,20 @@ async fn main() -> anyhow::Result<()> {
             .context("failed to run database migrations")?;
     }
 
-    let sync_repo = Arc::new(PgSyncRepository::new(database.clone()));
-    let sync_service = Arc::new(SyncServiceImpl::new(sync_repo));
+    let event_hub = Arc::new(SyncEventHub::new());
+    let sync_repo = Arc::new(
+        PgSyncRepository::new(database.clone()).with_instance_id(event_hub.instance_id()),
+    );
+    let sync_service = Arc::new(SyncServiceImpl::with_event_hub(
+        sync_repo,
+        Arc::clone(&event_hub),
+    ));
+    let notify_bridge = if config.enable_pg_notify_bridge {
+        Some(spawn_pg_notify_bridge(database.clone(), event_hub))
+    } else {
+        None
+    };
+
     let state = AppState::new(
         database,
         sync_service,
@@ -47,12 +61,16 @@ async fn main() -> anyhow::Result<()> {
 
     info!("sourcework-sync service listening on {}", socket);
 
-    axum::serve(listener, app)
+    let serve_result = axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await
-        .context("server terminated with error")?;
+        .context("server terminated with error");
 
-    Ok(())
+    if let Some(handle) = notify_bridge {
+        handle.abort();
+    }
+
+    serve_result
 }
 
 fn init_tracing() {
