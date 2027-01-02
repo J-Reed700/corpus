@@ -245,6 +245,37 @@ describe('ToastContainer', () => {
     expect(screen.getByText('Save failed')).toBeInTheDocument();
   });
 
+  it('allows bare Escape dismissal when only a hover tooltip or closed forceMount dialog is present, while blocking on open popovers', async () => {
+    toast.success('Dismissible notice');
+    const { unmount } = render(
+      <>
+        <div data-radix-popper-content-wrapper="">
+          <div role="tooltip">Helpful hint</div>
+        </div>
+        <div role="dialog" data-state="closed" aria-label="Closed modal" />
+        <ToastContainer />
+      </>
+    );
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    await waitFor(() => {
+      expect(screen.queryByText('Dismissible notice')).not.toBeInTheDocument();
+    });
+    unmount();
+
+    toast.error('Active error', { duration: 0 });
+    render(
+      <>
+        <div data-radix-popper-content-wrapper="">
+          <div data-state="open">Interactive popover</div>
+        </div>
+        <ToastContainer />
+      </>
+    );
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByText('Active error')).toBeInTheDocument();
+  });
+
   it('does not dismiss active toasts on Escape when defaultPrevented or focused inside an input', () => {
     toast.error('Undoable delete', { duration: 0, action: { label: 'Undo', onClick: vi.fn() } });
     render(

@@ -38,7 +38,7 @@ export function PageHeader({
   return (
     <header
       data-variant={variant}
-      className={cn('mb-6 flex flex-wrap items-end justify-between gap-4', className)}
+      className={cn('mb-[var(--density-section-gap)] flex flex-wrap items-end justify-between gap-4', className)}
     >
       <div className="min-w-0">
         <h1

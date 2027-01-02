@@ -59,6 +59,14 @@ interface DocumentWithOptionalViewTransition {
   startViewTransition?: (updateCallback: () => void | Promise<void>) => ViewTransitionLike;
 }
 
+export interface ViewTransitionContext {
+  /** True when executing inside a live `document.startViewTransition` callback. */
+  isViewTransition: boolean;
+}
+
+/** Tracks concurrent transitions so an aborted earlier transition never strips `data-view-transition` mid-flight. */
+let activeViewTransitions = 0;
+
 /** Whether the user has requested reduced motion via OS accessibility settings. */
 export function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
@@ -75,36 +83,44 @@ export function prefersReducedMotion(): boolean {
  * synchronously before settling the returned promise so navigation and tests
  * never incur extra delay.
  */
-export function runViewTransition(update: () => void | Promise<void>): Promise<void> {
+export function runViewTransition(
+  update: (context: ViewTransitionContext) => void | Promise<void>,
+): Promise<void> {
   if (
     typeof document === 'undefined' ||
     prefersReducedMotion() ||
     document.visibilityState === 'hidden'
   ) {
-    return Promise.resolve(update()).then(() => undefined);
+    return Promise.resolve(update({ isViewTransition: false })).then(() => undefined);
   }
 
   const doc = document as unknown as DocumentWithOptionalViewTransition;
   if (typeof doc.startViewTransition !== 'function') {
-    return Promise.resolve(update()).then(() => undefined);
+    return Promise.resolve(update({ isViewTransition: false })).then(() => undefined);
   }
 
   const root = document.documentElement;
+  activeViewTransitions += 1;
   root.setAttribute('data-view-transition', '');
+
+  const releaseTransition = () => {
+    activeViewTransitions = Math.max(0, activeViewTransitions - 1);
+    if (activeViewTransitions === 0) {
+      root.removeAttribute('data-view-transition');
+    }
+  };
 
   let transition: ViewTransitionLike;
   try {
-    transition = doc.startViewTransition(() => update());
+    transition = doc.startViewTransition(() => update({ isViewTransition: true }));
   } catch {
-    root.removeAttribute('data-view-transition');
-    return Promise.resolve(update()).then(() => undefined);
+    releaseTransition();
+    return Promise.resolve(update({ isViewTransition: false })).then(() => undefined);
   }
 
   return Promise.resolve(transition.finished)
     .catch(() => {
       // Skipped or superseded transitions are expected during rapid navigation.
     })
-    .finally(() => {
-      root.removeAttribute('data-view-transition');
-    });
+    .finally(releaseTransition);
 }

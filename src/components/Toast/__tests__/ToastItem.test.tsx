@@ -27,7 +27,7 @@ describe('ToastItem', () => {
     expect(item).not.toHaveClass('opacity-0');
     advance(1);
     expect(item).toHaveClass('opacity-0');
-    advance(180);
+    advance(240);
     expect(onDismiss).toHaveBeenCalledWith('t1');
   });
 
@@ -81,7 +81,7 @@ describe('ToastItem', () => {
     expect(onDismiss).not.toHaveBeenCalled();
     advance(1);
     expect(screen.getByRole('status')).toHaveClass('opacity-0');
-    advance(180);
+    advance(240);
     expect(onDismiss).toHaveBeenCalledWith('t1');
   });
 
@@ -102,7 +102,7 @@ describe('ToastItem', () => {
     advance(10_000);
     expect(onDismiss).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));
-    advance(179);
+    advance(239);
     expect(onDismiss).not.toHaveBeenCalled();
     advance(1);
     expect(onDismiss).toHaveBeenCalledWith('t1');
@@ -115,7 +115,7 @@ describe('ToastItem', () => {
     expect(screen.queryByRole('button', { name: 'Dismiss notification' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(onClick).toHaveBeenCalled();
-    advance(180);
+    advance(240);
     expect(onDismiss).toHaveBeenCalledWith('t1');
   });
 

@@ -39,6 +39,10 @@
 }
 
 @supports (transition-behavior: allow-discrete) {
+  .toast-stack-item.animate-slide-in {
+    animation: none;
+  }
+
   .toast-stack-item {
     transition:
       transform 240ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),

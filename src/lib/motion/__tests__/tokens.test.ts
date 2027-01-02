@@ -111,6 +111,37 @@ describe('runViewTransition', () => {
     expect(document.documentElement).not.toHaveAttribute('data-view-transition');
   });
 
+  it('keeps data-view-transition active across overlapping transitions until the last one settles', async () => {
+    const resolvers: Array<() => void> = [];
+    const startViewTransition = vi.fn((cb: () => void | Promise<void>) => {
+      void cb();
+      const finished = new Promise<void>((resolve) => {
+        resolvers.push(resolve);
+      });
+      return { finished };
+    });
+    mutableDoc.startViewTransition = startViewTransition;
+
+    const first = runViewTransition(({ isViewTransition }) => {
+      expect(isViewTransition).toBe(true);
+    });
+    const second = runViewTransition(({ isViewTransition }) => {
+      expect(isViewTransition).toBe(true);
+    });
+
+    expect(document.documentElement).toHaveAttribute('data-view-transition', '');
+
+    // First transition finishes/skips while second is still running.
+    resolvers[0]?.();
+    await first;
+    expect(document.documentElement).toHaveAttribute('data-view-transition', '');
+
+    // Second transition finishes — now attribute is cleared.
+    resolvers[1]?.();
+    await second;
+    expect(document.documentElement).not.toHaveAttribute('data-view-transition');
+  });
+
   it('bypasses startViewTransition when prefers-reduced-motion is enabled', async () => {
     mockReducedMotion(true);
     expect(prefersReducedMotion()).toBe(true);

@@ -9,4 +9,5 @@ export {
   prefersReducedMotion,
   runViewTransition,
   type SpringConfig,
+  type ViewTransitionContext,
 } from './tokens';

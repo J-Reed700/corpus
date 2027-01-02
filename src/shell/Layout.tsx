@@ -18,18 +18,18 @@ import {
   Search,
   Settings,
 } from 'lucide-react';
-import { Outlet, useLocation } from 'react-router';
+import { Outlet, useLocation, useNavigate } from 'react-router';
 
 import { AppMark } from '@/components/ui/display/AppMark';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/primitives/tooltip';
 import { IndexingStatusRail } from '@/features/files/shell';
 import { Iris } from '@/features/iris';
 import { DownloadsDrawerOnDemand, HeaderDownloadsIndicator, RailEnginePill } from '@/features/model/shell';
-import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { cn } from '@/lib/dom/utils';
 import { runViewTransition } from '@/lib/motion/tokens';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
 import { useLocalStorageFlag } from '@/shared/hooks/useLocalStorageFlag';
+import { diagnostics } from '@/utils/diagnostics/diagnostics';
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { RailSpacesSection } from './RailSpacesSection';
@@ -116,7 +116,7 @@ function NavButton({ item, isActive, onClick, compact }: NavButtonProps) {
           aria-label={item.label}
           aria-current={isActive ? 'page' : undefined}
           className={cn(
-            'group relative flex h-8 w-full shrink-0 items-center justify-center gap-2.5 rounded-lg px-2.5 transition-colors duration-fast',
+            'group relative flex min-h-[var(--density-control-h)] w-full shrink-0 items-center justify-center gap-2.5 rounded-lg px-2.5 transition-colors duration-fast',
             !compact && 'xl:justify-start',
             'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
             isActive ? 'text-text-primary' : 'text-text-tertiary hover:text-text-primary',
@@ -139,14 +139,19 @@ function NavButton({ item, isActive, onClick, compact }: NavButtonProps) {
 }
 
 export function Layout() {
-  const navigate = useAppNavigate();
+  const routerNavigate = useNavigate();
   const location = useLocation();
   const activeView = resolveActiveView(location.pathname);
 
   const go = (view: View) =>
-    runViewTransition(() => {
-      navigate(`/${view}`);
-    });
+    runViewTransition(({ isViewTransition }) =>
+      routerNavigate(`/${view}`, isViewTransition ? { flushSync: true } : undefined),
+    );
+  const handleNav = (view: View) =>
+    handleAsyncEvent(
+      () => go(view),
+      (error) => diagnostics.capture(error, 'Navigation'),
+    );
   const [compact, setCompact] = useLocalStorageFlag(COMPACT_KEY);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const { navRef, scrollRef, footerRef, pill } = useRailHighlight(activeView, compact);
@@ -229,7 +234,7 @@ export function Layout() {
                 Workspace
               </div>
               {WORKSPACE_NAV.map((item) => (
-                <NavButton key={item.view} item={item} isActive={activeView === item.view} onClick={handleAsyncEvent(() => go(item.view))} compact={compact} />
+                <NavButton key={item.view} item={item} isActive={activeView === item.view} onClick={handleNav(item.view)} compact={compact} />
               ))}
             </div>
 
@@ -243,13 +248,13 @@ export function Layout() {
                 Knowledge &amp; Code
               </div>
               {KNOWLEDGE_NAV.map((item) => (
-                <NavButton key={item.view} item={item} isActive={activeView === item.view} onClick={handleAsyncEvent(() => go(item.view))} compact={compact} />
+                <NavButton key={item.view} item={item} isActive={activeView === item.view} onClick={handleNav(item.view)} compact={compact} />
               ))}
             </div>
 
             <div className="mx-2 my-2 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
 
-            <NavButton item={IMPORT_NAV} isActive={activeView === IMPORT_NAV.view} onClick={handleAsyncEvent(() => go(IMPORT_NAV.view))} compact={compact} />
+            <NavButton item={IMPORT_NAV} isActive={activeView === IMPORT_NAV.view} onClick={handleNav(IMPORT_NAV.view)} compact={compact} />
 
             <div className="mx-2 my-2 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
 
@@ -298,7 +303,7 @@ export function Layout() {
                 </span>
               </TooltipContent>
             </Tooltip>
-            <NavButton item={SETTINGS_NAV} isActive={activeView === SETTINGS_NAV.view} onClick={handleAsyncEvent(() => go(SETTINGS_NAV.view))} compact={compact} />
+            <NavButton item={SETTINGS_NAV} isActive={activeView === SETTINGS_NAV.view} onClick={handleNav(SETTINGS_NAV.view)} compact={compact} />
             {/* Only a wide window has a labeled rail to collapse. */}
             <Tooltip>
               <TooltipTrigger asChild>

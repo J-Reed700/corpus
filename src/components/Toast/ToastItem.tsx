@@ -29,7 +29,8 @@ interface ToastItemProps {
   index: number;
 }
 
-const EXIT_FALLBACK_MS = MOTION_DURATION_MS.base;
+// Give CSS `transitionend` (180ms) a 60ms safety margin before fallback removal fires.
+const EXIT_FALLBACK_MS = MOTION_DURATION_MS.base + 60;
 
 export const ToastItem: React.FC<ToastItemProps> = ({
   toast,

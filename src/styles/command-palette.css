@@ -23,6 +23,19 @@
   max-width: 820px;
 }
 
+/* Preserve smooth 1→2 pane max-width transition when allow-discrete transitions
+   are active on `.surface-pop[data-state='open']`. */
+@supports (transition-behavior: allow-discrete) {
+  .command-palette-container.surface-pop[data-state='open'] {
+    transition:
+      max-width var(--duration-base) var(--ease-out),
+      opacity var(--duration-fast) var(--ease-out),
+      scale var(--duration-fast) var(--ease-out),
+      overlay var(--duration-fast) var(--ease-out) allow-discrete,
+      display var(--duration-fast) var(--ease-out) allow-discrete;
+  }
+}
+
 .command-palette {
   display: flex;
   flex-direction: column;
@@ -140,7 +153,7 @@
   min-width: 0;
   overflow-y: auto;
   max-height: calc(64vh - 96px);
-  padding: 6px;
+  padding: calc(var(--density-gap, 0.5rem) * 0.75);
 }
 
 .command-preview-pane {
@@ -227,6 +240,11 @@
   border-radius: var(--radius-lg);
   cursor: pointer;
   user-select: none;
+}
+
+.command-item > div {
+  min-height: var(--density-control-h, 2rem);
+  padding-block: calc(var(--density-row-py, 0.5rem) * 0.75);
 }
 
 /* Keyboard selection moves instantly: subtle accent tint + accent icon. */

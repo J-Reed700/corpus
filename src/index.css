@@ -802,6 +802,21 @@
     --text-sm: 0.90625rem;
   }
 
+  [data-density="compact"] .settings-workspace .settings-section {
+    margin-bottom: var(--density-section-gap);
+  }
+  [data-density="comfortable"] .settings-workspace .settings-section {
+    margin-bottom: calc(var(--density-section-gap) * 1.15);
+  }
+  [data-density="compact"] .settings-workspace .settings-row {
+    padding-block: calc(var(--density-row-py) * 1.6);
+    gap: var(--density-gap);
+  }
+  [data-density="comfortable"] .settings-workspace .settings-row {
+    padding-block: calc(var(--density-row-py) * 1.6);
+    gap: var(--density-gap);
+  }
+
   /* Translucent sidebar: keep the page transparent so the macOS sidebar material
      or Windows Mica shows through the rail, while the sheet stays opaque. Only
      where the system draws a material; elsewhere the desktop would show. */
@@ -1062,9 +1077,11 @@
   .overlay-fade[data-state='open'] { animation: overlay-in 180ms var(--ease-out); }
   .overlay-fade[data-state='closed'] { animation: overlay-out 120ms var(--ease-in) forwards; }
 
-  /* Progressive @starting-style / allow-discrete polish for native popovers & dialogs */
+  /* Progressive @starting-style / allow-discrete polish for floating surfaces.
+     Suppresses the fallback entry keyframe so both never play simultaneously. */
   @supports (transition-behavior: allow-discrete) {
     .surface-pop[data-state='open'] {
+      animation: none;
       transition:
         opacity var(--duration-fast) var(--ease-out),
         scale var(--duration-fast) var(--ease-out),
@@ -1076,7 +1093,13 @@
       }
     }
 
+    .surface-pop[data-state='instant-open'] {
+      animation: none;
+      transition: none;
+    }
+
     .overlay-fade[data-state='open'] {
+      animation: none;
       transition:
         opacity var(--duration-base) var(--ease-out),
         overlay var(--duration-base) var(--ease-out) allow-discrete,

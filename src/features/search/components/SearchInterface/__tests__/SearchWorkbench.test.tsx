@@ -258,4 +258,34 @@ describe('SearchInterface workbench facets and quick preview', () => {
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(input).toHaveValue('');
   });
+
+  it('does not steal Escape from open popovers/listboxes or block bare Escape when search state is already empty', () => {
+    mockWideScreen(false);
+    renderWorkbench('/search');
+
+    const input = screen.getByRole('textbox', { name: 'Search your documents' });
+    input.blur();
+
+    // When search has no query, filter, or selected result, bare Escape does not preventDefault.
+    const emptyEsc = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+    document.body.dispatchEvent(emptyEsc);
+    expect(emptyEsc.defaultPrevented).toBe(false);
+    expect(input).not.toHaveFocus();
+
+    // With an active query and an open listbox/popover, Escape must not steal focus to search input.
+    fireEvent.change(input, { target: { value: 'photosynthesis' } });
+    input.blur();
+    const popover = document.createElement('div');
+    popover.setAttribute('data-radix-popper-content-wrapper', '');
+    popover.innerHTML = '<div data-state="open" role="listbox">Option</div>';
+    document.body.appendChild(popover);
+    try {
+      const overlayEsc = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true, bubbles: true });
+      document.body.dispatchEvent(overlayEsc);
+      expect(overlayEsc.defaultPrevented).toBe(false);
+      expect(input).not.toHaveFocus();
+    } finally {
+      popover.remove();
+    }
+  });
 });

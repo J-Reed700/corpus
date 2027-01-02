@@ -17,12 +17,13 @@ import { useToastStore } from '../../stores/toastStore';
 import './toast.css';
 
 const OPEN_OVERLAY_SELECTOR = [
-  '[role="dialog"]',
-  '[role="alertdialog"]',
-  '[role="menu"]',
-  '[role="listbox"]',
-  '[data-radix-popper-content-wrapper]',
-  '[data-state="open"][data-radix-menu-content]',
+  '[role="dialog"]:not([data-state="closed"]):not([hidden])',
+  '[role="alertdialog"]:not([data-state="closed"]):not([hidden])',
+  '[role="menu"]:not([data-state="closed"]):not([hidden])',
+  '[role="listbox"]:not([data-state="closed"]):not([hidden])',
+  '[data-radix-menu-content][data-state="open"]',
+  '[data-radix-popover-content][data-state="open"]',
+  '[data-radix-select-content][data-state="open"]',
 ].join(', ');
 
 const EDITABLE_TARGET_SELECTOR = [
@@ -36,10 +37,30 @@ const EDITABLE_TARGET_SELECTOR = [
   '[role="searchbox"]',
 ].join(', ');
 
+function hasOpenInteractiveOverlay(): boolean {
+  if (typeof document === 'undefined') return false;
+  if (document.querySelector(OPEN_OVERLAY_SELECTOR) !== null) return true;
+
+  // Catch Radix popper overlays (popovers/menus/selects) while ignoring passive
+  // hover tooltips and closed/hidden forceMount portals.
+  const poppers = document.querySelectorAll('[data-radix-popper-content-wrapper]');
+  for (const popper of poppers) {
+    if (popper.hasAttribute('hidden')) continue;
+    if (popper.querySelector('[role="tooltip"]') !== null) continue;
+    const content = popper.firstElementChild;
+    if (content?.getAttribute('data-state') === 'closed' || content?.hasAttribute('hidden')) {
+      continue;
+    }
+    return true;
+  }
+
+  return false;
+}
+
 function shouldIgnoreToastEscape(event: KeyboardEvent): boolean {
   if (event.defaultPrevented) return true;
 
-  if (typeof document !== 'undefined' && document.querySelector(OPEN_OVERLAY_SELECTOR) !== null) {
+  if (hasOpenInteractiveOverlay()) {
     return true;
   }
 
