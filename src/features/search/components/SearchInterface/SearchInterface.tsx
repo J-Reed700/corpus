@@ -12,6 +12,7 @@ import { scaleFusedScores } from '@/features/search/fusedScores';
 import { useSearchQuery } from '@/features/search/hooks/useSearchQuery';
 import { useDebounce } from '@/hooks/ui/useDebounce';
 import { useMediaQuery } from '@/hooks/ui/useMediaQuery';
+import { isComposingKey } from '@/lib/dom/composition';
 import { hasOpenInteractiveOverlay, isEditableTarget } from '@/lib/dom/interactiveSurfaces';
 import { cn } from '@/lib/dom/utils';
 import { getModKeyPrefix } from '@/lib/platform';
@@ -116,8 +117,10 @@ function SearchInterfaceBody({
 
   const debouncedQuery = useDebounce(query, SEARCH_DEBOUNCE_MS);
 
+  // Another search starts at its own first page and its own top result.
   useEffect(() => {
     setPageCount(1);
+    setSelectedResultId(null);
   }, [debouncedQuery, searchMode]);
 
   const searchQueryResult = useSearchQuery({
@@ -352,7 +355,7 @@ function SearchInterfaceBody({
   const handleInputKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLInputElement>) => {
       // While an input method is composing, its keys choose the text, not a result.
-      if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+      if (event.defaultPrevented || isComposingKey(event.nativeEvent)) return;
       if (event.key === 'ArrowDown') {
         if (filteredResults.length === 0) return;
         event.preventDefault();

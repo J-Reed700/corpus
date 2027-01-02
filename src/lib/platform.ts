@@ -1,18 +1,12 @@
 /**
- * Centralized desktop/browser platform detection.
+ * Which desktop system this is, for shortcuts and the words that name them.
  *
- * Reads the canonical `document.documentElement.dataset.platform` stamped at
- * boot (`src/main.tsx`), falling back to `navigator.userAgentData?.platform`
- * and `navigator.userAgent` rather than the deprecated `navigator.platform`.
+ * Read from `navigator.platform`, as CodeMirror and ProseMirror do, so the
+ * app's own shortcuts and its editors always agree on what the command key is.
+ * The user agent is only a fallback: a browser can claim another system there.
  */
 
 export type DesktopPlatform = 'mac' | 'windows' | 'linux';
-
-interface NavigatorWithUAData extends Navigator {
-  userAgentData?: {
-    platform?: string;
-  };
-}
 
 function normalizePlatformToken(raw: string | undefined | null): DesktopPlatform | null {
   if (!raw) return null;
@@ -23,25 +17,12 @@ function normalizePlatformToken(raw: string | undefined | null): DesktopPlatform
   return null;
 }
 
-/** Resolve the current operating system without touching deprecated `navigator.platform`. */
+/** The system this window runs on. */
 export function getPlatform(): DesktopPlatform {
-  if (typeof document !== 'undefined') {
-    const fromDataset = normalizePlatformToken(document.documentElement?.dataset?.platform);
-    if (fromDataset) return fromDataset;
-  }
-
-  if (typeof navigator === 'undefined') {
-    return 'windows';
-  }
-
-  const nav = navigator as NavigatorWithUAData;
-  const fromUAData = normalizePlatformToken(nav.userAgentData?.platform);
-  if (fromUAData) return fromUAData;
-
-  const fromUserAgent = normalizePlatformToken(nav.userAgent);
-  if (fromUserAgent) return fromUserAgent;
-
-  return 'linux';
+  if (typeof navigator === 'undefined') return 'windows';
+  return normalizePlatformToken(navigator.platform)
+    ?? normalizePlatformToken(navigator.userAgent)
+    ?? 'linux';
 }
 
 /** Whether the current environment is macOS. */

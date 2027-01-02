@@ -295,6 +295,54 @@ it('opens stacked document action sub-page on Tab/ArrowRight and pops back on Ba
   );
 });
 
+it('never leaves clearing the recent searches one Enter away while typing', async () => {
+  localStorage.setItem('lattice-command-palette', JSON.stringify({
+    recentSearches: [{ id: 's1', label: 'mitochondria', timestamp: 1 }],
+    recentDocuments: [],
+  }));
+  api.searchDocuments = vi.fn().mockResolvedValue({ ok: true, data: [] });
+  await openPalette();
+  expect(screen.getByRole('option', { name: 'Clear recent searches' })).toBeInTheDocument();
+
+  fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), { target: { value: 're' } });
+  expect(screen.queryByRole('option', { name: 'Clear recent searches' })).not.toBeInTheDocument();
+  expect(await screen.findByRole('option', { selected: true })).toBeInTheDocument();
+});
+
+it('lists a command the query names above the documents, and previews only a highlighted document', async () => {
+  api.searchDocuments = vi.fn().mockResolvedValue({ ok: true, data: [CANOPY] });
+  await openPalette();
+  const input = screen.getByPlaceholderText('Search, or type a command');
+  fireEvent.change(input, { target: { value: 'journal' } });
+  const document1 = await screen.findByRole('option', { name: /canopy.pages/ });
+
+  const options = screen.getAllByRole('option');
+  expect(options[0]).toHaveTextContent(/journal/i);
+  expect(options[0]).toHaveAttribute('aria-selected', 'true');
+  expect(options.at(-1)).toBe(document1);
+  expect(screen.getByLabelText('Result preview')).toHaveTextContent('Highlight a document to preview it.');
+
+  fireEvent.keyDown(input, { key: 'End' });
+  await waitFor(() => expect(document1).toHaveAttribute('aria-selected', 'true'));
+  expect(screen.getByLabelText('Result preview')).toHaveTextContent('Old-growth cedars');
+});
+
+it('highlights the document whose actions were left, until the reader moves on', async () => {
+  const input = await searchForCanopy();
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  await screen.findByRole('option', { selected: true, name: /fern.pages/ });
+  fireEvent.keyDown(input, { key: 'Tab' });
+  await screen.findByRole('option', { name: /Copy Path/ });
+  fireEvent.keyDown(document, { key: 'Escape' });
+  await screen.findByRole('option', { selected: true, name: /fern.pages/ });
+  // Long enough for cmdk's own pick of the first row to have come and gone.
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+  expect(screen.getByRole('option', { selected: true })).toHaveTextContent('fern.pages');
+
+  fireEvent.keyDown(screen.getByPlaceholderText('Search, or type a command'), { key: 'ArrowUp' });
+  await screen.findByRole('option', { selected: true, name: /canopy.pages/ });
+});
+
 it('tracks MRU/frecency in localStorage and promotes frequently used commands within their group', async () => {
   await openPalette();
   fireEvent.click(screen.getByRole('option', { name: /Settings/ }));

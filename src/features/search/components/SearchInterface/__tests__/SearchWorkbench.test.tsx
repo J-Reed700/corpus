@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,8 +30,16 @@ vi.mock('@/lib/api/api', () => ({
 }));
 
 vi.mock('@/features/reading/components/FilePreviewModal', () => ({
-  FilePreviewModal: ({ isOpen, source }: { isOpen: boolean; source: { filePath: string } | null }) =>
-    isOpen && source ? <div aria-label="Opened file">{source.filePath}</div> : null,
+  FilePreviewModal: ({ isOpen, onClose, source }: {
+    isOpen: boolean;
+    onClose: () => void;
+    source: { filePath: string } | null;
+  }) => isOpen && source ? (
+    <div>
+      <div aria-label="Opened file">{source.filePath}</div>
+      <button type="button" onClick={onClose}>Close reader</button>
+    </div>
+  ) : null,
 }));
 
 const FIXTURE_RESULTS: SearchResult[] = [
@@ -243,6 +251,11 @@ describe('SearchInterface workbench facets and quick preview', () => {
       expect(screen.getByLabelText('Opened file')).toHaveTextContent('/Users/test/Archive/History of botany.pdf');
     });
 
+    // While the reader is open its keys are its own; the list takes them back once it closes.
+    fireEvent.keyDown(document.body, { key: 'k' });
+    expect(within(preview).getByRole('heading', { name: 'History of botany.pdf' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Close reader' }));
+
     // k moves up; Escape outside input returns focus to search input.
     fireEvent.keyDown(document.body, { key: 'k' });
     expect(within(preview).getByRole('heading', { name: 'Light reactions overview' })).toBeInTheDocument();
@@ -259,6 +272,27 @@ describe('SearchInterface workbench facets and quick preview', () => {
     expect(input).toHaveValue('chloroplast');
     fireEvent.keyDown(input, { key: 'Escape' });
     expect(input).toHaveValue('');
+  });
+
+  it('moves focus with the highlight, and starts a new query at its top result', async () => {
+    mockWideScreen(true);
+    renderWorkbench();
+    await screen.findByRole('complementary', { name: 'Quick preview' });
+    const row = (title: string) =>
+      screen.getAllByText(title).map((el) => el.closest('button')).find((button) => button !== null)!;
+
+    // Enter and Space belong to the focused row, so it has to be the highlighted one.
+    act(() => row('Plant biology notes.md').focus());
+    fireEvent.keyDown(row('Plant biology notes.md'), { key: 'j' });
+    expect(row('Light reactions overview')).toHaveFocus();
+
+    const input = screen.getByRole('textbox', { name: 'Search your documents' });
+    fireEvent.change(input, { target: { value: 'chloroplast' } });
+    // The pane goes away while the new query has no results yet, so it is looked up afresh.
+    await waitFor(() => {
+      const preview = screen.getByRole('complementary', { name: 'Quick preview' });
+      expect(within(preview).getByRole('heading', { name: 'Plant biology notes.md' })).toBeInTheDocument();
+    });
   });
 
   it('does not steal Escape from open popovers/listboxes or block bare Escape when search state is already empty', () => {

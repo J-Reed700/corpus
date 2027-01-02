@@ -16,6 +16,7 @@ import { quickSearchDocuments, scaleFusedScores } from '@/features/search/shell'
 import { openSpacesInOrder, useSpacesQuery } from '@/features/spaces'
 import { useAppNavigate } from '@/hooks/app/useAppNavigate'
 import { useDebounce } from '@/hooks/ui/useDebounce'
+import { isComposingKey } from '@/lib/dom/composition'
 import { describeFailure } from '@/lib/errors/errorHandling'
 import { getErrorMessage } from '@/lib/errors/errorUtils'
 import { getModKeyPrefix } from '@/lib/platform'
@@ -140,6 +141,7 @@ export function CommandPaletteDialog({
       setSelectedValue('')
       setPageStack([])
       setSubPageQuery('')
+      returnToValue.current = null
     }
   }, [isOpen])
 
@@ -147,20 +149,26 @@ export function CommandPaletteDialog({
     setFrecency((prev) => recordCommandUsage(commandId, prev))
   }, [])
 
-  // Keep preview focused on the highlighted search result (or the sub-page's target).
+  // The document the preview and ⌘↵ act on: the highlighted one (or the sub-page's target),
+  // never one the highlight is not on.
   const activeSearchResult = useMemo<SearchResult | null>(() => {
     if (activePage) return activePage.result
-    if (searchResults.length === 0) return null
-    if (selectedValue.startsWith('search-result-')) {
-      const id = selectedValue.slice('search-result-'.length)
-      const matched = searchResults.find((item) => item.id === id)
-      if (matched) return matched
-    }
-    return searchResults[0] ?? null
+    return searchResults.find((item) => selectedValue === `search-result-${item.id}`) ?? null
   }, [activePage, searchResults, selectedValue])
 
-  const isHighlightedDocument =
-    !activePage && activeSearchResult !== null && selectedValue.startsWith('search-result-')
+  const isHighlightedDocument = !activePage && activeSearchResult !== null
+
+  // Leaving the actions of a document puts its query back, and cmdk highlights the
+  // first row whenever the query changes. The row the reader left is highlighted
+  // again until they press a key, type or point at another one.
+  const returnToValue = useRef<string | null>(null)
+  const forgetReturn = useCallback(() => {
+    returnToValue.current = null
+  }, [])
+  useEffect(() => {
+    const target = returnToValue.current
+    if (target && selectedValue !== target) setSelectedValue(target)
+  }, [selectedValue])
 
   const showTwoPane = Boolean(activePage) || (searchActive && searchResults.length > 0) || isAskMode
   const showCommands = !activePage && !isAskMode
@@ -211,6 +219,7 @@ export function CommandPaletteDialog({
     const restoredQuery = activePage.previousQuery
     setPageStack((prev) => prev.slice(0, -1))
     setSearchQuery(restoredQuery)
+    returnToValue.current = activePage.previousSelectedValue
     setSelectedValue(activePage.previousSelectedValue)
     setSubPageQuery('')
     requestAnimationFrame(() => {
@@ -415,12 +424,14 @@ export function CommandPaletteDialog({
 
   const handlePaletteKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      forgetReturn()
       // While an input method is composing, its keys choose the text.
-      if (event.nativeEvent.isComposing) return
+      if (isComposingKey(event.nativeEvent)) return
       if (activePage) {
         if ((event.key === 'Backspace' || event.key === 'ArrowLeft') && subPageQuery === '') {
           event.preventDefault()
-          popPage()
+          // A key held down would go on to eat the query it brings back.
+          if (!event.repeat) popPage()
           return
         }
         if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
@@ -464,6 +475,7 @@ export function CommandPaletteDialog({
       activePage,
       activeSearchResult,
       askQuestion,
+      forgetReturn,
       handleAskInChat,
       isAskMode,
       isHighlightedDocument,
@@ -487,6 +499,8 @@ export function CommandPaletteDialog({
           : prev
       return `${prefix} ${stripped}`
     })
+    // The chip may go away with its mode, and the next key belongs to the query either way.
+    inputRef.current?.focus()
   }
 
   return (
@@ -515,6 +529,7 @@ export function CommandPaletteDialog({
           filter={paletteFilter}
           // On the palette itself: it reads this first, and leaves a prevented Enter alone.
           onKeyDown={handlePaletteKeyDown}
+          onPointerMoveCapture={forgetReturn}
         >
           <div className="command-input-wrapper group">
             {activePage ? (
@@ -628,6 +643,33 @@ export function CommandPaletteDialog({
                     </Command.Group>
                   )}
 
+                  {/* cmdk sorts rows inside a group but leaves the groups in this order, and it
+                      highlights the first row listed. A command the query names comes first. */}
+                  {showCommands && (
+                    <CommandPaletteStaticGroups
+                      mode={mode}
+                      cmd={cmd}
+                      hasQuery={searchQuery.trim() !== ''}
+                      frecency={frecency}
+                      recentSearches={recentSearches}
+                      recentDocuments={recentDocuments}
+                      registeredGroups={registeredGroups}
+                      spaces={spaces}
+                      close={close}
+                      onRecordUsage={recordUsage}
+                      goTo={goTo}
+                      goToImport={goToImport}
+                      onSelectSpace={handleSelectSpace}
+                      onRecentSearch={handleRecentSearch}
+                      onClearRecentSearches={clearRecentSearches}
+                      onRecentDocument={handleRecentDocument}
+                      onAddFiles={handleAddFiles}
+                      onAddFolder={handleAddFolder}
+                      onShowKeyboardShortcuts={handleShowKeyboardShortcuts}
+                      onClearCache={handleClearCache}
+                    />
+                  )}
+
                   {searchActive && searchResults.length > 0 && (
                     <Command.Group heading="Documents" className="command-group">
                       {searchResults.map((result) => {
@@ -672,30 +714,6 @@ export function CommandPaletteDialog({
                       })}
                     </Command.Group>
                   )}
-
-                  {showCommands && (
-                    <CommandPaletteStaticGroups
-                      mode={mode}
-                      cmd={cmd}
-                      frecency={frecency}
-                      recentSearches={recentSearches}
-                      recentDocuments={recentDocuments}
-                      registeredGroups={registeredGroups}
-                      spaces={spaces}
-                      close={close}
-                      onRecordUsage={recordUsage}
-                      goTo={goTo}
-                      goToImport={goToImport}
-                      onSelectSpace={handleSelectSpace}
-                      onRecentSearch={handleRecentSearch}
-                      onClearRecentSearches={clearRecentSearches}
-                      onRecentDocument={handleRecentDocument}
-                      onAddFiles={handleAddFiles}
-                      onAddFolder={handleAddFolder}
-                      onShowKeyboardShortcuts={handleShowKeyboardShortcuts}
-                      onClearCache={handleClearCache}
-                    />
-                  )}
                 </>
               )}
             </Command.List>
@@ -730,7 +748,7 @@ export function CommandPaletteDialog({
                 <kbd className="kbd">Tab</kbd> Actions
               </span>
             ) : null}
-            {activeSearchResult && (
+            {(activeSearchResult || (isAskMode && askQuestion)) && (
               <span className="command-footer-hint">
                 <kbd className="kbd">{cmd}↵</kbd> Ask in Chat
               </span>

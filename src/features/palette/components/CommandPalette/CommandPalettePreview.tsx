@@ -108,7 +108,9 @@ export function CommandPalettePreview({
             </button>
           </div>
         </>
-      ) : null}
+      ) : (
+        <p className="text-xs text-text-muted">Highlight a document to preview it.</p>
+      )}
     </aside>
   )
 }

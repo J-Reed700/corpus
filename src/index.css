@@ -179,7 +179,7 @@
     --text-primary: 30 12% 10%;
     --text-secondary: 30 8% 26%;
     --text-tertiary: 30 6% 40%;
-    --text-muted: 30 5% 42%;
+    --text-muted: 27 4% 39.2%;
     --text-disabled: 30 6% 68%;
 
     /* Accent — light mode (§2.4) */
@@ -285,7 +285,7 @@
     --text-primary: 38 20% 92%;
     --text-secondary: 35 10% 75%;
     --text-tertiary: 32 7% 59%;
-    --text-muted: 32 6% 56%;
+    --text-muted: 31 3.5% 58.8%;
     --text-disabled: 30 5% 34%;
 
     /* Accent — dark mode (§1.4) */
@@ -346,7 +346,7 @@
     --text-primary: 232 18% 10%;
     --text-secondary: 232 12% 26%;
     --text-tertiary: 232 9% 40%;
-    --text-muted: 232 8% 43%;
+    --text-muted: 221 5% 40.6%;
     --text-disabled: 232 8% 68%;
     --accent: 243 62% 55%;
     --accent-hover: 243 64% 47%;
@@ -374,7 +374,7 @@
     --text-primary: 230 16% 93%;
     --text-secondary: 230 11% 75%;
     --text-tertiary: 230 9% 59%;
-    --text-muted: 230 8% 55%;
+    --text-muted: 220 5.5% 59.5%;
     --text-disabled: 230 8% 34%;
     --accent: 242 84% 76%;
     --accent-hover: 242 88% 82%;
@@ -401,7 +401,7 @@
     --text-primary: 206 22% 11%;
     --text-secondary: 206 14% 26%;
     --text-tertiary: 206 10% 40%;
-    --text-muted: 206 9% 43%;
+    --text-muted: 202 6.6% 39.4%;
     --text-disabled: 206 9% 68%;
     --accent: 189 63% 32%;
     --accent-hover: 189 65% 26%;
@@ -429,7 +429,7 @@
     --text-primary: 200 18% 92%;
     --text-secondary: 202 12% 74%;
     --text-tertiary: 204 9% 59%;
-    --text-muted: 204 8% 55%;
+    --text-muted: 201 6.3% 59.3%;
     --text-disabled: 206 8% 34%;
     --accent: 186 50% 62%;
     --accent-hover: 186 54% 70%;
@@ -456,7 +456,7 @@
     --text-primary: 352 16% 11%;
     --text-secondary: 352 11% 26%;
     --text-tertiary: 352 8% 40%;
-    --text-muted: 352 7% 43%;
+    --text-muted: 354 3.8% 40.2%;
     --text-disabled: 352 7% 68%;
     --accent: 350 45% 42%;
     --accent-hover: 350 48% 35%;
@@ -484,7 +484,7 @@
     --text-primary: 355 16% 92%;
     --text-secondary: 352 10% 74%;
     --text-tertiary: 352 8% 59%;
-    --text-muted: 352 7% 55%;
+    --text-muted: 355 4.2% 60.2%;
     --text-disabled: 350 7% 34%;
     --accent: 352 48% 74%;
     --accent-hover: 352 52% 81%;

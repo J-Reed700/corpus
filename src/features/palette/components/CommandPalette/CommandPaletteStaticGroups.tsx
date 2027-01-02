@@ -56,6 +56,8 @@ export interface StaticPaletteDescriptor {
 interface CommandPaletteStaticGroupsProps {
   mode: Exclude<PaletteMode, 'ask'>
   cmd: string
+  /** Whether anything is typed. */
+  hasQuery: boolean
   frecency: FrecencyMap
   recentSearches: RecentItem[]
   recentDocuments: RecentItem[]
@@ -125,6 +127,7 @@ export function buildStaticCommandValueMap(
 export function CommandPaletteStaticGroups({
   mode,
   cmd,
+  hasQuery,
   frecency,
   recentSearches,
   recentDocuments,
@@ -282,12 +285,15 @@ export function CommandPaletteStaticGroups({
               keywords={[search.label]}
             />
           ))}
-          <CommandItem
-            icon={Trash2}
-            label="Clear recent searches"
-            onSelect={onClearRecentSearches}
-            value="clear-recent-searches"
-          />
+          {/* It cannot be undone, so it is never what Enter picks for a few typed letters. */}
+          {!hasQuery && (
+            <CommandItem
+              icon={Trash2}
+              label="Clear recent searches"
+              onSelect={onClearRecentSearches}
+              value="clear-recent-searches"
+            />
+          )}
         </Command.Group>
       )}
 

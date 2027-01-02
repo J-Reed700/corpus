@@ -86,10 +86,20 @@ export function VirtualizedSearchResults({
     useAnimationFrameWithResizeObserver: true,
   });
 
+  // Only a keyboard move scrolls: more results or another filter leave the page where it is.
+  const followedSignal = useRef(0);
   useEffect(() => {
-    if (scrollSignal <= 0) return;
+    if (scrollSignal === followedSignal.current) return;
+    followedSignal.current = scrollSignal;
     if (activeIndex < 0 || activeIndex >= results.length) return;
     virtualizer.scrollToIndex(activeIndex, { align: 'auto' });
+    // Focus left on another row would make Enter and Space open that one.
+    const container = containerRef.current;
+    if (container?.contains(document.activeElement)) {
+      container
+        .querySelector<HTMLElement>(`[data-index="${activeIndex}"] button`)
+        ?.focus({ preventScroll: true });
+    }
   }, [activeIndex, scrollSignal, results.length, virtualizer]);
 
   return (
