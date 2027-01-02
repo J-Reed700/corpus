@@ -13,7 +13,9 @@ use std::time::Duration;
 use sourcework_sync::{
     error::AppError,
     persistence::{
-        db::Database, listener::spawn_pg_notify_bridge, sync_repository::PgSyncRepository,
+        db::Database,
+        listener::{LISTENER_CHECK_INTERVAL, spawn_pg_notify_bridge},
+        sync_repository::PgSyncRepository,
     },
     sync::{
         crypto::sha256_hex,
@@ -22,7 +24,15 @@ use sourcework_sync::{
         types::{ConflictResolution, E2eeEnvelope, PushChange, SyncAction},
     },
 };
-use sqlx::{PgPool, postgres::PgListener};
+use sqlx::{
+    PgPool,
+    postgres::{PgConnectOptions, PgListener, PgPoolOptions},
+};
+use tokio::{
+    io::copy_bidirectional,
+    net::{TcpListener, TcpStream},
+    sync::watch,
+};
 use uuid::Uuid;
 
 fn change(path: &str) -> PushChange {
@@ -603,7 +613,7 @@ async fn pg_notify_emits_on_commit_and_bridges_cross_instance_hub(pool: PgPool) 
     let remote_hub = Arc::new(SyncEventHub::new());
     // Once it listens, the bridge ends the streams that were open before.
     let mut before_bridge = remote_hub.subscribe(91);
-    let bridge = spawn_pg_notify_bridge(db, Arc::clone(&remote_hub));
+    let bridge = spawn_pg_notify_bridge(db, Arc::clone(&remote_hub), LISTENER_CHECK_INTERVAL);
     let ended = tokio::time::timeout(Duration::from_secs(3), before_bridge.recv())
         .await
         .unwrap();
@@ -650,6 +660,30 @@ async fn pg_notify_emits_on_commit_and_bridges_cross_instance_hub(pool: PgPool) 
     )
     .await
     .unwrap();
+    // So does replacing its token, and registering the same one again does not.
+    let replacement = DeviceCredentialRegistration {
+        token_hash: sha256_hex(b"notify-replaced-test-token-with-enough-entropy-01234"),
+        public_key: None,
+    };
+    for expected in [true, false] {
+        let name = "Revokable".to_string();
+        let registration = repo
+            .upsert_device_with_auth(91, revoked_device, name, Some(replacement.clone()))
+            .await
+            .unwrap();
+        assert_eq!(registration.token_replaced, expected);
+    }
+    let replaced_event = tokio::time::timeout(Duration::from_secs(3), hub_rx.recv())
+        .await
+        .unwrap();
+    assert_eq!(
+        replaced_event,
+        RecvOutcome::Event(SyncHubEvent::DeviceTokenReplaced {
+            user_id: 91,
+            device_id: revoked_device,
+        })
+    );
+
     repo.revoke_device(91, revoked_device).await.unwrap();
     let revoke_event = tokio::time::timeout(Duration::from_secs(3), hub_rx.recv())
         .await
@@ -662,5 +696,91 @@ async fn pg_notify_emits_on_commit_and_bridges_cross_instance_hub(pool: PgPool) 
         })
     );
 
+    bridge.abort();
+}
+
+/// Forwards to `target` until `silence` is set, then keeps the connections of
+/// that time open without passing anything on, as a dropped route does.
+async fn silenceable_proxy(target: String, silence: watch::Receiver<bool>) -> u16 {
+    let server = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = server.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((mut client, _)) = server.accept().await {
+            let mut silence = silence.clone();
+            let target = target.clone();
+            tokio::spawn(async move {
+                silence.borrow_and_update();
+                let mut upstream = TcpStream::connect(target).await.unwrap();
+                tokio::select! {
+                    _ = copy_bidirectional(&mut client, &mut upstream) => {}
+                    _ = silence.changed() => std::future::pending().await,
+                }
+            });
+        }
+    });
+    port
+}
+
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "requires a disposable PostgreSQL DATABASE_URL"]
+async fn bridge_notices_a_connection_that_went_silent(pool: PgPool) {
+    let direct = (*pool.connect_options()).clone();
+    let (silence, silenced) = watch::channel(false);
+    let target = format!("{}:{}", direct.get_host(), direct.get_port());
+    let port = silenceable_proxy(target, silenced).await;
+    let proxied = PgPoolOptions::new().connect_lazy_with(direct.host("127.0.0.1").port(port));
+
+    let hub = Arc::new(SyncEventHub::new());
+    let mut before = hub.subscribe(91);
+    let check_interval = Duration::from_millis(200);
+    let bridge = spawn_pg_notify_bridge(Database::from(proxied), Arc::clone(&hub), check_interval);
+    let wait = Duration::from_secs(5);
+    let listening = tokio::time::timeout(wait, before.recv()).await.unwrap();
+    assert_eq!(listening, RecvOutcome::Closed);
+
+    // An idle connection that still answers is kept.
+    let mut open = hub.subscribe(91);
+    let idle = tokio::time::timeout(check_interval * 4, open.recv()).await;
+    assert!(idle.is_err(), "{idle:?}");
+
+    silence.send(true).unwrap();
+    let caught_up = tokio::time::timeout(wait, open.recv()).await.unwrap();
+    assert_eq!(caught_up, RecvOutcome::Closed);
+
+    // The new connection delivers.
+    let mut after = hub.subscribe(91);
+    let repo = PgSyncRepository::new(Database::from(pool));
+    let writer = device(&repo, 91).await;
+    repo.push_changes(91, writer, vec![change("after.md")])
+        .await
+        .unwrap();
+    let delivered = tokio::time::timeout(wait, after.recv()).await.unwrap();
+    assert!(
+        matches!(delivered, RecvOutcome::Event(SyncHubEvent::Delta(_))),
+        "{delivered:?}"
+    );
+    bridge.abort();
+}
+
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "requires a disposable PostgreSQL DATABASE_URL"]
+async fn bridge_leaves_the_request_pool_its_only_connection(
+    _options: PgPoolOptions,
+    connect: PgConnectOptions,
+) {
+    let single = PgPoolOptions::new()
+        .max_connections(1)
+        .acquire_timeout(Duration::from_secs(2))
+        .connect_lazy_with(connect);
+    let db = Database::from(single);
+    let hub = Arc::new(SyncEventHub::new());
+    let mut before = hub.subscribe(91);
+    let bridge = spawn_pg_notify_bridge(db.clone(), Arc::clone(&hub), LISTENER_CHECK_INTERVAL);
+    let listening = tokio::time::timeout(Duration::from_secs(5), before.recv())
+        .await
+        .unwrap();
+    assert_eq!(listening, RecvOutcome::Closed);
+
+    db.ping().await.unwrap();
     bridge.abort();
 }

@@ -13,7 +13,10 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
-use crate::http::auth::{AuthenticatedPrincipal, ensure_principal_device, extract_bearer_token};
+use crate::http::auth::{
+    AuthenticatedPrincipal, AuthorizedBody, ensure_principal_device, ensure_still_authorized,
+    extract_bearer_token,
+};
 use crate::http::state::AppState;
 use crate::sync::events::{RecvOutcome, SyncHubEvent, SyncSubscription};
 use crate::sync::service::MAX_ENCRYPTED_CHUNK_BYTES;
@@ -73,7 +76,7 @@ pub fn routes() -> Router<AppState> {
 async fn register_device(
     State(state): State<AppState>,
     Extension(principal): Extension<AuthenticatedPrincipal>,
-    Json(request): Json<RegisterDeviceRequest>,
+    AuthorizedBody(Json(request)): AuthorizedBody<Json<RegisterDeviceRequest>>,
 ) -> AppResult<Json<crate::sync::types::DeviceResponse>> {
     ensure_principal_device(principal, request.device_id)?;
     // The server token is matched first, so a device using it could never be
@@ -99,6 +102,7 @@ async fn revoke_device(
     Extension(principal): Extension<AuthenticatedPrincipal>,
     Path(device_id): Path<Uuid>,
 ) -> AppResult<Json<RevokeDeviceResponse>> {
+    ensure_principal_device(principal, device_id)?;
     let response = state
         .sync_service
         .revoke_device(principal.user_id, device_id)
@@ -109,7 +113,7 @@ async fn revoke_device(
 async fn push_changes(
     State(state): State<AppState>,
     Extension(principal): Extension<AuthenticatedPrincipal>,
-    Json(request): Json<PushChangesRequest>,
+    AuthorizedBody(Json(request)): AuthorizedBody<Json<PushChangesRequest>>,
 ) -> AppResult<Json<PushChangesResponse>> {
     ensure_principal_device(principal, request.device_id)?;
     let response = state
@@ -123,7 +127,7 @@ async fn pull_changes(
     State(state): State<AppState>,
     Extension(principal): Extension<AuthenticatedPrincipal>,
     Query(query): Query<PullQuery>,
-    Json(mut request): Json<PullChangesRequest>,
+    AuthorizedBody(Json(mut request)): AuthorizedBody<Json<PullChangesRequest>>,
 ) -> AppResult<Json<PullChangesResponse>> {
     ensure_principal_device(principal, request.device_id)?;
     if request.conflict_cursor.is_none() {
@@ -151,7 +155,7 @@ async fn list_conflicts(
 async fn ack_checkpoint(
     State(state): State<AppState>,
     Extension(principal): Extension<AuthenticatedPrincipal>,
-    Json(request): Json<AckRequest>,
+    AuthorizedBody(Json(request)): AuthorizedBody<Json<AckRequest>>,
 ) -> AppResult<Json<AckResponse>> {
     ensure_principal_device(principal, request.device_id)?;
     let response = state
@@ -164,7 +168,7 @@ async fn ack_checkpoint(
 async fn resolve_conflict(
     State(state): State<AppState>,
     Extension(principal): Extension<AuthenticatedPrincipal>,
-    Json(request): Json<ResolveConflictRequest>,
+    AuthorizedBody(Json(request)): AuthorizedBody<Json<ResolveConflictRequest>>,
 ) -> AppResult<Json<serde_json::Value>> {
     ensure_principal_device(principal, request.device_id)?;
     state
@@ -191,7 +195,7 @@ async fn put_chunk(
     State(state): State<AppState>,
     Extension(principal): Extension<AuthenticatedPrincipal>,
     Path(chunk_hash): Path<String>,
-    body: Bytes,
+    AuthorizedBody(body): AuthorizedBody<Bytes>,
 ) -> AppResult<(StatusCode, Json<ChunkUploadResponse>)> {
     let outcome = state
         .sync_service
@@ -346,13 +350,7 @@ async fn stream_deltas(
     let sub = event_hub.subscribe(principal.user_id);
     // The bearer check ran before the subscription, so a revocation in between
     // reached neither.
-    if let Some(device_id) = principal.device_id {
-        let token = extract_bearer_token(&headers)?;
-        let device = state.sync_service.authenticate_device_token(token).await?;
-        if device.is_none_or(|device| device.device_id != device_id) {
-            return Err(AppError::Unauthorized);
-        }
-    }
+    ensure_still_authorized(&state, principal, extract_bearer_token(&headers)?).await?;
     let current_watermark = state
         .sync_service
         .get_high_watermark(principal.user_id)
@@ -382,7 +380,10 @@ async fn stream_deltas(
 
         loop {
             match stream_state.sub.recv().await {
-                RecvOutcome::Event(SyncHubEvent::DeviceRevoked { device_id, .. }) => {
+                RecvOutcome::Event(
+                    SyncHubEvent::DeviceRevoked { device_id, .. }
+                    | SyncHubEvent::DeviceTokenReplaced { device_id, .. },
+                ) => {
                     if stream_state.authenticated_device_id == Some(device_id) {
                         return None;
                     }
@@ -406,7 +407,8 @@ async fn stream_deltas(
                 RecvOutcome::Lagged(skipped) => {
                     if stream_state.authenticated_device_id.is_some() {
                         // Force device-authenticated clients to reconnect after resync
-                        // so a lagged buffer can never mask an intermediate revocation.
+                        // so a lagged buffer can never mask an intermediate revocation
+                        // or token replacement.
                         stream_state.close_after_emit = true;
                     }
                     let event = build_resync_sse_event(skipped);

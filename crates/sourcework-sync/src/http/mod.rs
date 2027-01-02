@@ -115,6 +115,7 @@ mod tests {
     use axum::http::{HeaderValue, Method, Request, StatusCode, header::AUTHORIZATION};
     use chrono::{DateTime, Utc};
     use futures_util::StreamExt;
+    use tokio::sync::oneshot;
     use tower::ServiceExt;
     use uuid::Uuid;
 
@@ -126,7 +127,7 @@ mod tests {
     use crate::sync::crypto::sha256_hex;
     use crate::sync::events::SyncEventHub;
     use crate::sync::repository::{
-        AckResult, ChunkPutOutcome, DeviceCredentialRegistration, DeviceRecord,
+        AckResult, ChunkPutOutcome, DeviceCredentialRegistration, DeviceRecord, DeviceRegistration,
         PendingConflictsPage, PullBatch, PullChangesParams, PushBatchResult, ResolveConflictParams,
         StoredChunk, SyncDeviceAuthRecord, SyncRepository,
     };
@@ -153,9 +154,11 @@ mod tests {
             device_id: Uuid,
             device_name: String,
             auth: Option<DeviceCredentialRegistration>,
-        ) -> AppResult<DeviceRecord> {
+        ) -> AppResult<DeviceRegistration> {
+            let mut token_replaced = false;
             if let Some(cred) = auth {
-                self.sync_devices.lock().unwrap().insert(
+                let token_hash = cred.token_hash.clone();
+                let previous = self.sync_devices.lock().unwrap().insert(
                     device_id,
                     SyncDeviceAuthRecord {
                         device_id,
@@ -167,14 +170,18 @@ mod tests {
                         last_seen_at: Utc::now(),
                     },
                 );
+                token_replaced = previous.is_some_and(|row| row.token_hash != token_hash);
             }
-            Ok(DeviceRecord {
-                id: 1,
-                user_id,
-                device_uuid: device_id,
-                device_name,
-                last_seen_at: Utc::now(),
-                created_at: Utc::now(),
+            Ok(DeviceRegistration {
+                device: DeviceRecord {
+                    id: 1,
+                    user_id,
+                    device_uuid: device_id,
+                    device_name,
+                    last_seen_at: Utc::now(),
+                    created_at: Utc::now(),
+                },
+                token_replaced,
             })
         }
 
@@ -390,6 +397,137 @@ mod tests {
             vec![HeaderValue::from_static("http://localhost:5173")],
         );
         (router(state), hub)
+    }
+
+    fn post_json(uri: &str, token: &str, body: serde_json::Value) -> Request<Body> {
+        Request::builder()
+            .method(Method::POST)
+            .uri(uri)
+            .header(AUTHORIZATION, format!("Bearer {token}"))
+            .header("content-type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    }
+
+    async fn register(app: &axum::Router, auth_token: &str, device_id: Uuid, token: &str) {
+        let body = serde_json::json!({
+            "device_id": device_id,
+            "device_name": "Device",
+            "device_token": token
+        });
+        let request = post_json("/v1/sync/devices/register", auth_token, body);
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn a_device_can_revoke_itself_but_no_other_device() {
+        let (app, _hub) = test_app(Arc::new(InMemoryRepo::default()));
+        let (own, other) = (Uuid::now_v7(), Uuid::now_v7());
+        let own_token = "own-device-token-with-sufficient-entropy-0123456789";
+        let other_token = "other-device-token-with-sufficient-entropy-0123456789";
+        register(&app, STATIC_TOKEN, own, own_token).await;
+        register(&app, STATIC_TOKEN, other, other_token).await;
+
+        for (target, expected) in [(other, StatusCode::UNAUTHORIZED), (own, StatusCode::OK)] {
+            let uri = format!("/v1/sync/devices/{target}/revoke");
+            let request = post_json(&uri, own_token, serde_json::json!({}));
+            let response = app.clone().oneshot(request).await.unwrap();
+            assert_eq!(response.status(), expected);
+        }
+        let uri = format!("/v1/sync/status/{other}");
+        let request = Request::builder()
+            .uri(uri)
+            .header(AUTHORIZATION, format!("Bearer {other_token}"))
+            .body(Body::empty())
+            .unwrap();
+        let response = app.oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn a_device_revoked_while_its_body_is_arriving_cannot_finish_the_request() {
+        let chunk = b"ciphertext".to_vec();
+        let chunk_hash = sha256_hex(&chunk);
+        let device = Uuid::now_v7();
+        let token = "slow-device-token-with-sufficient-entropy-0123456789";
+        let push = serde_json::json!({
+            "device_id": device,
+            "changes": [{
+                "client_op_id": Uuid::now_v7(),
+                "action": "create",
+                "path": "late.md",
+                "title": null,
+                "content": null,
+                "content_hash": null,
+                "base_version": 0
+            }]
+        });
+        let pull = serde_json::json!({ "device_id": device });
+        let chunk_uri = format!("/v1/sync/chunks/{chunk_hash}");
+        for (method, uri, body) in [
+            (Method::POST, "/v1/sync/push", push.to_string().into_bytes()),
+            (Method::POST, "/v1/sync/pull", pull.to_string().into_bytes()),
+            (Method::PUT, chunk_uri.as_str(), chunk.clone()),
+        ] {
+            let repo = Arc::new(InMemoryRepo::default());
+            let (app, _hub) = test_app(Arc::clone(&repo));
+            register(&app, STATIC_TOKEN, device, token).await;
+
+            let (reading, body_requested) = oneshot::channel();
+            let (send_body, body_sent) = oneshot::channel::<()>();
+            let slow_body = futures_util::stream::once(async move {
+                reading.send(()).unwrap();
+                body_sent.await.unwrap();
+                Ok::<_, std::convert::Infallible>(body)
+            });
+            let request = Request::builder()
+                .method(method)
+                .uri(uri)
+                .header(AUTHORIZATION, format!("Bearer {token}"))
+                .header("content-type", "application/json")
+                .body(Body::from_stream(slow_body))
+                .unwrap();
+            let pending = tokio::spawn(app.oneshot(request));
+            // The bearer check has passed once the body is being read.
+            body_requested.await.unwrap();
+            repo.revoke_device(77, device).await.unwrap();
+            send_body.send(()).unwrap();
+
+            let response = pending.await.unwrap().unwrap();
+            assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{uri}");
+            assert_eq!(*repo.watermark.lock().unwrap(), 0);
+            assert!(repo.chunks.lock().unwrap().is_empty());
+        }
+    }
+
+    #[tokio::test]
+    async fn replacing_a_device_token_closes_the_stream_opened_with_the_old_one() {
+        let (app, _hub) = test_app(Arc::new(InMemoryRepo::default()));
+        let device = Uuid::now_v7();
+        let old_token = "first-device-token-with-sufficient-entropy-0123456789";
+        let new_token = "second-device-token-with-sufficient-entropy-0123456789";
+        register(&app, STATIC_TOKEN, device, old_token).await;
+
+        let request = Request::builder()
+            .uri("/v1/sync/stream")
+            .header(AUTHORIZATION, format!("Bearer {old_token}"))
+            .body(Body::empty())
+            .unwrap();
+        let response = app.clone().oneshot(request).await.unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let mut stream = response.into_body().into_data_stream();
+
+        // Registering again with the same token replaces nothing.
+        register(&app, old_token, device, old_token).await;
+        let still_open = tokio::time::timeout(Duration::from_millis(50), stream.next()).await;
+        assert!(still_open.is_err(), "{still_open:?}");
+
+        register(&app, old_token, device, new_token).await;
+        let closed = tokio::time::timeout(Duration::from_secs(2), stream.next())
+            .await
+            .unwrap();
+        assert!(closed.is_none(), "{closed:?}");
     }
 
     #[test]

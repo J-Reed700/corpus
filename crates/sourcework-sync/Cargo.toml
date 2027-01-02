@@ -43,6 +43,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"]
 uuid = { version = "1", features = ["serde", "v4", "v7"] }
 
 [dev-dependencies]
+tokio = { version = "1", features = ["io-util", "net"] }
 tower = { version = "0.5", default-features = false, features = ["util"] }
 
 # Not part of the app workspace at the repository root: the sync service has

@@ -12,9 +12,9 @@ use super::db::Database;
 use crate::error::{AppError, AppResult};
 use crate::sync::events::{PG_NOTIFY_CHANNEL, PgNotifyEnvelope, SyncHubEvent};
 use crate::sync::repository::{
-    AckResult, ChunkPutOutcome, DeviceCredentialRegistration, DeviceRecord, PendingConflictsPage,
-    PullBatch, PullChangesParams, PushBatchResult, ResolveConflictParams, StoredChunk,
-    SyncDeviceAuthRecord, SyncRepository,
+    AckResult, ChunkPutOutcome, DeviceCredentialRegistration, DeviceRecord, DeviceRegistration,
+    PendingConflictsPage, PullBatch, PullChangesParams, PushBatchResult, ResolveConflictParams,
+    StoredChunk, SyncDeviceAuthRecord, SyncRepository,
 };
 use crate::sync::types::{
     ChangeSummary, ConflictCursor, ConflictInfo, ConflictStatus, E2eeEnvelope, PushChange,
@@ -491,7 +491,7 @@ impl SyncRepository for PgSyncRepository {
         device_id: Uuid,
         device_name: String,
         auth: Option<DeviceCredentialRegistration>,
-    ) -> AppResult<DeviceRecord> {
+    ) -> AppResult<DeviceRegistration> {
         self.upsert_device_record(user_id, device_id, device_name, auth)
             .await
     }

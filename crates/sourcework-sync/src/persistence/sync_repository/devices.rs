@@ -7,7 +7,9 @@ use uuid::Uuid;
 use super::PgSyncRepository;
 use crate::error::{AppError, AppResult};
 use crate::sync::events::SyncHubEvent;
-use crate::sync::repository::{DeviceCredentialRegistration, DeviceRecord, SyncDeviceAuthRecord};
+use crate::sync::repository::{
+    DeviceCredentialRegistration, DeviceRecord, DeviceRegistration, SyncDeviceAuthRecord,
+};
 
 #[derive(sqlx::FromRow)]
 struct SyncDeviceRow {
@@ -23,6 +25,7 @@ struct SyncDeviceRow {
 #[derive(sqlx::FromRow)]
 struct ExistingSyncDeviceRow {
     user_id: i64,
+    token_hash: String,
     revoked_at: Option<DateTime<Utc>>,
 }
 
@@ -33,10 +36,10 @@ impl PgSyncRepository {
         device_id: Uuid,
         device_name: String,
         auth: Option<DeviceCredentialRegistration>,
-    ) -> AppResult<DeviceRecord> {
+    ) -> AppResult<DeviceRegistration> {
         let mut tx = self.pool.begin().await?;
 
-        let record = sqlx::query_as::<_, DeviceRecord>(
+        let device = sqlx::query_as::<_, DeviceRecord>(
             r#"
             INSERT INTO devices (user_id, device_uuid, device_name, last_seen_at)
             VALUES ($1, $2, $3, now())
@@ -59,24 +62,40 @@ impl PgSyncRepository {
         .fetch_one(tx.as_mut())
         .await?;
 
-        if let Some(credential) = auth {
-            Self::upsert_sync_device_credential_tx(&mut tx, user_id, device_id, &credential)
-                .await?;
+        let token_replaced = match auth {
+            Some(credential) => {
+                Self::upsert_sync_device_credential_tx(&mut tx, user_id, device_id, &credential)
+                    .await?
+            }
+            None => false,
+        };
+        if token_replaced {
+            Self::notify_sync_event_tx(
+                &mut tx,
+                self.instance_id,
+                SyncHubEvent::DeviceTokenReplaced { user_id, device_id },
+            )
+            .await?;
         }
 
         tx.commit().await?;
-        Ok(record)
+        Ok(DeviceRegistration {
+            device,
+            token_replaced,
+        })
     }
 
+    /// Returns whether the device had a different token before.
     async fn upsert_sync_device_credential_tx(
         tx: &mut Transaction<'_, Postgres>,
         user_id: i64,
         device_id: Uuid,
         credential: &DeviceCredentialRegistration,
-    ) -> AppResult<()> {
+    ) -> AppResult<bool> {
+        let mut token_replaced = false;
         if let Some(existing) = sqlx::query_as::<_, ExistingSyncDeviceRow>(
             r#"
-            SELECT user_id, revoked_at
+            SELECT user_id, token_hash, revoked_at
             FROM sync_devices
             WHERE device_id = $1
             FOR UPDATE
@@ -96,6 +115,7 @@ impl PgSyncRepository {
                     "device {device_id} has been revoked",
                 )));
             }
+            token_replaced = existing.token_hash != credential.token_hash;
         }
 
         let result = sqlx::query(
@@ -122,7 +142,7 @@ impl PgSyncRepository {
             Ok(done) if done.rows_affected() == 0 => Err(AppError::Conflict(format!(
                 "device {device_id} is revoked or belongs to another tenant",
             ))),
-            Ok(_) => Ok(()),
+            Ok(_) => Ok(token_replaced),
             Err(sqlx::Error::Database(db_err)) if db_err.code().as_deref() == Some("23505") => Err(
                 AppError::Conflict("device token hash is already registered".to_string()),
             ),

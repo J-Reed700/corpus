@@ -1,3 +1,4 @@
+use std::future::Future;
 use std::sync::Arc;
 
 use chrono::{Duration, Utc};
@@ -116,10 +117,19 @@ impl SyncServiceImpl {
             }
         };
 
-        let device = self
-            .repository
-            .upsert_device_with_auth(user_id, request.device_id, request.device_name, auth)
-            .await?;
+        let repository = Arc::clone(&self.repository);
+        let event_hub = Arc::clone(&self.event_hub);
+        let (device_id, device_name) = (request.device_id, request.device_name);
+        let device = finish_even_if_abandoned(async move {
+            let registration = repository
+                .upsert_device_with_auth(user_id, device_id, device_name, auth)
+                .await?;
+            if registration.token_replaced {
+                event_hub.publish_token_replacement(user_id, device_id);
+            }
+            Ok(registration.device)
+        })
+        .await?;
 
         Ok(DeviceResponse {
             device_id: device.device_uuid,
@@ -171,8 +181,14 @@ impl SyncServiceImpl {
         user_id: i64,
         device_id: Uuid,
     ) -> AppResult<RevokeDeviceResponse> {
-        let revoked_at = self.repository.revoke_device(user_id, device_id).await?;
-        self.event_hub.publish_revocation(user_id, device_id);
+        let repository = Arc::clone(&self.repository);
+        let event_hub = Arc::clone(&self.event_hub);
+        let revoked_at = finish_even_if_abandoned(async move {
+            let revoked_at = repository.revoke_device(user_id, device_id).await?;
+            event_hub.publish_revocation(user_id, device_id);
+            Ok(revoked_at)
+        })
+        .await?;
         Ok(RevokeDeviceResponse {
             device_id,
             revoked_at,
@@ -233,20 +249,24 @@ impl SyncServiceImpl {
             }
         }
 
-        let result = self
-            .repository
-            .push_changes(user_id, request.device_id, request.changes)
-            .await?;
-
-        if result.newly_applied_count > 0 {
-            self.event_hub.publish_delta(SyncDeltaEvent {
-                user_id,
-                device_id: request.device_id,
-                high_watermark_seq: result.high_watermark_seq,
-                op_count: result.newly_applied_count,
-                conflict_id: None,
-            });
-        }
+        let repository = Arc::clone(&self.repository);
+        let event_hub = Arc::clone(&self.event_hub);
+        let result = finish_even_if_abandoned(async move {
+            let result = repository
+                .push_changes(user_id, request.device_id, request.changes)
+                .await?;
+            if result.newly_applied_count > 0 {
+                event_hub.publish_delta(SyncDeltaEvent {
+                    user_id,
+                    device_id: request.device_id,
+                    high_watermark_seq: result.high_watermark_seq,
+                    op_count: result.newly_applied_count,
+                    conflict_id: None,
+                });
+            }
+            Ok(result)
+        })
+        .await?;
 
         Ok(PushChangesResponse {
             accepted_paths: result.accepted_paths,
@@ -371,30 +391,32 @@ impl SyncServiceImpl {
 
         // Device membership is verified atomically inside the repository's
         // transaction (`get_device_tx`), avoiding a redundant pre-check round-trip.
-        let committed_seq = self
-            .repository
-            .resolve_conflict_with_params(ResolveConflictParams {
-                user_id,
-                device_id: request.device_id,
-                conflict_id: request.conflict_id,
-                resolution: request.resolution,
-                merged_content: request.merged_content,
-                merged_envelope: request.merged_envelope,
-                head_version: request.head_version,
-            })
-            .await?;
-
-        if let Some(seq) = committed_seq {
-            self.event_hub.publish_delta(SyncDeltaEvent {
-                user_id,
-                device_id: request.device_id,
-                high_watermark_seq: seq,
-                op_count: 1,
-                conflict_id: Some(request.conflict_id),
-            });
-        }
-
-        Ok(())
+        let repository = Arc::clone(&self.repository);
+        let event_hub = Arc::clone(&self.event_hub);
+        finish_even_if_abandoned(async move {
+            let committed_seq = repository
+                .resolve_conflict_with_params(ResolveConflictParams {
+                    user_id,
+                    device_id: request.device_id,
+                    conflict_id: request.conflict_id,
+                    resolution: request.resolution,
+                    merged_content: request.merged_content,
+                    merged_envelope: request.merged_envelope,
+                    head_version: request.head_version,
+                })
+                .await?;
+            if let Some(seq) = committed_seq {
+                event_hub.publish_delta(SyncDeltaEvent {
+                    user_id,
+                    device_id: request.device_id,
+                    high_watermark_seq: seq,
+                    op_count: 1,
+                    conflict_id: Some(request.conflict_id),
+                });
+            }
+            Ok(())
+        })
+        .await
     }
 
     pub async fn get_status(&self, user_id: i64, device_id: Uuid) -> AppResult<SyncStatusResponse> {
@@ -465,6 +487,19 @@ impl SyncServiceImpl {
             .await?
             .ok_or_else(|| AppError::NotFound(format!("chunk not found: {chunk_hash}")))
     }
+}
+
+/// Runs a write and the event that announces it to completion, even when the
+/// caller stops waiting. A client that hangs up drops its request handler, and
+/// dropping it between the commit and the event would leave open streams
+/// unaware of the change: a retry of the same write announces nothing.
+async fn finish_even_if_abandoned<T: Send + 'static>(
+    write: impl Future<Output = AppResult<T>> + Send + 'static,
+) -> AppResult<T> {
+    // raw-spawn: one bounded write, awaited here unless the client hangs up
+    tokio::spawn(write)
+        .await
+        .map_err(|error| AppError::Internal(format!("sync write did not finish: {error}")))?
 }
 
 #[cfg(test)]

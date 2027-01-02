@@ -28,6 +28,15 @@ pub struct DeviceCredentialRegistration {
     pub public_key: Option<String>,
 }
 
+/// Outcome of registering a device, with or without a credential.
+#[derive(Debug, Clone)]
+pub struct DeviceRegistration {
+    pub device: DeviceRecord,
+    /// `true` when the device already had a different token, which no longer
+    /// authenticates.
+    pub token_replaced: bool,
+}
+
 /// Active per-device authentication record retrieved from `sync_devices`.
 #[derive(Debug, Clone)]
 pub struct SyncDeviceAuthRecord {
@@ -113,7 +122,7 @@ pub trait SyncRepository: Send + Sync {
         device_id: Uuid,
         device_name: String,
         auth: Option<DeviceCredentialRegistration>,
-    ) -> AppResult<DeviceRecord>;
+    ) -> AppResult<DeviceRegistration>;
 
     async fn upsert_device(
         &self,
@@ -123,6 +132,7 @@ pub trait SyncRepository: Send + Sync {
     ) -> AppResult<DeviceRecord> {
         self.upsert_device_with_auth(user_id, device_id, device_name, None)
             .await
+            .map(|registration| registration.device)
     }
 
     async fn get_device(&self, user_id: i64, device_id: Uuid) -> AppResult<DeviceRecord>;

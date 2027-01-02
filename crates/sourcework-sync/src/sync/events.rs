@@ -42,14 +42,24 @@ pub struct SyncDeltaEvent {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum SyncHubEvent {
     Delta(SyncDeltaEvent),
-    DeviceRevoked { user_id: i64, device_id: Uuid },
+    DeviceRevoked {
+        user_id: i64,
+        device_id: Uuid,
+    },
+    /// The device registered a new bearer token, so the old one stopped working.
+    DeviceTokenReplaced {
+        user_id: i64,
+        device_id: Uuid,
+    },
 }
 
 impl SyncHubEvent {
     pub fn user_id(&self) -> i64 {
         match self {
             Self::Delta(delta) => delta.user_id,
-            Self::DeviceRevoked { user_id, .. } => *user_id,
+            Self::DeviceRevoked { user_id, .. } | Self::DeviceTokenReplaced { user_id, .. } => {
+                *user_id
+            }
         }
     }
 }
@@ -231,6 +241,12 @@ impl SyncEventHub {
     /// authenticated as `device_id` terminate immediately.
     pub fn publish_revocation(&self, user_id: i64, device_id: Uuid) {
         self.publish(SyncHubEvent::DeviceRevoked { user_id, device_id });
+    }
+
+    /// Publishes that `device_id` has a new token, so streams opened with the
+    /// old one terminate.
+    pub fn publish_token_replacement(&self, user_id: i64, device_id: Uuid) {
+        self.publish(SyncHubEvent::DeviceTokenReplaced { user_id, device_id });
     }
 
     /// Ends every open subscription, for when events may have been missed. A

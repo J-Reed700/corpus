@@ -6,7 +6,7 @@ use sourcework_sync::config::AppConfig;
 use sourcework_sync::http::router;
 use sourcework_sync::http::state::AppState;
 use sourcework_sync::persistence::db::Database;
-use sourcework_sync::persistence::listener::spawn_pg_notify_bridge;
+use sourcework_sync::persistence::listener::{LISTENER_CHECK_INTERVAL, spawn_pg_notify_bridge};
 use sourcework_sync::persistence::sync_repository::PgSyncRepository;
 use sourcework_sync::sync::events::SyncEventHub;
 use sourcework_sync::sync::service::SyncServiceImpl;
@@ -37,7 +37,11 @@ async fn main() -> anyhow::Result<()> {
     let sync_service = Arc::new(SyncServiceImpl::with_event_hub(sync_repo, hub_for_service));
     let notify_bridge = if config.enable_pg_notify_bridge {
         let hub_for_bridge = Arc::clone(&event_hub);
-        Some(spawn_pg_notify_bridge(database.clone(), hub_for_bridge))
+        Some(spawn_pg_notify_bridge(
+            database.clone(),
+            hub_for_bridge,
+            LISTENER_CHECK_INTERVAL,
+        ))
     } else {
         None
     };

@@ -10,7 +10,7 @@ real-time SSE wakeups.
 - `axum` HTTP service with:
   - `GET /healthz`
   - `POST /v1/sync/devices/register` (supports optional per-device `device_token` & `public_key`)
-  - `POST /v1/sync/devices/{device_id}/revoke` (instant per-device token revocation)
+  - `POST /v1/sync/devices/{device_id}/revoke` (instant per-device token revocation; a device token can revoke only its own device)
   - `POST /v1/sync/push` (plaintext or zero-knowledge E2EE `envelope` payloads)
   - `POST /v1/sync/pull` (sequence cursor + keyset conflict `cursor` / `next_cursor`)
   - `GET /v1/sync/conflicts` (keyset-paginated pending conflicts via `?cursor=&limit=`)
@@ -49,6 +49,8 @@ real-time SSE wakeups.
 - Resolving a conflict with the local or a merged version is refused with 409 if
   the document has changed since; pull it and resolve again, passing its version
   as `head_version`.
+- Registering a device again with another `device_token` replaces the old one and
+  ends the streams opened with it.
 - Pull leaves out a device's own changes, including conflicts it resolved.
 - Chunks are never deleted, and a push may name chunks that are not uploaded yet.
 - The outbox is only written; nothing publishes it yet.
@@ -84,7 +86,8 @@ digests in `sync_devices`) and instantly revoked via
 3. Ensure Postgres is running and `DATABASE_URL` points to it.
 
 `HOST` defaults to `127.0.0.1`, `PORT` to `8080`, `MAX_DB_CONNECTIONS` to `20`,
-`RUN_MIGRATIONS` to `true`, and `ENABLE_PG_NOTIFY_BRIDGE` to `true`. Set
+`RUN_MIGRATIONS` to `true`, and `ENABLE_PG_NOTIFY_BRIDGE` to `true`. The bridge
+keeps one connection of its own on top of `MAX_DB_CONNECTIONS`. Set
 `CORS_ALLOWED_ORIGINS` to a comma-separated list of exact application origins;
 wildcard origins are rejected.
 

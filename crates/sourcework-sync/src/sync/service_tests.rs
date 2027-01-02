@@ -1,7 +1,7 @@
 use super::*;
-use crate::sync::events::SyncHubEvent;
+use crate::sync::events::{RecvOutcome, SyncHubEvent};
 use crate::sync::repository::{
-    AckResult, DeviceRecord, PendingConflictsPage, PullBatch, PushBatchResult,
+    AckResult, DeviceRecord, DeviceRegistration, PendingConflictsPage, PullBatch, PushBatchResult,
 };
 use crate::sync::types::{ConflictResolution, E2eeEnvelope, PushChange, SyncAction};
 use async_trait::async_trait;
@@ -14,6 +14,8 @@ struct Repository {
     calls: Mutex<Vec<String>>,
     deny_device: bool,
     fail_push: bool,
+    /// Writes wait for a permit before they commit.
+    commit_gate: Option<Arc<tokio::sync::Semaphore>>,
     chunks: Mutex<HashMap<(i64, String), Vec<u8>>>,
     sync_devices: Mutex<HashMap<Uuid, SyncDeviceAuthRecord>>,
     last_seen_touches: Mutex<Vec<Uuid>>,
@@ -22,6 +24,12 @@ struct Repository {
 impl Repository {
     fn record(&self, call: String) {
         self.calls.lock().unwrap().push(call);
+    }
+
+    async fn wait_to_commit(&self) {
+        if let Some(gate) = &self.commit_gate {
+            gate.acquire().await.unwrap().forget();
+        }
     }
 }
 
@@ -33,10 +41,13 @@ impl SyncRepository for Repository {
         device: Uuid,
         name: String,
         auth: Option<DeviceCredentialRegistration>,
-    ) -> AppResult<DeviceRecord> {
+    ) -> AppResult<DeviceRegistration> {
+        self.wait_to_commit().await;
         self.record(format!("register:{user}:{device}"));
+        let mut token_replaced = false;
         if let Some(cred) = auth {
-            self.sync_devices.lock().unwrap().insert(
+            let token_hash = cred.token_hash.clone();
+            let previous = self.sync_devices.lock().unwrap().insert(
                 device,
                 SyncDeviceAuthRecord {
                     device_id: device,
@@ -48,14 +59,18 @@ impl SyncRepository for Repository {
                     last_seen_at: Utc::now(),
                 },
             );
+            token_replaced = previous.is_some_and(|row| row.token_hash != token_hash);
         }
-        Ok(DeviceRecord {
-            id: 1,
-            user_id: user,
-            device_uuid: device,
-            device_name: name,
-            created_at: Utc::now(),
-            last_seen_at: Utc::now(),
+        Ok(DeviceRegistration {
+            device: DeviceRecord {
+                id: 1,
+                user_id: user,
+                device_uuid: device,
+                device_name: name,
+                created_at: Utc::now(),
+                last_seen_at: Utc::now(),
+            },
+            token_replaced,
         })
     }
 
@@ -93,6 +108,7 @@ impl SyncRepository for Repository {
     }
 
     async fn revoke_device(&self, user: i64, device: Uuid) -> AppResult<DateTime<Utc>> {
+        self.wait_to_commit().await;
         let mut map = self.sync_devices.lock().unwrap();
         let Some(record) = map.get_mut(&device) else {
             return Err(AppError::NotFound("sync device not found".into()));
@@ -149,6 +165,7 @@ impl SyncRepository for Repository {
         device: Uuid,
         changes: Vec<PushChange>,
     ) -> AppResult<PushBatchResult> {
+        self.wait_to_commit().await;
         self.record(format!("push:{user}:{device}"));
         if self.fail_push {
             return Err(AppError::Internal("write failed".into()));
@@ -173,6 +190,7 @@ impl SyncRepository for Repository {
         &self,
         params: ResolveConflictParams,
     ) -> AppResult<Option<i64>> {
+        self.wait_to_commit().await;
         if self.deny_device {
             return Err(AppError::NotFound("unregistered".into()));
         }
@@ -757,5 +775,83 @@ async fn responses_and_repository_failure_are_preserved() {
     }));
     assert!(
         matches!(service.push_changes(42, PushChangesRequest { device_id, changes: vec![change("note.md")] }).await, Err(AppError::Internal(message)) if message == "write failed")
+    );
+}
+
+/// A client that hangs up drops its handler while the write is committing.
+#[tokio::test]
+async fn a_write_abandoned_by_its_client_still_reaches_open_streams() {
+    let gate = Arc::new(tokio::sync::Semaphore::new(0));
+    let device_id = Uuid::now_v7();
+    let repo = Arc::new(Repository {
+        commit_gate: Some(Arc::clone(&gate)),
+        ..Default::default()
+    });
+    repo.sync_devices.lock().unwrap().insert(
+        device_id,
+        SyncDeviceAuthRecord {
+            device_id,
+            user_id: 42,
+            token_hash: sha256_hex(b"old"),
+            public_key: None,
+            revoked_at: None,
+            created_at: Utc::now(),
+            last_seen_at: Utc::now(),
+        },
+    );
+    let service = SyncServiceImpl::new(repo);
+    let mut sub = service.event_hub().subscribe(42);
+
+    let push = PushChangesRequest {
+        device_id,
+        changes: vec![change("note.md")],
+    };
+    let resolve = ResolveConflictRequest {
+        device_id,
+        conflict_id: 7,
+        resolution: ConflictResolution::ResolvedLocal,
+        merged_content: None,
+        merged_envelope: None,
+        head_version: None,
+    };
+    let register = RegisterDeviceRequest {
+        device_id,
+        device_name: "Laptop".into(),
+        device_token: Some("replacement-token-with-sufficient-entropy-0123456789".into()),
+        public_key: None,
+    };
+    let abandon = std::time::Duration::from_millis(50);
+    let mut events = Vec::new();
+    macro_rules! abandon_then_commit {
+        ($request:expr) => {
+            assert!(tokio::time::timeout(abandon, $request).await.is_err());
+            gate.add_permits(1);
+            let next = tokio::time::timeout(std::time::Duration::from_secs(2), sub.recv());
+            events.push(next.await.unwrap());
+        };
+    }
+    abandon_then_commit!(service.push_changes(42, push));
+    abandon_then_commit!(service.resolve_conflict(42, resolve));
+    abandon_then_commit!(service.register_device(42, register));
+    abandon_then_commit!(service.revoke_device(42, device_id));
+
+    let delta = |high_watermark_seq, conflict_id| {
+        RecvOutcome::Event(SyncHubEvent::Delta(SyncDeltaEvent {
+            user_id: 42,
+            device_id,
+            high_watermark_seq,
+            op_count: 1,
+            conflict_id,
+        }))
+    };
+    let user_id = 42;
+    assert_eq!(
+        events,
+        vec![
+            delta(19, None),
+            delta(25, Some(7)),
+            RecvOutcome::Event(SyncHubEvent::DeviceTokenReplaced { user_id, device_id }),
+            RecvOutcome::Event(SyncHubEvent::DeviceRevoked { user_id, device_id }),
+        ]
     );
 }

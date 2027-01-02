@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use axum::{
-    extract::{Request, State},
+    extract::{FromRequest, Request, State},
     http::{HeaderMap, header::AUTHORIZATION},
     middleware::Next,
-    response::Response,
+    response::{IntoResponse, Response},
 };
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
@@ -106,6 +106,58 @@ pub async fn require_bearer(
 
     request.extensions_mut().insert(principal);
     Ok(next.run(request).await)
+}
+
+/// Checks the device's bearer token against `sync_devices` once more, for work
+/// that starts some time after [`require_bearer`] let the request in.
+pub async fn ensure_still_authorized(
+    state: &AppState,
+    principal: AuthenticatedPrincipal,
+    bearer_token: &str,
+) -> AppResult<()> {
+    let Some(device_id) = principal.device_id else {
+        return Ok(());
+    };
+    match state
+        .sync_service
+        .authenticate_device_token(bearer_token)
+        .await?
+    {
+        Some(device) if device.device_id == device_id => Ok(()),
+        _ => Err(AppError::Unauthorized),
+    }
+}
+
+/// A request body whose sender is still authorized once all of it has arrived.
+///
+/// [`require_bearer`] runs when the headers arrive and the client decides how
+/// long the body takes, so a device revoked in between could otherwise finish
+/// the request.
+pub struct AuthorizedBody<B>(pub B);
+
+impl<B> FromRequest<AppState> for AuthorizedBody<B>
+where
+    B: FromRequest<AppState> + Send,
+{
+    type Rejection = Response;
+
+    async fn from_request(request: Request, state: &AppState) -> Result<Self, Self::Rejection> {
+        let principal = request
+            .extensions()
+            .get::<AuthenticatedPrincipal>()
+            .copied()
+            .ok_or_else(|| AppError::Unauthorized.into_response())?;
+        let token = extract_bearer_token(request.headers())
+            .map_err(IntoResponse::into_response)?
+            .to_owned();
+        let body = B::from_request(request, state)
+            .await
+            .map_err(IntoResponse::into_response)?;
+        ensure_still_authorized(state, principal, &token)
+            .await
+            .map_err(IntoResponse::into_response)?;
+        Ok(Self(body))
+    }
 }
 
 /// Prevents a device-scoped bearer credential from acting on behalf of another
