@@ -1008,8 +1008,6 @@ first, and only then stops using the Hub.
 
 ### System
 
-- **Privacy**: switches for anonymous usage statistics and crash reports. Both
-  are off by default, and Sourcework doesn't currently send either anywhere.
 - **Logs**: recent log messages; search them, filter by severity, export them,
   or clear them.
 
