@@ -15,7 +15,31 @@ const surfaceTokens = [
   '--border-subtle', '--border-default', '--border-strong', '--text-primary',
   '--text-secondary', '--text-tertiary', '--text-muted', '--accent', '--accent-hover',
   '--accent-muted', '--accent-fg', '--ring',
+  '--c-bg', '--c-surface', '--c-surface-raised', '--c-surface-sunken', '--c-surface-overlay',
+  '--c-border-subtle', '--c-border-default', '--c-border-strong', '--c-text-primary',
+  '--c-text-secondary', '--c-text-tertiary', '--c-text-muted', '--c-accent', '--c-accent-hover',
+  '--c-accent-muted', '--c-accent-fg', '--c-ring',
 ]
+
+interface ScopedThemeAttrs {
+  'data-theme'?: string
+  'data-preset'?: string
+  'data-contrast'?: string
+  'data-density'?: string
+}
+
+function readScopedThemeAttrs(element: HTMLElement): ScopedThemeAttrs {
+  const closestAttr = (attr: string): string | undefined =>
+    element.closest(`[${attr}]`)?.getAttribute(attr) ??
+    document.documentElement.getAttribute(attr) ??
+    undefined
+  return {
+    'data-theme': closestAttr('data-theme'),
+    'data-preset': closestAttr('data-preset'),
+    'data-contrast': closestAttr('data-contrast'),
+    'data-density': closestAttr('data-density'),
+  }
+}
 
 const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
@@ -27,27 +51,42 @@ const PopoverContent = React.forwardRef<
   }
 >(({ className, align = "center", sideOffset = 6, portalContainer, inheritThemeFrom, style, ...props }, ref) => {
   const [tokens, setTokens] = React.useState<React.CSSProperties>({})
+  const [themeAttrs, setThemeAttrs] = React.useState<ScopedThemeAttrs>({})
+
   React.useLayoutEffect(() => {
-    if (!inheritThemeFrom) return
+    if (!inheritThemeFrom) {
+      setTokens({})
+      setThemeAttrs({})
+      return
+    }
     const update = () => {
+      setThemeAttrs(readScopedThemeAttrs(inheritThemeFrom))
       const computed = getComputedStyle(inheritThemeFrom)
-      setTokens(Object.fromEntries(surfaceTokens.map((token) => [token, computed.getPropertyValue(token)])) as React.CSSProperties)
+      const next: Record<string, string> = {}
+      for (const token of surfaceTokens) {
+        const value = computed.getPropertyValue(token).trim()
+        if (value) next[token] = value
+      }
+      setTokens(next as React.CSSProperties)
     }
     update()
     const observer = new MutationObserver(update)
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] })
-    observer.observe(inheritThemeFrom, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] })
+    const attrs = ['class', 'data-theme', 'data-preset', 'data-contrast', 'data-density', 'style']
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: attrs })
+    observer.observe(inheritThemeFrom, { attributes: true, attributeFilter: attrs })
     return () => observer.disconnect()
   }, [inheritThemeFrom])
+
   return (
     <PopoverPrimitive.Portal container={portalContainer}>
       <PopoverPrimitive.Content
         ref={ref}
         align={align}
         sideOffset={sideOffset}
+        {...themeAttrs}
         style={{ ...tokens, ...style }}
         className={cn(
-          "surface-pop z-50 w-72 rounded-xl bg-surface-overlay p-4 text-sm text-text-primary shadow-lg outline-hidden",
+          "surface-pop z-[var(--z-popover)] w-72 rounded-xl bg-surface-overlay p-4 text-sm text-text-primary shadow-lg outline-hidden",
           className
         )}
         {...props}

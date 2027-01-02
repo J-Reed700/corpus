@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
 import { X } from 'lucide-react';
 import { useInRouterContext, useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -13,6 +13,7 @@ import { useSearchQuery } from '@/features/search/hooks/useSearchQuery';
 import { useDebounce } from '@/hooks/ui/useDebounce';
 import { useMediaQuery } from '@/hooks/ui/useMediaQuery';
 import { cn } from '@/lib/dom/utils';
+import { getModKeyPrefix } from '@/lib/platform';
 import type { SearchResult } from '@/types';
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
@@ -31,13 +32,20 @@ const SEARCH_MODES: ReadonlyArray<{ id: SearchMode; label: string }> = [
 ];
 
 const WIDE_WORKBENCH_MEDIA = '(min-width: 1024px)';
+const SEARCH_DEBOUNCE_MS = 60;
+
+const EDITABLE_SELECTOR =
+  'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"], [role="combobox"], [role="searchbox"]';
+
+const OPEN_OVERLAY_SELECTOR = '[role="dialog"], [role="alertdialog"], [role="menu"]';
 
 /**
  * SearchInterface
  *
- * Minimalist 2-pane discovery workbench: crisp PageHeader, search input,
- * unified pill mode Tabs, live metadata filter facets, clean result rows with
- * relevance meter (raw ML scores in Tooltip), and a calm desktop Quick Preview pane.
+ * Keyboard-first 2-pane discovery workbench: crisp PageHeader, search input,
+ * unified pill mode Tabs, live metadata filter facets, virtualized result rows
+ * with Arrow/j/k navigation, Enter/⌘Enter actions, Escape focus/clear flow,
+ * and a calm desktop Quick Preview pane.
  */
 
 export function SearchInterface() {
@@ -85,6 +93,7 @@ function SearchInterfaceBody({
 }: SearchInterfaceBodyProps) {
   const api = useApi();
   const isWideScreen = useMediaQuery(WIDE_WORKBENCH_MEDIA);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState(initialUrlQuery);
   const lastSyncRef = useRef({ syncedUrlQuery, locationKey });
 
@@ -104,10 +113,11 @@ function SearchInterfaceBody({
   const [activeType, setActiveType] = useState<string | null>(null);
   const [activeSource, setActiveSource] = useState<string | null>(null);
   const [selectedResultId, setSelectedResultId] = useState<string | null>(null);
+  const [scrollSignal, setScrollSignal] = useState(0);
   const [previewTarget, setPreviewTarget] = useState<ResolvedReaderTarget | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
 
-  const debouncedQuery = useDebounce(query, 300);
+  const debouncedQuery = useDebounce(query, SEARCH_DEBOUNCE_MS);
 
   useEffect(() => {
     setPageCount(1);
@@ -243,16 +253,39 @@ function SearchInterfaceBody({
     groupedResults.length > 0 &&
     (facets.types.length > 1 || facets.sources.length > 1 || hasActiveFilters);
 
-  const selectedResult = useMemo(() => {
-    if (filteredResults.length === 0) return null;
+  const activeIndex = useMemo(() => {
+    if (filteredResults.length === 0) return -1;
     if (selectedResultId) {
-      const match = filteredResults.find((item) => item.id === selectedResultId);
-      if (match) return match;
+      const idx = filteredResults.findIndex((item) => item.id === selectedResultId);
+      if (idx >= 0) return idx;
     }
-    return filteredResults[0] ?? null;
+    return 0;
   }, [filteredResults, selectedResultId]);
 
+  const selectedResult = activeIndex >= 0 ? filteredResults[activeIndex] ?? null : null;
   const showTwoPane = isWideScreen && filteredResults.length > 0 && selectedResult !== null;
+
+  const moveSelection = useCallback(
+    (delta: 1 | -1) => {
+      if (filteredResults.length === 0) return;
+      const explicitIndex = selectedResultId
+        ? filteredResults.findIndex((item) => item.id === selectedResultId)
+        : -1;
+      const current = explicitIndex >= 0 ? explicitIndex : showTwoPane ? 0 : -1;
+      let nextIndex: number;
+      if (current < 0) {
+        nextIndex = delta > 0 ? 0 : filteredResults.length - 1;
+      } else {
+        nextIndex = Math.max(0, Math.min(filteredResults.length - 1, current + delta));
+      }
+      const next = filteredResults[nextIndex];
+      if (next) {
+        setSelectedResultId(next.id);
+        setScrollSignal((n) => n + 1);
+      }
+    },
+    [filteredResults, selectedResultId, showTwoPane],
+  );
 
   const handleQueryChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -316,6 +349,122 @@ function SearchInterfaceBody({
     setOpenError('Result has no document identifier');
   }, [api]);
 
+  const handleInputKeyDown = useCallback(
+    (event: ReactKeyboardEvent<HTMLInputElement>) => {
+      if (event.defaultPrevented) return;
+      if (event.key === 'ArrowDown') {
+        if (filteredResults.length === 0) return;
+        event.preventDefault();
+        moveSelection(1);
+        return;
+      }
+      if (event.key === 'ArrowUp') {
+        if (filteredResults.length === 0) return;
+        event.preventDefault();
+        moveSelection(-1);
+        return;
+      }
+      if (event.key === 'Enter' && selectedResult) {
+        if (event.metaKey || event.ctrlKey) {
+          if (onAskInChat) {
+            event.preventDefault();
+            onAskInChat(selectedResult);
+          }
+          return;
+        }
+        if (!event.shiftKey && !event.altKey) {
+          event.preventDefault();
+          void handleResultOpen(selectedResult);
+        }
+        return;
+      }
+      if (event.key === 'Escape') {
+        if (query.length > 0) {
+          event.preventDefault();
+          handleClearQuery();
+        } else if (hasActiveFilters) {
+          event.preventDefault();
+          setActiveType(null);
+          setActiveSource(null);
+        }
+      }
+    },
+    [
+      filteredResults.length,
+      handleClearQuery,
+      handleResultOpen,
+      hasActiveFilters,
+      moveSelection,
+      onAskInChat,
+      query.length,
+      selectedResult,
+    ],
+  );
+
+  // Surface-level keyboard navigation (j/k, ↑/↓, ↵, ⌘↵, Esc) when focus is
+  // outside the search input (e.g. browsing results or inspecting preview).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || previewTarget !== null) return;
+      if (document.querySelector(OPEN_OVERLAY_SELECTOR) !== null) return;
+
+      const target = event.target instanceof Element ? event.target : null;
+      const inSearchInput = target === inputRef.current;
+      if (inSearchInput) return;
+
+      const inEditable = target !== null && target.closest(EDITABLE_SELECTOR) !== null;
+      if (inEditable) return;
+
+      if (!event.metaKey && !event.ctrlKey && !event.altKey) {
+        if (event.key === 'ArrowDown' || event.key === 'j') {
+          if (filteredResults.length === 0) return;
+          event.preventDefault();
+          moveSelection(1);
+          return;
+        }
+        if (event.key === 'ArrowUp' || event.key === 'k') {
+          if (filteredResults.length === 0) return;
+          event.preventDefault();
+          moveSelection(-1);
+          return;
+        }
+      }
+
+      if (event.key === 'Enter' && selectedResult) {
+        if (event.metaKey || event.ctrlKey) {
+          if (onAskInChat) {
+            event.preventDefault();
+            onAskInChat(selectedResult);
+          }
+          return;
+        }
+        // Leave Enter on explicit buttons/links/tabs to those interactive controls.
+        const onInteractiveControl =
+          target !== null && target.closest('button, a, [role="tab"]') !== null;
+        if (!onInteractiveControl && !event.shiftKey && !event.altKey) {
+          event.preventDefault();
+          void handleResultOpen(selectedResult);
+        }
+        return;
+      }
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    filteredResults.length,
+    handleResultOpen,
+    moveSelection,
+    onAskInChat,
+    previewTarget,
+    selectedResult,
+  ]);
+
   const resultMetaLabel = useMemo(() => {
     if (groupedResults.length === 0) return undefined;
     if (hasActiveFilters) {
@@ -324,17 +473,23 @@ function SearchInterfaceBody({
     return `${groupedResults.length} ${groupedResults.length === 1 ? 'result' : 'results'}`;
   }, [filteredResults.length, groupedResults.length, hasActiveFilters]);
 
+  const modPrefix = getModKeyPrefix();
+  const visibleSelectedId =
+    showTwoPane || selectedResultId !== null ? selectedResult?.id ?? null : null;
+
   return (
-    <TooltipProvider delayDuration={180}>
+    <TooltipProvider>
       <main className="h-full overflow-y-auto bg-bg">
         <div className="mx-auto w-full max-w-[1100px] px-8 pt-8 pb-16">
           <PageHeader title="Search" meta={resultMetaLabel} />
 
           <div>
             <SearchInput
+              inputRef={inputRef}
               value={query}
               onChange={handleQueryChange}
               onClear={handleClearQuery}
+              onKeyDown={handleInputKeyDown}
               isSearching={isSearching}
             />
 
@@ -356,6 +511,35 @@ function SearchInterfaceBody({
                   ))}
                 </TabsList>
               </Tabs>
+
+              {filteredResults.length > 0 && (
+                <div
+                  className="hidden items-center gap-3 text-xxs text-text-muted sm:flex"
+                  aria-hidden="true"
+                >
+                  <span className="inline-flex items-center gap-1">
+                    <kbd className="kbd">↑↓</kbd>
+                    <span>/</span>
+                    <kbd className="kbd">j</kbd>
+                    <kbd className="kbd">k</kbd>
+                    <span>Navigate</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <kbd className="kbd">↵</kbd>
+                    <span>Open</span>
+                  </span>
+                  {onAskInChat && (
+                    <span className="inline-flex items-center gap-1">
+                      <kbd className="kbd">{modPrefix}↵</kbd>
+                      <span>Ask</span>
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1">
+                    <kbd className="kbd">Esc</kbd>
+                    <span>Clear</span>
+                  </span>
+                </div>
+              )}
             </div>
 
             {showFacetBar && (
@@ -433,7 +617,7 @@ function SearchInterfaceBody({
                       setActiveType(null);
                       setActiveSource(null);
                     }}
-                    className="ml-1 inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs text-text-tertiary transition-colors duration-fast hover:bg-[hsl(var(--text-primary)/0.06)] hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    className="ml-1 inline-flex h-7 items-center gap-1 rounded-full px-2 text-xs text-text-tertiary transition-colors duration-fast hover:bg-surface-raised hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <X className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
                     Clear
@@ -501,7 +685,9 @@ function SearchInterfaceBody({
                   <VirtualizedSearchResults
                     results={filteredResults}
                     query={debouncedQuery}
-                    selectedId={showTwoPane ? selectedResult?.id ?? null : null}
+                    selectedId={visibleSelectedId}
+                    activeIndex={visibleSelectedId ? activeIndex : -1}
+                    scrollSignal={scrollSignal}
                     showQuickPreviewAction={showTwoPane}
                     onResultSelect={handleResultSelect}
                     onResultOpen={handleAsyncEvent(handleResultOpen)}

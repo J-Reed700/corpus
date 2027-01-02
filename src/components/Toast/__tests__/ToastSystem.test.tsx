@@ -222,22 +222,48 @@ describe('ToastContainer', () => {
     });
   });
 
-  it('should still dismiss toasts on Escape even when a dialog is open', async () => {
-    toast.success('Dialog toast');
-    render(
+  it('does not dismiss active Undo/error toasts on Escape when a dialog, menu, or popover is open', () => {
+    toast.error('Save failed', { duration: 0, action: { label: 'Undo', onClick: vi.fn() } });
+    const { unmount } = render(
       <>
         <div role="dialog" aria-label="Sample dialog" />
         <ToastContainer />
       </>
     );
 
-    expect(screen.getByText('Dialog toast')).toBeInTheDocument();
-
     fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByText('Save failed')).toBeInTheDocument();
+    unmount();
 
-    await waitFor(() => {
-      expect(screen.queryByText('Dialog toast')).not.toBeInTheDocument();
-    });
+    render(
+      <>
+        <div role="menu" aria-label="Context menu" />
+        <ToastContainer />
+      </>
+    );
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByText('Save failed')).toBeInTheDocument();
+  });
+
+  it('does not dismiss active toasts on Escape when defaultPrevented or focused inside an input', () => {
+    toast.error('Undoable delete', { duration: 0, action: { label: 'Undo', onClick: vi.fn() } });
+    render(
+      <>
+        <input aria-label="Filter" />
+        <ToastContainer />
+      </>
+    );
+
+    const input = screen.getByLabelText('Filter');
+    input.focus();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.getByText('Undoable delete')).toBeInTheDocument();
+
+    input.blur();
+    const prevented = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    prevented.preventDefault();
+    window.dispatchEvent(prevented);
+    expect(screen.getByText('Undoable delete')).toBeInTheDocument();
   });
 });
 
@@ -421,7 +447,7 @@ describe('Accessibility', () => {
     expect(container).toHaveAttribute('aria-live', 'polite');
   });
 
-  it('should have ARIA role for toast item', () => {
+  it('should have ARIA role for toast item (status for non-errors, alert/assertive for errors)', () => {
     const mockToast = {
       id: '1',
       type: 'success' as const,
@@ -431,7 +457,7 @@ describe('Accessibility', () => {
       createdAt: Date.now(),
     };
 
-    render(
+    const { rerender } = render(
       <ToastItem
         toast={mockToast}
         onDismiss={vi.fn()}
@@ -440,8 +466,20 @@ describe('Accessibility', () => {
       />
     );
 
-    const toast = screen.getByRole('status');
-    expect(toast).toBeInTheDocument();
+    const statusToast = screen.getByRole('status');
+    expect(statusToast).toHaveAttribute('aria-live', 'polite');
+
+    rerender(
+      <ToastItem
+        toast={{ ...mockToast, id: '2', type: 'error', title: 'Failure' }}
+        onDismiss={vi.fn()}
+        pauseOnHover
+        index={0}
+      />
+    );
+
+    const errorToast = screen.getByRole('alert');
+    expect(errorToast).toHaveAttribute('aria-live', 'assertive');
   });
 
   it('should have ARIA label for close button', () => {

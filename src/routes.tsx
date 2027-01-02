@@ -2,6 +2,7 @@ import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 
 import { createBrowserRouter, Navigate } from 'react-router';
 
+import { runViewTransition } from '@/lib/motion/tokens';
 import { registerAppNavigator } from '@/shared/navigation/appNavigator';
 
 import {
@@ -48,10 +49,24 @@ export function preloadInitialRoute(): void {
 }
 
 const PageLoading = () => (
-  // Held back 200 ms: a page's chunk is on disk and usually beats it, and a
-  // word that flashes past reads as a glitch.
-  <div role="status" className="flex h-full items-center justify-center">
-    <p className="animate-in fade-in-0 fill-mode-backwards delay-200 duration-150 text-sm text-text-muted">Loading…</p>
+  // Held back 200 ms: a page's chunk is on disk and usually beats it, so only
+  // slow loads reveal this calm, flat tonal editorial skeleton.
+  <div
+    role="status"
+    aria-label="Loading page"
+    className="animate-in fade-in-0 fill-mode-backwards delay-200 duration-150 mx-auto flex h-full w-full max-w-[960px] flex-col gap-6 px-8 pt-10"
+  >
+    <span className="sr-only">Loading…</span>
+    <div className="space-y-2.5" aria-hidden="true">
+      <div className="h-7 w-44 rounded-lg bg-surface-raised/75 motion-safe:animate-pulse" />
+      <div className="h-3.5 w-72 max-w-full rounded-md bg-surface-raised/55 motion-safe:animate-pulse" />
+    </div>
+    <div className="h-px w-full bg-border-subtle" aria-hidden="true" />
+    <div className="space-y-3" aria-hidden="true">
+      <div className="h-20 w-full rounded-xl bg-surface-raised/50 motion-safe:animate-pulse" />
+      <div className="h-20 w-full rounded-xl bg-surface-raised/40 motion-safe:animate-pulse" />
+      <div className="h-20 w-3/4 rounded-xl bg-surface-raised/30 motion-safe:animate-pulse" />
+    </div>
   </div>
 );
 
@@ -118,4 +133,4 @@ export const router = createBrowserRouter([
   },
 ]);
 
-registerAppNavigator((to) => router.navigate(to));
+registerAppNavigator((to) => runViewTransition(() => router.navigate(to)));

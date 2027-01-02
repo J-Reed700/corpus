@@ -47,21 +47,27 @@ export function useApplyTheme() {
   const theme = useEffectiveTheme();
   const preset = useAppearanceStore((state) => state.preset);
   const vibrancy = useAppearanceStore((state) => state.vibrancy);
+  const highContrast = useAppearanceStore((state) => state.highContrast);
+  const density = useAppearanceStore((state) => state.density);
 
   useLayoutEffect(() => {
     const root = document.documentElement;
     const isDark = theme === 'dark';
     const nextVibrancy = vibrancy ? 'on' : 'off';
+    const nextContrast = highContrast ? 'high' : 'default';
     const visualChanged =
       root.getAttribute('data-theme') !== theme ||
       root.classList.contains('dark') !== isDark ||
-      root.getAttribute('data-preset') !== preset;
+      root.getAttribute('data-preset') !== preset ||
+      root.getAttribute('data-contrast') !== nextContrast;
     if (visualChanged) {
       root.setAttribute('data-theme-switching', '');
     }
     root.setAttribute('data-theme', theme);
     root.setAttribute('data-preset', preset);
     root.setAttribute('data-vibrancy', nextVibrancy);
+    root.setAttribute('data-contrast', nextContrast);
+    root.setAttribute('data-density', density);
     root.toggleAttribute('data-window-material', hasWindowMaterial());
     root.classList.toggle('dark', isDark);
     root.style.colorScheme = theme;
@@ -80,7 +86,7 @@ export function useApplyTheme() {
         // A storage failure must not prevent applying the saved preference.
       }
     }
-  }, [data, theme, preset, vibrancy]);
+  }, [data, theme, preset, vibrancy, highContrast, density]);
 
   // Native desktop polish: subtly quiet sidebar chrome when the window moves to the background.
   useEffect(() => {

@@ -102,7 +102,7 @@
 .ui-sortable-row[data-drop-target='true']::after { content: ''; position: absolute; left: 0; right: 0; height: 2px; background: hsl(var(--accent)); border-radius: 2px; }
 .ui-sortable-row[data-drop-target='true'][data-drop-position='before']::after { top: -6px; }
 .ui-sortable-row[data-drop-target='true'][data-drop-position='after']::after { bottom: -6px; }
-.ui-sortable-ghost { position: fixed; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid hsl(var(--border-default)); border-radius: 8px; background: hsl(var(--surface-overlay)); box-shadow: var(--shadow-lg); font-size: var(--text-ui); line-height: 1.65; pointer-events: none; z-index: 1000; }
+.ui-sortable-ghost { position: fixed; display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid hsl(var(--border-default)); border-radius: 8px; background: hsl(var(--surface-overlay)); box-shadow: var(--shadow-lg); font-size: var(--text-ui); line-height: 1.65; pointer-events: none; z-index: var(--z-popover, 50); }
 .ui-sortable-ghost > svg { flex-shrink: 0; opacity: .6; }
 .ui-sortable-ghost > span:nth-child(2) { font: var(--text-xxs) var(--font-mono); opacity: .7; }
 .ui-sortable-ghost > span:last-child { overflow-wrap: anywhere; min-width: 0; }

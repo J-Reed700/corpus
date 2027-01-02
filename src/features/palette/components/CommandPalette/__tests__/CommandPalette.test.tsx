@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { FRECENCY_STORAGE_KEY } from '@/features/palette/model/frecency';
 import { VaultAPI } from '@/lib/api/api';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
 import { useToastStore } from '@/stores/toastStore';
@@ -34,6 +35,12 @@ function LocationProbe() {
 
 beforeEach(() => {
   useToastStore.setState({ toasts: [] });
+  localStorage.removeItem(FRECENCY_STORAGE_KEY);
+  localStorage.removeItem('lattice-command-palette');
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 async function openPalette() {
@@ -66,6 +73,48 @@ it('tells the user when an action fails after the palette closed', async () => {
   );
 });
 
+it('keeps fuzzy-filtered commands visible on 2+ character queries like "se", "th", and "jo"', async () => {
+  api.searchDocuments = vi.fn().mockResolvedValue({ ok: true, data: [] });
+  await openPalette();
+  const input = screen.getByPlaceholderText('Search, or type a command');
+
+  fireEvent.change(input, { target: { value: 'se' } });
+  expect(screen.getByRole('option', { name: /Settings/ })).toBeInTheDocument();
+
+  fireEvent.change(input, { target: { value: 'th' } });
+  expect(screen.getByRole('option', { name: /Settings/ })).toBeInTheDocument();
+
+  fireEvent.change(input, { target: { value: 'jo' } });
+  expect(screen.getByRole('option', { name: /Journal/ })).toBeInTheDocument();
+});
+
+it('supports > prefix for commands-only mode without firing library search', async () => {
+  api.searchDocuments = vi.fn().mockResolvedValue({ ok: true, data: [] });
+  await openPalette();
+  const input = screen.getByPlaceholderText('Search, or type a command');
+
+  fireEvent.change(input, { target: { value: '> set' } });
+  expect(screen.getByRole('option', { name: /Settings/ })).toBeInTheDocument();
+  await new Promise((resolve) => setTimeout(resolve, 90));
+  expect(api.searchDocuments).not.toHaveBeenCalled();
+});
+
+it('supports / prefix for routes and spaces navigation', async () => {
+  api.searchDocuments = vi.fn().mockResolvedValue({ ok: true, data: [] });
+  api.listConversationSpaces = vi.fn().mockResolvedValue({
+    ok: true,
+    data: [{ id: 'space-bio', name: 'Botany Research', description: 'Plant notes', isArchived: false }],
+  });
+  await openPalette();
+  const input = screen.getByPlaceholderText('Search, or type a command');
+
+  fireEvent.change(input, { target: { value: '/ bot' } });
+  const spaceOption = await screen.findByRole('option', { name: /Botany Research/ });
+  fireEvent.click(spaceOption);
+  expect(screen.getByRole('status', { name: 'route' })).toHaveTextContent('/chat?spaceId=space-bio');
+  expect(api.searchDocuments).not.toHaveBeenCalled();
+});
+
 it('searches the library once typing settles and lists the matches', async () => {
   api.searchDocuments = vi.fn().mockResolvedValue({
     ok: true,
@@ -85,14 +134,14 @@ it('says why a search failed', async () => {
   expect(await screen.findByText(/Couldn't search\./)).toHaveTextContent('index is rebuilding');
 });
 
-it('shows a live preview pane for search matches and lets the user ask about the document in Chat', async () => {
+it('shows a live preview pane without redundant "Preview · " prefix when title equals filename', async () => {
   api.searchDocuments = vi.fn().mockResolvedValue({
     ok: true,
     data: [
       {
         id: 'doc-1',
         documentId: 'doc-1',
-        title: 'Canopy survey',
+        title: 'canopy.md',
         path: '/vault/canopy.md',
         score: 0.91,
         content: 'Old-growth cedars hold moisture across dry summers.',
@@ -105,6 +154,8 @@ it('shows a live preview pane for search matches and lets the user ask about the
   const preview = await screen.findByLabelText('Result preview');
   expect(preview).toHaveTextContent('Old-growth cedars hold moisture across dry summers.');
   expect(preview).toHaveTextContent('91% relevance');
+  expect(preview).toHaveTextContent('canopy.md');
+  expect(preview).not.toHaveTextContent('Preview ·');
 
   fireEvent.click(screen.getByRole('button', { name: 'Ask about this' }));
   expect(screen.getByRole('status', { name: 'route' })).toHaveTextContent('/chat?new=1&documentId=doc-1');
@@ -168,8 +219,64 @@ it('leaves Enter on a focused button to that button', async () => {
   await waitFor(() => expect(api.openFile).toHaveBeenCalledWith('/vault/canopy.md'));
 });
 
-it('shows hybrid matches relative to the best one, as the Search page does', async () => {
+it('shows visual relevance indicators in rows instead of raw decimals while keeping % in tooltip and preview', async () => {
   await searchForCanopy();
   expect(screen.getByLabelText('Result preview')).toHaveTextContent('100% relevance');
-  expect(screen.getByText('0.50')).toBeInTheDocument();
+  expect(screen.getByLabelText('100% relevance')).toHaveAttribute('title', '100% relevance');
+  expect(screen.getByLabelText('50% relevance')).toHaveAttribute('title', '50% relevance');
+  expect(screen.queryByText('0.50')).not.toBeInTheDocument();
+});
+
+it('opens stacked document action sub-page on Tab/ArrowRight and pops back on Backspace or Escape', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: { writeText },
+  });
+
+  const input = await searchForCanopy();
+  fireEvent.keyDown(input, { key: 'Tab' });
+
+  expect(await screen.findByRole('option', { name: /Copy Path/ })).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: /^Open/ })).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: /Ask in Chat/ })).toBeInTheDocument();
+
+  // First Escape pops the sub-page without closing the dialog.
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: /Copy Path/ })).not.toBeInTheDocument();
+  expect(screen.getByRole('option', { name: /canopy.md/ })).toBeInTheDocument();
+
+  // ArrowRight at the end of input opens the sub-page again, and Backspace on empty input pops it.
+  const restoredInput = screen.getByPlaceholderText<HTMLInputElement>('Search, or type a command');
+  restoredInput.setSelectionRange(restoredInput.value.length, restoredInput.value.length);
+  fireEvent.keyDown(restoredInput, { key: 'ArrowRight' });
+  expect(await screen.findByRole('option', { name: /Copy Path/ })).toBeInTheDocument();
+  fireEvent.keyDown(screen.getByPlaceholderText('Action for canopy.md…'), { key: 'Backspace' });
+  expect(screen.queryByRole('option', { name: /Copy Path/ })).not.toBeInTheDocument();
+
+  // Re-open sub-page and trigger Copy Path.
+  fireEvent.keyDown(screen.getByPlaceholderText('Search, or type a command'), { key: 'Tab' });
+  fireEvent.click(await screen.findByRole('option', { name: /Copy Path/ }));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('/vault/canopy.md'));
+  await waitFor(() =>
+    expect(useToastStore.getState().toasts).toContainEqual(
+      expect.objectContaining({ type: 'success', title: 'Path copied' }),
+    ),
+  );
+});
+
+it('tracks MRU/frecency in localStorage and promotes frequently used commands within their group', async () => {
+  await openPalette();
+  fireEvent.click(screen.getByRole('option', { name: /Settings/ }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  const stored = JSON.parse(localStorage.getItem(FRECENCY_STORAGE_KEY) ?? '{}');
+  expect(stored['go.settings']).toMatchObject({ count: 1 });
+
+  act(() => { window.dispatchEvent(new Event(OPEN_PALETTE_EVENT)); });
+  const dialog = await screen.findByRole('dialog');
+  const goToGroup = within(dialog).getByText('Go to').closest<HTMLElement>('[cmdk-group]')!;
+  const options = within(goToGroup).getAllByRole('option');
+  expect(options[0]).toHaveTextContent('Settings');
 });

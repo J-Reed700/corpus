@@ -19,12 +19,13 @@
 }
 
 .animate-slide-in {
-  animation: toast-slide-in 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+  animation: toast-slide-in var(--duration-base, 180ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
 /* Sonner-style stacked depth: background toasts nest softly behind the front
    card at rest and fan out smoothly on hover or keyboard focus. */
 .toast-stack {
+  z-index: var(--z-toast, 100);
   width: min(384px, calc(100vw - 32px));
 }
 
@@ -32,9 +33,23 @@
   width: 100%;
   transition:
     transform 240ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    opacity 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+    opacity var(--duration-base, 180ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
     margin 240ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
   transform-origin: center top;
+}
+
+@supports (transition-behavior: allow-discrete) {
+  .toast-stack-item {
+    transition:
+      transform 240ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+      opacity var(--duration-base, 180ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+      margin 240ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
+      display var(--duration-base, 180ms) var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) allow-discrete;
+    @starting-style {
+      opacity: 0;
+      transform: translateY(8px) scale(0.96);
+    }
+  }
 }
 
 .toast-stack[data-stacked="true"]:not(:hover):not(:focus-within) .toast-stack-item[data-toast-index="1"] {

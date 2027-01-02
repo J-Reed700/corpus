@@ -27,6 +27,7 @@ import { Iris } from '@/features/iris';
 import { DownloadsDrawerOnDemand, HeaderDownloadsIndicator, RailEnginePill } from '@/features/model/shell';
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { cn } from '@/lib/dom/utils';
+import { runViewTransition } from '@/lib/motion/tokens';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
 import { useLocalStorageFlag } from '@/shared/hooks/useLocalStorageFlag';
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
@@ -107,7 +108,7 @@ interface NavButtonProps {
 
 function NavButton({ item, isActive, onClick, compact }: NavButtonProps) {
   return (
-    <Tooltip delayDuration={500}>
+    <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
@@ -142,7 +143,10 @@ export function Layout() {
   const location = useLocation();
   const activeView = resolveActiveView(location.pathname);
 
-  const go = (view: View) => navigate(`/${view}`);
+  const go = (view: View) =>
+    runViewTransition(() => {
+      navigate(`/${view}`);
+    });
   const [compact, setCompact] = useLocalStorageFlag(COMPACT_KEY);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const { navRef, scrollRef, footerRef, pill } = useRailHighlight(activeView, compact);
@@ -259,7 +263,7 @@ export function Layout() {
             <Iris compact={compact} />
             <IndexingStatusRail compact={compact} />
             <HeaderDownloadsIndicator compact={compact} />
-            <Tooltip delayDuration={500}>
+            <Tooltip>
               <TooltipTrigger asChild>
                 <button
                   type="button"
@@ -296,7 +300,7 @@ export function Layout() {
             </Tooltip>
             <NavButton item={SETTINGS_NAV} isActive={activeView === SETTINGS_NAV.view} onClick={handleAsyncEvent(() => go(SETTINGS_NAV.view))} compact={compact} />
             {/* Only a wide window has a labeled rail to collapse. */}
-            <Tooltip delayDuration={500}>
+            <Tooltip>
               <TooltipTrigger asChild>
                 <button
                   type="button"
@@ -327,7 +331,7 @@ export function Layout() {
 
       {/* The page: one lit sheet set into the chrome. */}
       <div className="workspace-sheet relative my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl shadow-sheet">
-        <div key={activeView} className="page-reveal flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="workspace-route-surface flex min-h-0 min-w-0 flex-1 flex-col">
           <Outlet />
         </div>
       </div>

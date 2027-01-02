@@ -1,35 +1,47 @@
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Command } from 'cmdk'
-import { FileText, Search, Sparkles } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Compass, FileText, Search, Sparkles, Terminal } from 'lucide-react'
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog'
 import { useApi } from '@/contexts/ApiContext'
 import { useClearCacheMutation } from '@/features/cache'
 import { chooseFiles, chooseFolder, fetchDocument, openFilePath, useAddToLibrary } from '@/features/files'
 import type { RecentItem } from '@/features/palette/hooks/useCommandPalette'
+import { loadFrecency, recordCommandUsage, type FrecencyMap } from '@/features/palette/model/frecency'
+import { createPaletteFilter, isSearchableQuery, parsePaletteQuery } from '@/features/palette/model/paletteMode'
 import { fromDocumentMetadata, fromSearchResult, type ResolvedReaderTarget } from '@/features/reading'
 import { quickSearchDocuments, scaleFusedScores } from '@/features/search/shell'
+import { openSpacesInOrder, useSpacesQuery } from '@/features/spaces'
 import { useAppNavigate } from '@/hooks/app/useAppNavigate'
 import { useDebounce } from '@/hooks/ui/useDebounce'
 import { describeFailure } from '@/lib/errors/errorHandling'
 import { getErrorMessage } from '@/lib/errors/errorUtils'
+import { getModKeyPrefix } from '@/lib/platform'
 import { selectPaletteGroups, usePaletteCommandsStore } from '@/shared/commands/paletteCommandsStore'
+import { useOptionalConversationsStore } from '@/shared/conversations/conversationsStore'
 import { toast } from '@/stores/toastStore'
-import type { SearchResult } from '@/types'
+import type { ConversationSpaceDto, SearchResult } from '@/types'
 import { logger } from '@/utils/diagnostics/logger'
+import { copyText } from '@/utils/ui/clipboard'
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers'
 
 import { CommandPalettePreview } from './CommandPalettePreview'
-import { CommandPaletteStaticGroups } from './CommandPaletteStaticGroups'
+import { buildStaticCommandValueMap, CommandPaletteStaticGroups } from './CommandPaletteStaticGroups'
+import { CommandPaletteSubPage, resolveResultDisplayName, resolveResultPath } from './CommandPaletteSubPage'
 
 import '@/styles/command-palette.css'
 
 const NO_RESULTS: SearchResult[] = []
+const LOCAL_SEARCH_DEBOUNCE_MS = 50
 
-/** Two characters, not all spaces, before the library is searched. */
-const isSearchable = (query: string) => query.length >= 2 && query.trim().length > 0
+interface DocumentActionsPage {
+  type: 'document-actions'
+  result: SearchResult
+  previousQuery: string
+  previousSelectedValue: string
+}
 
 /**
  * The palette opens the highlighted row on any Enter pressed inside it. A
@@ -64,6 +76,7 @@ export function CommandPaletteDialog({
 }: CommandPaletteDialogProps) {
   const api = useApi()
   const navigate = useAppNavigate()
+  const setSelectedSpace = useOptionalConversationsStore((state) => state.setSelectedSpace)
 
   const { indexFile, indexFolder } = useAddToLibrary()
   const { mutateAsync: clearCache } = useClearCacheMutation()
@@ -73,15 +86,31 @@ export function CommandPaletteDialog({
     () => selectPaletteGroups({ commands: registeredCommands }),
     [registeredCommands],
   )
+
+  const inputRef = useRef<HTMLInputElement>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedValue, setSelectedValue] = useState('')
+  const [pageStack, setPageStack] = useState<DocumentActionsPage[]>([])
+  const [subPageQuery, setSubPageQuery] = useState('')
+  const [frecency, setFrecency] = useState<FrecencyMap>(() => loadFrecency())
 
-  const isAskMode = searchQuery.trimStart().startsWith('?')
-  const askQuestion = isAskMode ? searchQuery.trimStart().slice(1).trim() : ''
-  const effectiveQuery = isAskMode ? askQuestion : searchQuery
+  const activePage = pageStack.at(-1) ?? null
+  const parsed = useMemo(() => parsePaletteQuery(searchQuery), [searchQuery])
+  const { mode } = parsed
+  const isAskMode = mode === 'ask'
+  const askQuestion = isAskMode ? parsed.query : ''
+  const effectiveQuery = isAskMode ? askQuestion : mode === 'all' ? searchQuery : ''
 
-  const debouncedSearchQuery = useDebounce(effectiveQuery, 300)
-  const searchActive = isSearchable(effectiveQuery)
+  const canQuerySpaces =
+    isOpen && !activePage && mode === 'routes' && typeof api.listConversationSpaces === 'function'
+  const { data: spacesData } = useSpacesQuery(canQuerySpaces)
+  const spaces = useMemo(
+    () => (spacesData ? openSpacesInOrder(spacesData) : []),
+    [spacesData],
+  )
+
+  const debouncedSearchQuery = useDebounce(effectiveQuery, LOCAL_SEARCH_DEBOUNCE_MS)
+  const searchActive = !activePage && (mode === 'all' || mode === 'ask') && isSearchableQuery(effectiveQuery)
   const quickSearch = useQuery({
     queryKey: ['search', 'quick', debouncedSearchQuery] as const,
     queryFn: async () => {
@@ -89,7 +118,7 @@ export function CommandPaletteDialog({
       if (!result.ok) throw new Error(describeFailure(result))
       return result.data
     },
-    enabled: searchActive && isSearchable(debouncedSearchQuery),
+    enabled: searchActive && isSearchableQuery(debouncedSearchQuery),
     placeholderData: keepPreviousData,
     retry: false,
     staleTime: 0,
@@ -103,14 +132,23 @@ export function CommandPaletteDialog({
       : null
 
   useEffect(() => {
-    if (!isOpen) {
+    if (isOpen) {
+      setFrecency(loadFrecency())
+    } else {
       setSearchQuery('')
       setSelectedValue('')
+      setPageStack([])
+      setSubPageQuery('')
     }
   }, [isOpen])
 
-  // Keep preview focused on the highlighted search result (falling back to the first match).
+  const recordUsage = useCallback((commandId: string) => {
+    setFrecency((prev) => recordCommandUsage(commandId, prev))
+  }, [])
+
+  // Keep preview focused on the highlighted search result (or the sub-page's target).
   const activeSearchResult = useMemo<SearchResult | null>(() => {
+    if (activePage) return activePage.result
     if (searchResults.length === 0) return null
     if (selectedValue.startsWith('search-result-')) {
       const id = selectedValue.slice('search-result-'.length)
@@ -118,9 +156,70 @@ export function CommandPaletteDialog({
       if (matched) return matched
     }
     return searchResults[0] ?? null
-  }, [searchResults, selectedValue])
+  }, [activePage, searchResults, selectedValue])
 
-  const showTwoPane = (searchActive && searchResults.length > 0) || isAskMode
+  const isHighlightedDocument =
+    !activePage && activeSearchResult !== null && selectedValue.startsWith('search-result-')
+
+  const showTwoPane = Boolean(activePage) || (searchActive && searchResults.length > 0) || isAskMode
+  const showCommands = !activePage && !isAskMode
+
+  const searchResultRank = useMemo(() => {
+    const map = new Map<string, number>()
+    searchResults.forEach((result, index) => {
+      map.set(`search-result-${result.id}`, index)
+    })
+    return map
+  }, [searchResults])
+
+  const valueToCommandId = useMemo(
+    () => buildStaticCommandValueMap(registeredGroups, spaces),
+    [registeredGroups, spaces],
+  )
+
+  const paletteFilter = useMemo(
+    () =>
+      createPaletteFilter({
+        inSubPage: Boolean(activePage),
+        searchResultRank,
+        valueToCommandId,
+        frecency,
+      }),
+    [activePage, frecency, searchResultRank, valueToCommandId],
+  )
+
+  const pushDocumentActions = useCallback(
+    (result: SearchResult) => {
+      setPageStack((prev) => [
+        ...prev,
+        {
+          type: 'document-actions',
+          result,
+          previousQuery: searchQuery,
+          previousSelectedValue: selectedValue,
+        },
+      ])
+      setSubPageQuery('')
+      setSelectedValue('subpage-action-open')
+    },
+    [searchQuery, selectedValue],
+  )
+
+  const popPage = useCallback(() => {
+    if (!activePage) return
+    const restoredQuery = activePage.previousQuery
+    setPageStack((prev) => prev.slice(0, -1))
+    setSearchQuery(restoredQuery)
+    setSelectedValue(activePage.previousSelectedValue)
+    setSubPageQuery('')
+    requestAnimationFrame(() => {
+      const input = inputRef.current
+      if (!input) return
+      input.focus()
+      const end = restoredQuery.length
+      input.setSelectionRange?.(end, end)
+    })
+  }, [activePage])
 
   const run = useCallback(
     (action: () => void | Promise<void>): void => {
@@ -137,6 +236,20 @@ export function CommandPaletteDialog({
   const goToImport = useCallback(
     (tab: 'single-url' | 'files') => () => run(() => navigate(`/ingest?tab=${tab}`)),
     [navigate, run],
+  )
+
+  const handleSelectSpace = useCallback(
+    (space: ConversationSpaceDto) => {
+      run(() => {
+        if (setSelectedSpace) {
+          setSelectedSpace(space.id)
+          navigate('/chat')
+        } else {
+          navigate(`/chat?${new URLSearchParams({ spaceId: space.id }).toString()}`)
+        }
+      })
+    },
+    [navigate, run, setSelectedSpace],
   )
 
   const handleAskInChat = useCallback(
@@ -256,12 +369,13 @@ export function CommandPaletteDialog({
 
   const handleSearchResultSelect = useCallback(
     async (result: SearchResult) => {
-      addRecentSearch(effectiveQuery)
-      addRecentDocument(result.id, result.metadata.filename ?? result.title)
+      if (effectiveQuery.trim()) {
+        addRecentSearch(effectiveQuery)
+      }
+      addRecentDocument(result.id, resolveResultDisplayName(result))
       close()
       try {
-        const metadataPath = result.metadata.path
-        const filePath = result.path ?? (typeof metadataPath === 'string' ? metadataPath : undefined)
+        const filePath = resolveResultPath(result)
         if (!filePath) return
         const openResult = await openFilePath(filePath, api)
         if (!openResult.ok) {
@@ -280,8 +394,35 @@ export function CommandPaletteDialog({
     [addRecentDocument, addRecentSearch, api, close, effectiveQuery, onPreviewTarget],
   )
 
+  const handleCopyPath = useCallback(
+    async (path: string) => {
+      close()
+      const copied = await copyText(path)
+      if (copied) {
+        toast.success('Path copied', { message: path })
+      } else {
+        toast.error("Couldn't copy path")
+      }
+    },
+    [close],
+  )
+
   const handlePaletteKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      if (activePage) {
+        if ((event.key === 'Backspace' || event.key === 'ArrowLeft') && subPageQuery === '') {
+          event.preventDefault()
+          popPage()
+          return
+        }
+        if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+          event.preventDefault()
+          const docId = activePage.result.documentId || activePage.result.id
+          handleAskInChat('', docId)
+        }
+        return
+      }
+
       if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
         if (isAskMode && askQuestion) {
           event.preventDefault()
@@ -293,19 +434,57 @@ export function CommandPaletteDialog({
           const docId = activeSearchResult.documentId || activeSearchResult.id
           handleAskInChat('', docId)
         }
+        return
+      }
+
+      // Open nested document action sub-page via Tab or ArrowRight (at end of input).
+      if (isHighlightedDocument && activeSearchResult && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        const isTab = event.key === 'Tab' && !event.shiftKey
+        let isRightAtEnd = false
+        if (event.key === 'ArrowRight' && !event.shiftKey) {
+          const target = event.target
+          if (target instanceof HTMLInputElement) {
+            const atEnd =
+              target.selectionStart === null ||
+              (target.selectionStart === target.value.length &&
+                target.selectionEnd === target.value.length)
+            isRightAtEnd = atEnd
+          } else {
+            isRightAtEnd = true
+          }
+        }
+        if (isTab || isRightAtEnd) {
+          event.preventDefault()
+          pushDocumentActions(activeSearchResult)
+        }
       }
     },
-    [activeSearchResult, askQuestion, handleAskInChat, isAskMode],
+    [
+      activePage,
+      activeSearchResult,
+      askQuestion,
+      handleAskInChat,
+      isAskMode,
+      isHighlightedDocument,
+      popPage,
+      pushDocumentActions,
+      subPageQuery,
+    ],
   )
 
-  const isMac = typeof navigator !== 'undefined' && navigator.platform.toUpperCase().includes('MAC')
-  const cmd = isMac ? '⌘' : 'Ctrl+'
-  const showCommands = !isAskMode && searchQuery.length < 2
+  const cmd = getModKeyPrefix()
 
-  const toggleAskPrefix = () => {
+  const togglePrefix = (prefix: '?' | '>' | '/') => {
     setSearchQuery((prev) => {
       const trimmed = prev.trimStart()
-      return trimmed.startsWith('?') ? trimmed.slice(1).trimStart() : `? ${prev}`
+      if (trimmed.startsWith(prefix)) {
+        return trimmed.slice(1).trimStart()
+      }
+      const stripped =
+        trimmed.startsWith('?') || trimmed.startsWith('>') || trimmed.startsWith('/')
+          ? trimmed.slice(1).trimStart()
+          : prev
+      return `${prefix} ${stripped}`
     })
   }
 
@@ -319,6 +498,12 @@ export function CommandPaletteDialog({
         data-two-pane={showTwoPane ? 'true' : 'false'}
         aria-describedby={undefined}
         aria-modal="true"
+        onEscapeKeyDown={(event) => {
+          if (pageStack.length > 0) {
+            event.preventDefault()
+            popPage()
+          }
+        }}
       >
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <Command
@@ -326,31 +511,82 @@ export function CommandPaletteDialog({
           label="Command palette"
           value={selectedValue}
           onValueChange={setSelectedValue}
-          shouldFilter={showCommands}
+          filter={paletteFilter}
           // On the palette itself: it reads this first, and leaves a prevented Enter alone.
           onKeyDown={handlePaletteKeyDown}
         >
           <div className="command-input-wrapper group">
-            <Search className="command-input-icon transition-colors group-focus-within:text-accent" strokeWidth={1.75} />
+            {activePage ? (
+              <button
+                type="button"
+                onClick={popPage}
+                onKeyDown={keepEnterOnButton}
+                aria-label="Back to results"
+                className="command-subpage-crumb"
+              >
+                <ArrowLeft className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">{resolveResultDisplayName(activePage.result)}</span>
+              </button>
+            ) : (
+              <Search className="command-input-icon transition-colors group-focus-within:text-accent" strokeWidth={1.75} />
+            )}
+
             <Command.Input
-              placeholder="Search, or type a command"
+              ref={inputRef}
+              placeholder={
+                activePage
+                  ? `Action for ${resolveResultDisplayName(activePage.result)}…`
+                  : 'Search, or type a command'
+              }
               className="command-input"
               autoFocus
-              value={searchQuery}
-              onValueChange={setSearchQuery}
+              value={activePage ? subPageQuery : searchQuery}
+              onValueChange={activePage ? setSubPageQuery : setSearchQuery}
             />
-            {isSearching && <span className="command-input-loading">Searching…</span>}
-            <button
-              type="button"
-              onClick={toggleAskPrefix}
-              onKeyDown={keepEnterOnButton}
-              aria-pressed={isAskMode}
-              className="command-mode-chip"
-              title="Prefix with ? to ask in a new chat"
-            >
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
-              <span>? Ask</span>
-            </button>
+
+            {!activePage && isSearching && <span className="command-input-loading">Searching…</span>}
+
+            {!activePage && mode === 'commands' && (
+              <button
+                type="button"
+                onClick={() => togglePrefix('>')}
+                onKeyDown={keepEnterOnButton}
+                aria-pressed="true"
+                className="command-mode-chip"
+                title="Commands-only mode (>)"
+              >
+                <Terminal className="h-3 w-3" aria-hidden="true" />
+                <span>&gt; Commands</span>
+              </button>
+            )}
+
+            {!activePage && mode === 'routes' && (
+              <button
+                type="button"
+                onClick={() => togglePrefix('/')}
+                onKeyDown={keepEnterOnButton}
+                aria-pressed="true"
+                className="command-mode-chip"
+                title="Routes and spaces mode (/)"
+              >
+                <Compass className="h-3 w-3" aria-hidden="true" />
+                <span>/ Go to</span>
+              </button>
+            )}
+
+            {!activePage && (
+              <button
+                type="button"
+                onClick={() => togglePrefix('?')}
+                onKeyDown={keepEnterOnButton}
+                aria-pressed={isAskMode}
+                className="command-mode-chip"
+                title="Prefix with ? to ask in a new chat"
+              >
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                <span>? Ask</span>
+              </button>
+            )}
           </div>
 
           <div className="command-palette-body">
@@ -359,83 +595,115 @@ export function CommandPaletteDialog({
                 {searchError ? `Couldn't search. ${searchError}` : 'No matches.'}
               </Command.Empty>
 
-              {isAskMode && (
-                <Command.Group heading="Ask in Chat" className="command-group">
-                  <Command.Item
-                    value="ask-in-chat"
-                    onSelect={() => handleAskInChat(askQuestion)}
-                    className="command-item group rounded-lg outline-hidden transition-colors duration-75"
-                  >
-                    <div className="flex items-start gap-3 px-3 py-2.5">
-                      <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-medium text-text-primary">
-                          {askQuestion ? `Ask “${askQuestion}”` : 'Start a new grounded chat'}
-                        </div>
-                        <p className="mt-0.5 text-xs text-text-muted">
-                          Opens a new conversation with your question pre-filled
-                        </p>
-                      </div>
-                    </div>
-                  </Command.Item>
-                </Command.Group>
-              )}
-
-              {searchActive && searchResults.length > 0 && (
-                <Command.Group heading="Documents" className="command-group">
-                  {searchResults.map((result) => {
-                    const name = result.metadata.filename ?? result.title
-                    const path = result.path ?? (typeof result.metadata.path === 'string' ? result.metadata.path : '')
-                    return (
+              {activePage ? (
+                <CommandPaletteSubPage
+                  result={activePage.result}
+                  cmd={cmd}
+                  onOpen={handleSearchResultSelect}
+                  onAskInChat={handleAskInChat}
+                  onCopyPath={handleCopyPath}
+                />
+              ) : (
+                <>
+                  {isAskMode && (
+                    <Command.Group heading="Ask in Chat" className="command-group">
                       <Command.Item
-                        key={result.id}
-                        value={`search-result-${result.id}`}
-                        onSelect={handleAsyncEvent(() => handleSearchResultSelect(result))}
+                        value="ask-in-chat"
+                        onSelect={() => handleAskInChat(askQuestion)}
                         className="command-item group rounded-lg outline-hidden transition-colors duration-75"
                       >
-                        <div className="flex items-start gap-3 px-3 py-2">
-                          <FileText className="mt-0.5 h-4 w-4 shrink-0 text-text-muted transition-colors duration-75 group-aria-selected:text-accent" strokeWidth={1.75} />
+                        <div className="flex items-start gap-3 px-3 py-2.5">
+                          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-accent" strokeWidth={1.75} />
                           <div className="min-w-0 flex-1">
-                            <div className="flex items-baseline justify-between gap-3">
-                              <span className="truncate text-sm text-text-primary group-aria-selected:font-medium">{name}</span>
-                              <span className="shrink-0 font-mono text-xxs tabular-nums text-text-muted group-aria-selected:text-accent">
-                                {result.score.toFixed(2)}
-                              </span>
+                            <div className="truncate text-sm font-medium text-text-primary">
+                              {askQuestion ? `Ask “${askQuestion}”` : 'Start a new grounded chat'}
                             </div>
-                            {path ? <p className="truncate text-xs text-text-muted">{path}</p> : null}
+                            <p className="mt-0.5 text-xs text-text-muted">
+                              Opens a new conversation with your question pre-filled
+                            </p>
                           </div>
                         </div>
                       </Command.Item>
-                    )
-                  })}
-                </Command.Group>
-              )}
+                    </Command.Group>
+                  )}
 
-              {showCommands && (
-                <CommandPaletteStaticGroups
-                  cmd={cmd}
-                  recentSearches={recentSearches}
-                  recentDocuments={recentDocuments}
-                  registeredGroups={registeredGroups}
-                  close={close}
-                  goTo={goTo}
-                  goToImport={goToImport}
-                  onRecentSearch={handleRecentSearch}
-                  onClearRecentSearches={clearRecentSearches}
-                  onRecentDocument={handleRecentDocument}
-                  onAddFiles={handleAddFiles}
-                  onAddFolder={handleAddFolder}
-                  onShowKeyboardShortcuts={handleShowKeyboardShortcuts}
-                  onClearCache={handleClearCache}
-                />
+                  {searchActive && searchResults.length > 0 && (
+                    <Command.Group heading="Documents" className="command-group">
+                      {searchResults.map((result) => {
+                        const name = resolveResultDisplayName(result)
+                        const path = resolveResultPath(result)
+                        const clampedScore = Math.min(1, Math.max(0, result.score))
+                        const relevancePct = Math.round(clampedScore * 100)
+                        return (
+                          <Command.Item
+                            key={result.id}
+                            value={`search-result-${result.id}`}
+                            onSelect={handleAsyncEvent(() => handleSearchResultSelect(result))}
+                            className="command-item group rounded-lg outline-hidden transition-colors duration-75"
+                          >
+                            <div className="flex items-start gap-3 px-3 py-2">
+                              <FileText className="mt-0.5 h-4 w-4 shrink-0 text-text-muted transition-colors duration-75 group-aria-selected:text-accent" strokeWidth={1.75} />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-3">
+                                  <span className="truncate text-sm text-text-primary group-aria-selected:font-medium">{name}</span>
+                                  <span className="flex shrink-0 items-center gap-1.5">
+                                    <span
+                                      className="command-relevance-track"
+                                      title={`${relevancePct}% relevance`}
+                                      aria-label={`${relevancePct}% relevance`}
+                                    >
+                                      <span
+                                        className="command-relevance-fill"
+                                        style={{ transform: `scaleX(${Math.max(0.1, clampedScore)})` }}
+                                      />
+                                    </span>
+                                    <ChevronRight
+                                      className="h-3 w-3 text-text-muted opacity-0 transition-opacity duration-fast group-aria-selected:opacity-75"
+                                      aria-hidden="true"
+                                    />
+                                  </span>
+                                </div>
+                                {path ? <p className="truncate text-xs text-text-muted">{path}</p> : null}
+                              </div>
+                            </div>
+                          </Command.Item>
+                        )
+                      })}
+                    </Command.Group>
+                  )}
+
+                  {showCommands && (
+                    <CommandPaletteStaticGroups
+                      mode={mode === 'ask' ? 'all' : mode}
+                      cmd={cmd}
+                      frecency={frecency}
+                      recentSearches={recentSearches}
+                      recentDocuments={recentDocuments}
+                      registeredGroups={registeredGroups}
+                      spaces={spaces}
+                      close={close}
+                      onRecordUsage={recordUsage}
+                      goTo={goTo}
+                      goToImport={goToImport}
+                      onSelectSpace={handleSelectSpace}
+                      onRecentSearch={handleRecentSearch}
+                      onClearRecentSearches={clearRecentSearches}
+                      onRecentDocument={handleRecentDocument}
+                      onAddFiles={handleAddFiles}
+                      onAddFolder={handleAddFolder}
+                      onShowKeyboardShortcuts={handleShowKeyboardShortcuts}
+                      onClearCache={handleClearCache}
+                    />
+                  )}
+                </>
               )}
             </Command.List>
 
             {showTwoPane && (
               <CommandPalettePreview
-                isAskMode={isAskMode}
+                isAskMode={!activePage && isAskMode}
                 askQuestion={askQuestion}
-                selectedValue={selectedValue}
+                selectedValue={activePage ? `search-result-${activePage.result.id}` : selectedValue}
                 activeSearchResult={activeSearchResult}
                 searchResultCount={searchResults.length}
                 onKeepEnterOnButton={keepEnterOnButton}
@@ -450,18 +718,37 @@ export function CommandPaletteDialog({
               <kbd className="kbd">↑↓</kbd> Move
             </span>
             <span className="command-footer-hint">
-              <kbd className="kbd">↵</kbd> Open
+              <kbd className="kbd">↵</kbd> {activePage ? 'Run' : 'Open'}
             </span>
+            {activePage ? (
+              <span className="command-footer-hint">
+                <kbd className="kbd">⌫</kbd> Back
+              </span>
+            ) : isHighlightedDocument ? (
+              <span className="command-footer-hint">
+                <kbd className="kbd">Tab</kbd> Actions
+              </span>
+            ) : null}
             {activeSearchResult && (
               <span className="command-footer-hint">
                 <kbd className="kbd">{cmd}↵</kbd> Ask in Chat
               </span>
             )}
+            {!activePage && (
+              <>
+                <span className="command-footer-hint">
+                  <kbd className="kbd">&gt;</kbd> Commands
+                </span>
+                <span className="command-footer-hint">
+                  <kbd className="kbd">/</kbd> Go to
+                </span>
+                <span className="command-footer-hint">
+                  <kbd className="kbd">?</kbd> Ask AI
+                </span>
+              </>
+            )}
             <span className="command-footer-hint">
-              <kbd className="kbd">?</kbd> Ask AI
-            </span>
-            <span className="command-footer-hint">
-              <kbd className="kbd">Esc</kbd> Close
+              <kbd className="kbd">Esc</kbd> {activePage ? 'Back' : 'Close'}
             </span>
           </div>
         </Command>

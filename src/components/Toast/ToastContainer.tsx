@@ -4,7 +4,7 @@
  * Purpose: Container for displaying toast notifications with:
  * - Configurable positioning (top-right, top-left, bottom-right, etc.)
  * - Stack animations (enter/exit)
- * - Z-index management
+ * - Semantic z-index layering (`--z-toast`)
  * - Accessibility (ARIA live region)
  *
  * Accessibility: WCAG AA, keyboard navigation (Tab, Esc), screen reader support
@@ -16,28 +16,67 @@ import { ToastItem } from './ToastItem';
 import { useToastStore } from '../../stores/toastStore';
 import './toast.css';
 
-export const ToastContainer: React.FC = () => {
-  const toasts = useToastStore(state => state.toasts);
-  const config = useToastStore(state => state.config);
-  const dismissAll = useToastStore(state => state.dismissAll);
-  const dismissToast = useToastStore(state => state.dismissToast);
+const OPEN_OVERLAY_SELECTOR = [
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[role="menu"]',
+  '[role="listbox"]',
+  '[data-radix-popper-content-wrapper]',
+  '[data-state="open"][data-radix-menu-content]',
+].join(', ');
 
-  // Global keyboard shortcut: Esc to dismiss all toasts
+const EDITABLE_TARGET_SELECTOR = [
+  'input',
+  'textarea',
+  'select',
+  '[contenteditable="true"]',
+  '[contenteditable=""]',
+  '[role="textbox"]',
+  '[role="combobox"]',
+  '[role="searchbox"]',
+].join(', ');
+
+function shouldIgnoreToastEscape(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented) return true;
+
+  if (typeof document !== 'undefined' && document.querySelector(OPEN_OVERLAY_SELECTOR) !== null) {
+    return true;
+  }
+
+  const target = event.target instanceof Element ? event.target : document.activeElement;
+  if (target instanceof Element && target.closest(EDITABLE_TARGET_SELECTOR) !== null) {
+    return true;
+  }
+
+  return false;
+}
+
+export const ToastContainer: React.FC = () => {
+  const toasts = useToastStore((state) => state.toasts);
+  const config = useToastStore((state) => state.config);
+  const dismissToast = useToastStore((state) => state.dismissToast);
+
+  // Global keyboard shortcut: bare Esc on an unobstructed surface dismisses
+  // dismissible toasts without wiping active Undo/error toasts while closing
+  // a dialog, popover, menu, or cancelling an input.
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && toasts.length > 0) {
-        dismissAll();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || toasts.length === 0) return;
+      if (shouldIgnoreToastEscape(event)) return;
+      for (const item of toasts) {
+        if (item.dismissible !== false) {
+          dismissToast(item.id);
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [toasts.length, dismissAll]);
+  }, [toasts, dismissToast]);
 
   const getPositionStyles = (): React.CSSProperties => {
     const baseStyles: React.CSSProperties = {
       position: 'fixed',
-      zIndex: 9999,
       pointerEvents: 'none',
       padding: '16px',
       display: 'flex',

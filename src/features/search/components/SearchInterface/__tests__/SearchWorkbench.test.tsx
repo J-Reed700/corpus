@@ -209,4 +209,53 @@ describe('SearchInterface workbench facets and quick preview', () => {
     expect(within(preview).getByText('5 excerpts')).toBeInTheDocument();
     expect(preview).toHaveTextContent('Distinct chloroplast passage number 5.');
   });
+
+  it('supports ArrowDown/ArrowUp/j/k navigation, Enter to open, ⌘Enter to Ask in Chat, and Escape to focus/clear', async () => {
+    mockWideScreen(true);
+    renderWorkbench();
+
+    const preview = await screen.findByRole('complementary', { name: 'Quick preview' });
+    const input = screen.getByRole('textbox', { name: 'Search your documents' });
+    expect(within(preview).getByRole('heading', { name: 'Plant biology notes.md' })).toBeInTheDocument();
+
+    // ArrowDown from search input advances selection to second result (Light reactions overview, score 0.76).
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(within(preview).getByRole('heading', { name: 'Light reactions overview' })).toBeInTheDocument();
+
+    // ArrowDown again selects third result (History of botany.pdf, score 0.65).
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(within(preview).getByRole('heading', { name: 'History of botany.pdf' })).toBeInTheDocument();
+
+    // ArrowUp moves back to second result.
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    expect(within(preview).getByRole('heading', { name: 'Light reactions overview' })).toBeInTheDocument();
+
+    // Moving focus out of input enables Vim j/k navigation.
+    input.blur();
+    fireEvent.keyDown(document.body, { key: 'j' });
+    expect(within(preview).getByRole('heading', { name: 'History of botany.pdf' })).toBeInTheDocument();
+
+    // Enter opens the active result.
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    await waitFor(() => {
+      expect(h.openFileById).toHaveBeenCalledWith('doc-botany');
+    });
+
+    // k moves up; Escape outside input returns focus to search input.
+    fireEvent.keyDown(document.body, { key: 'k' });
+    expect(within(preview).getByRole('heading', { name: 'Light reactions overview' })).toBeInTheDocument();
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(input).toHaveFocus();
+
+    // ⌘Enter from the search input asks about the active result in Chat.
+    fireEvent.keyDown(input, { key: 'Enter', metaKey: true });
+    expect(screen.getByTestId('location-echo')).toHaveTextContent('/chat?new=1&documentId=doc-web');
+
+    // Escape inside the input clears a typed query.
+    fireEvent.change(input, { target: { value: 'chloroplast' } });
+    expect(input).toHaveValue('chloroplast');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input).toHaveValue('');
+  });
 });

@@ -6,6 +6,14 @@ import { cn } from "@/lib/dom/utils"
 
 export type TabsVariant = "pill" | "underline"
 
+interface TabIndicatorRect {
+  x: number
+  y: number
+  width: number
+  height: number
+  animate: boolean
+}
+
 const TabsVariantContext = React.createContext<TabsVariant>("pill")
 
 export interface TabsProps
@@ -33,23 +41,146 @@ export interface TabsListProps
 const TabsList = React.forwardRef<
   React.ElementRef<typeof TabsPrimitive.List>,
   TabsListProps
->(({ className, variant: variantProp, ...props }, ref) => {
+>(({ className, variant: variantProp, children, ...props }, ref) => {
   const contextVariant = React.useContext(TabsVariantContext)
   const variant = variantProp ?? contextVariant
+  const listRef = React.useRef<HTMLDivElement | null>(null)
+  const hasMeasuredRef = React.useRef(false)
+  const activeTabRef = React.useRef<HTMLElement | null>(null)
+  const [indicator, setIndicator] = React.useState<TabIndicatorRect | null>(null)
+
+  const setComposedRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      listRef.current = node
+      if (typeof ref === "function") {
+        ref(node)
+      } else if (ref) {
+        ref.current = node
+      }
+    },
+    [ref],
+  )
+
+  const measure = React.useCallback((shouldAnimate: boolean) => {
+    const list = listRef.current
+    const activeTab = list?.querySelector<HTMLElement>('[role="tab"][data-state="active"]') ?? null
+    if (!list || !activeTab) {
+      activeTabRef.current = null
+      hasMeasuredRef.current = false
+      setIndicator((prev) => (prev === null ? prev : null))
+      return
+    }
+
+    const listRect = list.getBoundingClientRect()
+    const tabRect = activeTab.getBoundingClientRect()
+    if (tabRect.width <= 0 || tabRect.height <= 0) {
+      hasMeasuredRef.current = false
+      setIndicator((prev) => (prev === null ? prev : null))
+      return
+    }
+
+    const tabChanged = activeTabRef.current !== null && activeTabRef.current !== activeTab
+    activeTabRef.current = activeTab
+    const animate = (shouldAnimate || tabChanged) && hasMeasuredRef.current
+    hasMeasuredRef.current = true
+
+    const next: TabIndicatorRect = {
+      x: tabRect.left - listRect.left,
+      y: tabRect.top - listRect.top,
+      width: tabRect.width,
+      height: tabRect.height,
+      animate,
+    }
+
+    setIndicator((prev) => {
+      if (prev === null) return next
+      return prev.x === next.x &&
+        prev.y === next.y &&
+        prev.width === next.width &&
+        prev.height === next.height &&
+        prev.animate === next.animate
+        ? prev
+        : next
+    })
+  }, [])
+
+  const prevVariantRef = React.useRef<TabsVariant>(variant)
+
+  React.useLayoutEffect(() => {
+    if (prevVariantRef.current !== variant) {
+      prevVariantRef.current = variant
+      hasMeasuredRef.current = false
+    }
+    measure(false)
+  }, [measure, variant])
+
+  React.useEffect(() => {
+    const list = listRef.current
+    if (!list) return
+
+    const onResize = () => measure(false)
+    let resizeObserver: ResizeObserver | null = null
+    if (typeof ResizeObserver !== "undefined") {
+      resizeObserver = new ResizeObserver(onResize)
+      resizeObserver.observe(list)
+    }
+
+    let mutationObserver: MutationObserver | null = null
+    if (typeof MutationObserver !== "undefined") {
+      mutationObserver = new MutationObserver(() => measure(true))
+      mutationObserver.observe(list, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ["data-state"],
+      })
+    }
+
+    return () => {
+      resizeObserver?.disconnect()
+      mutationObserver?.disconnect()
+    }
+  }, [measure])
 
   return (
     <TabsVariantContext.Provider value={variant}>
       <TabsPrimitive.List
-        ref={ref}
+        ref={setComposedRef}
         data-variant={variant}
+        data-indicator-active={indicator ? "true" : undefined}
         className={cn(
+          "relative",
           variant === "underline"
             ? "inline-flex items-center gap-5 border-b border-border-subtle bg-transparent p-0 text-text-tertiary"
             : "inline-flex h-8 items-center justify-center gap-0.5 rounded-lg border border-border-subtle bg-surface-sunken p-[3px] text-text-tertiary",
           className
         )}
         {...props}
-      />
+      >
+        {indicator && (
+          <span
+            aria-hidden="true"
+            data-testid="tabs-active-indicator"
+            className={cn(
+              "pointer-events-none absolute left-0 z-0",
+              variant === "underline"
+                ? "bottom-[-1px] h-[2px] rounded-full bg-accent"
+                : "top-0 rounded-md bg-surface shadow-sm ring-1 ring-border-subtle",
+              indicator.animate &&
+                "transition-[transform,width] duration-fast ease-out motion-reduce:transition-none"
+            )}
+            style={{
+              width: `${indicator.width}px`,
+              height: variant === "underline" ? undefined : `${indicator.height}px`,
+              transform:
+                variant === "underline"
+                  ? `translateX(${indicator.x}px)`
+                  : `translate(${indicator.x}px, ${indicator.y}px)`,
+            }}
+          />
+        )}
+        {children}
+      </TabsPrimitive.List>
     </TabsVariantContext.Provider>
   )
 })
@@ -73,9 +204,9 @@ const TabsTrigger = React.forwardRef<
       ref={ref}
       data-variant={variant}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-ui font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+        "relative z-[1] inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-ui font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
         variant === "underline"
-          ? "relative -mb-px h-9 rounded-none border-b-2 border-transparent px-0.5 pb-2 pt-1.5 transition-colors duration-fast hover:text-text-primary focus-visible:rounded-sm data-[state=active]:border-accent data-[state=active]:text-text-primary"
+          ? "-mb-px h-9 rounded-none border-b-2 border-transparent px-0.5 pb-2 pt-1.5 transition-colors duration-fast hover:text-text-primary focus-visible:rounded-sm data-[state=active]:border-accent data-[state=active]:text-text-primary"
           : "h-full rounded-md px-3 transition-[background-color,color,box-shadow] duration-fast hover:text-text-primary data-[state=active]:bg-surface data-[state=active]:text-text-primary data-[state=active]:shadow-sm data-[state=active]:ring-1 data-[state=active]:ring-border-subtle",
         className
       )}

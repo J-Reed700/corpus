@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { FRECENCY_STORAGE_KEY } from '@/features/palette/model/frecency';
 import { VaultAPI } from '@/lib/api/api';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
 import { usePaletteCommandsStore } from '@/shared/commands/paletteCommandsStore';
@@ -52,6 +53,7 @@ beforeEach(() => {
   useToastStore.setState({ toasts: [] });
   usePaletteCommandsStore.setState({ commands: new Map() });
   localStorage.removeItem('lattice-command-palette');
+  localStorage.removeItem(FRECENCY_STORAGE_KEY);
   localStorage.removeItem('ingestHub.lastTab');
   api.selectMultipleFiles = vi.fn().mockResolvedValue([]);
   api.selectFolder = vi.fn().mockResolvedValue(null);
@@ -174,7 +176,7 @@ describe('CommandPalette actions', () => {
     await open();
     fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), { target: { value: 'mitosis' } });
     expect(await screen.findByText('Mitosis has four phases.')).toBeInTheDocument();
-    expect(screen.getByText('0.80')).toBeInTheDocument();
+    expect(screen.getByLabelText('80% relevance')).toBeInTheDocument();
     choose('cells.pdf');
     await waitFor(() => expect(api.openFile).toHaveBeenCalledWith('/library/cells.pdf'));
 
@@ -198,12 +200,12 @@ describe('CommandPalette actions', () => {
     renderPalette();
     await open();
     fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), { target: { value: 'saffron' } });
-    choose(await screen.findByText('Saffron').then((node) => node.textContent!));
+    fireEvent.click(await screen.findByRole('option', { name: /Saffron/ }));
     await waitFor(() => expect(logger.error).toHaveBeenCalledWith('Failed to open file:', { error: 'moved' }));
 
     await open();
     fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), { target: { value: 'pathless' } });
-    choose(await screen.findByText('Pathless').then((node) => node.textContent!));
+    fireEvent.click(await screen.findByRole('option', { name: /Pathless/ }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(api.openFile).toHaveBeenCalledTimes(1);
   });
@@ -318,7 +320,7 @@ describe('CommandPalette actions', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
     await screen.findByRole('dialog');
-    fireEvent.keyDown(window, { key: 'Escape' });
+    fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
