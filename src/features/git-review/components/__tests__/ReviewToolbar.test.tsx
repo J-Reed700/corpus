@@ -4,6 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '@/components/ui/primitives/tooltip';
+import { shortcutLabel } from '@/config/shortcuts';
 import { renderWithApi } from '@/tests/helpers/renderWithApi';
 
 import { commentFixture, discussionFixture, draftFixture } from '../../__tests__/discussionFixtures';
@@ -77,7 +78,7 @@ describe('the chat buttons', () => {
     const { user, unmount } = toolbar({ onToggleChat, chatOpen: true });
     const button = screen.getByRole('button', { name: 'Chat' });
     expect(button).toHaveAttribute('aria-pressed', 'true');
-    expect(button).toHaveAttribute('title', 'Show or hide the chat (⌘J)');
+    expect(button).toHaveAttribute('title', `Show or hide the chat (${shortcutLabel('⌘J')})`);
     await user.click(button);
     expect(onToggleChat).toHaveBeenCalledTimes(1);
     unmount();

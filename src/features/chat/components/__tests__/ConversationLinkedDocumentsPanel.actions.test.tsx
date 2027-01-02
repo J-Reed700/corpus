@@ -33,7 +33,7 @@ const makeStore = (overrides: Record<string, unknown> = {}) => ({
   loadConversationWebSources: vi.fn().mockResolvedValue(undefined),
   addConversationWebSource: vi.fn().mockResolvedValue(true),
   removeConversationWebSource: vi.fn().mockResolvedValue(true),
-  removeConversationLinkedDocument: vi.fn().mockResolvedValue(undefined),
+  removeConversationLinkedDocument: vi.fn().mockResolvedValue(true),
   loadDocumentSpaceMemberships: vi.fn().mockResolvedValue(undefined),
   setDocumentSpaceMembership: vi.fn().mockResolvedValue(undefined),
   ...overrides,
@@ -80,17 +80,29 @@ describe('ConversationLinkedDocumentsPanel actions', () => {
     });
 
     it('removes a library document, or deletes an attachment', async () => {
-      const removing = deferred<void>();
+      const removing = deferred<boolean>();
       h.store.removeConversationLinkedDocument.mockReturnValueOnce(removing.promise);
       render(<ConversationLinkedDocumentsPanel conversationId="c1" />);
       expand();
       fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
       expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled();
-      await act(async () => { removing.resolve(); await removing.promise; });
+      await act(async () => { removing.resolve(true); await removing.promise; });
       expect(h.store.removeConversationLinkedDocument).toHaveBeenCalledWith('c1', 'd1');
       expect(h.toast.success).toHaveBeenCalledWith('Removed linked document');
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Delete' })); });
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      expect(h.store.removeConversationLinkedDocument).toHaveBeenCalledTimes(1);
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: /Delete attachment/ })); });
+      expect(h.store.removeConversationLinkedDocument).toHaveBeenLastCalledWith('c1', 'd2');
       expect(h.toast.success).toHaveBeenLastCalledWith('Deleted attachment');
+    });
+
+    it('does not claim a removal that failed', async () => {
+      h.store.removeConversationLinkedDocument.mockResolvedValueOnce(false);
+      render(<ConversationLinkedDocumentsPanel conversationId="c1" />);
+      expand();
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Remove' })); });
+      expect(h.toast.success).not.toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: 'Remove' })).toBeEnabled();
     });
 
     it('files an attachment into the library, or says why it could not', async () => {

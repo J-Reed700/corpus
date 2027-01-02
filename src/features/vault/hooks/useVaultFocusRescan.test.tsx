@@ -82,8 +82,8 @@ describe('useVaultFocusRescan', () => {
 
   it.each([
     [{ imported: 2, deleted: 0 }, 'Vault sync: re-imported 2 notes'],
-    [{ imported: 0, deleted: 1 }, 'Vault sync: synced 1 deletion note'],
-    [{ imported: 1, deleted: 3 }, 'Vault sync: re-imported 1, synced 3 deletions notes'],
+    [{ imported: 0, deleted: 1 }, 'Vault sync: removed 1 note'],
+    [{ imported: 1, deleted: 3 }, 'Vault sync: re-imported 1 note, removed 3 notes'],
   ])('reports what a rescan changed (%j) and invalidates vault-backed queries', async (data, message) => {
     const invalidateSpy = vi.spyOn(client, 'invalidateQueries');
     mocks.rescanVault.mockResolvedValue({ ok: true, data });

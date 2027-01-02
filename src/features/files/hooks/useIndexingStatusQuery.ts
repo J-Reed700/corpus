@@ -247,6 +247,22 @@ export function useRetryIndexedFileMutation() {
   });
 }
 
+/** Forget failures the user has read and dismissed; the files are left alone. */
+export function useClearIndexingFailuresMutation() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+
+  return useMutation<void, Error, readonly string[]>({
+    mutationFn: async (paths) => {
+      for (const path of paths) {
+        const cleared = await api.clearIndexingFailure(path);
+        if (!cleared.ok) throw failureToError(cleared);
+      }
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: INDEXING_STATUS_QUERY_KEY }),
+  });
+}
+
 /** Drop a file from the index and from the failure list. */
 export function useRemoveIndexedFileMutation() {
   const api = useApi();

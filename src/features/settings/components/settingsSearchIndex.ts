@@ -20,7 +20,6 @@ export type SettingsTab =
   | 'memory-hub'
   | 'source-trust'
   | 'code-hosts'
-  | 'privacy'
   | 'logs';
 
 export interface SearchableSetting {
@@ -184,8 +183,8 @@ export const SEARCHABLE_SETTINGS: SearchableSetting[] = [
     tabId: 'tuning',
     section: 'Model runtime',
     label: 'Temperature, Top P, Top K & penalties',
-    description: 'Tune generation sampling, max tokens, stall timeout, and streaming.',
-    keywords: ['temperature', 'top p', 'top k', 'repeat penalty', 'presence penalty', 'max tokens', 'timeout', 'stream', 'sampling', 'runtime'],
+    description: 'Tune generation sampling, max tokens and stall timeout.',
+    keywords: ['temperature', 'top p', 'top k', 'repeat penalty', 'presence penalty', 'max tokens', 'timeout', 'sampling', 'runtime'],
     elementId: 'tuning-temperature',
   },
   {
@@ -212,7 +211,7 @@ export const SEARCHABLE_SETTINGS: SearchableSetting[] = [
     section: 'Router',
     label: 'Follow-up router',
     description: 'Configure follow-up routing model, timeout, ambiguity threshold, and prompts.',
-    keywords: ['router', 'follow-up', 'ambiguity', 'clarify', 'last document'],
+    keywords: ['router', 'follow-up', 'ambiguity', 'clarify'],
     elementId: 'router-model',
   },
   {
@@ -454,16 +453,6 @@ export const SEARCHABLE_SETTINGS: SearchableSetting[] = [
     label: 'Code hosts (optional)',
     description: 'Optional GitHub and GitLab connections, keychain tokens, and write-back permissions for pull and merge requests.',
     keywords: ['code hosts', 'forge', 'github', 'gitlab', 'pull request', 'merge request', 'pr', 'mr', 'token', 'keychain', 'review'],
-  },
-
-  // System — Privacy
-  {
-    id: 'privacy.telemetry',
-    tabId: 'privacy',
-    section: 'What leaves this device',
-    label: 'Anonymous usage statistics & crash reports',
-    description: 'Control opt-in telemetry and sanitized crash reports.',
-    keywords: ['privacy', 'telemetry', 'analytics', 'crash reports', 'usage', 'data'],
   },
 
   // System — Logs

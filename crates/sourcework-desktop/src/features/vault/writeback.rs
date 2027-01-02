@@ -13,6 +13,7 @@ use sourcework_core::application::ports::SettingsReaderPort;
 use sourcework_core::application::ports::WorkspaceNotesPort;
 use sourcework_core::shared::path_safety::single_file_name;
 use sourcework_runtime::persistence::Database;
+use sourcework_store::restored_notes::RESTORED_BASELINE;
 
 /// The note transaction already persisted its outbox entry. A notification
 /// merely avoids waiting for the periodic recovery tick.
@@ -178,7 +179,13 @@ async fn run_worker(
             if let Some(root) =
                 sourcework_core::shared::fs::roots::resolve_vault_root(&settings.vault.vault_path)
             {
-                match super::repository::pending(&database).await {
+                let pending =
+                    match super::repository::mirrored_folder::follow_folder(&database, &root).await
+                    {
+                        Ok(()) => super::repository::pending(&database).await,
+                        Err(error) => Err(error),
+                    };
+                match pending {
                     Ok(writes) => {
                         let more = writes.len() == 64;
                         let mut failed = false;
@@ -200,6 +207,7 @@ async fn run_worker(
                                 continue;
                             }
                             let target = root.join("notes").join(format!("{}.md", write.note_id));
+                            let mut mirrored = write.mirror_complete;
                             let result = match repository.get(&write.note_id).await {
                                 Ok(note) => {
                                     let mirror_outcome = if write.mirror_complete {
@@ -217,6 +225,7 @@ async fn run_worker(
                                     };
                                     match mirror_outcome {
                                         Ok(preserved_external_body) => {
+                                            mirrored = true;
                                             // Keep the markdown write durable even if this index
                                             // action fails; retries skip the file rewrite.
                                             let body_for_index = preserved_external_body
@@ -255,6 +264,7 @@ async fn run_worker(
                                     .await;
                                     match mirror_result {
                                         Ok(()) => {
+                                            mirrored = true;
                                             apply_note_index_action(
                                                 &note_index_sink,
                                                 &target,
@@ -270,13 +280,17 @@ async fn run_worker(
                             match settle_write(&database, &write, result).await {
                                 Ok(()) => {}
                                 Err(error) => {
-                                    super::events::emit_write_error(
-                                        &app_handle,
-                                        Some(&write.note_id),
-                                        &target,
-                                        &error.to_string(),
-                                    );
-                                    tracing::warn!(%error, "Vault write remains in the outbox for retry");
+                                    // A note that reached its file but not the
+                                    // search index yet is not a failed write.
+                                    if !mirrored {
+                                        super::events::emit_write_error(
+                                            &app_handle,
+                                            Some(&write.note_id),
+                                            &target,
+                                            &error.to_string(),
+                                        );
+                                    }
+                                    tracing::warn!(%error, mirrored, "Vault write remains in the outbox for retry");
                                     failed = true;
                                 }
                             }
@@ -456,7 +470,8 @@ fn changed_outside_sourcework(write: &super::repository::PendingWrite, disk_sha2
 /// Mirror `note` to `target` unless the on-disk file was externally modified
 /// since `write.last_mirrored_sha256`. When an external modification is detected,
 /// SQLite `daily_notes_workspace` is reconciled to match the preserved disk file
-/// so disk and database converge without a split-brain.
+/// so disk and database converge without a split-brain. A note from a restored
+/// backup is the exception: its text is written and a differing file set aside.
 async fn mirror_note_to_disk(
     database: &Database,
     suppression: &super::watcher::WriteSuppressionRegistry,
@@ -467,6 +482,9 @@ async fn mirror_note_to_disk(
 ) -> std::result::Result<Option<String>, String> {
     let mut existing = inspect_existing_markdown(target).await?;
     let mut replaced = false;
+    // A restore means the note's text to win: a file that says something else
+    // is kept beside the note rather than taken in.
+    let restored = write.last_mirrored_sha256.as_deref() == Some(RESTORED_BASELINE);
     if let Some(md) = existing
         .as_ref()
         .filter(|md| changed_outside_sourcework(write, &md.sha256))
@@ -478,7 +496,10 @@ async fn mirror_note_to_disk(
         {
             Some(parsed) => {
                 let file_text = super::repository::note_text_sha256(&parsed.title, &parsed.body);
-                if write.mirrored_text_sha256.as_deref() != Some(file_text.as_str()) {
+                if restored {
+                    replaced = file_text
+                        != super::repository::note_text_sha256(&note.title, &note.content);
+                } else if write.mirrored_text_sha256.as_deref() != Some(file_text.as_str()) {
                     return take_outside_edit(database, app_handle, write, md, parsed, target)
                         .await;
                 }
@@ -495,7 +516,14 @@ async fn mirror_note_to_disk(
             note_title: note.title.clone(),
             set_aside_path: kept.display().to_string(),
         });
-        existing = None;
+        // The note's own file still holds its tags and other front matter.
+        existing = existing.filter(|md| {
+            restored
+                && md
+                    .parsed
+                    .as_ref()
+                    .is_some_and(|parsed| parsed.id == write.note_id)
+        });
     }
 
     let (existing_tags, existing_extra) = existing

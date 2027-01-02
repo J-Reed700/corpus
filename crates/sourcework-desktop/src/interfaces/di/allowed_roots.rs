@@ -53,8 +53,11 @@ impl AllowedRoots {
         let mut roots = self.app_owned_roots.clone();
         let mut user_roots: Vec<PathBuf> = Vec::new();
 
-        if settings.vault.enabled && !settings.vault.vault_path.is_empty() {
-            user_roots.push(PathBuf::from(&settings.vault.vault_path));
+        if settings.vault.enabled {
+            // An empty path is the default folder, not no folder.
+            user_roots.extend(sourcework_core::shared::fs::roots::resolve_vault_root(
+                &settings.vault.vault_path,
+            ));
         }
 
         for indexed in &settings.indexing.indexed_paths {

@@ -110,6 +110,19 @@ export const settingsApi = {
     apiCall('save_text_file', { suggestedName, filters, contents }),
 
   /**
+   * Shows the system save dialog and writes the bytes of a file that is not
+   * text, such as a picture.
+   *
+   * @returns False when the user cancels
+   */
+  saveBinaryFile: async (
+    suggestedName: string,
+    filters: Wire.FileFilterDto[],
+    contentsBase64: string,
+  ): Promise<ApiResult<boolean>> =>
+    apiCall('save_binary_file', { suggestedName, filters, contentsBase64 }),
+
+  /**
    * Shows the system open dialog and reads the file the user picks as text.
    *
    * @returns The text, or null when the user cancels
@@ -171,6 +184,10 @@ export const settingsApi = {
     key: string,
   ): Promise<ApiResult<null>> =>
     apiCall('set_cloud_api_key', { provider, key }),
+
+  /** Delete a cloud provider's key from the system keychain. */
+  removeCloudApiKey: async (provider: string): Promise<ApiResult<null>> =>
+    apiCall('remove_cloud_api_key', { provider }),
 
   /**
    * Settings → Search & Indexing → Web Sources: every source finder with its need, privacy line,

@@ -19,6 +19,7 @@ const h = vi.hoisted(() => ({
   fetchConversationDetail: vi.fn(),
   fetchBookmarks: vi.fn(),
   promote: vi.fn(),
+  openConversation: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
@@ -28,6 +29,7 @@ vi.mock('@/features/chat/api/conversationQueryData', () => ({
   fetchBookmarks: h.fetchBookmarks,
 }));
 vi.mock('@/features/chat/hooks/useConversationTangents', () => ({ usePromoteTangentMutation: () => ({ mutateAsync: h.promote }) }));
+vi.mock('@/features/chat/hooks/useOpenConversation', () => ({ useOpenConversation: () => h.openConversation }));
 vi.mock('@/stores/toastStore', () => ({ toast: h.toast }));
 
 const NO_MESSAGES: Array<{ id: string; content: string }> = [];
@@ -98,7 +100,6 @@ describe('TangentPanel', () => {
       cancelGeneration: vi.fn(),
       regenerateResponse: vi.fn().mockResolvedValue('answered'),
       deleteConversation: vi.fn().mockResolvedValue(true),
-      selectConversation: vi.fn(),
     };
     h.fetchMessages.mockResolvedValue(context);
     h.fetchConversationDetail.mockResolvedValue({ id: 't1', title: 'Hansa' });
@@ -237,7 +238,7 @@ describe('TangentPanel', () => {
       const [messageText, options] = h.toast.success.mock.calls[0];
       expect(messageText).toBe('Copied tangent to a new conversation');
       options.action.onClick();
-      expect(h.base.selectConversation).toHaveBeenCalledWith('c-copy');
+      expect(h.openConversation).toHaveBeenCalledWith('c-copy');
     });
 
     it('reports a promotion that failed', async () => {

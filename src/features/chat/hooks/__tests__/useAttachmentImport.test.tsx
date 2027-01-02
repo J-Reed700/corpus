@@ -223,7 +223,7 @@ describe('attaching staged files to a conversation', () => {
 
     expect(outcome).toBeNull();
     expect(loadConversationLinkedDocuments).toHaveBeenCalledWith('conversation-1');
-    expect(useStagedFilesStore.getState().byConversation['conversation-1']).toBeUndefined();
+    expect(useStagedFilesStore.getState().byConversation['conversation-1']).toHaveLength(1);
     expect(useStagedFilesStore.getState().importingByConversation['conversation-1']).toBeUndefined();
     expect(drop.clear).not.toHaveBeenCalled();
   });

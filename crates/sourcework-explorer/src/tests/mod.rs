@@ -242,6 +242,30 @@ fn search_counts_the_matches_past_those_kept() {
     assert!(!result.truncated);
 }
 
+/// A person's search covers the folder and says so; it ends early only when
+/// there is more than it can show, or a newer search took its place.
+#[test]
+fn a_waited_for_search_covers_the_folder_unless_superseded() {
+    let (_dir, scope) = fixture();
+    let request = |max_results| SearchRequest {
+        query: "fn",
+        regex: false,
+        path_prefix: None,
+        max_results,
+    };
+    let whole = fs::search_unless(&scope, &request(10), || false).unwrap();
+    assert_eq!(whole.matches.len(), 4);
+    assert!(!whole.truncated);
+
+    let first = fs::search_unless(&scope, &request(1), || false).unwrap();
+    assert_eq!(first.matches.len(), 1);
+    assert!(first.truncated);
+
+    let dropped = fs::search_unless(&scope, &request(10), || true).unwrap();
+    assert_eq!(dropped.files_scanned, 0);
+    assert!(dropped.truncated);
+}
+
 #[test]
 fn search_bounds_set_truncated() {
     let (_dir, scope) = fixture();

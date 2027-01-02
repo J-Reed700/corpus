@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 
 import { RollingNumber } from '@/components/ui/display/RollingNumber';
+import { shortcutLabel } from '@/config/shortcuts';
 import { useApi } from '@/contexts/ApiContext';
 import { useCorpusShapeQuery } from '@/features/corpus-shape';
 import { useDashboardQuery } from '@/features/dashboard/hooks/useDashboardQuery';
@@ -34,6 +35,7 @@ import { toast } from '@/stores/toastStore';
 import type { RecentDocument } from '@/types';
 import type { ConversationMessageBookmarkDto } from '@/types/api/conversation';
 import type { SourceWithMetadata } from '@/types/domain/conversation';
+import { opensInReader } from '@/utils/files/fileTypeDetector';
 import { formatBytes, formatRelativeTime } from '@/utils/formatting/formatters';
 
 import { ActiveSpacesSection } from './ActiveSpacesSection';
@@ -170,7 +172,7 @@ export const Dashboard = () => {
 
   const openDocument = async (doc: RecentDocument) => {
     const { source } = fromRecentDocument(doc);
-    if (/^https?:\/\//i.test(source.filePath)) {
+    if (opensInReader(source.filePath)) {
       setPreviewSource(source);
       return;
     }
@@ -266,7 +268,7 @@ export const Dashboard = () => {
           <span className="hidden rounded-md bg-accent-muted px-2 py-0.5 text-xxs font-medium text-accent sm:inline-flex">
             Ask AI
           </span>
-          <kbd className="kbd">⌘K</kbd>
+          <kbd className="kbd">{shortcutLabel('⌘K')}</kbd>
         </button>
 
         {/* Whisper-quiet hairline intent ribbon (no competing bordered boxes). */}
@@ -282,7 +284,7 @@ export const Dashboard = () => {
               <span className="font-sans text-ui font-medium tracking-[-0.01em] text-text-primary">{label}</span>
               <span className="hidden text-xs text-text-muted md:inline">{detail}</span>
               <kbd className="hidden font-mono text-[10px] tabular-nums text-text-muted opacity-0 transition-opacity duration-fast group-hover:opacity-100 sm:inline">
-                {shortcut}
+                {shortcutLabel(shortcut)}
               </kbd>
             </button>
           ))}

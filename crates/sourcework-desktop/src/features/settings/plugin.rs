@@ -312,7 +312,12 @@ pub async fn test_custom_tool(
     const MAX_PREVIEW_READ_BYTES: usize = 64 * 1024;
     let mut raw_body = Vec::new();
     let mut truncated_bytes = false;
-    while let Ok(Some(chunk)) = response.chunk().await {
+    while let Some(chunk) = response.chunk().await.map_err(|error| {
+        ApiError::from(AppError::Network(format!(
+            "The custom tool endpoint's answer broke off: {}",
+            WithCauses(&error.without_url())
+        )))
+    })? {
         let remaining = MAX_PREVIEW_READ_BYTES.saturating_sub(raw_body.len());
         if chunk.len() > remaining {
             if let Some(prefix) = chunk.get(..remaining) {
@@ -322,6 +327,21 @@ pub async fn test_custom_tool(
             break;
         }
         raw_body.extend_from_slice(&chunk);
+    }
+    // Chat reads the answer as JSON, so a tool that returns anything else would
+    // pass here and then fail there. Too long to read whole, it is judged by
+    // the type it declares.
+    let is_json = if truncated_bytes {
+        content_type
+            .as_deref()
+            .is_some_and(|kind| kind.to_ascii_lowercase().contains("json"))
+    } else {
+        serde_json::from_slice::<serde::de::IgnoredAny>(&raw_body).is_ok()
+    };
+    if !is_json {
+        return Err(ApiError::from(AppError::InvalidInput(
+            "The endpoint answered, but not with JSON, which a custom tool has to return.".into(),
+        )));
     }
     let body = String::from_utf8_lossy(&raw_body);
     let mut body_preview = body.chars().take(2000).collect::<String>();
@@ -518,6 +538,27 @@ pub async fn save_text_file<R: Runtime>(
         &NativeDialogs::new(app),
         &suggested_name,
         &filters,
+        contents.as_bytes(),
+    )
+    .await
+    .map_err(ApiError::from)
+}
+
+/// Shows the platform's save dialog and writes the bytes `contents_base64`
+/// holds, for a file that is not text. `false` when the user cancels.
+#[tauri::command]
+#[specta::specta]
+pub async fn save_binary_file<R: Runtime>(
+    app: AppHandle<R>,
+    suggested_name: String,
+    filters: Vec<FileFilterDto>,
+    contents_base64: String,
+) -> Result<bool, ApiError> {
+    let contents = text_files::decode(&contents_base64).map_err(ApiError::from)?;
+    text_files::save(
+        &NativeDialogs::new(app),
+        &suggested_name,
+        &filters,
         &contents,
     )
     .await
@@ -648,6 +689,15 @@ pub async fn remove_watch_folder(
     Ok(())
 }
 
+fn cloud_provider(name: &str) -> Option<CloudProvider> {
+    match name {
+        "openai" => Some(CloudProvider::Openai),
+        "anthropic" => Some(CloudProvider::Anthropic),
+        "google" => Some(CloudProvider::Google),
+        _ => None,
+    }
+}
+
 /// Save a cloud credential through the same OS keyring as other app credentials.
 #[tauri::command]
 #[specta::specta]
@@ -656,13 +706,7 @@ pub async fn set_cloud_api_key(
     provider: String,
     key: String,
 ) -> Result<(), ApiError> {
-    let cloud = match provider.as_str() {
-        "openai" => Some(CloudProvider::Openai),
-        "anthropic" => Some(CloudProvider::Anthropic),
-        "google" => Some(CloudProvider::Google),
-        _ => None,
-    };
-    let Some(cloud) = cloud.filter(|_| !key.trim().is_empty()) else {
+    let Some(cloud) = cloud_provider(&provider).filter(|_| !key.trim().is_empty()) else {
         return Err(ApiError::from(AppError::InvalidInput(
             "Choose a cloud provider and enter its API key".into(),
         )));
@@ -676,18 +720,41 @@ pub async fn set_cloud_api_key(
     Ok(())
 }
 
+/// Delete a cloud provider's key from the OS keyring.
+#[tauri::command]
+#[specta::specta]
+pub async fn remove_cloud_api_key(
+    state: State<'_, SettingsState>,
+    provider: String,
+) -> Result<(), ApiError> {
+    let Some(cloud) = cloud_provider(&provider) else {
+        return Err(ApiError::from(AppError::InvalidInput(
+            "Choose a cloud provider".into(),
+        )));
+    };
+    state
+        .set_api_key_use_case
+        .remove(&provider)
+        .await
+        .map_err(ApiError::from)?;
+    state.invalidate_llm_instances(InvalidationCause::CredentialsChanged { provider: cloud });
+    Ok(())
+}
+
 pub fn init<R: Runtime>() -> TauriPlugin<R> {
     Builder::new("settings")
         .invoke_handler(tauri::generate_handler![
             crate::interfaces::commands::cloud_models::list_cloud_models,
             crate::interfaces::commands::cloud_models::get_model_limits,
             set_cloud_api_key,
+            remove_cloud_api_key,
             get_settings,
             update_settings,
             reset_settings,
             export_settings,
             import_settings,
             save_text_file,
+            save_binary_file,
             open_text_file,
             test_ollama_connection,
             save_remote_auth_header_value,

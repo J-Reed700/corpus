@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { resumedTurnId } from '@/features/chat/stores/conversationUiStore';
 import { jobFixture } from '@/tests/fixtures/jobs';
 
 import { DEEP_RESEARCH_JOB, researchToRefresh } from './useDeepResearchJobs';
@@ -16,6 +17,7 @@ describe('deep research jobs', () => {
 
   it('leaves a turn this window is waiting on to its own request', () => {
     expect(researchToRefresh(research('completed'), new Map([['conversation-1', 'request-1']]))).toBeNull();
+    expect(researchToRefresh(research('completed'), new Map([['conversation-1', resumedTurnId('job-1')]]))).toBe('conversation-1');
   });
 
   it('ignores research still running and every other kind of job', () => {

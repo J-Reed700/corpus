@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { EyeOff, Layers, MessageSquare, PanelRight, RefreshCw } from 'lucide-react';
+import { Layers, MessageSquare, PanelRight, RefreshCw, Trash2 } from 'lucide-react';
 
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
@@ -11,7 +11,7 @@ export function useLibraryPaletteCommands({
   focusedDoc,
   askAbout,
   reindexDocument,
-  removeFromIndex,
+  requestDelete,
   isNeighborhoodOpen,
   toggleNeighborhood,
   hasRunThemes,
@@ -22,7 +22,8 @@ export function useLibraryPaletteCommands({
   focusedDoc: DocumentMetadata | null;
   askAbout: (doc: DocumentMetadata) => void;
   reindexDocument: (doc: DocumentMetadata) => Promise<void>;
-  removeFromIndex: (doc: DocumentMetadata) => Promise<void>;
+  /** Asks first; the document goes only once the dialog is confirmed. */
+  requestDelete: (doc: DocumentMetadata) => void;
   isNeighborhoodOpen: boolean;
   toggleNeighborhood: () => void;
   hasRunThemes: boolean;
@@ -53,13 +54,13 @@ export function useLibraryPaletteCommands({
         },
       },
       {
-        id: 'library.removeFromIndex',
-        label: 'Remove this file from the index',
+        id: 'library.deleteDocument',
+        label: 'Delete this document…',
         group: 'Library',
-        icon: EyeOff,
-        enabled: focusedDoc !== null && !focusedDoc.web,
+        icon: Trash2,
+        enabled: focusedDoc !== null,
         run: () => {
-          if (focusedDoc) void removeFromIndex(focusedDoc);
+          if (focusedDoc) requestDelete(focusedDoc);
         },
       },
       {
@@ -87,7 +88,7 @@ export function useLibraryPaletteCommands({
       isFindingThemes,
       isNeighborhoodOpen,
       reindexDocument,
-      removeFromIndex,
+      requestDelete,
       themesEnabled,
       toggleNeighborhood,
     ]

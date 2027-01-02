@@ -1,4 +1,5 @@
 import { formatOfExtension, isIndexableFormat } from './fileTypeCatalogue';
+import { isHttpUrl } from './sourcePreview';
 
 export type FileType = 'markdown' | 'code' | 'text' | 'html' | 'docx' | 'pdf' | 'image' | 'audio' | 'unsupported';
 
@@ -104,6 +105,11 @@ export function detectFileType(filePath: string): FileTypeInfo {
   }
 
   return { type: 'unsupported', canPreview: false };
+}
+
+/** Whether the app's own reader shows this document. Anything else opens in its system app. */
+export function opensInReader(pathOrUrl: string): boolean {
+  return isHttpUrl(pathOrUrl) || isSupportedFileType(pathOrUrl);
 }
 
 export function isSupportedFileType(filePath: string): boolean {

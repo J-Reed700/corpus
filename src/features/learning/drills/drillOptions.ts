@@ -1,4 +1,4 @@
-import type { AttemptMode, DrillMaterialDto } from '@/lib/bindings';
+import type { AttemptMode, DrillMaterialDto, DueItemDto } from '@/lib/bindings';
 import { codeLanguages } from '@/lib/code/languages';
 
 /** The ways this screen offers to practise a drill. */
@@ -69,6 +69,16 @@ export function sizeOf(id: DrillSizeId, material: ReviewKind = 'code'): DrillSiz
 export function materialOf(options: DrillOptions): DrillMaterialDto | null {
   if (options.material === 'passage') return { kind: 'passage' };
   return options.language ? { kind: 'code', language: options.language } : null;
+}
+
+const CODE_MATERIAL = 'code:';
+
+/** The choices that set a drill up on what is due: its material and language, and the lesson when it is one lesson's. */
+export function drillChoicesOf(due: Pick<DueItemDto, 'material' | 'lessonId'>): Pick<DrillOptions, 'material' | 'lessonId'> & Partial<DrillOptions> {
+  const { material, lessonId } = due;
+  return material?.startsWith(CODE_MATERIAL)
+    ? { material: 'code', language: material.slice(CODE_MATERIAL.length), lessonId }
+    : { material: 'passage', lessonId };
 }
 
 /** A language's display name; an id the registry does not know shows as itself. */

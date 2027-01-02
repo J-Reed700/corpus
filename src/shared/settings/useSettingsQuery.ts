@@ -139,25 +139,33 @@ export function useSettingsTransfer() {
 
 /**
  * Stores a cloud provider's API key in the system keychain, never in the
- * settings document. Answers with the command's result.
+ * settings document, or removes it. Each answers with the command's result.
  */
 export function useCloudApiKeyMutation() {
   const api = useApi();
   const queryClient = useQueryClient();
+  const refreshProvider = async (provider: string) => {
+    const queryKey = [...CLOUD_MODELS_QUERY_KEY, provider];
+    // Discard an old key's in-flight response and cached list before the
+    // new credential is used, including when the replacement is invalid.
+    await queryClient.cancelQueries({ queryKey });
+    void queryClient.resetQueries({ queryKey });
+    void queryClient.invalidateQueries({ queryKey: SETTINGS_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: ACTIVE_MODELS_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: LEARNING_COURSE_INDEX_ROOT });
+  };
   const save = useMutation({
     mutationFn: ({ provider, key }: { provider: string; key: string }) =>
       api.setCloudApiKey(provider, key),
     onSuccess: async (result, { provider }) => {
-      if (!result.ok) return;
-      const queryKey = [...CLOUD_MODELS_QUERY_KEY, provider];
-      // Discard an old key's in-flight response and cached list before the
-      // new credential is used, including when the replacement is invalid.
-      await queryClient.cancelQueries({ queryKey });
-      void queryClient.resetQueries({ queryKey });
-      void queryClient.invalidateQueries({ queryKey: SETTINGS_QUERY_KEY });
-      void queryClient.invalidateQueries({ queryKey: ACTIVE_MODELS_QUERY_KEY });
-      void queryClient.invalidateQueries({ queryKey: LEARNING_COURSE_INDEX_ROOT });
+      if (result.ok) await refreshProvider(provider);
     },
   });
-  return { setCloudApiKey: save.mutateAsync };
+  const remove = useMutation({
+    mutationFn: ({ provider }: { provider: string }) => api.removeCloudApiKey(provider),
+    onSuccess: async (result, { provider }) => {
+      if (result.ok) await refreshProvider(provider);
+    },
+  });
+  return { setCloudApiKey: save.mutateAsync, removeCloudApiKey: remove.mutateAsync };
 }

@@ -259,6 +259,11 @@ impl ArchiveRestorer {
                     "could not clear the restored database's file records: {e}"
                 ))
             })?;
+        sourcework_store::restored_notes::queue_all_in(&extracted.db_path)
+            .await
+            .map_err(|e| {
+                ArchiveError::Database(format!("could not queue the restored notes: {e}"))
+            })?;
         let settings_file = self.app_data_dir.join("settings.json");
         // repository-barrier-allow: settings.json is the file resource itself.
         let settings_file = if settings_file.exists() {

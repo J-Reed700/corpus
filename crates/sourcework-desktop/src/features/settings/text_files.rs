@@ -1,8 +1,9 @@
-//! Text files the user names or picks in the platform's file dialog. The
+//! Files the user names or picks in the platform's file dialog. The
 //! backend shows the dialog and reads or writes the file, so the webview never
 //! names a path.
 
 use async_trait::async_trait;
+use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use sourcework_core::shared::error::{AppError, Result};
 use std::io::ErrorKind;
@@ -33,12 +34,20 @@ pub trait TextFileDialogs: Send + Sync {
     async fn open_path(&self, filters: &[FileFilterDto]) -> Result<Option<PathBuf>>;
 }
 
+/// The bytes of a file the webview sends as base64, since a command's
+/// arguments are JSON.
+pub fn decode(contents_base64: &str) -> Result<Vec<u8>> {
+    base64::engine::general_purpose::STANDARD
+        .decode(contents_base64)
+        .map_err(|error| AppError::InvalidInput(format!("The file is not valid base64: {error}")))
+}
+
 /// Writes `contents` to the file the user picks. `false` when the user cancels.
 pub async fn save(
     dialogs: &dyn TextFileDialogs,
     suggested_name: &str,
     filters: &[FileFilterDto],
-    contents: &str,
+    contents: &[u8],
 ) -> Result<bool> {
     let Some(path) = dialogs.save_path(suggested_name, filters).await? else {
         return Ok(false);

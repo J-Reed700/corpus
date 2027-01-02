@@ -31,7 +31,7 @@ export function PackExportOptions({ value, onChange }: { value: PackExportOption
           checked={value.includeEvidence}
           onCheckedChange={(checked) => set({ includeEvidence: checked })}
           label="Include learner evidence"
-          description="Includes your answers, review history, tutor chats, and Canvas pages."
+          description="Includes your answers, flashcards, review history, practice work, and Canvas pages."
         />
       </div>
       <div className="rounded-lg border border-border-subtle bg-bg p-3">

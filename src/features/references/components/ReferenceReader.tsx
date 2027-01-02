@@ -113,9 +113,6 @@ export function ReferenceReader({
           note={bookmark.note}
           onSave={onSaveAnnotations}
         />
-        <p className="mt-6 text-xs text-text-muted">
-          Sourcework uses your saved references in future answers.
-        </p>
         <ReferenceActionRail
           isCaptured={Boolean(capture)}
           captureDestinationLabel={captureLabel}

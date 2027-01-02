@@ -113,7 +113,7 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
             // plugin initializes.
             app.manage(sourcework::features::hub::runtime_host::HubHostController::new());
 
-            #[cfg(windows)]
+            #[cfg(any(windows, target_os = "linux"))]
             setup::microphone::allow_in_main_window(app);
 
             setup::window_material::apply_to_main_window(app);

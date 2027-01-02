@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CloudConnection } from './CloudConnection';
 
-const api = vi.hoisted(() => ({ listCloudModels: vi.fn(), setCloudApiKey: vi.fn() }));
+const api = vi.hoisted(() => ({ listCloudModels: vi.fn(), setCloudApiKey: vi.fn(), removeCloudApiKey: vi.fn() }));
 vi.mock('@/lib/api/api', () => ({ default: api }));
 
 const ok = <T,>(data: T) => ({ ok: true as const, data });
@@ -22,6 +22,7 @@ const draw = (model = '') => {
 beforeEach(() => {
   api.listCloudModels.mockReset().mockResolvedValue(ok({ hasApiKey: true, models }));
   api.setCloudApiKey.mockReset().mockResolvedValue(ok(undefined));
+  api.removeCloudApiKey.mockReset().mockResolvedValue(ok(undefined));
 });
 
 describe('CloudConnection', () => {
@@ -46,6 +47,16 @@ describe('CloudConnection', () => {
     await screen.findByText('2 available Anthropic models.');
     expect(api.setCloudApiKey).toHaveBeenCalledWith('anthropic', 'secret');
     expect(screen.getByLabelText('API key')).toHaveValue('');
+  });
+
+  it('removes a saved key, and asks for one again', async () => {
+    draw();
+    await screen.findByText('2 available Anthropic models.');
+    api.listCloudModels.mockResolvedValue(ok({ hasApiKey: false, models: [] }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove key' }));
+    await screen.findByText('Save an API key to load available Anthropic models.');
+    expect(api.removeCloudApiKey).toHaveBeenCalledWith('anthropic');
+    expect(screen.queryByRole('button', { name: 'Remove key' })).not.toBeInTheDocument();
   });
 
   it('reports a rejected key and retries without replacing the saved model', async () => {

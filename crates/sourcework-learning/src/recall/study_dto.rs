@@ -108,6 +108,10 @@ pub struct StudyCardDto {
     pub recall_format: Option<crate::portability_dto::LearningRecallCardFormat>,
     pub deck_id: String,
     pub question: String,
+    /// The question as it is asked, with a cloze card's answer hidden. None
+    /// when it is asked as written.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_question: Option<String>,
     pub answer: String,
     pub options: Vec<String>,
     pub correct_index: usize,

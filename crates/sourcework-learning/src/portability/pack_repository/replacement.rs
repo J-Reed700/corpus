@@ -212,9 +212,28 @@ pub(super) async fn replace_warnings(
     connection: &mut SqliteConnection,
     incoming: &LearningProgramDto,
     incoming_exercises: &HashSet<(String, i64)>,
+    carries_evidence: bool,
 ) -> Result<Vec<String>> {
     let program_id = &incoming.summary.id;
     let mut warnings = Vec::new();
+    if !carries_evidence && has_learner_evidence(connection, program_id).await? {
+        warnings.push("Replacing discards your quiz results, flashcards and their review history, practice work and Canvas pages for this course, because this file was exported without learner evidence. They stay only in the backup that is saved first.".into());
+    }
+    let exercises: Vec<(String, i64)> =
+        sqlx::query_as("SELECT id,revision FROM learning_practical_activities WHERE program_id=?")
+            .bind(program_id)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    match exercises
+        .iter()
+        .filter(|(id, _)| !incoming_exercises.iter().any(|(incoming, _)| incoming == id))
+        .count()
+    {
+        0 => {}
+        1 => warnings.push("Replacing discards 1 practical exercise and your work on it, because this file does not carry it. It stays only in the backup that is saved first.".into()),
+        count => warnings.push(format!("Replacing discards {count} practical exercises and your work on them, because this file does not carry them. They stay only in the backup that is saved first.")),
+    }
     let unfinished: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM learning_lesson_reviews WHERE program_id=? AND state<>'ready'",
     )
@@ -264,6 +283,30 @@ pub(super) async fn replace_warnings(
         count => warnings.push(format!("{count} unsaved lab drafts cannot be put back, because this pack does not carry the exercises they were written for.")),
     }
     Ok(warnings)
+}
+
+/// Whether this course has anything of the learner's that only a file exported
+/// with learner evidence can put back.
+async fn has_learner_evidence(connection: &mut SqliteConnection, program_id: &str) -> Result<bool> {
+    const WORK: &[&str] = &[
+        "SELECT EXISTS(SELECT 1 FROM learning_assessment_forms WHERE program_id=?)",
+        "SELECT EXISTS(SELECT 1 FROM learning_diagnostic_attempts WHERE program_id=?)",
+        "SELECT EXISTS(SELECT 1 FROM learning_practice_sessions WHERE program_id=?)",
+        "SELECT EXISTS(SELECT 1 FROM learning_evidence_events WHERE program_id=?)",
+        "SELECT EXISTS(SELECT 1 FROM learning_canvases WHERE program_id=?)",
+        "SELECT EXISTS(SELECT 1 FROM study_cards c JOIN learning_memory m ON m.deck_id=c.deck_id WHERE m.program_id=?)",
+    ];
+    for &sql in WORK {
+        if sqlx::query_scalar::<_, bool>(sql)
+            .bind(program_id)
+            .fetch_one(&mut *connection)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// SHA-256 of what a backup holds. The pack ID and creation time differ on

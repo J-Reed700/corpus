@@ -251,13 +251,19 @@ export function useAttachmentImport({
       });
       void loadConversationLinkedDocuments(targetConversationId);
 
-      const clearTarget = () => {
-        if (targetConversationId === conversationIdRef.current) {
-          clearStagedFiles();
-        } else {
-          useStagedFilesStore.getState().clear(targetConversationId);
-        }
-      };
+      if (controller.signal.aborted) return null;
+      // The message these files were for is still a draft in its own
+      // conversation, and only the staged files can tie them to it again.
+      if (
+        conversationIdRef.current !== targetConversationId &&
+        (documentIds.length > 0 || (outcome.kind === 'finished' && outcome.added > 0))
+      ) {
+        toast.info("Your message wasn't sent", {
+          message:
+            'You opened another chat while its files were being attached. Go back to that chat to send it.',
+        });
+        return null;
+      }
 
       const requested = stagedSnapshot.length;
       // Report what the job actually did. Saying "Attached 4 files" after the
@@ -267,7 +273,6 @@ export function useAttachmentImport({
       // "Attached", not "Added": these files belong to this conversation, not
       // to the library, and the wording is the only place the user learns that
       // before they go looking for them in the library.
-      let result: ImportedAttachments | null;
       if (outcome.kind === 'pending') {
         // Still indexing at the deadline. Send only with ids to read: chips
         // without ids would promise files the answer never sees.
@@ -277,33 +282,25 @@ export function useAttachmentImport({
           });
           return null;
         }
-        clearTarget();
+        clearStagedFiles();
         toast.info(`Still attaching ${requested} file${requested !== 1 ? 's' : ''}`, {
           message: "They'll appear in this conversation when indexing finishes.",
         });
-        result = { names: attachedNames, documentIds };
       } else if (outcome.added === 0) {
         toast.error("Couldn't attach these files", {
           message: `${outcome.failed || requested} failed to import.`,
         });
         return null;
       } else {
-        clearTarget();
+        clearStagedFiles();
         toast.success(`Attached ${outcome.added} file${outcome.added !== 1 ? 's' : ''}`, {
           message:
             outcome.failed > 0
               ? `${outcome.failed} couldn't be read. The rest are indexing now.`
               : 'Only this conversation can see them. Add them to your library from Sources.',
         });
-        result = { names: attachedNames, documentIds };
       }
-
-      // If the user switched conversations before the import finished, keep the
-      // attached files on targetConversationId without firing a turn elsewhere.
-      if (controller.signal.aborted || conversationIdRef.current !== targetConversationId) {
-        return null;
-      }
-      return result;
+      return { names: attachedNames, documentIds };
     } finally {
       if (activeJobsRef.current.get(targetConversationId) === jobState) {
         activeJobsRef.current.delete(targetConversationId);

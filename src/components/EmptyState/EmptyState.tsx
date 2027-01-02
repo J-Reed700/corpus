@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
 
+import { shortcutLabel } from '@/config/shortcuts';
 import { cn } from '@/lib/dom/utils';
 
 /**
@@ -48,7 +49,7 @@ export const EmptyState = ({ icon, title, description, action, asPageHeading = f
           className="pressable mt-5 inline-flex h-8 items-center gap-2 rounded-md border border-border-default bg-surface px-3 text-ui font-medium text-text-primary shadow-control transition-[background-color,border-color,scale] duration-fast hover:border-border-strong hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
         >
           {action.label}
-          {action.shortcut ? <kbd className="kbd">{action.shortcut}</kbd> : null}
+          {action.shortcut ? <kbd className="kbd">{shortcutLabel(action.shortcut)}</kbd> : null}
         </button>
       ) : null}
       {children}

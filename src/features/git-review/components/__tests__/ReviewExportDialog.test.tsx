@@ -10,8 +10,7 @@ import '@/tests/helpers/interactionDom';
 import { failed, ok, reviewFixture } from '../../__tests__/fixtures';
 import { ReviewExportDialog } from '../ReviewExportDialog';
 
-const mocks = vi.hoisted(() => ({ saveTextFile: vi.fn() }));
-vi.mock('../../hooks/saveTextFile', () => ({ saveTextFile: mocks.saveTextFile }));
+const MARKDOWN_FILTERS = [{ name: 'Markdown', extensions: ['md'] }];
 
 const MARKDOWN = '# Fix the parser\n\nComparing main…feat\n\n## src/a.rs\n- must fix\n';
 const toasts = () => useToastStore.getState().toasts.map(({ title, message }) => ({ title, message }));
@@ -21,15 +20,15 @@ let writeText: ReturnType<typeof vi.fn>;
 function show(review = reviewFixture({ title: 'Fix the parser', unsentComments: 3 }), api: Parameters<typeof renderWithApi>[1] = {}) {
   const onClose = vi.fn();
   const gitReviewExportMarkdown = vi.fn().mockResolvedValue(ok(MARKDOWN));
-  renderWithApi(<ReviewExportDialog review={review} onClose={onClose} />, { gitReviewExportMarkdown, ...api });
+  const saveTextFile = vi.fn().mockResolvedValue(ok(true));
+  renderWithApi(<ReviewExportDialog review={review} onClose={onClose} />, { gitReviewExportMarkdown, saveTextFile, ...api });
   const user = userEvent.setup();
   // `setup` puts its own clipboard on the navigator; the test's goes over it.
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-  return { onClose, gitReviewExportMarkdown, user };
+  return { onClose, gitReviewExportMarkdown, saveTextFile, user };
 }
 
 beforeEach(() => {
-  mocks.saveTextFile.mockReset();
   useToastStore.setState({ toasts: [] });
   writeText = vi.fn().mockResolvedValue(undefined);
 });
@@ -65,12 +64,22 @@ describe('exporting the comments as Markdown', () => {
   });
 
   it('saves the Markdown as a file named for the review, and closes', async () => {
-    const { user, onClose } = show();
+    const { user, onClose, saveTextFile } = show();
     await user.click(screen.getByRole('button', { name: 'Save as file' }));
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(mocks.saveTextFile).toHaveBeenCalledWith('fix-the-parser-comments.md', MARKDOWN);
+    expect(saveTextFile).toHaveBeenCalledWith('fix-the-parser-comments.md', MARKDOWN_FILTERS, MARKDOWN);
     expect(writeText).not.toHaveBeenCalled();
     expect(toasts()).toEqual([{ title: 'Saved as Markdown', message: 'fix-the-parser-comments.md' }]);
+  });
+
+  it('stays open and says nothing when the save dialog is cancelled', async () => {
+    const saveTextFile = vi.fn().mockResolvedValue(ok(false));
+    const { user, onClose } = show(undefined, { saveTextFile });
+    await user.click(screen.getByRole('button', { name: 'Save as file' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save as file' })).toBeEnabled());
+    expect(saveTextFile).toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(toasts()).toEqual([]);
   });
 
   it('says what the backend said when it cannot compose the Markdown, and stays open', async () => {

@@ -90,6 +90,10 @@ async explorerLocateFile(root: string, path: string) : Promise<Result<string[], 
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Searches the folder's text to its end. A newer search stops this one, whose
+ * answer the panel no longer shows.
+ */
 async explorerSearch(root: string, query: string, regex: boolean, pathPrefix: string | null, maxResults: number | null) : Promise<Result<ExplorerSearchResultDto, ApiError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("plugin:explorer|explorer_search", { root, query, regex, pathPrefix, maxResults }) };
@@ -810,9 +814,10 @@ async gitReviewSaveForgeHost(host: string, kind: ForgeKindDto, apiBase: string |
 }
 },
 /**
- * Removes a host and deletes its token.
+ * Removes a host and deletes its token. Returns how many linked reviews keep
+ * it listed, 0 when it is gone.
  */
-async gitReviewRemoveForgeHost(host: string) : Promise<Result<null, ApiError>> {
+async gitReviewRemoveForgeHost(host: string) : Promise<Result<number, ApiError>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("plugin:git-review|git_review_remove_forge_host", { host }) };
 } catch (e) {
@@ -3745,6 +3750,17 @@ async setCloudApiKey(provider: string, key: string) : Promise<Result<null, ApiEr
 }
 },
 /**
+ * Delete a cloud provider's key from the OS keyring.
+ */
+async removeCloudApiKey(provider: string) : Promise<Result<null, ApiError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("plugin:settings|remove_cloud_api_key", { provider }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Legacy Tauri shim - Opens a file in the system's default application or returns internal rendering info
  *
  * Opens the specified file using the operating system's default application for that file type.
@@ -5326,6 +5342,18 @@ async saveTextFile(suggestedName: string, filters: FileFilterDto[], contents: st
 }
 },
 /**
+ * Shows the platform's save dialog and writes the bytes `contents_base64`
+ * holds, for a file that is not text. `false` when the user cancels.
+ */
+async saveBinaryFile(suggestedName: string, filters: FileFilterDto[], contentsBase64: string) : Promise<Result<boolean, ApiError>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("plugin:settings|save_binary_file", { suggestedName, filters, contentsBase64 }) };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
+/**
  * Shows the platform's open dialog and returns the text of the file the user
  * picks. `None` when the user cancels.
  */
@@ -6237,6 +6265,10 @@ completedItems: number;
  * Number of failed items
  */
 failedItems: number;
+/**
+ * Why the import as a whole stopped, when it failed before finishing its items
+ */
+error: string | null;
 /**
  * Job creation timestamp (ISO 8601 string)
  */
@@ -10934,6 +10966,22 @@ export type LearningPackStaysBehindKind =
  */
 "unfinished_lesson_reviews" |
 /**
+ * Coding sessions, with their events and debriefs.
+ */
+"exercise_sessions" |
+/**
+ * Interview simulations that were scored.
+ */
+"scorecards" |
+/**
+ * Review drills taken, and the schedule they feed.
+ */
+"drill_attempts" |
+/**
+ * Conversations with the course's tutor.
+ */
+"tutor_chats" | "drills" | "deck_target" | "practice_profile" | "plan_changes" | "trust_choices" |
+/**
  * Tangent chats, which stay with the rest of the user's chats.
  */
 "tangent_chats" |
@@ -14110,7 +14158,12 @@ export type StudyCardDto = { id: string; format?: StudyCardFormat;
  * code prediction, reconstruction), carries its rich recall format so deck
  * views don't misclassify it as plain Q&A.
  */
-recallFormat?: LearningRecallCardFormat | null; deckId: string; question: string; answer: string; options: string[]; correctIndex: number; explanation: string; source: StudySourceDto;
+recallFormat?: LearningRecallCardFormat | null; deckId: string; question: string;
+/**
+ * The question as it is asked, with a cloze card's answer hidden. None
+ * when it is asked as written.
+ */
+askedQuestion?: string | null; answer: string; options: string[]; correctIndex: number; explanation: string; source: StudySourceDto;
 /**
  * Every passage cited by the answer. `source` remains the primary passage
  * for compatibility with decks created before multi-citation cards.
@@ -15692,6 +15745,7 @@ export type CommandArgs = {
 	reindex_file: { path: string };
 	reject_learning_practice_proposal: { request: DecideLearningPracticeProposalRequestDto };
 	release_message_images: { conversationId: string; imageIds: string[] };
+	remove_cloud_api_key: { provider: string };
 	remove_coding_example: { request: RemoveCodingExampleRequestDto };
 	remove_conversation_from_journal: { request: RemoveConversationFromJournalRequestDto };
 	remove_conversation_linked_document: { conversationId: string; documentId: string };
@@ -15739,6 +15793,7 @@ export type CommandArgs = {
 	review_learning_recall_card: { request: ReviewLearningRecallCardRequestDto };
 	review_study_card: { request: ReviewStudyCardRequestDto };
 	run_coding_input: { request: RunCodingInputRequestDto };
+	save_binary_file: { suggestedName: string; filters: FileFilterDto[]; contentsBase64: string };
 	save_learning_assessment_response: { request: SaveLearningAssessmentResponseRequestDto };
 	save_learning_canvas: { request: SaveLearningCanvasRequestDto };
 	save_learning_card_draft: { request: SaveLearningCardDraftRequestDto };
@@ -16120,7 +16175,7 @@ export type CommandResults = {
 	git_review_presets: PresetDto[];
 	git_review_read_rubric_file: string;
 	git_review_refresh: RefreshOutcomeDto;
-	git_review_remove_forge_host: null;
+	git_review_remove_forge_host: number;
 	git_review_rename: null;
 	git_review_reorder_presets: null;
 	git_review_repository_settings: RepositorySettingsDto;
@@ -16290,6 +16345,7 @@ export type CommandResults = {
 	reindex_file: null;
 	reject_learning_practice_proposal: LearningPracticeWorkspaceDto;
 	release_message_images: null;
+	remove_cloud_api_key: null;
 	remove_coding_example: PracticeSessionDto;
 	remove_conversation_from_journal: RenameConversationResponseDto;
 	remove_conversation_linked_document: RenameConversationResponseDto;
@@ -16337,6 +16393,7 @@ export type CommandResults = {
 	review_learning_recall_card: LearningRecallWorkspaceDto;
 	review_study_card: StudyCardDto;
 	run_coding_input: PracticeSessionDto;
+	save_binary_file: boolean;
 	save_learning_assessment_response: LearningAssessmentFormDto;
 	save_learning_canvas: LearningCanvasWorkspaceDto;
 	save_learning_card_draft: LearningMemoryDto;

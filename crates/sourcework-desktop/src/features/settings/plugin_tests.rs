@@ -158,7 +158,12 @@ async fn custom_tool_probe_appends_the_query_passes_the_limit_through_and_previe
         .and(query_param("lang", "en"))
         .and(query_param("q", "sourdough starter"))
         .and(query_param("limit", "500"))
-        .respond_with(ResponseTemplate::new(200).set_body_string("é".repeat(2_500)))
+        .respond_with(ResponseTemplate::new(200).set_body_json("é".repeat(2_500)))
+        .mount(&server)
+        .await;
+    Mock::given(method("GET"))
+        .and(path("/page"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("<p>rye</p>"))
         .mount(&server)
         .await;
     Mock::given(method("GET"))
@@ -179,12 +184,17 @@ async fn custom_tool_probe_appends_the_query_passes_the_limit_through_and_previe
     assert!(response
         .content_type
         .as_deref()
-        .is_some_and(|value| value.starts_with("text/plain")));
+        .is_some_and(|value| value.starts_with("application/json")));
     assert!(response
         .final_url
         .contains("lang=en&q=sourdough+starter&limit=500"));
     assert_eq!(response.body_preview.chars().count(), 2_001);
     assert!(response.body_preview.ends_with('…'));
+
+    let page = test_custom_tool(tool(&format!("{}/page", server.uri()), "q", "rye"))
+        .await
+        .expect_err("chat can't use an answer that isn't JSON");
+    assert!(matches!(page.code, ErrorCode::InvalidInput), "{page:?}");
 
     let mut no_limit = tool(&format!("{}/search?lang=en", server.uri()), "q", "rye");
     no_limit.max_results_param = Some("   ".into());

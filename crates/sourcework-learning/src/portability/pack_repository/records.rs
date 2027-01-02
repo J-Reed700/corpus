@@ -177,6 +177,42 @@ async fn export_notice(
             "SELECT COUNT(*) FROM learning_lesson_reviews WHERE program_id=? AND state<>'ready'",
         ),
         (
+            LearningPackStaysBehindKind::ExerciseSessions,
+            "SELECT COUNT(*) FROM learning_exercise_sessions WHERE program_id=?",
+        ),
+        (
+            LearningPackStaysBehindKind::Scorecards,
+            "SELECT COUNT(DISTINCT c.session_id) FROM learning_scorecards c JOIN learning_simulation_sessions s ON s.id=c.session_id WHERE s.program_id=?",
+        ),
+        (
+            LearningPackStaysBehindKind::DrillAttempts,
+            "SELECT COUNT(*) FROM learning_drill_attempts a JOIN learning_drills d ON d.id=a.drill_id WHERE d.program_id=?",
+        ),
+        (
+            LearningPackStaysBehindKind::Drills,
+            "SELECT COUNT(*) FROM learning_drills d WHERE d.program_id=? AND NOT EXISTS(SELECT 1 FROM learning_drill_attempts a WHERE a.drill_id=d.id)",
+        ),
+        (
+            LearningPackStaysBehindKind::DeckTarget,
+            "SELECT COUNT(*) FROM study_deck_targets t JOIN learning_memory m ON m.deck_id=t.deck_id WHERE m.program_id=?",
+        ),
+        (
+            LearningPackStaysBehindKind::PracticeProfile,
+            "SELECT COUNT(*) FROM learning_practice_profiles WHERE program_id=?",
+        ),
+        (
+            LearningPackStaysBehindKind::PlanChanges,
+            "SELECT COUNT(DISTINCT h.lesson_id) FROM learning_course_plan_entry_history h JOIN learning_programs p ON p.id=h.program_id AND p.content_revision=h.outline_revision WHERE h.program_id=?",
+        ),
+        (
+            LearningPackStaysBehindKind::TrustChoices,
+            "SELECT COUNT(*) FROM source_trust_overrides WHERE scope='source' AND program_id=?",
+        ),
+        (
+            LearningPackStaysBehindKind::TutorChats,
+            "SELECT COUNT(*) FROM conversations c WHERE c.program_id=? AND NOT EXISTS(SELECT 1 FROM learning_tangents t WHERE t.conversation_id=c.id)",
+        ),
+        (
             LearningPackStaysBehindKind::TangentChats,
             "SELECT COUNT(*) FROM learning_tangents WHERE program_id=?",
         ),

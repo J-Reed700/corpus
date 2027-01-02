@@ -11,6 +11,8 @@ import {
 import { EditorSelection, type Extension, type SelectionRange } from '@codemirror/state';
 import { EditorView, keymap, runScopeHandlers } from '@codemirror/view';
 
+import { shortcutLabel } from '@/config/shortcuts';
+
 import { icon, icons, type IconNode } from './icons';
 
 import type { Panel, ViewUpdate } from '@codemirror/view';
@@ -80,7 +82,7 @@ class FindBar implements Panel {
       regexp: toggle('regexp', 'Use regular expression', icons.regexp),
     };
     this.steppers = [
-      button('Previous match (⇧Enter)', icons.chevronUp, () => this.step(findPrevious)),
+      button(`Previous match (${shortcutLabel('⇧Enter')})`, icons.chevronUp, () => this.step(findPrevious)),
       button('Next match (Enter)', icons.chevronDown, () => this.step(findNext)),
     ];
     const rule = document.createElement('span');

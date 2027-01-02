@@ -175,6 +175,19 @@ pub enum LearningPackStaysBehindKind {
     PracticalDrafts,
     /// Unfinished lesson reviews, whose drafts live in job checkpoints.
     UnfinishedLessonReviews,
+    /// Coding sessions, with their events and debriefs.
+    ExerciseSessions,
+    /// Interview simulations that were scored.
+    Scorecards,
+    /// Review drills taken, and the schedule they feed.
+    DrillAttempts,
+    /// Conversations with the course's tutor.
+    TutorChats,
+    Drills,
+    DeckTarget,
+    PracticeProfile,
+    PlanChanges,
+    TrustChoices,
     /// Tangent chats, which stay with the rest of the user's chats.
     TangentChats,
     /// The Verifier audit consent, given on this computer only.

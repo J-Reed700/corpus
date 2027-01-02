@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '@/components/ui/primitives/tooltip';
@@ -8,8 +8,6 @@ import { SidebarReferences } from './SidebarReferences';
 
 const h = vi.hoisted(() => ({
   navigate: vi.fn(),
-  selectConversation: vi.fn(),
-  scrollToMessage: vi.fn(),
   bookmarks: { data: undefined as unknown[] | undefined, isLoading: false },
   captures: { data: undefined as Map<string, unknown> | undefined, isFetching: false },
   bookmarkArgs: [] as unknown[],
@@ -18,8 +16,8 @@ const h = vi.hoisted(() => ({
 
 vi.mock('react-router', () => ({ useNavigate: () => h.navigate }));
 vi.mock('@/shared/conversations/conversationsStore', () => ({
-  useConversationsStore: <T,>(selector?: (_s: { selectedSpaceId: string; selectConversation: typeof h.selectConversation }) => T) => {
-    const state = { selectedSpaceId: 's1', selectConversation: h.selectConversation };
+  useConversationsStore: <T,>(selector?: (_s: { selectedSpaceId: string }) => T) => {
+    const state = { selectedSpaceId: 's1' };
     return selector ? selector(state) : state;
   },
 }));
@@ -27,7 +25,6 @@ vi.mock('@/features/chat/hooks/workspaceQueries', () => ({
   useSidebarBookmarksQuery: (...args: unknown[]) => { h.bookmarkArgs = args; return h.bookmarks; },
   useCapturedReferencesQuery: (...args: unknown[]) => { h.captureArgs = args; return h.captures; },
 }));
-vi.mock('@/utils/chat/chatMessageNavigation', () => ({ scrollToMessage: h.scrollToMessage }));
 
 const bookmark = (id: string, role: string, overrides: Record<string, unknown> = {}) => ({
   id,
@@ -49,7 +46,6 @@ describe('SidebarReferences', () => {
     vi.clearAllMocks();
     h.bookmarks = { data: undefined, isLoading: false };
     h.captures = { data: undefined, isFetching: false };
-    h.selectConversation.mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -125,13 +121,12 @@ describe('SidebarReferences', () => {
     expect(screen.queryByRole('button', { name: /Show more/ })).not.toBeInTheDocument();
   });
 
-  it('opens a reference in its chat at its message', async () => {
+  it('opens a reference in its chat at its message', () => {
     h.bookmarks = { data: [bookmark('1', 'assistant'), bookmark('2', 'user')], isLoading: false };
     renderRefs();
     fireEvent.click(screen.getByText('Preview 2'));
     fireEvent.click(screen.getAllByRole('button', { name: 'Open in chat' })[1]);
-    await waitFor(() => expect(h.scrollToMessage).toHaveBeenCalledWith('m-2'));
-    expect(h.selectConversation).toHaveBeenCalledWith('c-2');
+    expect(h.navigate).toHaveBeenCalledWith('/chat?conversationId=c-2&messageId=m-2');
   });
 
   it('opens the References page', () => {

@@ -8904,6 +8904,7 @@ dependencies = [
  "url",
  "urlencoding",
  "uuid",
+ "webkit2gtk",
  "webview2-com",
  "windows 0.52.0",
  "wiremock",

@@ -4,7 +4,7 @@ import { listen } from '@tauri-apps/api/event';
 
 import { useApi } from '@/contexts/ApiContext';
 import { useStagedPicturesStore } from '@/features/chat/images/stagedPictures';
-import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
+import { conversationUiStore, isResumedTurn } from '@/features/chat/stores/conversationUiStore';
 import type { ChatResponse, ChatStreamEventDto } from '@/lib/bindings';
 import { getErrorMessage } from '@/lib/errors/errorUtils';
 import { isBoundChat } from '@/shared/conversations/boundChats';
@@ -479,7 +479,8 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
     if (!requestId) return;
     const startedAsScoped = isScopedConversation(id);
     pendingCancellationRequestsRef.current.add(requestId);
-    const result = await api.cancelConversationGeneration(id, requestId);
+    // The backend knows a resumed turn only by its conversation.
+    const result = await api.cancelConversationGeneration(id, isResumedTurn(requestId) ? null : requestId);
     if (!result.ok) {
       pendingCancellationRequestsRef.current.delete(requestId);
       setUiError(result.error, id, { scopedAtStart: startedAsScoped });

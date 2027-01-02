@@ -487,19 +487,45 @@ pub fn search_with_bounds(
     Ok(result)
 }
 
+/// The first `max_results` matches, for a person waiting on them: the walk
+/// covers the whole folder however long that takes, and ends early only once
+/// it knows there are more matches than asked for, or `superseded` says nobody
+/// wants the answer any more.
+pub fn search_unless(
+    scope: &Scope,
+    request: &SearchRequest<'_>,
+    superseded: impl Fn() -> bool,
+) -> Result<ExplorerSearchResultDto> {
+    let (mut result, more) = search_while(scope, request, |_, more| more == 0 && !superseded())?;
+    result.truncated |= more > 0;
+    Ok(result)
+}
+
 /// The first `max_results` matches, and how many more the walk found past
-/// them. Each file is streamed line by line to its end, so a match deep in a
-/// large file is found.
+/// them within `bounds`.
 pub fn search_counting(
     scope: &Scope,
     request: &SearchRequest<'_>,
     bounds: WalkBounds,
 ) -> Result<(ExplorerSearchResultDto, usize)> {
+    let deadline = Instant::now() + bounds.time_budget;
+    search_while(scope, request, |files, _| {
+        files < bounds.max_files && Instant::now() < deadline
+    })
+}
+
+/// Searches while `go_on(files read, matches past those kept)` holds, asking
+/// before each file and now and then within a long one. Each file is streamed
+/// line by line to its end, so a match deep in a large file is found.
+fn search_while(
+    scope: &Scope,
+    request: &SearchRequest<'_>,
+    go_on: impl Fn(usize, usize) -> bool,
+) -> Result<(ExplorerSearchResultDto, usize)> {
     use std::io::BufRead;
     let matcher = build_matcher(request.query, request.regex)?;
     let start = walk_start(scope, request.path_prefix)?;
     let max_results = request.max_results.max(1);
-    let deadline = Instant::now() + bounds.time_budget;
     let mut matches = Vec::new();
     let mut more = 0usize;
     let mut files_scanned = 0usize;
@@ -507,7 +533,7 @@ pub fn search_counting(
     let mut buffer = Vec::new();
 
     walk_files(scope, start.as_ref(), |path| {
-        if files_scanned >= bounds.max_files || Instant::now() >= deadline {
+        if !go_on(files_scanned, more) {
             truncated = true;
             return false;
         }
@@ -561,7 +587,7 @@ pub fn search_counting(
             if continuing {
                 column_base += line.chars().count();
             }
-            if number.is_multiple_of(4096) && Instant::now() >= deadline {
+            if number.is_multiple_of(4096) && !go_on(0, more) {
                 truncated = true;
                 return false;
             }

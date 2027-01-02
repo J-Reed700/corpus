@@ -5,6 +5,7 @@ import { ArrowLeft } from 'lucide-react';
 
 import { invalidatePracticeSessions } from '@/features/learning/api/learningInvalidation';
 import { CourseDrillsPanel } from '@/features/learning/drills/CourseDrillsPanel';
+import { drillChoicesOf } from '@/features/learning/drills/drillOptions';
 import { FeynmanTechniquePanel } from '@/features/learning/practice/FeynmanTechniquePanel';
 import { CodingEntry, kinds, type CodingBuildChoice } from '@/features/learning/practice/kinds';
 import { isCodingBuildActive, sameCodingBuildChoice, useCodingBuild } from '@/features/learning/practice/kinds/program/useCodingBuild';
@@ -126,7 +127,7 @@ export function PracticeArea({ program, currentLesson, currentModule, view }: Pr
           difficulty: 'easy',
         });
       } else {
-        view.openDrill();
+        view.openDrill(null, drillChoicesOf(item));
       }
     },
     [currentLesson?.id, openOrReattachCodingBuild, view],
@@ -295,6 +296,7 @@ export function PracticeArea({ program, currentLesson, currentModule, view }: Pr
           <CourseDrillsPanel
             programId={programId}
             attemptId={view.drillOpen.attemptId}
+            choices={view.drillOpen.choices}
             openNonce={view.drillOpen.nonce}
           />
         )}

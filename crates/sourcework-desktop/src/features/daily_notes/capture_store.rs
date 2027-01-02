@@ -82,10 +82,11 @@ pub(super) async fn capture_reference(
         ));
     }
     let mut tx = db.begin_write().await?;
+    let journal_id = DailyNotesRepository::capture_journal_with_loose_pages_in(&mut tx).await?;
     let (mut note, _) = capture_target(
         &mut tx,
         &request.inbox_title,
-        None,
+        journal_id.as_deref(),
         request.preferred_note_id.as_deref(),
     )
     .await?;
@@ -116,8 +117,7 @@ pub(super) async fn quick_capture(
 ) -> Result<QuickCaptureResultDto> {
     let snippet = capture_snippet(content)?;
     let mut tx = db.begin_write().await?;
-    let journal_id: Option<String> = sqlx::query_scalar("SELECT j.id FROM journals j LEFT JOIN daily_notes_workspace n ON n.journal_id = j.id WHERE j.is_archived = 0 GROUP BY j.id ORDER BY MAX(n.updated_at) DESC, j.sort_order, j.created_at, j.id LIMIT 1")
-        .fetch_optional(&mut *tx).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    let journal_id = DailyNotesRepository::capture_journal_with_loose_pages_in(&mut tx).await?;
     let (mut note, created) = capture_target(&mut tx, title, journal_id.as_deref(), None).await?;
     let (snippet, incoming_sources) =
         append_sources_and_remap_citations(&note.sources, snippet, sources);

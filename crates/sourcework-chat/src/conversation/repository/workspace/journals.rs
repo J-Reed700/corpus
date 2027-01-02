@@ -71,6 +71,8 @@ impl ConversationRepository {
         .execute(&mut *tx)
         .await
         .map_err(|e| AppError::Database(format!("Failed to create journal: {}", e)))?;
+        sourcework_store::workspace_notes::DailyNotesRepository::adopt_unfiled_in(&mut tx, &id)
+            .await?;
 
         let created = sqlx::query_as::<_, ConversationJournalRow>(
             r#"

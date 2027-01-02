@@ -145,6 +145,29 @@ async fn tutor_chat(pool: &SqlitePool, program_id: &str, lesson_id: &str) -> Res
     Ok(())
 }
 
+/// One finished coding session with its debrief, and one drill taken.
+async fn practised(pool: &SqlitePool, program_id: &str, lesson_id: &str) -> Result<()> {
+    let (session, activity) = (id(), id());
+    for sql in [
+        "INSERT INTO learning_practical_activities(id,program_id,lesson_id,kind,title,brief,status,practice_mode,allowed_aids_json,outcome_ids_json,source_version_ids_json,rubric_json,runtime_kind,generator_model,revision,created_at,updated_at) VALUES(?3,?2,?4,'exercise','Two Sum','Solve two sum','ready','practice','[]','[]','[]','[]','none','test-model',0,1,1)",
+        "INSERT INTO learning_simulation_sessions(id,program_id,activity_id,activity_revision,activity_snapshot_json,operation_id,payload_hash,learner_role,counterpart_role,status,created_at,updated_at) VALUES(?1,?2,?3,0,'{}',?1,'hash','candidate','interviewer','active',1,1)",
+        "INSERT INTO learning_exercise_sessions(id,program_id,activity_id,kind,form,setting,stage,draft_json,created_at) VALUES(?1,?2,?3,'code','build','coached','understand','{}',1)",
+        "INSERT INTO learning_scorecards(session_id,criterion_id,ordinal,title,status,points,max_points,evidence_json,feedback,next_step) VALUES(?1,'plan',0,'Plan','observed',1,2,'[]','f','n'),(?1,'tests',1,'Tests','observed',2,2,'[]','f','n')",
+        "INSERT INTO learning_drills(id,material,language,title,domain,program_id,spec_json,clean_files_json,files_json,key_json,evidence_json,model,status,created_at,taken_at) VALUES(?1,'code','python','Drill','d',?2,'{}','[]','[]','[]','{}','m','taken',1,2)",
+        "INSERT INTO learning_drill_attempts(id,drill_id,mode,started_at,status) VALUES(?1,?1,'practice',1,'open')",
+    ] {
+        sqlx::query(sql)
+            .bind(&session)
+            .bind(program_id)
+            .bind(&activity)
+            .bind(lesson_id)
+            .execute(pool)
+            .await
+            .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
+    }
+    Ok(())
+}
+
 async fn audit_on(pool: &SqlitePool, program_id: &str) -> Result<()> {
     sqlx::query("UPDATE learning_programs SET verifier_audit='on',verifier_web_search=1,verifier_consent_at=9,verifier_consent_provider='provider' WHERE id=?")
         .bind(program_id)
@@ -182,12 +205,17 @@ async fn a_published_lessons_review_moves_and_an_unfinished_one_stays_behind() -
     let home = pool().await?;
     let home_db = Database::new(home.clone());
     let (course, lesson, job, claim) = course(&home, &home_db).await?;
+    practised(&home, &course, &lesson).await?;
     let home_dir = tempfile::tempdir()?;
     let home_packs = packs(&home_db, home_dir.path());
     let notice = home_packs.workspace(&course).await?.export_notice;
     for kind in [
         LearningPackStaysBehindKind::UnfinishedLessonReviews,
+        LearningPackStaysBehindKind::TutorChats,
         LearningPackStaysBehindKind::TangentChats,
+        LearningPackStaysBehindKind::ExerciseSessions,
+        LearningPackStaysBehindKind::Scorecards,
+        LearningPackStaysBehindKind::DrillAttempts,
         LearningPackStaysBehindKind::VerifierConsent,
     ] {
         assert!(

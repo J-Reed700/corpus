@@ -101,4 +101,28 @@ describe('shared study interactions', () => {
     await user.click(screen.getByRole('button', { name: 'Clear match for Uncompetitive' }));
     expect(onChange).toHaveBeenLastCalledWith([null, null]);
   });
+
+  it('pairs by dragging a right-hand card with the pointer, and only once', () => {
+    const onChange = vi.fn();
+    render(<><h2 id="question">Match the terms</h2><PairingBoard leftItems={['Competitive', 'Uncompetitive']} rightItems={['Same Vmax', 'Lower Vmax and Km']} matches={[null, null]} onChange={onChange} labelledBy="question" /></>);
+    const row = screen.getByRole('button', { name: 'Uncompetitive' }).parentElement!;
+    vi.spyOn(row, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 200, 50));
+    const card = screen.getByRole('button', { name: 'Same Vmax' });
+    const press = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', clientX: number, clientY: number) =>
+      fireEvent(card, new MouseEvent(type.toLowerCase(), { bubbles: true, button: 0, clientX, clientY }));
+
+    press('pointerDown', 400, 20);
+    press('pointerMove', 100, 120);
+    expect(row).toHaveAttribute('data-drop-target', 'true');
+    press('pointerUp', 100, 120);
+    fireEvent.click(card, { detail: 1 });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith([null, 0]);
+
+    // Let go away from every row, nothing is paired.
+    press('pointerDown', 400, 20);
+    press('pointerMove', 300, 400);
+    press('pointerUp', 300, 400);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
 });

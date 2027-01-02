@@ -498,6 +498,7 @@ fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
             sourcework::features::conversation::plugin::get_conversation_memory,
             sourcework::features::conversation::plugin::manage_knowledge,
             sourcework::features::settings::plugin::set_cloud_api_key,
+            sourcework::features::settings::plugin::remove_cloud_api_key,
             // Additional public IPC contracts (use the same signatures as runtime).
             sourcework::features::file::commands::open_file,
             sourcework::features::file::commands::open_file_by_id,
@@ -696,6 +697,7 @@ fn render(workspace_root: &Path) -> Result<Vec<(PathBuf, String)>, String> {
             sourcework::features::settings::plugin::export_settings,
             sourcework::features::settings::plugin::import_settings,
             sourcework::features::settings::plugin::save_text_file::<tauri::Wry>,
+            sourcework::features::settings::plugin::save_binary_file::<tauri::Wry>,
             sourcework::features::settings::plugin::open_text_file::<tauri::Wry>,
             sourcework::features::settings::plugin::add_watch_folder,
             sourcework::features::settings::plugin::remove_watch_folder,

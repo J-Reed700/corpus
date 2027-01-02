@@ -7,6 +7,7 @@ export {
   useSpeechPlayback,
   useSpeechStatusQuery,
   useStopSpeechOnChange,
+  useStopSpeechOnLeave,
 } from './hooks/useSpeech';
 export { speechPlayer } from './model/speechPlayer';
 export { speechSentences } from './model/speechText';

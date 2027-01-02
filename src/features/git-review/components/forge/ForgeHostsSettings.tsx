@@ -156,8 +156,13 @@ function HostRow({ entry }: { entry: Entry }) {
         onCancel={() => setRemoving(false)}
         onConfirm={async () => {
           try {
-            await remove.mutateAsync({ host: entry.host });
+            const keptFor = await remove.mutateAsync({ host: entry.host });
             setRemoving(false);
+            if (keptFor > 0) {
+              toast.info(`${entry.host} stays in the list`, {
+                message: `Its token is deleted. ${keptFor === 1 ? '1 review is' : `${keptFor} reviews are`} still linked to it.`,
+              });
+            }
           } catch (error) {
             setRemoving(false);
             toast.error(`Couldn't remove ${entry.host}`, { message: error instanceof Error ? error.message : String(error) });

@@ -76,3 +76,10 @@ export const useConversationUiStore = create<ConversationUiState>(() => ({
 }));
 
 export const conversationUiStore = useConversationUiStore;
+
+const RESUMED_TURN = 'resumed:';
+
+/** The `inFlightGenerations` entry of a turn that carried on after a restart: no request of this window names it. */
+export const resumedTurnId = (jobId: string): string => `${RESUMED_TURN}${jobId}`;
+
+export const isResumedTurn = (requestId: string): boolean => requestId.startsWith(RESUMED_TURN);

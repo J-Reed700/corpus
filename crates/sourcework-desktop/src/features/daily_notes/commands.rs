@@ -49,15 +49,20 @@ pub async fn create_workspace_note_impl(
         .unwrap_or_else(|| "Untitled note".to_string());
     let now = now_db_timestamp();
     let repository = DailyNotesRepository::new(state.database.clone());
+    let journal_id = match request
+        .journal_id
+        .map(|id| id.trim().to_string())
+        .filter(|id| !id.is_empty())
+    {
+        Some(journal_id) => Some(journal_id),
+        None => repository.capture_journal_id().await?,
+    };
     repository
         .insert(&WorkspaceNoteRecord {
             id: note_id.clone(),
             revision: 0,
             title,
-            journal_id: request
-                .journal_id
-                .map(|id| id.trim().to_string())
-                .filter(|id| !id.is_empty()),
+            journal_id,
             content: String::new(),
             linked_document_ids: "[]".to_string(),
             linked_conversation_ids: "[]".to_string(),

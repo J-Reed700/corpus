@@ -58,6 +58,21 @@ describe('PracticeThread', () => {
     expect(document.activeElement).toBe(box);
   });
 
+  it('keeps a message that failed to send, and lets it go once a retry lands it', async () => {
+    const onSend = vi.fn(async () => 'failed' as const);
+    const view = renderThread({ onSend });
+    const box = screen.getByRole('textbox', { name: 'Your response' });
+    fireEvent.change(box, { target: { value: 'Use a set.' } });
+    await act(async () => {
+      fireEvent.keyDown(box, { key: 'Enter', ctrlKey: true });
+    });
+    expect(box).toHaveValue('Use a set.');
+
+    const landed: ThreadMessage[] = [...messages, { id: 'm4', speaker: 'learner', content: 'Use a set.' }];
+    view.rerender(<PracticeThread label="Interview" messages={landed} onSend={onSend} draftKey="thread-test" />);
+    expect(box).toHaveValue('');
+  });
+
   it('names the box by inputLabel, and Your response by default', () => {
     renderThread({ inputLabel: 'Ask a question or request critique' });
     expect(screen.getByRole('textbox', { name: 'Ask a question or request critique' })).toBeInTheDocument();

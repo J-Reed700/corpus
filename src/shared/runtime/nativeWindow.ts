@@ -13,3 +13,8 @@ export function listenCurrentWindowDragDrop(
 ): Promise<UnlistenFn> {
   return getCurrentWindow().onDragDropEvent(handler);
 }
+
+/** Gives the window's own frame, title bar and menus the app's theme; `null` follows the system. */
+export function setCurrentWindowTheme(theme: 'light' | 'dark' | null): Promise<void> {
+  return getCurrentWindow().setTheme(theme);
+}
