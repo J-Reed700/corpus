@@ -50,7 +50,7 @@ describe('InstalledDownload', () => {
     const onRemove = vi.fn(() => call.promise);
     const user = setup(onRemove);
     await user.click(screen.getByRole('button', { name: 'Remove the reranker' }));
-    await user.click(await screen.findByRole('button', { name: /^Remove\s*⌘/ }));
+    await user.click(await screen.findByRole('button', { name: /^Remove\s*(⌘|Ctrl)/ }));
 
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(await screen.findByRole('button', { name: 'Remove the reranker' })).toHaveTextContent('Removing…');
@@ -64,7 +64,7 @@ describe('InstalledDownload', () => {
   it('toasts the error and re-enables the button when removal fails', async () => {
     const user = setup(vi.fn(async () => { throw new Error('Files are in use.'); }));
     await user.click(screen.getByRole('button', { name: 'Remove the reranker' }));
-    await user.click(await screen.findByRole('button', { name: /^Remove\s*⌘/ }));
+    await user.click(await screen.findByRole('button', { name: /^Remove\s*(⌘|Ctrl)/ }));
 
     await waitFor(() => expect(titles()).toContain("Couldn't remove the reranker"));
     expect(useToastStore.getState().toasts.some((t) => t.message === 'Files are in use.')).toBe(true);

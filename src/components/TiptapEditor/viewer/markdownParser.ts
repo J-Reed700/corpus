@@ -76,7 +76,8 @@ const MIN_COMPARABLE_LENGTH = 16;
 function createParser(): MarkdownIt {
   const md = new MarkdownIt({
     html: false,
-    linkify: true,
+    // Off, as the note editor has it: linkify reads `README.md` and `main.rs` as web addresses.
+    linkify: false,
     typographer: false,
   });
   const defaultValidate = md.validateLink.bind(md);

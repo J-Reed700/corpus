@@ -65,8 +65,54 @@ function packagedExcalidrawFonts(): Plugin {
   }
 }
 
+// The copy react-pdf uses, which the `pdfjs-dist` alias below names too.
+const pdfjsPackage = path.resolve(import.meta.dirname, 'node_modules/react-pdf/node_modules/pdfjs-dist')
+const pdfjsFolders = ['cmaps', 'standard_fonts', 'wasm', 'iccs']
+
+/**
+ * PDF.js loads these as a document needs them: character maps for Chinese,
+ * Japanese and Korean text, the standard fonts a file may leave out, and the
+ * JPEG 2000 and colour profile decoders. Without them those pages come out
+ * blank or garbled.
+ */
+function packagedPdfAssets(): Plugin {
+  return {
+    name: 'sourcework-packaged-pdf-assets',
+    configureServer(server) {
+      server.middlewares.use('/pdfjs', (request, response, next) => {
+        const [folder, file, ...rest] = (request.url?.split('?')[0] ?? '').replace(/^\/+/, '').split('/')
+        if (!pdfjsFolders.includes(folder) || !file || rest.length > 0 || !/^[\w.-]+$/.test(file)) {
+          next()
+          return
+        }
+        const filePath = path.join(pdfjsPackage, folder, file)
+        try {
+          if (!statSync(filePath).isFile()) {
+            next()
+            return
+          }
+        } catch {
+          next()
+          return
+        }
+        const contentType = file.endsWith('.js')
+          ? 'text/javascript'
+          : file.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream'
+        response.setHeader('Content-Type', contentType)
+        createReadStream(filePath).pipe(response)
+      })
+    },
+    writeBundle(outputOptions) {
+      const destination = path.join(path.resolve(outputOptions.dir ?? 'dist'), 'pdfjs')
+      for (const folder of pdfjsFolders) {
+        cpSync(path.join(pdfjsPackage, folder), path.join(destination, folder), { recursive: true })
+      }
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), packagedExcalidrawFonts()],
+  plugins: [react(), packagedExcalidrawFonts(), packagedPdfAssets()],
   worker: {
     format: 'es',
   },
@@ -99,7 +145,7 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
       // Keep PDF.js API + worker on the exact same package instance/version.
       // react-pdf currently depends on its own pdfjs-dist copy.
-      'pdfjs-dist': path.resolve(import.meta.dirname, './node_modules/react-pdf/node_modules/pdfjs-dist'),
+      'pdfjs-dist': pdfjsPackage,
     },
   },
   build: {

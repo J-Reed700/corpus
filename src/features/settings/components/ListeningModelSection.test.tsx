@@ -95,7 +95,7 @@ describe('ListeningModelSection', () => {
     }) as never);
 
     await user.click(await screen.findByRole('button', { name: 'Remove Whisper Medium (distilled)' }));
-    await user.click(await screen.findByRole('button', { name: /^Remove\s*⌘/ }));
+    await user.click(await screen.findByRole('button', { name: /^Remove\s*(⌘|Ctrl)/ }));
 
     expect(await screen.findByRole('button', { name: 'Download the listening model' })).toBeInTheDocument();
     expect(api.deleteDownloadedModel).toHaveBeenCalledWith('rec-medium', true);

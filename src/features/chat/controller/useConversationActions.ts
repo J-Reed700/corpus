@@ -185,16 +185,17 @@ export function useConversationActions({ queryClient, addRequestedId, lifecycle 
     return true;
   }, [api, queryClient]);
 
-  const moveConversationToSpace = useCallback(async (id: string, spaceId: string) => {
+  const moveConversationToSpace = useCallback(async (id: string, spaceId: string): Promise<boolean> => {
     const startedAsScoped = isScopedConversation(id);
     const result = await api.moveConversationToSpace({ conversationId: id, spaceId });
     if (!result.ok) {
       setUiError(result.error, id, { scopedAtStart: startedAsScoped });
-      return;
+      return false;
     }
     queryClient.setQueryData<Conversation | null>(conversationKeys.detail(id), current =>
       current ? { ...current, spaceId } : current);
     await Promise.all([invalidateLists(), queryClient.invalidateQueries({ queryKey: conversationKeys.allBookmarks })]);
+    return true;
   }, [api, invalidateLists, queryClient]);
 
   /** Branch the conversation, select the branch, and return its id. */

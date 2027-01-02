@@ -383,7 +383,12 @@ export function useExplorerSearchQuery(root: string, query: string, enabled: boo
   const api = useApi();
   return useQuery({
     queryKey: ['explorer', 'search', root, query, maxResults],
-    queryFn: async () => unwrapApiResult(await api.explorerSearch(root, query, { maxResults })),
+    queryFn: async ({ signal }) => {
+      const result = await api.explorerSearch(root, query, { maxResults });
+      // A newer search stops this one part-way; what it had is not an answer.
+      signal.throwIfAborted();
+      return unwrapApiResult(result);
+    },
     placeholderData: (previousData, previousQuery) =>
       previousQuery?.queryKey[2] === root && previousQuery?.queryKey[3] === query ? previousData : undefined,
     enabled,

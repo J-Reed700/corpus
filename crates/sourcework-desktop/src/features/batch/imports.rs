@@ -41,6 +41,7 @@ fn summary(job: &JobRecord, counts: ItemCounts) -> BatchJobSummaryDto {
         total_items: i64::from(counts.total),
         completed_items: i64::from(counts.completed),
         failed_items: i64::from(counts.failed),
+        error: job.error_message.clone(),
         created_at: timestamp(job.created_at),
     }
 }

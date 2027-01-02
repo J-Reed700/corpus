@@ -16,7 +16,7 @@ import { SourceLine } from '@/features/learning/sources/SourceLine';
 import { SectionTangentBar, StudyTangentSelection } from '@/features/learning/tangents/StudyTangentSelection';
 import { useCitationDisplayStore } from '@/features/reading';
 import { MarkdownViewer } from '@/features/reading/viewers';
-import { ListenButton } from '@/features/speech';
+import { ListenButton, useStopSpeechOnLeave } from '@/features/speech';
 import type {
   LearningBlockDto,
   LearningBlockKind,
@@ -113,6 +113,7 @@ export function LessonSection({
   deepenable, deepDive, recall, guidedWorkbench, onPractice, onReview,
 }: LessonSectionProps) {
   const showCitations = useCitationDisplayStore((state) => state.visible);
+  useStopSpeechOnLeave(`lesson:${lessonId}:${index}`);
   const tangent = (viewer: ReactNode) => (
     <StudyTangentSelection moduleId={moduleId} lessonId={lessonId} sectionIndex={index} sectionTitle={block.title}>{viewer}</StudyTangentSelection>
   );

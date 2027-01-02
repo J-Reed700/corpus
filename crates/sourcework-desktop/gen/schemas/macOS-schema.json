@@ -9129,6 +9129,12 @@
           "markdownDescription": "Enables the open_text_file command without any pre-configured scope."
         },
         {
+          "description": "Enables the remove_cloud_api_key command without any pre-configured scope.",
+          "type": "string",
+          "const": "settings:allow-remove-cloud-api-key",
+          "markdownDescription": "Enables the remove_cloud_api_key command without any pre-configured scope."
+        },
+        {
           "description": "Enables the remove_watch_folder command without any pre-configured scope.",
           "type": "string",
           "const": "settings:allow-remove-watch-folder",
@@ -9139,6 +9145,12 @@
           "type": "string",
           "const": "settings:allow-reset-settings",
           "markdownDescription": "Enables the reset_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the save_binary_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "settings:allow-save-binary-file",
+          "markdownDescription": "Enables the save_binary_file command without any pre-configured scope."
         },
         {
           "description": "Enables the save_remote_auth_header_value command without any pre-configured scope.",
@@ -9231,6 +9243,12 @@
           "markdownDescription": "Denies the open_text_file command without any pre-configured scope."
         },
         {
+          "description": "Denies the remove_cloud_api_key command without any pre-configured scope.",
+          "type": "string",
+          "const": "settings:deny-remove-cloud-api-key",
+          "markdownDescription": "Denies the remove_cloud_api_key command without any pre-configured scope."
+        },
+        {
           "description": "Denies the remove_watch_folder command without any pre-configured scope.",
           "type": "string",
           "const": "settings:deny-remove-watch-folder",
@@ -9241,6 +9259,12 @@
           "type": "string",
           "const": "settings:deny-reset-settings",
           "markdownDescription": "Denies the reset_settings command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the save_binary_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "settings:deny-save-binary-file",
+          "markdownDescription": "Denies the save_binary_file command without any pre-configured scope."
         },
         {
           "description": "Denies the save_remote_auth_header_value command without any pre-configured scope.",

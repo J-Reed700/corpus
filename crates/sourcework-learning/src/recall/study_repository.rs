@@ -1,6 +1,6 @@
 //! Canonical storage for decks, cards and review history.
 use super::{
-    recall_content::validate_content,
+    recall_content::{asked_question, validate_content},
     recall_repository::card_text,
     schedule::{answered, CardSchedule, FINAL_WINDOW_MS},
     study_dto::*,
@@ -222,12 +222,19 @@ fn card(row: &SqliteRow) -> Result<StudyCardDto> {
         .flatten()
         .map(|raw| parse_recall_format(&raw))
         .transpose()?;
+    let question: String = row.get("question");
+    let recall_content = row
+        .try_get::<Option<String>, _>("recall_content")
+        .ok()
+        .flatten();
+    let asked = asked_question(&question, recall_content.as_deref())?;
     Ok(StudyCardDto {
         id: row.get("id"),
         format: StudyCardFormat::parse(row.get("format"))?,
         recall_format,
         deck_id: row.get("deck_id"),
-        question: row.get("question"),
+        asked_question: (asked != question).then_some(asked),
+        question,
         answer: row.get("answer"),
         options: serde_json::from_str(row.get("options_json")).map_err(json)?,
         correct_index: row.get::<i64, _>("correct_index") as usize,
@@ -245,7 +252,7 @@ fn card(row: &SqliteRow) -> Result<StudyCardDto> {
 
 async fn fetch_card(conn: &mut SqliteConnection, card_id: &str) -> Result<StudyCardDto> {
     let row = sqlx::query(
-        "SELECT c.*, p.format AS recall_format \
+        "SELECT c.*, p.format AS recall_format, p.answer_json AS recall_content \
          FROM study_cards c \
          LEFT JOIN learning_recall_card_profiles p ON p.card_id=c.id \
          WHERE c.id=?",
@@ -437,7 +444,7 @@ async fn deck_in(conn: &mut SqliteConnection, id: &str) -> Result<StudyDeckDto> 
         .await.map_err(sourcework_runtime::persistence::PersistenceError::from)?
         .ok_or_else(|| AppError::NotFound("Study deck no longer exists".into()))?;
     let rows = sqlx::query(
-        "SELECT c.*, p.format AS recall_format \
+        "SELECT c.*, p.format AS recall_format, p.answer_json AS recall_content \
          FROM study_cards c \
          LEFT JOIN learning_recall_card_profiles p ON p.card_id=c.id \
          WHERE c.deck_id=? ORDER BY c.rowid",

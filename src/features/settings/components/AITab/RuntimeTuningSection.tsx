@@ -1,9 +1,8 @@
 import type { Dispatch, SetStateAction } from 'react';
 
-import { SettingsRow, SettingsSection, Switch } from '@/components/ui';
+import { SettingsRow, SettingsSection } from '@/components/ui';
 import type { LLMSettings as ApiLLMSettings } from '@/types/api/settings';
 
-import { SWITCH_CLASS } from './shared';
 import { RangeStepperControl, SettingsNumberField } from '../SettingControls';
 
 /** The model-runtime values a field may hold while it is being edited. */
@@ -20,18 +19,19 @@ export type RuntimeDraft = {
 
 /** Sampling, answer length and timeout settings for the chat model. */
 export function RuntimeTuningSection({
-  llmSettings,
   runtimeDraft,
   setRuntimeDraft,
   saveLlmUpdates,
 }: {
-  llmSettings: ApiLLMSettings;
   runtimeDraft: RuntimeDraft;
   setRuntimeDraft: Dispatch<SetStateAction<RuntimeDraft>>;
   saveLlmUpdates: (updates: Partial<ApiLLMSettings>) => Promise<boolean>;
 }) {
   return (
-    <SettingsSection title="Model runtime">
+    <SettingsSection
+      title="Model runtime"
+      description="Sampling applies to local and self-hosted models."
+    >
       <SettingsRow
         label="Temperature"
         hint="Lower values stay focused; higher values vary wording."
@@ -154,15 +154,6 @@ export function RuntimeTuningSection({
           onCommit={(next) =>
             void saveLlmUpdates({ timeoutSeconds: next })
           }
-        />
-      </SettingsRow>
-
-      <SettingsRow label="Stream responses">
-        <Switch
-          className={SWITCH_CLASS}
-          checked={llmSettings.streamResponses}
-          onCheckedChange={(checked) => void saveLlmUpdates({ streamResponses: checked })}
-          aria-label="Stream responses"
         />
       </SettingsRow>
     </SettingsSection>

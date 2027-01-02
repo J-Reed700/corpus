@@ -1145,13 +1145,12 @@ async function runCanvasJourney(
     name: ".excalidraw",
     exact: true,
   });
-  const jsonDownload = testExport ? page.waitForEvent("download") : undefined;
   // Focusing the button scrolls it into view, so no scroll step that waits on frames.
   await pressWhenEnabled(exportButton);
-  if (jsonDownload) {
-    expect((await jsonDownload).suggestedFilename()).toBe(
-      "field-comparison-map.excalidraw",
-    );
+  if (testExport) {
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("test:saved-file")))
+      .toBe("field-comparison-map.excalidraw");
   }
   if (width === 390) {
     const overflow = await page.evaluate(

@@ -4,6 +4,7 @@ import { Eye, EyeOff } from 'lucide-react';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/primitives/tooltip';
+import { shortcutLabel } from '@/config/shortcuts';
 import { useActivitySnapshot } from '@/features/activity';
 import { useDownloadState } from '@/features/model/shell';
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
@@ -82,7 +83,7 @@ function IrisPresence({ compact }: IrisProps) {
   const hide = () => {
     close();
     setEnabled(false);
-    toast.info('Iris is hidden', { message: 'Bring her back from ⌘K or Settings → General.' });
+    toast.info('Iris is hidden', { message: `Bring her back from ${shortcutLabel('⌘K')} or Settings → General.` });
   };
 
   return (

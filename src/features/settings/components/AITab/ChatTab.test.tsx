@@ -29,7 +29,7 @@ vi.mock('@/features/settings/hooks/connectionProbes', () => ({
   probeSelfHostedServer: (...args: unknown[]) => h.probe(...args),
 }));
 vi.mock('@/shared/settings/useSettingsQuery', () => ({
-  useCloudApiKeyMutation: () => ({ setCloudApiKey: h.setCloudApiKey }),
+  useCloudApiKeyMutation: () => ({ setCloudApiKey: h.setCloudApiKey, removeCloudApiKey: vi.fn() }),
 }));
 vi.mock('@/stores/toastStore', () => ({ toast: h.toast }));
 

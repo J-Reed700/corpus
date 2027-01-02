@@ -1,8 +1,6 @@
-import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { act, render, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-
-import { flushPendingSaves } from '@/lib/lifecycle/pendingSaves';
 
 import { TiptapEditor } from '../TiptapEditor';
 
@@ -46,6 +44,17 @@ describe('TiptapEditor external content synchronization', () => {
 
     view.rerender(<TiptapEditor value="" onChange={onChange} />);
     await waitFor(() => expect(view.getByRole('textbox')).toHaveTextContent(/^$/));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('never undoes back past loaded content', async () => {
+    const onChange = vi.fn();
+    const view = render(<TiptapEditor value="First page." onChange={onChange} />, { wrapper: MemoryRouter });
+    await waitFor(() => expect(view.getByRole('textbox')).toHaveTextContent('First page.'));
+    view.rerender(<TiptapEditor value="Second page." onChange={onChange} />);
+    await waitFor(() => expect(view.getByRole('textbox')).toHaveTextContent('Second page.'));
+    act(() => { captured.editor!.commands.undo(); });
+    expect(view.getByRole('textbox')).toHaveTextContent('Second page.');
     expect(onChange).not.toHaveBeenCalled();
   });
 
@@ -118,85 +127,5 @@ describe('TiptapEditor external content synchronization', () => {
       editor.chain().setTextSelection(editor.state.doc.content.size - 1).insertContent(' Edited.').run();
     });
     expect(onChange).toHaveBeenCalledExactlyOnceWith('Next page \\[7\\]. Edited.');
-  });
-});
-
-describe('TiptapEditor debounced markdown serialization', () => {
-  it('coalesces rapid edits during a burst and flushes once the debounce settles', async () => {
-    vi.useFakeTimers();
-    try {
-      const onChange = vi.fn();
-      const view = render(<TiptapEditor value="Hello" onChange={onChange} />, {
-        wrapper: MemoryRouter,
-      });
-      const editor = captured.editor!;
-      expect(editor).not.toBeNull();
-
-      act(() => {
-        editor.chain().setTextSelection(editor.state.doc.content.size - 1).insertContent(' w').run();
-        editor.chain().setTextSelection(editor.state.doc.content.size - 1).insertContent('o').run();
-        editor.chain().setTextSelection(editor.state.doc.content.size - 1).insertContent('r').run();
-        editor.chain().setTextSelection(editor.state.doc.content.size - 1).insertContent('l').run();
-        editor.chain().setTextSelection(editor.state.doc.content.size - 1).insertContent('d').run();
-      });
-
-      // Leading edit emits immediately; the four rapid follow-ups are coalesced.
-      expect(onChange).toHaveBeenCalledTimes(1);
-      expect(onChange).toHaveBeenLastCalledWith('Hello w');
-
-      act(() => {
-        vi.advanceTimersByTime(150);
-      });
-      expect(onChange).toHaveBeenCalledTimes(2);
-      expect(onChange).toHaveBeenLastCalledWith('Hello world');
-
-      view.unmount();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('flushes pending debounced edits immediately on blur, pending-save flush, and unmount', async () => {
-    vi.useFakeTimers();
-    try {
-      const onChange = vi.fn();
-      const view = render(<TiptapEditor value="Start" onChange={onChange} />, {
-        wrapper: MemoryRouter,
-      });
-      const editor = captured.editor!;
-
-      // Flush on blur
-      act(() => {
-        editor.chain().setTextSelection(editor.state.doc.content.size - 1).insertContent(' 1').run();
-        editor.chain().setTextSelection(editor.state.doc.content.size - 1).insertContent('2').run();
-      });
-      expect(onChange).toHaveBeenLastCalledWith('Start 1');
-      act(() => {
-        fireEvent.blur(view.getByRole('textbox'));
-      });
-      expect(onChange).toHaveBeenLastCalledWith('Start 12');
-
-      // Flush on explicit pending-save lifecycle flush (e.g. navigation / app close)
-      act(() => {
-        editor.chain().setTextSelection(editor.state.doc.content.size - 1).insertContent(' 3').run();
-        editor.chain().setTextSelection(editor.state.doc.content.size - 1).insertContent('4').run();
-      });
-      expect(onChange).toHaveBeenLastCalledWith('Start 12 3');
-      await act(async () => {
-        await flushPendingSaves();
-      });
-      expect(onChange).toHaveBeenLastCalledWith('Start 12 34');
-
-      // Flush on unmount
-      act(() => {
-        editor.chain().setTextSelection(editor.state.doc.content.size - 1).insertContent(' 5').run();
-        editor.chain().setTextSelection(editor.state.doc.content.size - 1).insertContent('6').run();
-      });
-      expect(onChange).toHaveBeenLastCalledWith('Start 12 34 5');
-      view.unmount();
-      expect(onChange).toHaveBeenLastCalledWith('Start 12 34 56');
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });

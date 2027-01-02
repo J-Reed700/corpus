@@ -20,4 +20,4 @@ pub mod memory_page;
 pub mod moved_folders;
 pub mod workspace;
 
-pub use workspace::{file_intents, mentions, watched_files, workspace_notes};
+pub use workspace::{file_intents, mentions, restored_notes, watched_files, workspace_notes};

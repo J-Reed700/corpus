@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef } from 'react';
 import { useEditor, EditorContent } from '@tiptap/react';
 import { Markdown } from 'tiptap-markdown';
 
-import { registerPendingSave } from '@/lib/lifecycle/pendingSaves';
 import { findNoteMarks } from '@/utils/chat/noteCitations';
 
 import { createExtensions } from './extensions';
@@ -15,14 +14,6 @@ import { SlashMenu, type SlashHandlers } from './menus/SlashMenu';
 import type { Editor } from '@tiptap/react';
 
 import './tiptap.css';
-
-/**
- * Coalescing window (ms) for serializing the ProseMirror document back to
- * Markdown during rapid typing bursts. Single discrete edits emit immediately
- * on the leading edge, while sustained keystrokes defer O(document)
- * serialization until typing pauses, blurs, saves, or unmounts.
- */
-const SERIALIZE_DEBOUNCE_MS = 150;
 
 export interface TiptapEditorProps {
   value: string;
@@ -88,68 +79,12 @@ export function TiptapEditor({
   });
   const lastEmittedMarkdownRef = useRef<string>(value);
   const lastEditorRef = useRef<Editor | null>(null);
-  const activeEditorRef = useRef<Editor | null>(null);
-  const serializeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inEditBurstRef = useRef(false);
-  const dirtySerializeRef = useRef(false);
 
-  const clearSerializeTimer = useCallback(() => {
-    if (serializeTimerRef.current !== null) {
-      clearTimeout(serializeTimerRef.current);
-      serializeTimerRef.current = null;
-    }
-  }, []);
-
-  const emitMarkdown = useCallback((targetEditor: Editor) => {
-    const markdown = getMarkdownFromEditor(targetEditor);
-    if (markdown === lastEmittedMarkdownRef.current) return;
+  const handleUpdate = useCallback(({ editor }: { editor: Editor }) => {
+    const markdown = getMarkdownFromEditor(editor);
     lastEmittedMarkdownRef.current = markdown;
     onChangeRef.current(markdown);
   }, []);
-
-  const flushPendingMarkdown = useCallback(
-    (targetEditor?: Editor | null, allowDuringDestroy = false) => {
-      clearSerializeTimer();
-      inEditBurstRef.current = false;
-      if (!dirtySerializeRef.current) return;
-      dirtySerializeRef.current = false;
-      const current = targetEditor ?? activeEditorRef.current;
-      if (!current || (!allowDuringDestroy && current.isDestroyed)) return;
-      emitMarkdown(current);
-    },
-    [clearSerializeTimer, emitMarkdown],
-  );
-
-  const handleUpdate = useCallback(({ editor: targetEditor }: { editor: Editor }) => {
-    activeEditorRef.current = targetEditor;
-    if (!inEditBurstRef.current) {
-      inEditBurstRef.current = true;
-      dirtySerializeRef.current = false;
-      emitMarkdown(targetEditor);
-    } else {
-      dirtySerializeRef.current = true;
-    }
-    clearSerializeTimer();
-    serializeTimerRef.current = setTimeout(() => {
-      serializeTimerRef.current = null;
-      inEditBurstRef.current = false;
-      if (!dirtySerializeRef.current) return;
-      dirtySerializeRef.current = false;
-      const current = activeEditorRef.current;
-      if (!current || current.isDestroyed) return;
-      emitMarkdown(current);
-    }, SERIALIZE_DEBOUNCE_MS);
-  }, [clearSerializeTimer, emitMarkdown]);
-
-  const handleBlur = useCallback(({ editor: targetEditor }: { editor: Editor }) => {
-    flushPendingMarkdown(targetEditor);
-  }, [flushPendingMarkdown]);
-
-  const handleDestroy = useCallback(() => {
-    // Tiptap sets `editor.destroyed = true` right before emitting `destroy`,
-    // while `extensionStorage` (tiptap-markdown serializer) is still intact.
-    flushPendingMarkdown(activeEditorRef.current, true);
-  }, [flushPendingMarkdown]);
 
   const editor = useEditor({
     extensions: [
@@ -180,8 +115,6 @@ export function TiptapEditor({
     editable: true,
     autofocus: autofocus ? 'end' : false,
     onUpdate: handleUpdate,
-    onBlur: handleBlur,
-    onDestroy: handleDestroy,
     editorProps: {
       attributes: {
         class: `tiptap-editor focus:outline-hidden ${className}`,
@@ -189,18 +122,8 @@ export function TiptapEditor({
         'aria-multiline': 'true',
         ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
       },
-      handleKeyDown: (_view, event) => {
-        if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 's') {
-          flushPendingMarkdown();
-        }
-        return false;
-      },
     },
   });
-
-  useEffect(() => {
-    activeEditorRef.current = editor && !editor.isDestroyed ? editor : null;
-  }, [editor]);
 
   useEffect(() => {
     // useEditor can replace an instance after this render captured it. Wait
@@ -209,34 +132,26 @@ export function TiptapEditor({
     const isNewEditor = lastEditorRef.current !== editor;
     lastEditorRef.current = editor;
     if (!isNewEditor && value === lastEmittedMarkdownRef.current) return;
-    clearSerializeTimer();
-    inEditBurstRef.current = false;
-    dirtySerializeRef.current = false;
     const currentMd = getMarkdownFromEditor(editor);
     if (currentMd !== value) {
-      // Loading content is not an edit; suppress updates on this transaction.
-      editor.commands.setContent(value, { emitUpdate: false });
+      // Loading content is not an edit: it emits no update, and undo never goes
+      // back past it to text that belonged to something else.
+      editor.chain().setMeta('addToHistory', false).setContent(value, { emitUpdate: false }).run();
     }
     lastEmittedMarkdownRef.current = value;
-  }, [editor, value, clearSerializeTimer]);
+  }, [editor, value]);
 
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     editor.view.dispatch(editor.state.tr.setMeta(citationMarksKey, citationSignature));
   }, [editor, citationSignature]);
 
-  useEffect(() => registerPendingSave(async () => {
-    flushPendingMarkdown();
-    return true;
-  }), [flushPendingMarkdown]);
-
   useEffect(() => {
     onEditorReadyRef.current?.(editor && !editor.isDestroyed ? editor : null);
     return () => {
-      flushPendingMarkdown(editor);
       onEditorReadyRef.current?.(null);
     };
-  }, [editor, flushPendingMarkdown]);
+  }, [editor]);
 
   if (!editor) return null;
 

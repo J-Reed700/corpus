@@ -29,6 +29,18 @@ export function isMacOS(): boolean {
 }
 
 /**
+ * How this machine writes a shortcut given in Mac symbols: `⌘⇧N` on a Mac,
+ * `Ctrl+Shift+N` elsewhere.
+ */
+export function shortcutLabel(shortcut: string): string {
+  if (isMacOS()) return shortcut;
+  const held = [['⌘', 'Ctrl+'], ['⌥', 'Alt+'], ['⇧', 'Shift+']] as const;
+  const key = shortcut.replace(/^[⌘⌥⇧]+/, '');
+  const modifiers = shortcut.slice(0, shortcut.length - key.length);
+  return held.filter(([symbol]) => modifiers.includes(symbol)).map(([, name]) => name).join('') + key;
+}
+
+/**
  * Parse shortcut string into modifier keys and key
  */
 export function parseShortcut(shortcut: string): {

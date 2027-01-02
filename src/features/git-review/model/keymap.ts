@@ -1,4 +1,4 @@
-import { isMacOS } from '@/config/shortcuts';
+import { isMacOS, shortcutLabel } from '@/config/shortcuts';
 
 /**
  * Review's keys (design §12.8), defined once: the page's key listener, the
@@ -100,8 +100,10 @@ export const isBound = (entry: ReviewKey): boolean => BOUND_SINCE.has(entry.sinc
 export const boundReviewKeys = (): ReviewKey[] => REVIEW_KEYMAP.filter(isBound);
 
 /** How an action's first key reads in a tooltip (`w`, `⌘\\`); nothing for an action that has no key yet. */
-export const shortcutFor = (action: ReviewAction): string | undefined =>
-  REVIEW_KEYMAP.find((entry) => entry.action === action && isBound(entry))?.keys[0];
+export const shortcutFor = (action: ReviewAction): string | undefined => {
+  const keys = REVIEW_KEYMAP.find((entry) => entry.action === action && isBound(entry))?.keys[0];
+  return keys === undefined ? undefined : shortcutLabel(keys);
+};
 
 const ARROWS: Record<string, string> = { '→': 'ArrowRight', '←': 'ArrowLeft', '↵': 'Enter' };
 

@@ -99,6 +99,9 @@ function linesText(doc: Text, range: ExplorerLineRange): string {
   return doc.sliceString(doc.line(start).from, doc.line(end).to);
 }
 
+/** What the editor shows of the line props before they are first drawn into it. */
+const NOTHING_DRAWN = { selection: undefined, highlight: undefined, marks: undefined, inlines: undefined, actionsLine: undefined } as const;
+
 /** Computes a minimal incremental replacement range between two documents. */
 function incrementalTextChange(current: Text, next: Text): { from: number; to: number; insert: string } | null {
   if (current.eq(next)) return null;
@@ -205,11 +208,11 @@ export function CodeViewer({
     editor: EditorView;
     editing: Extension | null | undefined;
     wrap: boolean;
-    selection: ExplorerLineRange | null;
-    highlight: ExplorerLineRange | null;
+    selection: ExplorerLineRange | null | undefined;
+    highlight: ExplorerLineRange | null | undefined;
     marks: readonly GutterMark[] | undefined;
     inlines: readonly InlineBlock[] | undefined;
-    actionsLine: number | null;
+    actionsLine: number | null | undefined;
   } | null>(null);
 
   useLayoutEffect(() => {
@@ -320,11 +323,7 @@ export function CodeViewer({
       editor: view,
       editing: initialEditing,
       wrap: initialWrap,
-      selection: null,
-      highlight: null,
-      marks: undefined,
-      inlines: undefined,
-      actionsLine: null,
+      ...NOTHING_DRAWN,
     };
     setEditor(view);
     return () => {
@@ -356,6 +355,11 @@ export function CodeViewer({
     const change = incrementalTextChange(view.state.doc, nextDoc);
     if (change) {
       view.dispatch({ changes: change });
+      // The editor moved its decorations along with the text, but the props count lines in the
+      // new one: have the effect below draw them again where the props say.
+      if (appliedRef.current) {
+        appliedRef.current = { ...appliedRef.current, ...NOTHING_DRAWN };
+      }
     }
   }, [text]);
 
@@ -401,11 +405,11 @@ export function CodeViewer({
       effects.push(setLineSelection.of(selection), setRangeHighlight.of(highlight));
     }
 
-    if (!prev || prev.marks !== marks) {
+    if (prev?.marks === undefined || prev.marks !== marks) {
       effects.push(setGutterMarks.of(marks ?? []));
     }
 
-    if (!prev || prev.inlines !== inlines) {
+    if (prev?.inlines === undefined || prev.inlines !== inlines) {
       effects.push(setInlineBlocks.of(inlines ?? []));
     }
 

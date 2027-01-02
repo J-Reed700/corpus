@@ -65,9 +65,9 @@ describe('useVaultConflictListener', () => {
       payload: { id: 'c2', kind: 'setAside', noteId: 'n1', noteTitle: 'Bread', setAsidePath: '/vault/notes/n1.replaced-20261122-101500.md' },
     }));
     expect(toast.warning).toHaveBeenCalledWith(
-      'Kept the file that replaced "Bread"',
+      'Kept the other file for "Bread"',
       {
-        message: "Its file was replaced by one that isn't this note. That file is kept at /vault/notes/n1.replaced-20261122-101500.md, and the note was saved back to its own file.",
+        message: "Its file didn't match the note. That file is kept at /vault/notes/n1.replaced-20261122-101500.md, and the note was saved back to its own file.",
         duration: 0,
       },
     );

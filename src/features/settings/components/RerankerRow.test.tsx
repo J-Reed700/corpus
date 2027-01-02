@@ -86,7 +86,7 @@ describe('RerankerRow', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Remove the reranker' }));
     expect(await screen.findByText(/This frees 639 MB\./)).toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: /^Remove\s*⌘/ }));
+    await user.click(await screen.findByRole('button', { name: /^Remove\s*(⌘|Ctrl)/ }));
 
     expect(await downloadButton()).toBeInTheDocument();
     expect(api.removeReranker).toHaveBeenCalledTimes(1);
@@ -112,7 +112,7 @@ describe('RerankerRow', () => {
       },
     });
     await user.click(await screen.findByRole('button', { name: 'Remove the reranker' }));
-    await user.click(await screen.findByRole('button', { name: /^Remove\s*⌘/ }));
+    await user.click(await screen.findByRole('button', { name: /^Remove\s*(⌘|Ctrl)/ }));
 
     // The downloads refetch is pending: the status must not have flipped yet.
     await waitFor(() => expect(holdList).toBe(true));
@@ -130,7 +130,7 @@ describe('RerankerRow', () => {
       removeReranker: async () => ({ ok: false, error: 'The download is still running.' }),
     });
     await user.click(await screen.findByRole('button', { name: 'Remove the reranker' }));
-    await user.click(await screen.findByRole('button', { name: /^Remove\s*⌘/ }));
+    await user.click(await screen.findByRole('button', { name: /^Remove\s*(⌘|Ctrl)/ }));
 
     await waitFor(() => expect(useToastStore.getState().toasts.map((t) => t.title)).toContain("Couldn't remove the reranker"));
     expect(useToastStore.getState().toasts.some((t) => t.message === 'The download is still running.')).toBe(true);

@@ -16,7 +16,6 @@ const h = vi.hoisted(() => ({
   memberships: { data: undefined as unknown[] | undefined, isPending: false },
   actions: {
     reindex: { mutateAsync: vi.fn() },
-    removeFromIndex: { mutateAsync: vi.fn() },
     setSpaceMembership: { mutateAsync: vi.fn(), isPending: false, variables: undefined as undefined | { spaceId: string } },
   },
   toast: { success: vi.fn(), error: vi.fn() },
@@ -80,7 +79,6 @@ describe('ContextMenu', () => {
     h.actions.setSpaceMembership.isPending = false;
     h.actions.setSpaceMembership.variables = undefined;
     h.actions.reindex.mutateAsync.mockResolvedValue(undefined);
-    h.actions.removeFromIndex.mutateAsync.mockResolvedValue(undefined);
     h.actions.setSpaceMembership.mutateAsync.mockResolvedValue(undefined);
   });
 
@@ -93,7 +91,7 @@ describe('ContextMenu', () => {
     expect(screen.getByRole('menu', { name: 'File context menu' })).toBeInTheDocument();
     expect(screen.getAllByRole('menuitem').map((el) => el.textContent)).toEqual([
       'View in Sourcework', 'Ask about this', 'Open in system viewer', 'Show in folder',
-      'Rename', 'Copy path', 'Reindex', 'Remove from index', 'Delete',
+      'Rename', 'Copy path', 'Reindex', 'Delete',
     ]);
     expect(screen.getAllByRole('separator')).toHaveLength(2);
     const spaces = screen.getAllByRole('menuitemcheckbox');
@@ -200,15 +198,6 @@ describe('ContextMenu', () => {
     await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith("Couldn't reindex herbal.pdf", { message: 'locked' }));
   });
 
-  it('removes from the index and reports either way', async () => {
-    renderMenu();
-    fireEvent.click(item('Remove from index'));
-    await waitFor(() => expect(h.toast.success).toHaveBeenCalledWith('Removed herbal.pdf from the index'));
-    h.actions.removeFromIndex.mutateAsync.mockRejectedValueOnce('busy');
-    fireEvent.click(item('Remove from index'));
-    await waitFor(() => expect(h.toast.error).toHaveBeenCalledWith("Couldn't remove herbal.pdf from the index", { message: 'busy' }));
-  });
-
   it('deletes through the host', () => {
     const { onDelete, onClose } = renderMenu();
     fireEvent.click(item('Delete'));
@@ -221,7 +210,6 @@ describe('ContextMenu', () => {
     expect(item('View in Sourcework')).toBeEnabled();
     expect(item('Show in folder')).toBeDisabled();
     expect(item('Reindex')).toBeDisabled();
-    expect(item('Remove from index')).toBeDisabled();
     fireEvent.click(item('Reindex'));
     expect(h.actions.reindex.mutateAsync).not.toHaveBeenCalled();
   });
@@ -237,13 +225,11 @@ describe('ContextMenu', () => {
     });
     expect(item('View in Sourcework')).toBeEnabled();
     expect(item('Reindex')).toBeDisabled();
-    expect(item('Remove from index')).toBeDisabled();
   });
 
   it('keeps the local actions for a file the web archive does not own, whatever its category says', () => {
     renderMenu({ doc: { ...herbal, category: 'Web article notes', web: false } });
     expect(item('Reindex')).toBeEnabled();
-    expect(item('Remove from index')).toBeEnabled();
   });
 
   describe('spaces', () => {

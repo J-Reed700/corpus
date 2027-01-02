@@ -6,16 +6,13 @@ import {
   FILE_MARK,
   MARK,
   markIndex,
-  QUOTE_END,
-  QUOTE_START,
-  writeMarksAsNumbers,
   type FileTarget,
 } from '@/utils/chat/replyPieces';
 import { openExternalUrl } from '@/utils/ui/openExternalUrl';
 
 import { figureCredit, type ChatFigure } from './extensions/chatImage';
-import { selectedTextWithFormulas } from './extensions/math';
 import { splitStreamingMarkdown } from './streamingMarkdownSplit';
+import { copiedSelection } from './viewer/copySelection';
 import {
   countCitationsInBlocks,
   matchClaimsAcrossChunks,
@@ -67,9 +64,8 @@ const NO_CLAIM_SPANS: readonly BlockClaimSpan[] = [];
 const EMPTY_OFFSETS: ReadonlyMap<number, number> = new Map();
 const FENCE_OPEN_LINE = /^ {0,3}(`{3,}|~{3,})/;
 const FENCE_CLOSE_LINE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
-const REFERENCE_DEF_LINE = /^ {0,3}\[[^\]]+\]:/;
-const OPEN_QUOTE_PAIR = new RegExp(`\u201c${QUOTE_START}`, 'g');
-const CLOSE_QUOTE_PAIR = new RegExp(`\u201d${QUOTE_END}`, 'g');
+/** Also inside a list or a quote, where a definition still serves the whole document. */
+const REFERENCE_DEF_LINE = /^(?:[ \t]*(?:>|[-*+]|\d+[.)]))*[ \t]*\[[^\]]+\]:/;
 
 function hasReferenceDefinitionOutsideCode(content: string): boolean {
   if (!content.includes(']:')) return false;
@@ -122,26 +118,6 @@ function scanChunkMarkBounds(chunk: string): { maxMarkIndex: number; maxFileInde
     }
   }
   return { maxMarkIndex, maxFileIndex };
-}
-
-function cleanCopiedViewerText(rawText: string, marks: readonly number[]): string {
-  // Quotes render a visible curly quote immediately before the hidden private-use
-  // marker, and unlinked marks render `[n]` immediately before their hidden marker.
-  // Collapse those adjacent pairs before expanding remaining citation marks so
-  // copied prose never duplicates quotes or bracketed numbers.
-  let normalized = rawText
-    .replace(OPEN_QUOTE_PAIR, '\u201c')
-    .replace(CLOSE_QUOTE_PAIR, '\u201d');
-  if (marks.length > 0 && normalized.includes('\uE000')) {
-    normalized = normalized.replace(
-      /\[(\d+)\]\uE000([\uE001-\uE00A]+)\uE00B/g,
-      (whole, written: string, captured: string) => {
-        const number = marks[markIndex(captured)];
-        return number !== undefined && String(number) === written ? `[${written}]` : whole;
-      },
-    );
-  }
-  return writeMarksAsNumbers(normalized, marks);
 }
 
 /**
@@ -272,11 +248,10 @@ export function StreamingMarkdownViewer({
     if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return;
     const range = selection.getRangeAt(0);
     if (!event.currentTarget.contains(range.commonAncestorContainer)) return;
-    const withFormulas = selectedTextWithFormulas(range);
-    const rawText = withFormulas ?? selection.toString();
-    const cleaned = cleanCopiedViewerText(rawText, marks);
-    if (cleaned === rawText && withFormulas === null) return;
-    event.clipboardData.setData('text/plain', cleaned);
+    const copied = copiedSelection(selection, marks);
+    if (!copied) return;
+    event.clipboardData.setData('text/plain', copied.text);
+    if (copied.html !== null) event.clipboardData.setData('text/html', copied.html);
     event.preventDefault();
   }, [marks]);
 

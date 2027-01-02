@@ -17,21 +17,21 @@
   --code-match-fg: hsl(var(--text-primary));
 
   --code-identifier: hsl(var(--text-primary));
-  --code-keyword: #7241b8;
+  --code-keyword: #9e3f24;
   --code-keyword-weight: 400;
-  --code-function: #165d9c;
-  --code-type: #15735b;
-  --code-property: #0b6576;
-  --code-tag: #a62d5e;
-  --code-string: #a34822;
-  --code-number: #91438a;
-  --code-regexp: #b0302a;
-  --code-escape: #0b6576;
-  --code-meta: #6e6200;
+  --code-function: #2c5282;
+  --code-type: #166b5b;
+  --code-property: #1f6070;
+  --code-tag: #9c2d58;
+  --code-string: #3b6b3e;
+  --code-number: #7a428c;
+  --code-regexp: #ab3128;
+  --code-escape: #1f6070;
+  --code-meta: #725d14;
   --code-comment: hsl(var(--text-muted));
-  --code-punctuation: #56657a;
-  --code-heading: #165d9c;
-  --code-link: #0b6576;
+  --code-punctuation: #5b636e;
+  --code-heading: #2c5282;
+  --code-link: #1f6070;
   --code-inserted: hsl(var(--success-fg));
   --code-deleted: hsl(var(--danger-fg));
   --code-changed: hsl(var(--warning-fg));
@@ -40,19 +40,19 @@
 
 .dark,
 [data-theme='dark'] {
-  --code-keyword: #c9a5ff;
-  --code-function: #8fc5ff;
-  --code-type: #86d6b8;
-  --code-property: #74c7d8;
-  --code-tag: #f29bb5;
-  --code-string: #f3b27d;
-  --code-number: #e6a8dc;
-  --code-regexp: #ff9e8f;
-  --code-escape: #74c7d8;
-  --code-meta: #d6c86a;
-  --code-punctuation: #a5b4c3;
-  --code-heading: #8fc5ff;
-  --code-link: #74c7d8;
+  --code-keyword: #e89c74;
+  --code-function: #e8ca8c;
+  --code-type: #7ed4b6;
+  --code-property: #80c9d8;
+  --code-tag: #f09bb2;
+  --code-string: #a3d69c;
+  --code-number: #d4a6e6;
+  --code-regexp: #f69d8a;
+  --code-escape: #80c9d8;
+  --code-meta: #dec975;
+  --code-punctuation: #9ea6b2;
+  --code-heading: #e8ca8c;
+  --code-link: #80c9d8;
   --code-invalid: #ff8a84;
 }
 

@@ -2,6 +2,8 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import { AlertCircle, ArrowDownToLine, Check, Clock3, FileJson2, ImageDown, LoaderCircle, Plus, Sparkles } from 'lucide-react';
 
+import { useApi } from '@/contexts/ApiContext';
+import { base64Of, canvasFile, type CanvasExportKind } from '@/features/learning/canvas/canvasFile';
 import { CanvasRestoreDialog } from '@/features/learning/canvas/CanvasRestoreDialog';
 import { createEmptyCanvasSceneJson } from '@/features/learning/canvas/canvasScene';
 import { CanvasSidebar, formatCanvasTimestamp } from '@/features/learning/canvas/CanvasSidebar';
@@ -41,6 +43,7 @@ export default function CanvasPanel({
   enabled: boolean;
   lesson?: LearningLessonDto;
 }) {
+  const api = useApi();
   const query = useLearningCanvas(programId);
   const create = useCreateLearningCanvas();
   const checkpoint = useCreateLearningCanvasSnapshot();
@@ -182,17 +185,14 @@ export default function CanvasPanel({
     }
   };
 
-  const exportFile = async (kind: 'json' | 'svg' | 'png') => {
+  const exportFile = async (kind: CanvasExportKind) => {
     setExportError(null);
     try {
       const blob = await surfaceRef.current?.exportScene(kind);
       if (!blob) throw new Error('The drawing surface is still opening. Try again shortly.');
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `${(draft?.title || 'learning-canvas').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase()}.${kind === 'json' ? 'excalidraw' : kind}`;
-      anchor.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const { name, filters } = canvasFile(draft?.title ?? '', kind);
+      const saved = await api.saveBinaryFile(name, filters, await base64Of(blob));
+      if (!saved.ok) throw new Error(saved.error);
     } catch (failure) {
       setExportError(failure instanceof Error ? failure.message : 'This canvas could not be exported.');
     }

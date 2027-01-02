@@ -140,15 +140,21 @@ export function SynthesisProgress() {
       useSynthesisPanel.setState({ saved: null, minimized: false });
       return;
     }
-    if (view.kind === 'failed') {
-      const jobId = view.synthesis.job.id;
-      void dismissSynthesis(jobId, api)
-        .then(() =>
-          client.setQueryData<JournalSynthesisDto[]>(synthesisKeys.list, list => list?.filter(item => item.job.id !== jobId)))
-        .catch((error: unknown) => {
-          toast.error("Couldn't dismiss synthesis", { message: getErrorMessage(error) });
-        });
-    }
+    const jobId = view.synthesis.job.id;
+    void dismissSynthesis(jobId, api)
+      .then(() => {
+        client.setQueryData<JournalSynthesisDto[]>(synthesisKeys.list, list => list?.filter(item => item.job.id !== jobId));
+        useSynthesisPanel.setState(panel => ({ autoSave: panel.autoSave.filter(id => id !== jobId) }));
+        setSaving(jobId, null);
+      })
+      .catch((error: unknown) => {
+        toast.error("Couldn't dismiss synthesis", { message: getErrorMessage(error) });
+      });
+  };
+  // The page it was for may be gone, so a save that failed can go to a new one.
+  const saveToNewPage = () => {
+    if (view.kind !== 'saving') return;
+    void applySynthesis({ ...view.synthesis, destination: { kind: 'capture' } }, client, api);
   };
   const retry = () => {
     if (view.kind === 'saving') {
@@ -166,6 +172,7 @@ export function SynthesisProgress() {
     }
   };
   const canDismiss = view.kind === 'saved' || view.kind === 'failed';
+  const canDiscard = view.kind === 'ready' || Boolean(failedSave);
 
   return (
     <aside aria-label="Conversation synthesis" className="fixed bottom-4 right-4 z-40 max-w-[calc(100vw-2rem)] text-text-primary">
@@ -219,6 +226,14 @@ export function SynthesisProgress() {
               <div role="alert" className="mt-3 max-h-32 overflow-y-auto wrap-break-word text-xs text-danger-fg">
                 <p>{failedSave ?? (view.kind === 'failed' ? view.synthesis.job.error ?? 'The synthesis stopped before it finished.' : '')}</p>
                 {failedSave && <p className="mt-1 text-text-secondary">Your synthesis is kept here while you retry saving.</p>}
+              </div>
+            )}
+            {canDiscard && (
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs font-medium">
+                {view.kind === 'saving' && view.synthesis.destination.kind !== 'capture' && (
+                  <button type="button" onClick={saveToNewPage} className="rounded-sm text-accent hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">Save to a new page instead</button>
+                )}
+                <button type="button" onClick={dismiss} className="rounded-sm text-text-secondary hover:text-text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">Discard this synthesis</button>
               </div>
             )}
             {running && <p className="mt-3 text-xs leading-relaxed text-text-secondary">

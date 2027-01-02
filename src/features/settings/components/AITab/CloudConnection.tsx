@@ -20,7 +20,7 @@ export function CloudConnection({
   onSaveModel: (model: string) => Promise<boolean>;
 }) {
   const catalog = useCloudModels(provider);
-  const { setCloudApiKey } = useCloudApiKeyMutation();
+  const { setCloudApiKey, removeCloudApiKey } = useCloudApiKeyMutation();
   const [key, setKey] = useState('');
   const [savingKey, setSavingKey] = useState(false);
   const [manual, setManual] = useState(false);
@@ -57,6 +57,20 @@ export function CloudConnection({
     }
   };
 
+  const removeKey = async () => {
+    setSavingKey(true);
+    try {
+      const result = await removeCloudApiKey({ provider });
+      if (result.ok) {
+        toast.success('API key removed');
+      } else {
+        toast.error('Could not remove API key', { message: result.error });
+      }
+    } finally {
+      setSavingKey(false);
+    }
+  };
+
   return (
     <SettingsSection title="Cloud connection">
       <p className="py-2 text-xs leading-relaxed text-text-muted">
@@ -87,6 +101,16 @@ export function CloudConnection({
           >
             {savingKey ? 'Saving…' : 'Save key'}
           </Button>
+          {catalog.data?.hasApiKey && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={savingKey}
+              onClick={handleAsyncEvent(removeKey)}
+            >
+              Remove key
+            </Button>
+          )}
         </div>
       </SettingsRow>
       <SettingsRow label="Model" htmlFor="cloudModel" stacked>

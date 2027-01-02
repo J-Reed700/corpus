@@ -65,6 +65,7 @@ export function RootLayout() {
   );
   const restoreFailed = useRestoreLockoutStore((state) => state.restoreFailed);
   const vaultError = useRestoreLockoutStore((state) => state.vaultError);
+  const vaultRestoredTo = useRestoreLockoutStore((state) => state.vaultRestoredTo);
   const lockoutRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!isDatabaseRestoredRestartRequired) return;
@@ -265,6 +266,11 @@ export function RootLayout() {
                   ? `The database was restored, but the vault folder was not. ${vaultError} Quit Sourcework and open it again to use the restored library.`
                   : 'Backup restored. Quit Sourcework and open it again to use the restored library.'}
             </p>
+            {vaultRestoredTo && !vaultError && !restoreFailed && (
+              <p className="mt-2 wrap-break-word text-sm text-text-secondary">
+                Your vault folder was restored to {vaultRestoredTo}.
+              </p>
+            )}
           </div>
         </div>
       )}

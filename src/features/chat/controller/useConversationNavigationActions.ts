@@ -1,4 +1,4 @@
-import { startTransition, useCallback } from 'react';
+import { useCallback } from 'react';
 
 import { useApi } from '@/contexts/ApiContext';
 import { conversationUiStore } from '@/features/chat/stores/conversationUiStore';
@@ -45,22 +45,16 @@ export function useConversationNavigationActions({
   }, [queryClient]);
 
   const setSelectedSpace = useCallback((spaceId: string | null) => {
-    startTransition(() => {
-      conversationUiStore.setState({
-        selectedSpaceId: spaceId,
-        activeConversationId: activeChatAfterSpaceChange(spaceId),
-      });
+    conversationUiStore.setState({
+      selectedSpaceId: spaceId,
+      activeConversationId: activeChatAfterSpaceChange(spaceId),
     });
   }, [activeChatAfterSpaceChange]);
   const setFilterMode = useCallback((filterMode: ConversationsState['filterMode']) => {
-    startTransition(() => {
-      conversationUiStore.setState({ filterMode });
-    });
+    conversationUiStore.setState({ filterMode });
   }, []);
   const setSearchQuery = useCallback((searchQuery: string) => {
-    startTransition(() => {
-      conversationUiStore.setState({ searchQuery });
-    });
+    conversationUiStore.setState({ searchQuery });
   }, []);
 
   const loadConversations = useCallback(async (overrides?: LoadConversationsOverrides) => {
@@ -107,9 +101,7 @@ export function useConversationNavigationActions({
   }, [api, queryClient]);
 
   const selectConversation = useCallback(async function selectConversation(id: string): Promise<void> {
-    startTransition(() => {
-      conversationUiStore.setState({ activeConversationId: id, error: null });
-    });
+    conversationUiStore.setState({ activeConversationId: id, error: null });
     addRequestedId('requestedLinkedConversationIds', id);
     addRequestedId('requestedWebSourceConversationIds', id);
     try {

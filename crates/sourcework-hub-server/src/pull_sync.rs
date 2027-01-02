@@ -690,7 +690,8 @@ impl std::fmt::Display for PullSyncError {
             Self::ChangesNotSent(ChangesNotSent { changes, .. }) => write!(
                 f,
                 "Still connected to the Hub: it has not received {changes} memory change(s) made \
-                 here. Everything on it was copied. Try again once the Hub has them, or choose Hub \
+                 here. Everything on it was copied. Try again once the Hub has them (this device's \
+                 access on the Hub has to allow Recall and Revise for that), or choose Hub \
                  mode to disconnect without sending them."
             ),
             Self::ScopeUnstable {

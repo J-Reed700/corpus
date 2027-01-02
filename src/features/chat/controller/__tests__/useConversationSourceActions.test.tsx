@@ -102,10 +102,13 @@ describe('useConversationSourceActions', () => {
     queryClient.setQueryData(conversationKeys.memberships('d1'), [{ spaceId: 's1' }]);
     h.api.removeConversationLinkedDocument.mockResolvedValueOnce(ok(null)).mockResolvedValueOnce(refused('in use'));
     const { actions } = setup();
-    await act(() => actions.removeConversationLinkedDocument('c1', 'd1'));
+    let removed!: boolean;
+    await act(async () => { removed = await actions.removeConversationLinkedDocument('c1', 'd1'); });
+    expect(removed).toBe(true);
     expect(queryClient.getQueryData(conversationKeys.linkedDocuments('c1'))).toEqual([{ documentId: 'd2' }]);
     expect(queryClient.getQueryData(conversationKeys.memberships('d1'))).toBeUndefined();
-    await act(() => actions.removeConversationLinkedDocument('c1', 'd2'));
+    await act(async () => { removed = await actions.removeConversationLinkedDocument('c1', 'd2'); });
+    expect(removed).toBe(false);
     expect(uiError()).toBe('in use');
     expect(queryClient.getQueryData(conversationKeys.linkedDocuments('c1'))).toEqual([{ documentId: 'd2' }]);
   });

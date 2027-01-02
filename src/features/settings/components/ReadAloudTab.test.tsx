@@ -137,7 +137,7 @@ describe('ReadAloudTab', () => {
     const { api, user } = setup(true, true);
     await user.click(await screen.findByRole('button', { name: 'Remove Kokoro 82M: more voices' }));
     expect(await screen.findByText(/default voices remain\./)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /^Remove\s*⌘/ }));
+    await user.click(screen.getByRole('button', { name: /^Remove\s*(⌘|Ctrl)/ }));
 
     await waitFor(() => expect(api.deleteDownloadedModel).toHaveBeenCalledTimes(1));
     expect(api.deleteDownloadedModel).toHaveBeenCalledWith('rec-pack', true);

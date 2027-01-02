@@ -39,6 +39,8 @@ export type Fixture<T> = T extends ArrayBuffer | ArrayBufferView
 type NativeResults = {
   'dialog|open': string | string[] | null;
   'app|identifier': string;
+  // The window plugin's, which the bridge routes by its bare name.
+  set_theme: null;
 };
 type NativeCommand = keyof NativeResults;
 
@@ -281,6 +283,8 @@ export async function installTauriMock(page: Page) {
       chat_model: null,
       total_estimated_size_bytes: null,
     }),
+    // Every start gives the window's frame the app's theme.
+    set_theme: () => null,
     // Default fallback handlers for the unified corpus, memory, and hub plugins;
     // both `mockCommands` and `serveCommands` take precedence over these defaults.
     corpus_list_sources: () => ({ sources: [], providerErrors: [] }),

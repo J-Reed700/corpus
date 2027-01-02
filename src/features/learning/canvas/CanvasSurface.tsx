@@ -3,7 +3,6 @@ import { Suspense, forwardRef, lazy, useCallback, useEffect, useImperativeHandle
 import { hasUnsupportedCanvasImage } from '@/features/learning/canvas/canvasPaste';
 import {
   canvasTextOutline,
-  createEmptyCanvasSceneJson,
   parseCanvasScene,
   serializeCanvasSceneWith,
   type ExcalidrawSerializeAsJson,
@@ -174,9 +173,9 @@ const CanvasSurface = forwardRef<CanvasSurfaceHandle, Props>(({ sceneJson, theme
     if (!pending) return null;
     pendingSnapshotRef.current = null;
     try {
-      const nextScene = loadedSerializeAsJson
-        ? serializeCanvasSceneWith(pending.elements, pending.appState, {}, loadedSerializeAsJson)
-        : createEmptyCanvasSceneJson(pending.appState);
+      // The editor that reported this drawing set it. Never save a blank scene in its place.
+      if (!loadedSerializeAsJson) throw new Error('This drawing could not be saved.');
+      const nextScene = serializeCanvasSceneWith(pending.elements, pending.appState, {}, loadedSerializeAsJson);
       const safeElements = pending.elements.filter((element) => !element.isDeleted);
       const change: SceneChange = {
         sceneJson: nextScene,

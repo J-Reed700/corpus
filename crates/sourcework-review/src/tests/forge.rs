@@ -148,7 +148,8 @@ async fn testing_a_token_keeps_who_it_is_and_saving_another_forgets_it() {
 #[tokio::test]
 async fn removing_a_host_deletes_its_token_and_the_host_is_no_longer_reachable() {
     let t = ForgeHarness::new().await;
-    t.h.service.remove_forge_host("github.com").await.unwrap();
+    let kept_for = t.h.service.remove_forge_host("github.com").await.unwrap();
+    assert_eq!(kept_for, 0);
     assert!(!t.keychain.holds("git-review:forge:github.com"));
     assert!(t.keychain.secrets().is_empty());
     let error = t.h.service.test_forge_host("github.com").await.unwrap_err();
@@ -1023,7 +1024,8 @@ async fn the_overview_of_a_host_that_can_no_longer_be_reached_is_read_only() {
     let t = ForgeHarness::new().await;
     let review = open(&t).await;
     let (id, _) = ids(&review);
-    t.h.service.remove_forge_host("github.com").await.unwrap();
+    let kept_for = t.h.service.remove_forge_host("github.com").await.unwrap();
+    assert_eq!(kept_for, 1, "the review keeps its host listed");
     let dto = t.h.service.change_request(&id).await.unwrap();
     assert!(dto.capabilities.read_only);
     assert!(!dto.capabilities.approve);

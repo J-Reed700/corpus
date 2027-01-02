@@ -16,7 +16,6 @@ import { LIBRARY_DOCUMENTS_QUERY_KEY } from './useLibraryDocumentsQuery';
 const api = vi.hoisted(() => ({
   deleteDocument: vi.fn(),
   reindexFile: vi.fn(),
-  removeIndexedFile: vi.fn(),
   getFilePathById: vi.fn(),
   setDocumentSpaceMembership: vi.fn(),
   setDocumentsSpaceMembership: vi.fn(),
@@ -74,16 +73,6 @@ describe('library document actions', () => {
     });
     expect(api.deleteDocument).toHaveBeenCalledExactlyOnceWith('a');
     expect(invalidated(LIBRARY_DOCUMENTS_QUERY_KEY)).toBe(true);
-  });
-
-  it('removing a file from the index resolves its path and refreshes the library and the index status', async () => {
-    api.getFilePathById.mockResolvedValue(ok('/vault/resolved.pdf'));
-    api.removeIndexedFile.mockResolvedValue(ok(undefined));
-    const { result } = renderHook(() => useLibraryDocumentActions(), { wrapper });
-    await act(() => result.current.removeFromIndex.mutateAsync(doc('a', 'relative/a.pdf')));
-    expect(api.removeIndexedFile).toHaveBeenCalledWith('/vault/resolved.pdf');
-    expect(invalidated(LIBRARY_DOCUMENTS_QUERY_KEY)).toBe(true);
-    expect(invalidated(INDEXING_STATUS_QUERY_KEY)).toBe(true);
   });
 
   it('refuses to reindex a document with no file path, without writing', async () => {

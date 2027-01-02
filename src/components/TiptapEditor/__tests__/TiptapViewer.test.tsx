@@ -152,7 +152,38 @@ describe('StreamingMarkdownViewer / TiptapViewer', () => {
     const setData = vi.fn();
     fireEvent.copy(viewerEl, { clipboardData: { setData } });
     expect(setData).toHaveBeenCalledWith('text/plain', 'She wrote \u201cTea is hot.\u201d [3] and [9].');
+    const html = setData.mock.calls.find(([type]) => type === 'text/html')?.[1] as string;
+    const pasted = document.createElement('div');
+    pasted.innerHTML = html;
+    expect(pasted.querySelector('p')).not.toBeNull();
+    expect(pasted.textContent).toBe('She wrote \u201cTea is hot.\u201d [3] and [9].');
     selection.removeAllRanges();
+  });
+
+  it('copies formulas as written and leaves the code block buttons out', () => {
+    const view = render(<TiptapViewer content={'Area $\\pi r^2$ in **code**:\n\n```python\narea = 3\n```'} />);
+    const viewerEl = view.container.querySelector<HTMLElement>('.tiptap-viewer')!;
+    const selection = window.getSelection()!;
+    selection.selectAllChildren(viewerEl);
+    const setData = vi.fn();
+    fireEvent.copy(viewerEl, { clipboardData: { setData } });
+    const copied = new Map(setData.mock.calls as [string, string][]);
+    expect(copied.get('text/plain')).toContain('Area $\\pi r^2$ in code:');
+    expect(copied.get('text/plain')).not.toMatch(/Copy|Wrap|python/);
+    expect(copied.get('text/html')).toContain('<strong>code</strong>');
+    expect(copied.get('text/html')).toContain('data-latex');
+    expect(copied.get('text/html')).not.toMatch(/<button|katex/);
+    selection.removeAllRanges();
+  });
+
+  it('does not take a file name for a web address', () => {
+    const view = render(<TiptapViewer content="Open README.md, then main.rs and https://example.com." />);
+    expect(view.container.querySelector('a')).toBeNull();
+  });
+
+  it('links to an address defined inside a list', () => {
+    const view = render(<TiptapViewer content={'See [the docs][1].\n\nMore text.\n\n- Sources\n\n  - [1]: https://example.com/docs'} />);
+    expect(view.container.querySelector('a')).toHaveAttribute('href', 'https://example.com/docs');
   });
 
   it('keeps incremental chunking active when code fences contain [key]: lines and updates file revisions', () => {

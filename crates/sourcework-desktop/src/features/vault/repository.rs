@@ -11,6 +11,8 @@ use sourcework_core::shared::error::{AppError, Result};
 use sourcework_runtime::persistence::timestamps::now_db_timestamp;
 use sourcework_runtime::persistence::{Database, WriteTx};
 
+pub(super) mod mirrored_folder;
+
 /// The notes table the vault mirrors, seen only through its port.
 pub(super) fn workspace_notes(db: &Database) -> impl WorkspaceNotesPort + use<> {
     DailyNotesRepository::new(db.clone())

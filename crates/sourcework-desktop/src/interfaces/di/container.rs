@@ -258,13 +258,15 @@ impl Container {
         ));
         let settings_side_effects: Arc<dyn SettingsSideEffectsPort> = Arc::new(
             ContainerSettingsSideEffects::new(modules.system.settings_repo().clone())
-                .with_observer(Arc::new(VaultBackfillObserver {
-                    database: modules.core.database().clone(),
-                    vault_writer: vault.vault_writer.clone(),
-                }))
+                // Before the backfill: a note is indexed from its file, which has
+                // to be readable by then.
                 .with_observer(Arc::new(FileAccessAndWatchObserver {
                     allowed_roots: Arc::clone(&allowed_roots),
                     watched_folders: Arc::clone(&vault.watched_folders),
+                }))
+                .with_observer(Arc::new(VaultBackfillObserver {
+                    database: modules.core.database().clone(),
+                    vault_writer: vault.vault_writer.clone(),
                 }))
                 .with_observer(Arc::new(VaultWatcherObserver {
                     vault_watcher: vault.vault_watcher.clone(),

@@ -11,6 +11,13 @@ type Bindings = Pick<Conversation, 'explorerRoot' | 'programId' | 'reviewId'>;
 export const boundScopeOf = (conversation: Bindings): string | null =>
   conversation.reviewId || conversation.explorerRoot || conversation.programId || null;
 
+/**
+ * The address that opens a conversation at one of its messages. Chat reads the
+ * conversation, and sends one that is bound elsewhere on to where it lives.
+ */
+export const conversationMessageHref = (conversationId: string, messageId: string): string =>
+  `/chat?${new URLSearchParams({ conversationId, messageId }).toString()}`;
+
 /** The address of the screen a conversation is shown on. */
 export function conversationHref(conversation: Bindings & Pick<Conversation, 'id'>): string {
   if (conversation.reviewId) return `/review?${new URLSearchParams({ review: conversation.reviewId }).toString()}`;

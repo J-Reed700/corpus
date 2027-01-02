@@ -1,4 +1,4 @@
-import { startTransition, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 
 import { domAnimation, LazyMotion, m, useReducedMotion } from 'framer-motion';
@@ -65,9 +65,7 @@ export function SpacesPanel({ anchorRef, onClose, editor, newSpace }: SpacesPane
   const archivedSpaces = spaces.filter(space => space.isArchived);
   const [spacesPanelFrame, setSpacesPanelFrame] = useState<{ left: number; top: number; height: number; width: number } | null>(null);
   const handleSpaceSelect = async (spaceId: string | null) => {
-    startTransition(() => {
-      setSelectedSpace(spaceId);
-    });
+    setSelectedSpace(spaceId);
     await loadConversations({ spaceId });
   };
   const {

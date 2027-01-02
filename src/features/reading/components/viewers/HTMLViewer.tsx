@@ -19,7 +19,6 @@ type HTMLViewerProps =
   | { article: SavedWebArticleDto; showTitle?: boolean };
 
 const EMPTY_LINKS: string[] = [];
-const HTML_CACHE_STALE_TIME_MS = 5 * 60 * 1000;
 
 interface LoadedPage {
   html: string;
@@ -120,7 +119,8 @@ function ReadingPage({ readPath, load, title, showTitle = false, originalUrl, li
     queryKey: readingKeys.archivedPage(readPath),
     queryFn: load,
     retry: false,
-    staleTime: HTML_CACHE_STALE_TIME_MS,
+    // The cached copy shows at once; the file is still read again, since it may have changed on disk.
+    staleTime: 0,
   });
   const page = pageQuery.data;
   const htmlContent = page?.html ?? '';

@@ -1,188 +1,89 @@
-import { type FC, useEffect, useLayoutEffect, useRef } from 'react';
+import { type FC, useEffect, useMemo, useState } from 'react';
 
-import { EditorState, RangeSetBuilder } from '@codemirror/state';
-import {
-  Decoration,
-  type DecorationSet,
-  EditorView,
-  lineNumbers,
-  ViewPlugin,
-  type ViewUpdate,
-} from '@codemirror/view';
-
-import { findPanel } from '@/lib/code/findPanel';
-import { codeHighlighting } from '@/lib/code/highlight';
-import { languageForFence, resolveLanguage, type CodeLanguage } from '@/lib/code/languages';
-import { fillLanguageSlot, languageSlot } from '@/lib/code/languageSlot';
-import { viewerTheme } from '@/lib/code/viewerTheme';
+import { useEffectiveTheme } from '@/hooks/app/useApplyTheme';
+import { highlightCodeLines, type HighlightedToken } from '@/lib/code/shikiHighlighter';
 
 interface TextViewerProps {
   content: string;
   language?: string;
 }
 
-const sourceworkLineDecoration = Decoration.line({ class: 'sourcework-line' });
-
 /**
- * Marks every rendered line in the active CodeMirror viewport with
- * `sourcework-line` so `PassageHighlighter` can locate and highlight cited
- * passages without disabling CodeMirror's viewport virtualization.
- */
-function buildSourceworkLines(view: EditorView): DecorationSet {
-  const builder = new RangeSetBuilder<Decoration>();
-  for (const { from, to } of view.visibleRanges) {
-    for (let pos = from; pos <= to; ) {
-      const line = view.state.doc.lineAt(pos);
-      builder.add(line.from, line.from, sourceworkLineDecoration);
-      pos = line.to + 1;
-    }
-  }
-  return builder.finish();
-}
-
-const sourceworkLinesPlugin = ViewPlugin.fromClass(
-  class {
-    decorations: DecorationSet;
-
-    constructor(view: EditorView) {
-      this.decorations = buildSourceworkLines(view);
-    }
-
-    update(update: ViewUpdate) {
-      if (update.docChanged || update.viewportChanged) {
-        this.decorations = buildSourceworkLines(update.view);
-      }
-    }
-  },
-  { decorations: (plugin) => plugin.decorations },
-);
-
-const textViewerTheme = EditorView.theme({
-  '&': {
-    height: 'auto',
-    fontSize: '0.875rem',
-  },
-  '.cm-scroller': {
-    maxHeight: '75vh',
-    overflow: 'auto',
-  },
-  '.cm-content': {
-    padding: '0.5rem 0',
-  },
-  '.cm-gutters': {
-    cursor: 'default',
-  },
-});
-
-function resolveViewerLanguage(language: string): CodeLanguage | null {
-  const normalized = language.trim().toLowerCase();
-  if (!normalized || normalized === 'text' || normalized === 'plaintext' || normalized === 'plain') {
-    return null;
-  }
-  return languageForFence(normalized) ?? resolveLanguage('', normalized);
-}
-
-function incrementalChange(current: string, next: string): { from: number; to: number; insert: string } | null {
-  if (current === next) return null;
-  const minLength = Math.min(current.length, next.length);
-  let start = 0;
-  while (start < minLength && current.charCodeAt(start) === next.charCodeAt(start)) {
-    start += 1;
-  }
-  let endCurrent = current.length;
-  let endNext = next.length;
-  while (
-    endCurrent > start
-    && endNext > start
-    && current.charCodeAt(endCurrent - 1) === next.charCodeAt(endNext - 1)
-  ) {
-    endCurrent -= 1;
-    endNext -= 1;
-  }
-  return {
-    from: start,
-    to: endCurrent,
-    insert: next.slice(start, endNext),
-  };
-}
-
-/**
- * Virtualized read-only source/text viewer backed by CodeMirror 6.
- * Lazily loads grammars through the shared `src/lib/code/languages.ts` registry
- * and reuses `--code-*` syntax tokens so every code surface shares one palette
- * and zero eager highlight.js grammars enter the bundle.
+ * Code and plain-text reader surface powered by Shiki's lazy pure-JS TextMate
+ * engine with Atelier Obsidian (dark) and Archival Paper (light) themes.
+ * Renders plain monospace lines synchronously on first paint and preserves
+ * `.sourcework-line` on every row so PassageHighlighter can anchor citations.
  */
 export const TextViewer: FC<TextViewerProps> = ({ content, language = 'text' }) => {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const viewRef = useRef<EditorView | null>(null);
-  const contentRef = useRef(content);
-  const languageRef = useRef(language);
-  contentRef.current = content;
-  languageRef.current = language;
+  const theme = useEffectiveTheme();
+  const [tokenLines, setTokenLines] = useState<HighlightedToken[][] | null>(null);
 
-  useLayoutEffect(() => {
-    const host = hostRef.current;
-    if (!host) return;
-    const codeLanguage = resolveViewerLanguage(languageRef.current);
-    const view = new EditorView({
-      parent: host,
-      state: EditorState.create({
-        doc: contentRef.current,
-        extensions: [
-          EditorState.readOnly.of(true),
-          EditorView.editable.of(false),
-          EditorView.lineWrapping,
-          lineNumbers(),
-          sourceworkLinesPlugin,
-          languageSlot(codeLanguage),
-          codeHighlighting,
-          findPanel(),
-          viewerTheme,
-          textViewerTheme,
-          EditorView.contentAttributes.of({
-            'aria-label': `Source text (${languageRef.current})`,
-            tabindex: '0',
-          }),
-        ],
-      }),
-    });
-    viewRef.current = view;
-    return () => {
-      view.destroy();
-      viewRef.current = null;
-    };
-  }, []);
-
-  useLayoutEffect(() => {
-    const view = viewRef.current;
-    if (!view) return;
-    const nextDoc = view.state.toText(content);
-    if (view.state.doc.eq(nextDoc)) return;
-    const change = incrementalChange(view.state.doc.toString(), nextDoc.toString());
-    if (change) {
-      view.dispatch({ changes: change });
-    }
-  }, [content]);
+  const plainLines = useMemo(() => content.split('\n'), [content]);
 
   useEffect(() => {
-    const view = viewRef.current;
-    if (!view) return;
-    view.contentDOM.setAttribute('aria-label', `Source text (${language})`);
-    let active = true;
-    fillLanguageSlot(view, resolveViewerLanguage(language), () => active && viewRef.current === view);
+    let cancelled = false;
+    setTokenLines(null);
+
+    void highlightCodeLines(content, language, theme).then((lines) => {
+      if (!cancelled) setTokenLines(lines);
+    });
+
     return () => {
-      active = false;
+      cancelled = true;
     };
-  }, [language]);
+  }, [content, language, theme]);
+
+  const lineCount = tokenLines ? tokenLines.length : plainLines.length;
+  const gutterChars = Math.max(2, String(lineCount).length);
 
   return (
-    <div
-      role="region"
-      aria-label={`Text viewer (${language})`}
-      data-language={language}
-      className="overflow-hidden rounded-lg border border-border-subtle"
-    >
-      <div ref={hostRef} />
+    <div className="overflow-hidden rounded-xl border border-border-subtle shadow-sm">
+      <pre className="m-0 overflow-x-auto bg-surface-sunken py-3.5 font-mono text-ui leading-[1.65] text-text-primary">
+        <code>
+          {tokenLines
+            ? tokenLines.map((tokens, lineIdx) => (
+                <span key={lineIdx} className="sourcework-line flex px-4 hover:bg-[hsl(var(--text-primary)/0.03)]">
+                  <span
+                    aria-hidden="true"
+                    className="mr-5 shrink-0 select-none text-right tabular-nums text-text-muted"
+                    style={{ minWidth: `${gutterChars}ch` }}
+                  >
+                    {lineIdx + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 whitespace-pre">
+                    {tokens.length === 0 ? (
+                      '\n'
+                    ) : (
+                      tokens.map((token, tokIdx) => (
+                        <span
+                          key={tokIdx}
+                          style={{
+                            color: token.color,
+                            fontStyle: token.fontStyle && (token.fontStyle & 1) ? 'italic' : undefined,
+                            fontWeight: token.fontStyle && (token.fontStyle & 2) ? 600 : undefined,
+                          }}
+                        >
+                          {token.content}
+                        </span>
+                      ))
+                    )}
+                  </span>
+                </span>
+              ))
+            : plainLines.map((line, lineIdx) => (
+                <span key={lineIdx} className="sourcework-line flex px-4 hover:bg-[hsl(var(--text-primary)/0.03)]">
+                  <span
+                    aria-hidden="true"
+                    className="mr-5 shrink-0 select-none text-right tabular-nums text-text-muted"
+                    style={{ minWidth: `${gutterChars}ch` }}
+                  >
+                    {lineIdx + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 whitespace-pre">{line || '\n'}</span>
+                </span>
+              ))}
+        </code>
+      </pre>
     </div>
   );
 };

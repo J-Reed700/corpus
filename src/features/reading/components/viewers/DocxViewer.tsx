@@ -57,8 +57,6 @@ ${sanitized}
   return wrapped;
 }
 
-const DOCX_CACHE_STALE_TIME_MS = 5 * 60 * 1000;
-
 export function DocxViewer({ filePath, corpusRef, title, loadBytes }: DocxViewerProps) {
   const api = useApi();
   const theme = useEffectiveTheme();
@@ -69,7 +67,8 @@ export function DocxViewer({ filePath, corpusRef, title, loadBytes }: DocxViewer
     queryKey: loadBytes ? ([...baseKey, 'custom-loader'] as const) : baseKey,
     queryFn: () => loadDocxHtml(filePath, api, corpusRef, loadBytes),
     retry: false,
-    staleTime: DOCX_CACHE_STALE_TIME_MS,
+    // The cached copy shows at once; the file is still read again, since Word may have saved over it.
+    staleTime: 0,
   });
   const htmlContent = docxQuery.data ?? '';
   const isLoading = docxQuery.isPending;

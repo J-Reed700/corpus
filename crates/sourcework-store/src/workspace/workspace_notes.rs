@@ -229,6 +229,27 @@ impl DailyNotesRepository {
         Self::capture_journal_id_on(tx).await
     }
 
+    /// Give `journal_id` every page no journal owns, which nothing lists. Pages
+    /// captured before there was a journal wait like this for the first one.
+    pub async fn adopt_unfiled_in(tx: &mut WriteTx, journal_id: &str) -> Result<()> {
+        sqlx::query("UPDATE daily_notes_workspace SET journal_id = ? WHERE journal_id IS NULL")
+            .bind(journal_id)
+            .execute(&mut **tx)
+            .await
+            .map_err(|error| AppError::Database(format!("Failed to file loose pages: {error}")))?;
+        Ok(())
+    }
+
+    /// [`Self::capture_journal_id_in`], after that journal has taken in the
+    /// pages no journal owns.
+    pub async fn capture_journal_with_loose_pages_in(tx: &mut WriteTx) -> Result<Option<String>> {
+        let journal_id = Self::capture_journal_id_on(tx).await?;
+        if let Some(journal_id) = journal_id.as_deref() {
+            Self::adopt_unfiled_in(tx, journal_id).await?;
+        }
+        Ok(journal_id)
+    }
+
     async fn capture_journal_id_on(conn: &mut sqlx::SqliteConnection) -> Result<Option<String>> {
         sqlx::query_scalar::<_, String>(
             "SELECT j.id FROM journals j \
@@ -427,7 +448,7 @@ impl DailyNotesRepository {
             .await
             .map_err(sourcework_runtime::persistence::PersistenceError::from)?;
             return Err(if exists {
-                AppError::InvalidState("This page changed elsewhere. Your draft is still here; reload the saved page before merging your edits.".into())
+                AppError::Conflict("This page changed elsewhere. Your draft is still here; reload the saved page before merging your edits.".into())
             } else {
                 AppError::NotFound(format!("Workspace note not found: {}", note.id))
             });

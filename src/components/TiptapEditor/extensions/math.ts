@@ -90,7 +90,9 @@ export const ViewerMath = [
   MathBlock.configure({ katexOptions: { displayMode: true, throwOnError: true, strict: false } }),
 ];
 
-const FORMULA = '[data-type="inline-math"][data-latex], [data-type="block-math"][data-latex]';
+export const FORMULA = '[data-type="inline-math"][data-latex], [data-type="block-math"][data-latex]';
+/** What a viewer draws around an answer that is not part of its text. */
+export const VIEWER_CONTROLS = 'button, .code-block-header, .callout-marker-hidden';
 const TEXT_BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, tr';
 
 /**
@@ -102,6 +104,7 @@ const TEXT_BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, tr';
 export function textWithFormulas(root: Element | DocumentFragment): string | null {
   if (!root.querySelector(FORMULA)) return null;
   const copy = root.cloneNode(true) as Element | DocumentFragment;
+  copy.querySelectorAll(VIEWER_CONTROLS).forEach((control) => control.remove());
   copy.querySelectorAll(FORMULA).forEach((formula) => formula.replaceWith(formulaSource(formula)));
   copy.querySelectorAll(TEXT_BLOCKS).forEach((block) => block.append('\n'));
   return copy.textContent ?? '';
@@ -114,7 +117,7 @@ export function selectedTextWithFormulas(range: Range): string | null {
   return inside ? formulaSource(inside).trim() : textWithFormulas(range.cloneContents());
 }
 
-function formulaSource(formula: Element): string {
+export function formulaSource(formula: Element): string {
   const latex = formula.getAttribute('data-latex') ?? '';
   return formula.getAttribute('data-type') === 'block-math' ? `\n$$${latex}$$\n` : `$${latex}$`;
 }

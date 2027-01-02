@@ -2,13 +2,15 @@ import { useState } from 'react';
 
 import { Button } from '@/components/ui/primitives/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/primitives/dialog';
+import { useApi } from '@/contexts/ApiContext';
 import type * as Wire from '@/lib/bindings';
 import { toast } from '@/stores/toastStore';
 
 import { useExportMarkdown } from '../api/chat';
-import { saveTextFile } from '../hooks/saveTextFile';
 import { plural } from '../model/format';
 import { ALL_COMMENTS, exportFileName, UNSENT_COMMENTS } from '../model/handoff';
+
+const MARKDOWN_FILTERS = [{ name: 'Markdown', extensions: ['md'] }];
 
 type Scope = 'unsent' | 'all';
 type Destination = 'copy' | 'save';
@@ -27,6 +29,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
  * comments or all of them; an export marks nothing sent.
  */
 export function ReviewExportDialog({ review, onClose }: ReviewExportDialogProps) {
+  const api = useApi();
   const { unsentComments } = review;
   const [scope, setScope] = useState<Scope>(unsentComments > 0 ? 'unsent' : 'all');
   const [running, setRunning] = useState<Destination | null>(null);
@@ -41,7 +44,9 @@ export function ReviewExportDialog({ review, onClose }: ReviewExportDialogProps)
         toast.success('Copied as Markdown', { message: `${plural(text.split('\n').length, 'line', 'lines')} on the clipboard.` });
       } else {
         const name = exportFileName(review.title);
-        saveTextFile(name, text);
+        const saved = await api.saveTextFile(name, MARKDOWN_FILTERS, text);
+        if (!saved.ok) throw new Error(saved.error);
+        if (!saved.data) return;
         toast.success('Saved as Markdown', { message: name });
       }
       onClose();

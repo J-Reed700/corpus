@@ -46,13 +46,20 @@ interface ArchiveSetupWizardProps {
   onClose: () => void;
 }
 
+/** Takes the print page out of the document again. */
+function removePrintPage() {
+  document.getElementById(PRINT_CONTAINER_ID)?.remove();
+}
+
 /**
- * Prints the words on their own, without the app around them. Everything else
- * on the page is hidden for the duration of the print, then put back.
+ * Prints the words on their own, without the app around them. On a Mac the
+ * call returns before the page is drawn for the printer, so the print page
+ * stays, out of sight on screen, until the wizard closes.
  */
 function printRecoveryWords(words: string[]): boolean {
   if (typeof window.print !== 'function') return false;
 
+  removePrintPage();
   const container = document.createElement('div');
   container.id = PRINT_CONTAINER_ID;
 
@@ -70,8 +77,6 @@ function printRecoveryWords(words: string[]): boolean {
     list.appendChild(item);
   }
 
-  container.append(heading, note, list);
-
   const style = document.createElement('style');
   style.textContent = `
     #${PRINT_CONTAINER_ID} { display: none; }
@@ -84,13 +89,9 @@ function printRecoveryWords(words: string[]): boolean {
     }
   `;
 
-  document.body.append(style, container);
-  try {
-    window.print();
-  } finally {
-    style.remove();
-    container.remove();
-  }
+  container.append(style, heading, note, list);
+  document.body.append(container);
+  window.print();
   return true;
 }
 
@@ -106,6 +107,8 @@ export function ArchiveSetupWizard({ open, mode, status, onClose }: ArchiveSetup
   const [passphraseAgain, setPassphraseAgain] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [liveStatus, setLiveStatus] = useState<ArchiveStatus | null>(null);
+
+  useEffect(() => (open ? removePrintPage : undefined), [open]);
 
   const beginSetup = useBeginArchiveSetupMutation();
   const rotateCode = useRotateRecoveryCodeMutation();

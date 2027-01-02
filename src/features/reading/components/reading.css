@@ -7,14 +7,21 @@
  */
 
 .sourcework-passage-block {
-  background-color: hsl(var(--accent-muted));
-  box-shadow: inset 2px 0 0 hsl(var(--accent));
-  border-radius: 2px;
+  background: linear-gradient(
+    180deg,
+    transparent 4%,
+    hsl(var(--accent) / 0.13) 4%,
+    hsl(var(--accent) / 0.13) 96%,
+    transparent 96%
+  );
+  box-shadow: inset 0 -1.5px 0 hsl(var(--accent) / 0.55);
+  border-radius: 3px;
 }
 
 .sourcework-passage-term {
-  background-color: hsl(var(--accent-muted));
-  border-radius: 2px;
+  background-color: hsl(var(--highlight));
+  box-shadow: inset 0 -1.5px 0 hsl(var(--accent) / 0.6);
+  border-radius: 3px;
 }
 
 .sourcework-pdf-mark {

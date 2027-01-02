@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useVirtualizer } from '@tanstack/react-virtual';
 import {
@@ -18,11 +18,13 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
+import { flushSync } from 'react-dom';
 
 import { IconButton } from '@/components/ui/controls/IconButton';
 import { InlineTitleEditor } from '@/components/ui/controls/InlineTitleEditor';
 import { Button } from '@/components/ui/primitives/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
+import { DeleteConversationDialog } from '@/features/chat/components/DeleteConversationDialog';
 import {
   formatJournalGroupLabel,
   formatShortRelativeTime,
@@ -91,7 +93,6 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
     () => allConversations.filter((conversation) => !isBoundChat(conversation)),
     [allConversations]
   );
-  const deferredConversations = useDeferredValue(conversations);
   const { journals } = useJournalsQuery();
   const forkLineage = useForkLineage(conversations);
   const { synthesizeConversationToJournal, synthesizingConversationId, isSynthesizing, continueConversationInNewChat, continuingConversationId } = synthesis;
@@ -101,7 +102,7 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
     copyingConversationId,
     savingConversationId,
   } = exportActions;
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<{ id: string; title: string } | null>(null);
   const [openActionsId, setOpenActionsId] = useState<string | null>(null);
   const [renamingConversationId, setRenamingConversationId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
@@ -138,8 +139,8 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
   const journalConversationGroups = useMemo(() => {
     if (!isJournalScope) {
       const now = new Date();
-      const buckets = new Map<TimeBucketKey, typeof deferredConversations>();
-      for (const conversation of deferredConversations) {
+      const buckets = new Map<TimeBucketKey, typeof conversations>();
+      for (const conversation of conversations) {
         const updatedAt = new Date(conversation.updatedAt);
         const baseDate = Number.isNaN(updatedAt.getTime()) ? now : updatedAt;
         const bucket = getTimeBucket(baseDate, now);
@@ -167,8 +168,8 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
         });
     }
 
-    const groups = new Map<string, { label: string; dayValue: Date; items: typeof deferredConversations }>();
-    for (const conversation of deferredConversations) {
+    const groups = new Map<string, { label: string; dayValue: Date; items: typeof conversations }>();
+    for (const conversation of conversations) {
       const updatedAt = new Date(conversation.updatedAt);
       const baseDate = Number.isNaN(updatedAt.getTime()) ? new Date() : updatedAt;
       const dayValue = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
@@ -192,23 +193,7 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
         label: group.label,
         items: group.items,
       }));
-  }, [deferredConversations, isJournalScope]);
-
-  const handleDelete = async (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-
-    const target = conversations.find((conversation) => conversation.id === id);
-    if (!target) {
-      return;
-    }
-
-    setDeletingId(id);
-    try {
-      await deleteConversation(id);
-    } finally {
-      setDeletingId(null);
-    }
-  };
+  }, [conversations, isJournalScope]);
 
   /** Open the thread this one was branched from, at the turn it forked at. */
   const openForkParent = async (parentId: string, messageId: string | null) => {
@@ -260,10 +245,7 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
       nav.getBoundingClientRect().top - scroller.getBoundingClientRect().top - scroller.clientTop + scroller.scrollTop;
     setListOffset(offset());
     if (typeof ResizeObserver === 'undefined') return;
-    const remeasure = () => {
-      const next = offset();
-      setListOffset((prev) => (prev === next ? prev : next));
-    };
+    const remeasure = () => flushSync(() => setListOffset(offset()));
     const sizes = new ResizeObserver(remeasure);
     const observeContentAbove = () => {
       sizes.disconnect();
@@ -303,7 +285,6 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
 
   const renderConversationRow = (conversation: (typeof conversations)[number]) => {
     const isActive = conversation.id === activeConversationId;
-    const isDeleting = deletingId === conversation.id;
     const accent = conversation.spaceId
       ? spaceAccentById.get(conversation.spaceId) ?? null
       : null;
@@ -549,11 +530,10 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
 
                               <button
                                 type="button"
-                                disabled={isDeleting}
                                 className={cn(MENU_ITEM_CLASS, 'text-danger-fg hover:bg-danger-muted focus-visible:bg-danger-muted')}
-                                onClick={(e) => { setOpenActionsId(null); void handleDelete(conversation.id, e); }}
+                                onClick={() => { setOpenActionsId(null); setDeleting({ id: conversation.id, title: conversation.title }); }}
                               >
-                                {isDeleting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}Delete conversation
+                                <Trash2 className="h-4 w-4" />Delete conversation…
                               </button>
                             </div>
                           </PopoverContent>
@@ -638,5 +618,8 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
       </nav>
     )}
 
+    {deleting && (
+      <DeleteConversationDialog conversation={deleting} onDelete={deleteConversation} onClose={() => setDeleting(null)} />
+    )}
   </>);
 }

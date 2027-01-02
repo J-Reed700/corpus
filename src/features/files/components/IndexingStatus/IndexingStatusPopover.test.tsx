@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   activityArgs: [] as unknown[],
   retry: { mutate: vi.fn(), isPending: false },
   remove: { mutate: vi.fn(), isPending: false },
+  clear: { mutate: vi.fn() },
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
@@ -23,6 +24,7 @@ vi.mock('@/features/files/hooks/useIndexingStatusQuery', () => ({
   useIndexingActivitiesQuery: (...args: unknown[]) => { h.activityArgs = args; return h.activities; },
   useRetryIndexedFileMutation: () => h.retry,
   useRemoveIndexedFileMutation: () => h.remove,
+  useClearIndexingFailuresMutation: () => h.clear,
 }));
 vi.mock('@/stores/toastStore', () => ({ toast: h.toast }));
 
@@ -83,6 +85,7 @@ describe('IndexingStatusPopover', () => {
     expect(screen.getAllByText('2 failed')).toHaveLength(2);
     expect(screen.getByText('a.pdf')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(h.clear.mutate).toHaveBeenCalledWith(['/field-notes/a.pdf', '/field-notes/b.pdf'], expect.anything());
     expect(screen.queryByText('a.pdf')).not.toBeInTheDocument();
     expect(screen.getByText('Nothing indexing.')).toBeInTheDocument();
   });

@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 
 import { Send } from 'lucide-react';
 
+import { shortcutLabel } from '@/config/shortcuts';
 import { useVoiceConversation, VOICE_STATUS, VoiceButton } from '@/features/voice';
 import { cn } from '@/lib/dom/utils';
 import { setDraft, useDraft } from '@/shared/drafts/drafts';
@@ -192,7 +193,7 @@ function VoiceControls({ messages, error, onSend, setText, disabled }: FooterPro
 
   return (
     <>
-      {phase === 'off' ? <Hint>Ctrl+Enter to send</Hint> : <Hint>{VOICE_STATUS[phase]}</Hint>}
+      {phase === 'off' ? <Hint>{shortcutLabel('⌘Enter')} to send</Hint> : <Hint>{VOICE_STATUS[phase]}</Hint>}
       {!disabled && <VoiceButton phase={phase} onToggle={toggle} />}
     </>
   );
@@ -219,6 +220,8 @@ export function PracticeThread({
   const box = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const wasBusy = useRef(Boolean(busy));
+  /** What a failed send left in the box, until it turns up in the conversation. */
+  const unsent = useRef<{ content: string; after: number } | null>(null);
   const lastId = messages[messages.length - 1]?.id ?? null;
 
   useEffect(() => {
@@ -233,13 +236,33 @@ export function PracticeThread({
     container.scrollTop += newest.getBoundingClientRect().top - container.getBoundingClientRect().top - 12;
   }, [lastId]);
 
+  const clearBox = () => {
+    if (draftKey) setDraft(draftKey, '');
+    else setText('');
+  };
+
+  // "Try again" resends the failed message outside this box, so the box lets
+  // go of it once the conversation holds it, unless it was rewritten since.
+  useEffect(() => {
+    const waiting = unsent.current;
+    if (!waiting) return;
+    const arrived = messages.slice(waiting.after).some((message) => message.speaker === 'learner' && message.content.trim() === waiting.content);
+    if (!arrived) return;
+    unsent.current = null;
+    if (text.trim() === waiting.content) clearBox();
+  });
+
   const send = async () => {
     const content = text.trim();
     if (!content || busy || disabled) return;
+    unsent.current = null;
+    const after = messages.length;
     try {
-      await onSend(content, false);
-      if (draftKey) setDraft(draftKey, '');
-      else setText('');
+      if ((await onSend(content, false)) === 'failed') {
+        unsent.current = { content, after };
+        return;
+      }
+      clearBox();
     } catch {
       return;
     } finally {
@@ -299,7 +322,7 @@ export function PracticeThread({
             disabled={Boolean(disabled)}
           />
         ) : (
-          <Hint>Ctrl+Enter to send</Hint>
+          <Hint>{shortcutLabel('⌘Enter')} to send</Hint>
         )}
         <button
           type="button"

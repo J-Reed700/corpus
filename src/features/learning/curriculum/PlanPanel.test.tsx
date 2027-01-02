@@ -7,6 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import { TooltipProvider } from '@/components/ui/primitives/tooltip';
 import { PlanPanel } from '@/features/learning/curriculum/PlanPanel';
+import { useDraftStore } from '@/shared/drafts/drafts';
 import { closeEditor, useEditorStore } from '@/shared/edits/editorStore';
 
 const mocks = vi.hoisted(() => ({ getPlan: vi.fn(), preview: vi.fn(), accept: vi.fn(), discard: vi.fn(), startDiagnostic: vi.fn(), submitDiagnostic: vi.fn(), skipDiagnostic: vi.fn(), cancelJob: vi.fn(), retryJob: vi.fn() }));
@@ -50,6 +51,7 @@ describe('Learning Studio Plan editor', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     closeEditor();
+    useDraftStore.setState({ drafts: {} });
     mocks.getPlan.mockResolvedValue(ok(plan()));
     // The backend keeps the draft it previews, so the plan it reports afterwards holds it.
     mocks.preview.mockImplementation(async () => {
@@ -175,6 +177,26 @@ describe('Learning Studio Plan editor', () => {
       await screen.findByRole('button', { name: 'Accept revision' });
     }
     await waitFor(() => expect(mocks.preview).toHaveBeenCalledTimes(2));
+    expect(mocks.preview.mock.lastCall?.[0].operations.map((operation: { lesson: { title: string } }) => operation.lesson.title))
+      .toEqual(['First extra case', 'Second extra case']);
+  });
+
+  it('keeps the queued changes when the Plan tab is left and opened again', async () => {
+    const user = userEvent.setup();
+    const first = renderPlan();
+    const addLesson = async (title: string) => {
+      await user.click((await screen.findAllByRole('button', { name: /Add lesson/ }))[0]!);
+      await user.type(screen.getByLabelText('Title'), title);
+      await user.type(screen.getByLabelText('Objective'), 'Test whether the pattern transfers.');
+      await user.click(screen.getByRole('button', { name: 'Add to preview' }));
+      await user.click(screen.getByRole('button', { name: 'Preview changes' }));
+      await screen.findByRole('button', { name: 'Accept revision' });
+    };
+    await addLesson('First extra case');
+    first.unmount();
+
+    renderPlan();
+    await addLesson('Second extra case');
     expect(mocks.preview.mock.lastCall?.[0].operations.map((operation: { lesson: { title: string } }) => operation.lesson.title))
       .toEqual(['First extra case', 'Second extra case']);
   });
