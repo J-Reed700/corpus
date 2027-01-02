@@ -156,8 +156,9 @@ export const TextViewer: FC<TextViewerProps> = ({ content, language = 'text' }) 
   useLayoutEffect(() => {
     const view = viewRef.current;
     if (!view) return;
-    const current = view.state.doc.toString();
-    const change = incrementalChange(current, content);
+    const nextDoc = view.state.toText(content);
+    if (view.state.doc.eq(nextDoc)) return;
+    const change = incrementalChange(view.state.doc.toString(), nextDoc.toString());
     if (change) {
       view.dispatch({ changes: change });
     }

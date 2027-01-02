@@ -640,6 +640,19 @@ function sameMarksPrefix(
   return true;
 }
 
+function sameRevision(a: FileTarget['revision'], b: FileTarget['revision']): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  if (a.at !== b.at || a.path !== b.path) return false;
+  if (a.at === 'inSnapshot' && b.at === 'inSnapshot') {
+    return a.snapshotId === b.snapshotId && a.side === b.side;
+  }
+  if (a.at === 'atCommit' && b.at === 'atCommit') {
+    return a.commit === b.commit;
+  }
+  return false;
+}
+
 function sameFilesPrefix(
   a: readonly FileTarget[],
   b: readonly FileTarget[],
@@ -658,6 +671,7 @@ function sameFilesPrefix(
     if (left === right) continue;
     if (!left || !right) return false;
     if (fileLabel(left) !== fileLabel(right)) return false;
+    if (!sameRevision(left.revision, right.revision)) return false;
   }
   return true;
 }

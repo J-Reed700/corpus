@@ -347,6 +347,12 @@ export function CodeViewer({
       setBuilds((count) => count + 1);
       return;
     }
+    // If edit mode is exiting in this same render, defer resetting the doc to
+    // the batched effect below so `editableSlot.reconfigure(readOnlyExtension)`
+    // and the doc replacement apply atomically without firing `onChange`.
+    if (view.state.facet(EditorView.editable)) {
+      return;
+    }
     const change = incrementalTextChange(view.state.doc, nextDoc);
     if (change) {
       view.dispatch({ changes: change });
@@ -367,14 +373,12 @@ export function CodeViewer({
   // Batch initial and updated compartment / decoration effects into a single
   // CodeMirror transaction so mount and prop updates trigger one layout pass.
   const actionsLine = selection && selectionActions ? selection.endLine : null;
-  const wasEditing = useRef(false);
   useEffect(() => {
     if (!editor) return;
     const prev = appliedRef.current?.editor === editor ? appliedRef.current : null;
     const effects: StateEffect<unknown>[] = [];
 
-    const ending = wasEditing.current && !editing;
-    wasEditing.current = Boolean(editing);
+    const ending = Boolean(prev?.editing) && !editing;
 
     let pendingChanges: { from: number; to: number; insert: Text } | undefined;
     if (!prev || prev.editing !== editing) {

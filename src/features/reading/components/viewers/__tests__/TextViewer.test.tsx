@@ -1,7 +1,7 @@
 import { language as cmLanguage } from '@codemirror/language';
 import { EditorView } from '@codemirror/view';
 import { render, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { TextViewer } from '../TextViewer';
 
@@ -46,5 +46,22 @@ describe('TextViewer', () => {
     rerender(<TextViewer content="hello updated world" language="text" />);
     expect(editorDom()).toBe(mounted);
     expect(editorView().state.doc.toString()).toBe('hello updated world');
+  });
+
+  it('normalizes CRLF files without spurious mount dispatches and patches appends incrementally', () => {
+    const dispatchSpy = vi.spyOn(EditorView.prototype, 'dispatch');
+    try {
+      const { rerender } = render(<TextViewer content={'line 1\r\nline 2'} language="text" />);
+      expect(dispatchSpy).not.toHaveBeenCalled();
+
+      rerender(<TextViewer content={'line 1\r\nline 2\r\nline 3'} language="text" />);
+      expect(dispatchSpy).toHaveBeenCalledTimes(1);
+      expect(dispatchSpy.mock.calls[0]?.[0]).toMatchObject({
+        changes: { from: 13, to: 13, insert: '\nline 3' },
+      });
+      expect(editorView().state.doc.toString()).toBe('line 1\nline 2\nline 3');
+    } finally {
+      dispatchSpy.mockRestore();
+    }
   });
 });

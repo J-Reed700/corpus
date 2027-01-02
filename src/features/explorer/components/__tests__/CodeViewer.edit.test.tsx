@@ -93,6 +93,24 @@ describe('CodeViewer, edited', () => {
     expect(view().state.readOnly).toBe(true);
   });
 
+  it('does not invoke onChange when exiting edit mode and updating text in the same render', () => {
+    const onChange = vi.fn();
+    const { rerender } = showViewer({ editing: editingExtension({ onSave: vi.fn(), onChange }) });
+    const before = editor();
+
+    view().dispatch({ changes: { from: 0, insert: '// draft\n' } });
+    expect(onChange).toHaveBeenCalledTimes(1);
+    onChange.mockClear();
+
+    const reloaded = 'fn reloaded() {\n    run();\n}';
+    rerender({ editing: null, text: reloaded });
+
+    expect(editor()).toBe(before);
+    expect(view().state.readOnly).toBe(true);
+    expect(view().state.doc.toString()).toBe(reloaded);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('finds with ⌘F from inside the editor, where it would otherwise be left to the field typed in', () => {
     showViewer({ editing: edits() });
 

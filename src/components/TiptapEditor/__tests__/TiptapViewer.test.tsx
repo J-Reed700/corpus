@@ -154,4 +154,49 @@ describe('StreamingMarkdownViewer / TiptapViewer', () => {
     expect(setData).toHaveBeenCalledWith('text/plain', 'She wrote \u201cTea is hot.\u201d [3] and [9].');
     selection.removeAllRanges();
   });
+
+  it('keeps incremental chunking active when code fences contain [key]: lines and updates file revisions', () => {
+    const firstParagraph = 'Intro settled paragraph.';
+    const codeBlock = '```ts\nconst map = {\n  [key]: value,\n};\n```';
+    const view = render(
+      <StreamingMarkdownViewer
+        content={`${firstParagraph}\n\n${codeBlock}\n\nTrailing`}
+        streaming
+      />,
+    );
+    const introP = view.container.querySelectorAll('.tiptap-viewer > p')[0];
+
+    view.rerender(
+      <StreamingMarkdownViewer
+        content={`${firstParagraph}\n\n${codeBlock}\n\nTrailing text appended.`}
+        streaming
+      />,
+    );
+    expect(view.container.querySelectorAll('.tiptap-viewer > p')[0]).toBe(introP);
+
+    const drawn = drawReply([said('See '), filePiece(1, 'src/a.rs', 1, 2)], true);
+    const rev1 = { at: 'atCommit' as const, commit: 'aaa111', path: 'src/a.rs' };
+    const rev2 = { at: 'atCommit' as const, commit: 'bbb222', path: 'src/a.rs' };
+    const fileView = render(
+      <TiptapViewer
+        content={drawn.markdown}
+        codeRefs
+        files={[{ ...drawn.files[0]!, revision: rev1 }]}
+      />,
+    );
+    expect(
+      JSON.parse(fileView.container.querySelector('[data-code-ref="src/a.rs"]')?.getAttribute('data-code-ref-revision') ?? 'null'),
+    ).toEqual(rev1);
+
+    fileView.rerender(
+      <TiptapViewer
+        content={drawn.markdown}
+        codeRefs
+        files={[{ ...drawn.files[0]!, revision: rev2 }]}
+      />,
+    );
+    expect(
+      JSON.parse(fileView.container.querySelector('[data-code-ref="src/a.rs"]')?.getAttribute('data-code-ref-revision') ?? 'null'),
+    ).toEqual(rev2);
+  });
 });

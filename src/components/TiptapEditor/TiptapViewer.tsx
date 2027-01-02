@@ -65,9 +65,40 @@ const NO_MARKS: readonly number[] = [];
 const NO_FILES: readonly FileTarget[] = [];
 const NO_CLAIM_SPANS: readonly BlockClaimSpan[] = [];
 const EMPTY_OFFSETS: ReadonlyMap<number, number> = new Map();
-const REFERENCE_DEF_REGEX = /^ {0,3}\[[^\]]+\]:/m;
+const FENCE_OPEN_LINE = /^ {0,3}(`{3,}|~{3,})/;
+const FENCE_CLOSE_LINE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
+const REFERENCE_DEF_LINE = /^ {0,3}\[[^\]]+\]:/;
 const OPEN_QUOTE_PAIR = new RegExp(`\u201c${QUOTE_START}`, 'g');
 const CLOSE_QUOTE_PAIR = new RegExp(`\u201d${QUOTE_END}`, 'g');
+
+function hasReferenceDefinitionOutsideCode(content: string): boolean {
+  if (!content.includes(']:')) return false;
+  const lines = content.split('\n');
+  let fenceChar: '`' | '~' | null = null;
+  let fenceLen = 0;
+  for (const line of lines) {
+    if (fenceChar !== null) {
+      const closeMarker = FENCE_CLOSE_LINE.exec(line)?.[1];
+      if (closeMarker?.[0] === fenceChar && closeMarker.length >= fenceLen) {
+        fenceChar = null;
+        fenceLen = 0;
+      }
+      continue;
+    }
+    const openMatch = FENCE_OPEN_LINE.exec(line);
+    if (openMatch) {
+      const marker = openMatch[1]!;
+      const char = marker[0] as '`' | '~';
+      if (!(char === '`' && line.slice(openMatch.index + openMatch[0].length).includes('`'))) {
+        fenceChar = char;
+        fenceLen = marker.length;
+        continue;
+      }
+    }
+    if (REFERENCE_DEF_LINE.test(line)) return true;
+  }
+  return false;
+}
 
 interface ParsedChunk {
   blocks: MdBlockNode[];
@@ -153,7 +184,7 @@ export function StreamingMarkdownViewer({
   // require whole-document parsing) so settled chunks never unmount on stream end.
   const rawChunks = useMemo<string[]>(() => {
     if (!content) return [];
-    if (sourceLines || REFERENCE_DEF_REGEX.test(content)) {
+    if (sourceLines || hasReferenceDefinitionOutsideCode(content)) {
       return [content];
     }
     const { settled, tail } = splitStreamingMarkdown(content);

@@ -80,9 +80,39 @@ describe('convertDocxToHtml', () => {
     expect(mammothMock.convertToHtml).not.toHaveBeenCalled();
   });
 
-  it('propagates worker conversion errors and recovers after worker crashes', async () => {
+  it('falls back to main-thread mammoth permanently on async module worker boot failure', async () => {
     let instanceCount = 0;
-    class FailingThenHealthyWorker {
+    class BootFailingWorker {
+      onmessage: ((event: MessageEvent<DocxWorkerResponse>) => void) | null = null;
+      onerror: ((event: ErrorEvent) => void) | null = null;
+      terminate = vi.fn();
+
+      constructor() {
+        instanceCount += 1;
+      }
+
+      postMessage() {
+        queueMicrotask(() => {
+          this.onerror?.({ message: 'Failed to fetch module worker script' } as ErrorEvent);
+        });
+      }
+    }
+    vi.stubGlobal('Worker', BootFailingWorker);
+    mammothMock.convertToHtml.mockResolvedValue({ value: '<p>Main thread fallback</p>' });
+
+    const first = await convertDocxToHtml(new Uint8Array([1, 2, 3]));
+    const second = await convertDocxToHtml(new Uint8Array([4, 5, 6]));
+
+    expect(first).toBe('<p>Main thread fallback</p>');
+    expect(second).toBe('<p>Main thread fallback</p>');
+    expect(instanceCount).toBe(1);
+    expect(mammothMock.convertToHtml).toHaveBeenCalledTimes(2);
+  });
+
+  it('propagates mid-session worker crashes and recovers on the next document', async () => {
+    let instanceCount = 0;
+    let firstInstanceCalls = 0;
+    class CrashMidSessionWorker {
       onmessage: ((event: MessageEvent<DocxWorkerResponse>) => void) | null = null;
       onerror: ((event: ErrorEvent) => void) | null = null;
       terminate = vi.fn();
@@ -96,7 +126,14 @@ describe('convertDocxToHtml', () => {
       postMessage(message: DocxWorkerRequest) {
         queueMicrotask(() => {
           if (this.instanceId === 1) {
-            this.onerror?.({ message: 'worker crashed' } as ErrorEvent);
+            firstInstanceCalls += 1;
+            if (firstInstanceCalls === 1) {
+              this.onmessage?.({
+                data: { id: message.id, ok: true, html: '<p>Warm</p>' },
+              } as MessageEvent<DocxWorkerResponse>);
+            } else {
+              this.onerror?.({ message: 'worker crashed' } as ErrorEvent);
+            }
           } else {
             this.onmessage?.({
               data: { id: message.id, ok: true, html: '<p>Recovered</p>' },
@@ -105,10 +142,12 @@ describe('convertDocxToHtml', () => {
         });
       }
     }
-    vi.stubGlobal('Worker', FailingThenHealthyWorker);
+    vi.stubGlobal('Worker', CrashMidSessionWorker);
 
-    await expect(convertDocxToHtml(new Uint8Array([1]))).rejects.toThrow('worker crashed');
-    await expect(convertDocxToHtml(new Uint8Array([2]))).resolves.toBe('<p>Recovered</p>');
+    await expect(convertDocxToHtml(new Uint8Array([1]))).resolves.toBe('<p>Warm</p>');
+    await expect(convertDocxToHtml(new Uint8Array([2]))).rejects.toThrow('worker crashed');
+    await expect(convertDocxToHtml(new Uint8Array([3]))).resolves.toBe('<p>Recovered</p>');
     expect(instanceCount).toBe(2);
+    expect(mammothMock.convertToHtml).not.toHaveBeenCalled();
   });
 });
