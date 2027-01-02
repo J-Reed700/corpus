@@ -300,7 +300,8 @@ where
         };
         let timing = span.extensions_mut().remove::<SpanTiming>();
         if let Some(timing) = timing {
-            self.ring.record(timing.category, timing.started_at.elapsed());
+            self.ring
+                .record(timing.category, timing.started_at.elapsed());
         }
     }
 }

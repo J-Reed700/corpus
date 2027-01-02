@@ -1070,5 +1070,5 @@ fn multithreaded_zstd_payload_round_trips_with_standard_decoder() {
 
     let dest = tempdir().unwrap();
     let extracted = extract_payload(Cursor::new(&archive_bytes), dest.path(), &mut |_| {}).unwrap();
-    assert_eq!(std::fs::read(&extracted.db_file).unwrap(), big);
+    assert_eq!(std::fs::read(&extracted.db_path).unwrap(), big);
 }

@@ -203,8 +203,12 @@ pub async fn read_resource(
     let Some(raw_params) = params else {
         return Err((INVALID_PARAMS, "missing resources/read params".to_owned()));
     };
-    let parsed: ReadResourceParams = serde_json::from_value(raw_params)
-        .map_err(|err| (INVALID_PARAMS, format!("invalid resources/read params: {err}")))?;
+    let parsed: ReadResourceParams = serde_json::from_value(raw_params).map_err(|err| {
+        (
+            INVALID_PARAMS,
+            format!("invalid resources/read params: {err}"),
+        )
+    })?;
 
     let target = parse_resource_uri(&parsed.uri).map_err(|msg| (INVALID_PARAMS, msg))?;
 
@@ -314,7 +318,9 @@ mod tests {
         );
         assert_eq!(
             parse_resource_uri("sourcework://passage/p-42"),
-            PassageId::new("p-42").map(ResourceTarget::Passage).map_err(|e| e.to_string())
+            PassageId::new("p-42")
+                .map(ResourceTarget::Passage)
+                .map_err(|e| e.to_string())
         );
         assert_eq!(
             parse_resource_uri("sourcework://vault/work/memories"),

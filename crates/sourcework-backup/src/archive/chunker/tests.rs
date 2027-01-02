@@ -7,7 +7,9 @@ fn synthetic_bytes(len: usize, seed: u64) -> Vec<u8> {
     let mut state = seed;
     let mut out = Vec::with_capacity(len);
     for _ in 0..len {
-        state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
         out.push((state >> 56) as u8);
     }
     out
@@ -40,7 +42,11 @@ fn chunking_is_deterministic_and_respects_physical_size_bounds() {
         .collect();
 
     assert_eq!(first, second);
-    assert!(first.len() >= 16, "expected multiple chunks, got {}", first.len());
+    assert!(
+        first.len() >= 16,
+        "expected multiple chunks, got {}",
+        first.len()
+    );
 
     let mut reconstructed = Vec::new();
     for (idx, chunk) in chunk_slice(&data, cfg).enumerate() {

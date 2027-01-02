@@ -335,7 +335,8 @@ struct ToolSchemaCache {
 fn cached_schemas() -> &'static ToolSchemaCache {
     // global-state: immutable JSON schemas derived once from compile-time Rust
     // parameter structs so `tools/list` never re-runs `schemars` reflection.
-    static CACHE: LazyLock<ToolSchemaCache> = LazyLock::new(|| ToolSchemaCache {
+    static CACHE: LazyLock<ToolSchemaCache> = LazyLock::new(|| {
+        ToolSchemaCache {
         search: CachedToolSpec::build(
             TOOL_SEARCH,
             "Search the granted Sourcework library vaults for relevant passages with citations.",
@@ -378,6 +379,7 @@ fn cached_schemas() -> &'static ToolSchemaCache {
             proposal_output_schema(),
             destructive_write_annotations(),
         ),
+    }
     });
     &CACHE
 }

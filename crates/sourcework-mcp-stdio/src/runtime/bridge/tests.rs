@@ -249,8 +249,8 @@ async fn concurrent_requests_do_not_head_of_line_block() {
             _protocol_version: Option<&str>,
             body: String,
         ) -> Result<HttpReply, TransportError> {
-            let parsed: Value = serde_json::from_str(&body)
-                .map_err(|err| TransportError::Http(err.to_string()))?;
+            let parsed: Value =
+                serde_json::from_str(&body).map_err(|err| TransportError::Http(err.to_string()))?;
             let id = parsed.get("id").and_then(Value::as_i64).unwrap_or(0);
             if id == 1 {
                 self.slow_started.notify_one();
@@ -355,8 +355,8 @@ async fn cancelled_notification_aborts_in_flight_request_and_notifies_hub() {
             _protocol_version: Option<&str>,
             body: String,
         ) -> Result<HttpReply, TransportError> {
-            let parsed: Value = serde_json::from_str(&body)
-                .map_err(|err| TransportError::Http(err.to_string()))?;
+            let parsed: Value =
+                serde_json::from_str(&body).map_err(|err| TransportError::Http(err.to_string()))?;
             if parsed.get("method").and_then(Value::as_str) == Some("notifications/cancelled") {
                 self.hub_saw_cancel.store(true, Ordering::SeqCst);
                 return Ok(HttpReply {

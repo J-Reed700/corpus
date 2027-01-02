@@ -1,7 +1,9 @@
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use reqwest::{Certificate, Client, ClientBuilder};
+#[cfg(test)]
+use reqwest::Certificate;
+use reqwest::{Client, ClientBuilder};
 use rustls::{ClientConfig, RootCertStore};
 
 /// How long a connection may go silent before it is probed.
@@ -18,6 +20,7 @@ const KEEPALIVE_ANSWER: Duration = Duration::from_secs(20);
 /// `ClientConfig` only bumps internal `Arc` refcounts), while preserving full
 /// `ClientBuilder` flexibility for custom DNS resolvers and cookie jars.
 struct CachedNativeTls {
+    #[cfg(test)]
     certs: Vec<Certificate>,
     tls_config: Option<Arc<ClientConfig>>,
 }
@@ -39,13 +42,17 @@ fn load_native_tls() -> CachedNativeTls {
     // into a single verified `RootCertStore` once so both the prebuilt
     // `ClientConfig` and `trusted_roots()` share the exact accepted set.
     let mut root_store = RootCertStore::empty();
+    #[cfg(test)]
     let mut certs = Vec::with_capacity(found.certs.len());
     for root in found.certs {
+        #[cfg(test)]
         if root_store.add(root.clone()).is_ok() {
             if let Ok(cert) = Certificate::from_der(&root) {
                 certs.push(cert);
             }
         }
+        #[cfg(not(test))]
+        let _ = root_store.add(root);
     }
 
     let tls_config = if root_store.is_empty() {
@@ -53,7 +60,11 @@ fn load_native_tls() -> CachedNativeTls {
     } else {
         build_rustls_client_config(root_store)
     };
-    CachedNativeTls { certs, tls_config }
+    CachedNativeTls {
+        #[cfg(test)]
+        certs,
+        tls_config,
+    }
 }
 
 fn build_rustls_client_config(root_store: RootCertStore) -> Option<Arc<ClientConfig>> {
@@ -161,6 +172,7 @@ pub fn shared_loopback_client() -> Result<Client, reqwest::Error> {
 /// The certificates this machine trusts, read once and shared by every client.
 ///
 /// `None` when there are none to share: reqwest then looks for itself.
+#[cfg(test)]
 fn trusted_roots() -> Option<&'static [Certificate]> {
     let certs = &cached_native_tls().certs;
     (!certs.is_empty()).then_some(certs.as_slice())

@@ -365,7 +365,11 @@ impl ChunkingConfig {
     }
 
     fn masks(self) -> (u64, u64) {
-        let avg_bits = self.avg_size.next_power_of_two().trailing_zeros().clamp(6, 24);
+        let avg_bits = self
+            .avg_size
+            .next_power_of_two()
+            .trailing_zeros()
+            .clamp(6, 24);
         let small_bits = avg_bits.saturating_add(NORMALIZATION_LEVEL).min(48);
         let large_bits = avg_bits.saturating_sub(NORMALIZATION_LEVEL).max(4);
         (high_bit_mask(small_bits), high_bit_mask(large_bits))
@@ -497,7 +501,10 @@ pub fn chunk_reader<R: Read>(
 
     loop {
         while !eof && buffer.len() < valid.max_size {
-            let need = valid.max_size.saturating_sub(buffer.len()).min(read_scratch.len());
+            let need = valid
+                .max_size
+                .saturating_sub(buffer.len())
+                .min(read_scratch.len());
             let Some(slot) = read_scratch.get_mut(..need) else {
                 break;
             };
@@ -793,10 +800,7 @@ fn validate_entry_path(raw: &str) -> Result<(), ArchiveError> {
 }
 
 fn is_valid_sha256_hex(raw: &str) -> bool {
-    raw.len() == 64
-        && raw
-            .bytes()
-            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    raw.len() == 64 && raw.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 #[cfg(test)]

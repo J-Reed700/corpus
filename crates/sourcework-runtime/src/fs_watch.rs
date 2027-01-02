@@ -344,7 +344,9 @@ mod tests {
 
     #[test]
     fn access_only_events_are_ignored_while_modifications_pass_through() {
-        use notify_debouncer_full::notify::event::{AccessKind, AccessMode, DataChange, ModifyKind};
+        use notify_debouncer_full::notify::event::{
+            AccessKind, AccessMode, DataChange, ModifyKind,
+        };
         use notify_debouncer_full::notify::Event;
 
         let access = DebouncedEvent::new(

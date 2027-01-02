@@ -433,7 +433,9 @@ fn remove_completed(
     in_flight: &mut HashMap<RequestIdKey, (u64, AbortHandle)>,
 ) {
     if let Ok((Some(key), seq)) = done {
-        let matches_seq = in_flight.get(&key).is_some_and(|(stored, _)| *stored == seq);
+        let matches_seq = in_flight
+            .get(&key)
+            .is_some_and(|(stored, _)| *stored == seq);
         if matches_seq {
             in_flight.remove(&key);
         }

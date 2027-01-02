@@ -159,7 +159,11 @@ async fn build_recall_prompt(
 ) -> Result<Value, (i64, String)> {
     let vaults = parse_optional_vault(args.get("vault"))?;
     let mut query = RecallQuery::new(vaults);
-    if let Some(topic) = args.get("topic").map(|s| s.trim()).filter(|s| !s.is_empty()) {
+    if let Some(topic) = args
+        .get("topic")
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+    {
         query = query.with_text(topic.to_owned());
     }
     let page = hub.recall(principal, query).await.map_err(map_hub_error)?;
