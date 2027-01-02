@@ -674,7 +674,7 @@ export function CommandPaletteDialog({
 
                   {showCommands && (
                     <CommandPaletteStaticGroups
-                      mode={mode === 'ask' ? 'all' : mode}
+                      mode={mode}
                       cmd={cmd}
                       frecency={frecency}
                       recentSearches={recentSearches}

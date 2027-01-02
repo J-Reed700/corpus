@@ -51,15 +51,12 @@ export const MOTION_SPRING = {
 export const TOOLTIP_DELAY_MS = 350;
 export const TOOLTIP_SKIP_DELAY_MS = 200;
 
-interface ViewTransitionHandle {
+interface ViewTransitionLike {
   finished: Promise<void>;
-  ready: Promise<void>;
-  updateCallbackDone: Promise<void>;
-  skipTransition: () => void;
 }
 
-interface DocumentWithViewTransition extends Document {
-  startViewTransition?: (updateCallback: () => void | Promise<void>) => ViewTransitionHandle;
+interface DocumentWithOptionalViewTransition {
+  startViewTransition?: (updateCallback: () => void | Promise<void>) => ViewTransitionLike;
 }
 
 /** Whether the user has requested reduced motion via OS accessibility settings. */
@@ -87,7 +84,7 @@ export function runViewTransition(update: () => void | Promise<void>): Promise<v
     return Promise.resolve(update()).then(() => undefined);
   }
 
-  const doc = document as DocumentWithViewTransition;
+  const doc = document as unknown as DocumentWithOptionalViewTransition;
   if (typeof doc.startViewTransition !== 'function') {
     return Promise.resolve(update()).then(() => undefined);
   }
@@ -95,7 +92,7 @@ export function runViewTransition(update: () => void | Promise<void>): Promise<v
   const root = document.documentElement;
   root.setAttribute('data-view-transition', '');
 
-  let transition: ViewTransitionHandle;
+  let transition: ViewTransitionLike;
   try {
     transition = doc.startViewTransition(() => update());
   } catch {

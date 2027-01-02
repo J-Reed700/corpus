@@ -37,9 +37,14 @@ describe('motion tokens', () => {
   });
 });
 
+interface MutableViewTransitionDoc {
+  startViewTransition?: (cb: () => void | Promise<void>) => { finished: Promise<void> };
+}
+
 describe('runViewTransition', () => {
   const originalMatchMedia = window.matchMedia;
-  const originalStartViewTransition = (document as Document & { startViewTransition?: unknown }).startViewTransition;
+  const mutableDoc = document as unknown as MutableViewTransitionDoc;
+  const originalStartViewTransition = mutableDoc.startViewTransition;
 
   const mockReducedMotion = (reduced: boolean) => {
     Object.defineProperty(window, 'matchMedia', {
@@ -57,7 +62,7 @@ describe('runViewTransition', () => {
   beforeEach(() => {
     mockReducedMotion(false);
     document.documentElement.removeAttribute('data-view-transition');
-    delete (document as Document & { startViewTransition?: unknown }).startViewTransition;
+    delete mutableDoc.startViewTransition;
   });
 
   afterEach(() => {
@@ -67,10 +72,9 @@ describe('runViewTransition', () => {
       value: originalMatchMedia,
     });
     if (originalStartViewTransition === undefined) {
-      delete (document as Document & { startViewTransition?: unknown }).startViewTransition;
+      delete mutableDoc.startViewTransition;
     } else {
-      (document as Document & { startViewTransition?: unknown }).startViewTransition =
-        originalStartViewTransition;
+      mutableDoc.startViewTransition = originalStartViewTransition;
     }
     document.documentElement.removeAttribute('data-view-transition');
   });
@@ -93,15 +97,9 @@ describe('runViewTransition', () => {
     const startViewTransition = vi.fn((cb: () => void | Promise<void>) => {
       expect(document.documentElement).toHaveAttribute('data-view-transition', '');
       void cb();
-      return {
-        finished,
-        ready: Promise.resolve(),
-        updateCallbackDone: Promise.resolve(),
-        skipTransition: vi.fn(),
-      };
+      return { finished };
     });
-    (document as Document & { startViewTransition?: typeof startViewTransition }).startViewTransition =
-      startViewTransition;
+    mutableDoc.startViewTransition = startViewTransition;
 
     const update = vi.fn();
     const done = runViewTransition(update);
@@ -117,8 +115,7 @@ describe('runViewTransition', () => {
     mockReducedMotion(true);
     expect(prefersReducedMotion()).toBe(true);
     const startViewTransition = vi.fn();
-    (document as Document & { startViewTransition?: typeof startViewTransition }).startViewTransition =
-      startViewTransition;
+    mutableDoc.startViewTransition = startViewTransition;
 
     const update = vi.fn();
     await runViewTransition(update);
@@ -130,8 +127,7 @@ describe('runViewTransition', () => {
     const startViewTransition = vi.fn(() => {
       throw new Error('transition unsupported');
     });
-    (document as Document & { startViewTransition?: typeof startViewTransition }).startViewTransition =
-      startViewTransition;
+    mutableDoc.startViewTransition = startViewTransition;
 
     const update = vi.fn();
     await runViewTransition(update);

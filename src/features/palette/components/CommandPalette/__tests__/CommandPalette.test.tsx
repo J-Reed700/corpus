@@ -276,7 +276,10 @@ it('tracks MRU/frecency in localStorage and promotes frequently used commands wi
 
   act(() => { window.dispatchEvent(new Event(OPEN_PALETTE_EVENT)); });
   const dialog = await screen.findByRole('dialog');
-  const goToGroup = within(dialog).getByText('Go to').closest<HTMLElement>('[cmdk-group]')!;
+  const goToHeading = within(dialog)
+    .getAllByText('Go to')
+    .find((el) => el.hasAttribute('cmdk-group-heading'))!;
+  const goToGroup = goToHeading.closest<HTMLElement>('[cmdk-group]')!;
   const options = within(goToGroup).getAllByRole('option');
   expect(options[0]).toHaveTextContent('Settings');
 });
