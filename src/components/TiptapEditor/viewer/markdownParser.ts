@@ -224,7 +224,7 @@ function detectCallout(children: MdBlockNode[]): {
   leadOnlyMarker: boolean;
 } | null {
   const first = children[0];
-  if (!first || first.type !== 'paragraph') return null;
+  if (first?.type !== 'paragraph') return null;
   const firstText = inlinePlainText(first.children);
   const match = ALERT_REGEX.exec(firstText);
   if (!match) return null;
@@ -255,9 +255,9 @@ function detectCallout(children: MdBlockNode[]): {
 
 function stripTaskCheckbox(blocks: MdBlockNode[]): boolean | undefined {
   const first = blocks[0];
-  if (!first || first.type !== 'paragraph') return undefined;
+  if (first?.type !== 'paragraph') return undefined;
   const firstInline = first.children[0];
-  if (!firstInline || firstInline.type !== 'text') return undefined;
+  if (firstInline?.type !== 'text') return undefined;
   const match = TASK_PREFIX_REGEX.exec(firstInline.text);
   if (!match) return undefined;
   const checked = match[1]!.toLowerCase() === 'x';

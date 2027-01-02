@@ -94,6 +94,7 @@ describe('ConversationsProvider streaming hot path', () => {
         conversationId: 'c1',
         role: 'user',
         content: 'Hello',
+        tokens: 2,
         status: 'completed',
         createdAt: '2026-01-01T00:00:00Z',
         metadata: JSON.stringify({ requestId: 'req-1' }),

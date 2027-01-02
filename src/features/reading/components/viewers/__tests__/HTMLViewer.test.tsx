@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
@@ -109,7 +109,7 @@ it('reads only the file it is given for a plain HTML path, even one named page.h
 
 it('reuses cached HTML across remounts without re-reading unchanged documents', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const wrapper = ({ children }: { children: ReactElement }) => (
+  const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   mocks.readFileContent.mockResolvedValue({ ok: true, data: '<p>Cached article</p>' });

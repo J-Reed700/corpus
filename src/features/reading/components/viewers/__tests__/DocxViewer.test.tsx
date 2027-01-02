@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
@@ -107,7 +107,7 @@ it('prefers custom loadBytes over corpusRef and falls back to corpusRef when loa
 
 it('reuses cached HTML across remounts without re-reading unchanged DOCX files', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const wrapper = ({ children }: { children: ReactElement }) => (
+  const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   mocks.readFileBytes.mockResolvedValue({ ok: true, data: new Uint8Array([1, 2, 3]) });

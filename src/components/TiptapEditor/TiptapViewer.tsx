@@ -95,7 +95,7 @@ function scanChunkMarkBounds(chunk: string): { maxMarkIndex: number; maxFileInde
 
 function cleanCopiedViewerText(rawText: string, marks: readonly number[]): string {
   // Quotes render a visible curly quote immediately before the hidden private-use
-  // marker, and unlinked marks render `[n]` immediately after their hidden marker.
+  // marker, and unlinked marks render `[n]` immediately before their hidden marker.
   // Collapse those adjacent pairs before expanding remaining citation marks so
   // copied prose never duplicates quotes or bracketed numbers.
   let normalized = rawText
@@ -103,8 +103,8 @@ function cleanCopiedViewerText(rawText: string, marks: readonly number[]): strin
     .replace(CLOSE_QUOTE_PAIR, '\u201d');
   if (marks.length > 0 && normalized.includes('\uE000')) {
     normalized = normalized.replace(
-      /\uE000([\uE001-\uE00A]+)\uE00B\[(\d+)\]/g,
-      (whole, captured: string, written: string) => {
+      /\[(\d+)\]\uE000([\uE001-\uE00A]+)\uE00B/g,
+      (whole, written: string, captured: string) => {
         const number = marks[markIndex(captured)];
         return number !== undefined && String(number) === written ? `[${written}]` : whole;
       },
@@ -217,7 +217,7 @@ export function StreamingMarkdownViewer({
   const handleKeyDown = useCallback((event: KeyboardEvent<HTMLDivElement>) => {
     if (
       event.defaultPrevented
-      || event.isComposing
+      || event.nativeEvent.isComposing
       || event.altKey
       || event.ctrlKey
       || event.metaKey

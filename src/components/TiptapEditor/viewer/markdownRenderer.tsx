@@ -206,12 +206,12 @@ function renderPlainTextSegment(segment: string, ctx: RenderContext, keyPrefix: 
       if (!found) {
         out.push(matched);
       } else if (!ctx.citationSet.has(found.number)) {
+        out.push(<span key={`${keyPrefix}-u-${tokenIndex}`}>[{found.number}]</span>);
         out.push(
           <span key={`${keyPrefix}-uh-${tokenIndex}`} className="citation-hidden" aria-hidden="true">
             {matched}
           </span>,
         );
-        out.push(<span key={`${keyPrefix}-u-${tokenIndex}`}>[{found.number}]</span>);
       } else {
         const at = ctx.citationCursor.get(found.number) ?? 0;
         ctx.citationCursor.set(found.number, at + 1);

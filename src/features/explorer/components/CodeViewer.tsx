@@ -392,7 +392,7 @@ export function CodeViewer({
       effects.push(wrapSlot.reconfigure(wrapping(wrap)));
     }
 
-    if (!prev || prev.selection !== selection || prev.highlight !== highlight) {
+    if (prev?.selection !== selection || prev?.highlight !== highlight) {
       if (selection === null) pickedByTextRef.current = false;
       effects.push(setLineSelection.of(selection), setRangeHighlight.of(highlight));
     }
@@ -405,7 +405,7 @@ export function CodeViewer({
       effects.push(setInlineBlocks.of(inlines ?? []));
     }
 
-    if (!prev || prev.actionsLine !== actionsLine) {
+    if (prev?.actionsLine !== actionsLine) {
       effects.push(setTooltipLine.of(actionsLine));
     }
 

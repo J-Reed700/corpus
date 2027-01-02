@@ -20,7 +20,7 @@ workerScope.onmessage = (event: MessageEvent<DocxWorkerRequest>) => {
   const { id, arrayBuffer } = event.data;
   void mammoth
     .convertToHtml({ arrayBuffer })
-    .then((result) => {
+    .then((result: { value: string }) => {
       workerScope.postMessage({ id, ok: true, html: result.value });
     })
     .catch((error: unknown) => {
