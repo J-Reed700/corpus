@@ -17,9 +17,10 @@ export interface CommandPaletteState {
 /**
  * useCommandPalette
  *
- * Purpose: Manages command palette open/close state, keyboard shortcuts, and recent items.
- * Recent searches and documents live in `useRecentSearchesStore` so sibling features
- * (such as Search) read the same shared store without cross-feature localStorage keys.
+ * Purpose: Manages command palette open/close state, keyboard toggle (`Mod+K`),
+ * and recent items. Escape closing (and nested sub-page popping) is owned by
+ * Radix Dialog's `onEscapeKeyDown` in `CommandPaletteDialog` to avoid duplicate
+ * global Escape handlers.
  */
 export function useCommandPalette() {
   const [isOpen, setIsOpen] = useState(false)
@@ -34,19 +35,12 @@ export function useCommandPalette() {
     hydrateFromStorage()
   }, [hydrateFromStorage])
 
-  // Keyboard shortcut handler
+  // Global Cmd+K / Ctrl+K toggle; Radix Dialog handles Escape cleanly.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      // Cmd+K (Mac) or Ctrl+K (Windows/Linux)
       if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 'k') {
         event.preventDefault()
         setIsOpen((prev) => !prev)
-      }
-
-      // Escape to close
-      if (event.key === 'Escape' && isOpen) {
-        event.preventDefault()
-        setIsOpen(false)
       }
     }
 
@@ -58,7 +52,7 @@ export function useCommandPalette() {
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener(OPEN_PALETTE_EVENT, handleOpenRequest)
     }
-  }, [isOpen])
+  }, [])
 
   const open = useCallback(() => {
     setIsOpen(true)

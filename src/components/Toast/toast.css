@@ -25,15 +25,16 @@
 /* Sonner-style stacked depth: background toasts nest softly behind the front
    card at rest and fan out smoothly on hover or keyboard focus. */
 .toast-stack {
+  z-index: var(--z-toast);
   width: min(384px, calc(100vw - 32px));
 }
 
 .toast-stack-item {
   width: 100%;
   transition:
-    transform 240ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    opacity 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)),
-    margin 240ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+    transform 240ms var(--ease-out),
+    opacity var(--duration-base) var(--ease-out),
+    margin 240ms var(--ease-out);
   transform-origin: center top;
 }
 

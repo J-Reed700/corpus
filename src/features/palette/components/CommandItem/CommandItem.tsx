@@ -8,6 +8,7 @@ export interface CommandItemProps {
   label: string
   shortcut?: string
   description?: string
+  keywords?: string[]
   onSelect: () => void
   value?: string
 }
@@ -17,10 +18,11 @@ export interface CommandItemProps {
  * shortcut at the right. Descriptions are rendered small and muted and
  * should be rare.
  */
-export function CommandItem({ icon: Icon, label, shortcut, description, onSelect, value }: CommandItemProps) {
+export function CommandItem({ icon: Icon, label, shortcut, description, keywords, onSelect, value }: CommandItemProps) {
   return (
     <Command.Item
       value={value || label}
+      keywords={keywords}
       onSelect={onSelect}
       className="command-item group rounded-lg outline-hidden transition-colors duration-75"
     >

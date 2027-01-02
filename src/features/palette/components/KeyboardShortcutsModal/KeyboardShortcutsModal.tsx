@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
+import { getModKeyLabel, getShiftKeyLabel } from '@/lib/platform';
 import { useShortcutSheetStore, type SheetGroup } from '@/shared/commands/shortcutSheetStore';
 
 interface KeyboardShortcutsModalProps {
@@ -15,9 +16,8 @@ interface KeyboardShortcutsModalProps {
  * keys work only on its own page (Review) adds its group while it is mounted.
  */
 export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsModalProps) {
-  const isMac = typeof navigator !== 'undefined' && navigator.platform.toUpperCase().includes('MAC');
-  const cmd = isMac ? '⌘' : 'Ctrl';
-  const shift = isMac ? '⇧' : 'Shift';
+  const cmd = getModKeyLabel();
+  const shift = getShiftKeyLabel();
   const registered = useShortcutSheetStore((state) => state.groups);
 
   const groups: Array<Omit<SheetGroup, 'id'>> = [
@@ -78,8 +78,8 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
       <DialogContent
         hideClose
         aria-describedby={undefined}
-        overlayClassName="z-9998"
-        className="z-9999 block max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border-default bg-surface-overlay p-0 shadow-lg"
+        overlayClassName="z-[var(--z-modal-backdrop)]"
+        className="z-[var(--z-modal)] block max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border-default bg-surface-overlay p-0 shadow-lg"
       >
         <div className="flex items-center justify-between border-b border-border-subtle px-5 py-3.5">
           <DialogTitle asChild>

@@ -53,6 +53,7 @@ export { ScrollArea } from './ScrollArea';
 export { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent, TooltipPortal, TooltipArrow } from './primitives/tooltip';
 export type { TooltipProps, TooltipProviderProps } from './primitives/tooltip';
 export { PageHeader, SectionHeading } from './layout/PageHeader';
+export type { PageHeaderProps, PageHeaderVariant } from './layout/PageHeader';
 export { SettingsSection, SettingsRow, settingsFieldClass, settingsTextareaClass } from './layout/SettingsSection';
 export { IconButton } from './controls/IconButton';
 export { InlineTitleEditor } from './controls/InlineTitleEditor';

@@ -222,22 +222,79 @@ describe('ToastContainer', () => {
     });
   });
 
-  it('should still dismiss toasts on Escape even when a dialog is open', async () => {
-    toast.success('Dialog toast');
-    render(
+  it('does not dismiss active Undo/error toasts on Escape when a dialog, menu, or popover is open', () => {
+    toast.error('Save failed', { duration: 0, action: { label: 'Undo', onClick: vi.fn() } });
+    const { unmount } = render(
       <>
         <div role="dialog" aria-label="Sample dialog" />
         <ToastContainer />
       </>
     );
 
-    expect(screen.getByText('Dialog toast')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByText('Save failed')).toBeInTheDocument();
+    unmount();
+
+    render(
+      <>
+        <div role="menu" aria-label="Context menu" />
+        <ToastContainer />
+      </>
+    );
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByText('Save failed')).toBeInTheDocument();
+  });
+
+  it('allows bare Escape dismissal when only a hover tooltip or closed forceMount dialog is present, while blocking on open popovers', async () => {
+    toast.success('Dismissible notice');
+    const { unmount } = render(
+      <>
+        <div data-radix-popper-content-wrapper="">
+          <div role="tooltip">Helpful hint</div>
+        </div>
+        <div role="dialog" data-state="closed" aria-label="Closed modal" />
+        <ToastContainer />
+      </>
+    );
 
     fireEvent.keyDown(window, { key: 'Escape' });
-
     await waitFor(() => {
-      expect(screen.queryByText('Dialog toast')).not.toBeInTheDocument();
+      expect(screen.queryByText('Dismissible notice')).not.toBeInTheDocument();
     });
+    unmount();
+
+    toast.error('Active error', { duration: 0 });
+    render(
+      <>
+        <div data-radix-popper-content-wrapper="">
+          <div data-state="open">Interactive popover</div>
+        </div>
+        <ToastContainer />
+      </>
+    );
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByText('Active error')).toBeInTheDocument();
+  });
+
+  it('does not dismiss active toasts on Escape when defaultPrevented or focused inside an input', () => {
+    toast.error('Undoable delete', { duration: 0, action: { label: 'Undo', onClick: vi.fn() } });
+    render(
+      <>
+        <input aria-label="Filter" />
+        <ToastContainer />
+      </>
+    );
+
+    const input = screen.getByLabelText('Filter');
+    input.focus();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(screen.getByText('Undoable delete')).toBeInTheDocument();
+
+    input.blur();
+    const prevented = new KeyboardEvent('keydown', { key: 'Escape', cancelable: true });
+    prevented.preventDefault();
+    window.dispatchEvent(prevented);
+    expect(screen.getByText('Undoable delete')).toBeInTheDocument();
   });
 });
 
@@ -421,7 +478,7 @@ describe('Accessibility', () => {
     expect(container).toHaveAttribute('aria-live', 'polite');
   });
 
-  it('should have ARIA role for toast item', () => {
+  it('should have ARIA role for toast item (status for non-errors, alert/assertive for errors)', () => {
     const mockToast = {
       id: '1',
       type: 'success' as const,
@@ -431,7 +488,7 @@ describe('Accessibility', () => {
       createdAt: Date.now(),
     };
 
-    render(
+    const { rerender } = render(
       <ToastItem
         toast={mockToast}
         onDismiss={vi.fn()}
@@ -440,8 +497,20 @@ describe('Accessibility', () => {
       />
     );
 
-    const toast = screen.getByRole('status');
-    expect(toast).toBeInTheDocument();
+    const statusToast = screen.getByRole('status');
+    expect(statusToast).toHaveAttribute('aria-live', 'polite');
+
+    rerender(
+      <ToastItem
+        toast={{ ...mockToast, id: '2', type: 'error', title: 'Failure' }}
+        onDismiss={vi.fn()}
+        pauseOnHover
+        index={0}
+      />
+    );
+
+    const errorToast = screen.getByRole('alert');
+    expect(errorToast).toHaveAttribute('aria-live', 'assertive');
   });
 
   it('should have ARIA label for close button', () => {

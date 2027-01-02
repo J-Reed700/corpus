@@ -9,24 +9,9 @@
  * - Ctrl on Windows/Linux
  */
 
-/**
- * Get platform name
- */
-export function getPlatform(): 'mac' | 'windows' | 'linux' {
-  if (typeof navigator === 'undefined') return 'windows';
+import { getPlatform, isMacOS } from '@/lib/platform';
 
-  const platform = navigator.platform.toUpperCase();
-  if (platform.indexOf('MAC') >= 0) return 'mac';
-  if (platform.indexOf('WIN') >= 0) return 'windows';
-  return 'linux';
-}
-
-/**
- * Check if running on macOS
- */
-export function isMacOS(): boolean {
-  return getPlatform() === 'mac';
-}
+export { getPlatform, isMacOS };
 
 /**
  * How this machine writes a shortcut given in Mac symbols: `⌘⇧N` on a Mac,

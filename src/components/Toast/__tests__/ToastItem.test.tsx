@@ -18,15 +18,37 @@ describe('ToastItem', () => {
   it('shows its title, message and type, and counts down to dismissal', () => {
     const onDismiss = vi.fn();
     render(<ToastItem toast={toast({ message: 'Added to Desserts', duration: 1000 })} onDismiss={onDismiss} pauseOnHover index={0} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Recipe saved');
+    const item = screen.getByRole('status');
+    expect(item).toHaveTextContent('Recipe saved');
+    expect(item).toHaveAttribute('aria-live', 'polite');
     expect(screen.getByText('Added to Desserts')).toBeInTheDocument();
     expect(progressBar()).toHaveStyle({ animationDuration: '1000ms', animationPlayState: 'running' });
     advance(999);
-    expect(screen.getByRole('status')).not.toHaveClass('opacity-0');
+    expect(item).not.toHaveClass('opacity-0');
     advance(1);
-    expect(screen.getByRole('status')).toHaveClass('opacity-0');
-    advance(300);
+    expect(item).toHaveClass('opacity-0');
+    advance(240);
     expect(onDismiss).toHaveBeenCalledWith('t1');
+  });
+
+  it('uses role="alert" and aria-live="assertive" for error toasts', () => {
+    render(<ToastItem toast={toast({ type: 'error', title: 'Save failed', duration: 0 })} onDismiss={vi.fn()} pauseOnHover index={0} />);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveAttribute('aria-live', 'assertive');
+    expect(alert).toHaveTextContent('Save failed');
+  });
+
+  it('completes exit immediately on opacity transitionEnd without double-firing on fallback timeout', () => {
+    const onDismiss = vi.fn();
+    render(<ToastItem toast={toast({ duration: 0 })} onDismiss={onDismiss} pauseOnHover index={0} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));
+    const item = screen.getByRole('status');
+    expect(item).toHaveClass('opacity-0');
+    fireEvent.transitionEnd(item, { propertyName: 'opacity' });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledWith('t1');
+    advance(500);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
   it('dismisses itself exactly once when its time is up', () => {
@@ -59,7 +81,7 @@ describe('ToastItem', () => {
     expect(onDismiss).not.toHaveBeenCalled();
     advance(1);
     expect(screen.getByRole('status')).toHaveClass('opacity-0');
-    advance(300);
+    advance(240);
     expect(onDismiss).toHaveBeenCalledWith('t1');
   });
 
@@ -80,7 +102,7 @@ describe('ToastItem', () => {
     advance(10_000);
     expect(onDismiss).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));
-    advance(299);
+    advance(239);
     expect(onDismiss).not.toHaveBeenCalled();
     advance(1);
     expect(onDismiss).toHaveBeenCalledWith('t1');
@@ -93,7 +115,7 @@ describe('ToastItem', () => {
     expect(screen.queryByRole('button', { name: 'Dismiss notification' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(onClick).toHaveBeenCalled();
-    advance(300);
+    advance(240);
     expect(onDismiss).toHaveBeenCalledWith('t1');
   });
 

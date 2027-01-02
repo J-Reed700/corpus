@@ -21,7 +21,7 @@ interface SettingsSectionProps {
 
 export function SettingsSection({ title, description, actions, children, className }: SettingsSectionProps) {
   return (
-    <section className={cn('settings-section mb-10', className)}>
+    <section className={cn('settings-section mb-[calc(var(--density-section-gap)*1.4)]', className)}>
       <div className="settings-section-heading flex items-end justify-between gap-4 pb-2">
         <div className="min-w-0">
           <h2 className="text-base font-medium text-text-primary">{title}</h2>
@@ -51,9 +51,9 @@ export function SettingsRow({ label, hint, htmlFor, stacked = false, children, c
   return (
     <div
       className={cn(
-        'settings-row border-b border-border-subtle py-3',
+        'settings-row border-b border-border-subtle py-[calc(var(--density-row-py)*1.5)]',
         stacked && 'settings-row-stacked',
-        stacked ? 'flex flex-col gap-2' : 'flex items-center justify-between gap-6',
+        stacked ? 'flex flex-col gap-[var(--density-gap)]' : 'flex items-center justify-between gap-6',
         className,
       )}
     >

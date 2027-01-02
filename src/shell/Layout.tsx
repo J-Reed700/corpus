@@ -108,7 +108,7 @@ interface NavButtonProps {
 
 function NavButton({ item, isActive, onClick, compact }: NavButtonProps) {
   return (
-    <Tooltip delayDuration={500}>
+    <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
@@ -116,7 +116,7 @@ function NavButton({ item, isActive, onClick, compact }: NavButtonProps) {
           aria-label={item.label}
           aria-current={isActive ? 'page' : undefined}
           className={cn(
-            'group relative flex h-8 w-full shrink-0 items-center justify-center gap-2.5 rounded-lg px-2.5 transition-colors duration-fast',
+            'group relative flex min-h-[var(--density-control-h)] w-full shrink-0 items-center justify-center gap-2.5 rounded-lg px-2.5 transition-colors duration-fast',
             !compact && 'xl:justify-start',
             'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
             isActive ? 'text-text-primary' : 'text-text-tertiary hover:text-text-primary',
@@ -261,7 +261,7 @@ export function Layout() {
             <Iris compact={compact} />
             <IndexingStatusRail compact={compact} />
             <HeaderDownloadsIndicator compact={compact} />
-            <Tooltip delayDuration={500}>
+            <Tooltip>
               <TooltipTrigger asChild>
                 <button
                   type="button"
@@ -298,7 +298,7 @@ export function Layout() {
             </Tooltip>
             <NavButton item={SETTINGS_NAV} isActive={activeView === SETTINGS_NAV.view} onClick={handleAsyncEvent(() => go(SETTINGS_NAV.view))} compact={compact} />
             {/* Only a wide window has a labeled rail to collapse. */}
-            <Tooltip delayDuration={500}>
+            <Tooltip>
               <TooltipTrigger asChild>
                 <button
                   type="button"

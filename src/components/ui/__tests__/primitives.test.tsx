@@ -1,12 +1,13 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { Input } from '../input';
 import { PageHeader } from '../layout/PageHeader';
 import { Button } from '../primitives/button';
 import { Card } from '../primitives/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../primitives/tabs';
+import { TOOLTIP_DELAY_MS, TOOLTIP_SKIP_DELAY_MS } from '../primitives/tooltip';
 
 describe('Button', () => {
   it('uses action tokens for primary CTA and compact h-8 rounded-lg defaults', () => {
@@ -116,9 +117,63 @@ describe('Tabs variants', () => {
     expect(screen.getByRole('tablist')).toHaveAttribute('data-variant', 'underline');
     expect(screen.getByRole('tab', { name: 'One' })).toHaveAttribute('data-variant', 'underline');
   });
+
+  it('renders a ResizeObserver sliding indicator that moves across tabs and disconnects on unmount', async () => {
+    const user = userEvent.setup();
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    const OriginalResizeObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      observe = observe;
+      unobserve = vi.fn();
+      disconnect = disconnect;
+    } as unknown as typeof ResizeObserver;
+
+    const boxes: Record<string, [left: number, width: number]> = { General: [4, 72], Models: [80, 68] };
+    const mockOffset = (name: 'offsetLeft' | 'offsetTop' | 'offsetWidth' | 'offsetHeight', read: (box: [number, number]) => number) =>
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
+        const box = boxes[this.textContent ?? ''];
+        return box ? read(box) : 0;
+      });
+    const spies = [
+      mockOffset('offsetLeft', ([left]) => left),
+      mockOffset('offsetTop', () => 2),
+      mockOffset('offsetWidth', ([, width]) => width),
+      mockOffset('offsetHeight', () => 28),
+    ];
+
+    try {
+      const { unmount } = render(
+        <Tabs defaultValue="general">
+          <TabsList>
+            <TabsTrigger value="general">General</TabsTrigger>
+            <TabsTrigger value="models">Models</TabsTrigger>
+          </TabsList>
+          <TabsContent value="general">General content</TabsContent>
+          <TabsContent value="models">Models content</TabsContent>
+        </Tabs>,
+      );
+
+      expect(observe).toHaveBeenCalled();
+      expect(screen.getByRole('tablist')).toHaveAttribute('data-indicator-active', 'true');
+      const indicator = screen.getByTestId('tabs-active-indicator');
+      expect(indicator.style.width).toBe('72px');
+      expect(indicator.style.transform).toBe('translate(4px, 2px)');
+
+      await user.click(screen.getByRole('tab', { name: 'Models' }));
+      expect(screen.getByTestId('tabs-active-indicator').style.width).toBe('68px');
+      expect(screen.getByTestId('tabs-active-indicator').style.transform).toBe('translate(80px, 2px)');
+
+      unmount();
+      expect(disconnect).toHaveBeenCalled();
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+      globalThis.ResizeObserver = OriginalResizeObserver;
+    }
+  });
 });
 
-describe('Card and PageHeader Option A styling', () => {
+describe('Card, PageHeader, and Tooltip cadence', () => {
   it('renders Card with bg-surface, border-border-subtle, and shadow-sm', () => {
     render(<Card data-testid="card">Card body</Card>);
     const card = screen.getByTestId('card');
@@ -127,11 +182,23 @@ describe('Card and PageHeader Option A styling', () => {
     expect(card.className).toContain('shadow-sm');
   });
 
-  it('renders PageHeader title with crisp architectural sans typography', () => {
-    render(<PageHeader title="Library" meta="3 documents" />);
+  it('renders PageHeader title in architectural (default) and editorial serif variants', () => {
+    const { rerender } = render(<PageHeader title="Library" meta="3 documents" />);
     const heading = screen.getByRole('heading', { level: 1, name: 'Library' });
     expect(heading.className).toContain('font-sans');
     expect(heading.className).toContain('font-semibold');
     expect(heading.className).toContain('tracking-[-0.025em]');
+    expect(heading.closest('header')).toHaveAttribute('data-variant', 'architectural');
+
+    rerender(<PageHeader title="Journal" variant="editorial" />);
+    const editorialHeading = screen.getByRole('heading', { level: 1, name: 'Journal' });
+    expect(editorialHeading.className).toContain('font-serif');
+    expect(editorialHeading.className).toContain('editorial-display');
+    expect(editorialHeading.closest('header')).toHaveAttribute('data-variant', 'editorial');
+  });
+
+  it('normalizes shared tooltip cadence to 350ms with 200ms skipDelayDuration', () => {
+    expect(TOOLTIP_DELAY_MS).toBe(350);
+    expect(TOOLTIP_SKIP_DELAY_MS).toBe(200);
   });
 });

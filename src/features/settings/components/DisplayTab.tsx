@@ -3,13 +3,13 @@
  *
  * Theme is read and written through the backend `ui.theme` slice (React
  * Query is the mirror; the Rust SettingsRepository is the SSOT) because
- * `useApplyTheme` applies it from there. Whether Iris shows is a UI-only
- * preference, kept in her store.
+ * `useApplyTheme` applies it from there. Palette preset, density, contrast,
+ * vibrancy, and Iris are local UI preferences.
  */
 
 import { useMemo } from 'react';
 
-import { Check, Layers, Monitor, Moon, Palette, RefreshCw, Sun } from 'lucide-react';
+import { Check, Contrast, Layers, Monitor, Moon, Palette, RefreshCw, Rows3, Sun } from 'lucide-react';
 
 import { Button, PageHeader, SettingsRow, SettingsSection, Switch } from '@/components/ui';
 import { useIrisStore } from '@/features/iris';
@@ -18,7 +18,7 @@ import { hasWindowMaterial } from '@/lib/dom/windowMaterial';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
 import { useSettingsQuery, useUpdateSettingsMutation } from '@/shared/settings/useSettingsQuery';
-import { THEME_PRESETS, useAppearanceStore } from '@/stores/appearanceStore';
+import { THEME_PRESETS, UI_DENSITIES, useAppearanceStore } from '@/stores/appearanceStore';
 import { openExternalUrl } from '@/utils/ui/openExternalUrl';
 
 import { SWITCH_CLASS } from './settingsStyles';
@@ -38,11 +38,15 @@ export function DisplayTab() {
   const updateSettings = useUpdateSettingsMutation();
   const activeTheme = settings?.ui.theme ?? 'system';
   const preset = useAppearanceStore((state) => state.preset);
-  const activePreset = THEME_PRESETS.find((item) => item.id === preset) ?? THEME_PRESETS[0];
   const setPreset = useAppearanceStore((state) => state.setPreset);
   const vibrancy = useAppearanceStore((state) => state.vibrancy);
   const setVibrancy = useAppearanceStore((state) => state.setVibrancy);
   const toggleVibrancy = useAppearanceStore((state) => state.toggleVibrancy);
+  const highContrast = useAppearanceStore((state) => state.highContrast);
+  const setHighContrast = useAppearanceStore((state) => state.setHighContrast);
+  const toggleHighContrast = useAppearanceStore((state) => state.toggleHighContrast);
+  const density = useAppearanceStore((state) => state.density);
+  const setDensity = useAppearanceStore((state) => state.setDensity);
   const canBeTranslucent = hasWindowMaterial();
   const irisEnabled = useIrisStore((state) => state.enabled);
   const setIrisEnabled = useIrisStore((state) => state.setEnabled);
@@ -71,6 +75,22 @@ export function DisplayTab() {
         keywords: ['theme', 'palette', 'color', item.id, item.label.toLowerCase()],
         run: () => setPreset(item.id),
       })),
+      ...UI_DENSITIES.map((item) => ({
+        id: `appearance.density.${item.id}`,
+        label: `Interface density: ${item.label}`,
+        group: 'Appearance',
+        icon: Rows3,
+        keywords: ['density', 'spacing', 'compact', 'comfortable', item.id],
+        run: () => setDensity(item.id),
+      })),
+      {
+        id: 'appearance.toggleHighContrast',
+        label: highContrast ? 'Disable high contrast' : 'Enable high contrast',
+        group: 'Appearance',
+        icon: Contrast,
+        keywords: ['contrast', 'accessibility', 'wcag', 'borders'],
+        run: () => toggleHighContrast(),
+      },
       {
         id: 'appearance.toggleVibrancy',
         label: vibrancy ? 'Use opaque sidebar' : 'Use translucent sidebar',
@@ -81,7 +101,17 @@ export function DisplayTab() {
         run: () => toggleVibrancy(),
       },
     ],
-    [isChecking, checkMutate, setPreset, canBeTranslucent, vibrancy, toggleVibrancy],
+    [
+      isChecking,
+      checkMutate,
+      setPreset,
+      setDensity,
+      highContrast,
+      toggleHighContrast,
+      canBeTranslucent,
+      vibrancy,
+      toggleVibrancy,
+    ],
   );
   useRegisterPaletteCommands(paletteCommands);
 
@@ -147,41 +177,35 @@ export function DisplayTab() {
                     {(theme.value === 'system'
                       ? (['light', 'dark'] as const)
                       : [theme.value]
-                    ).map((scene) => {
-                      const isDark = scene === 'dark';
-                      const swatch = isDark ? activePreset.swatchDark : activePreset.swatchLight;
-                      return (
+                    ).map((scene) => (
+                      <span
+                        key={scene}
+                        className="theme-preview-scene"
+                        data-scene={scene}
+                        data-theme={scene}
+                        data-preset={preset}
+                        style={{ backgroundColor: 'hsl(var(--bg))' }}
+                      >
                         <span
-                          key={scene}
-                          className="theme-preview-scene"
-                          data-scene={scene}
-                          style={{ backgroundColor: swatch.bg }}
+                          className="theme-preview-sidebar"
+                          style={{ backgroundColor: 'hsl(var(--chrome))' }}
                         >
+                          <span style={{ backgroundColor: 'hsl(var(--surface))' }} />
+                          <span />
+                          <span />
+                        </span>
+                        <span className="theme-preview-page">
                           <span
-                            className="theme-preview-sidebar"
-                            style={{ backgroundColor: swatch.rail }}
+                            className="theme-preview-card"
+                            style={{ backgroundColor: 'hsl(var(--surface))' }}
                           >
-                            <span
-                              style={{ backgroundColor: swatch.surface }}
-                            />
+                            <span style={{ backgroundColor: 'hsl(var(--accent))' }} />
                             <span />
                             <span />
-                          </span>
-                          <span className="theme-preview-page">
-                            <span
-                              className="theme-preview-card"
-                              style={{ backgroundColor: swatch.surface }}
-                            >
-                              <span
-                                style={{ backgroundColor: swatch.accent }}
-                              />
-                              <span />
-                              <span />
-                            </span>
                           </span>
                         </span>
-                      );
-                    })}
+                      </span>
+                    ))}
                   </span>
                   <span className="mt-2 flex flex-wrap items-center justify-center gap-1.5 py-1 text-xs font-medium">
                     <Icon className="h-3.5 w-3.5" aria-hidden="true" />
@@ -253,21 +277,25 @@ export function DisplayTab() {
                 >
                   <span className="flex h-8 w-full overflow-hidden rounded-lg border border-border-subtle" aria-hidden="true">
                     <span
+                      data-theme="dark"
+                      data-preset={item.id}
                       className="flex flex-1 items-center justify-end pr-1.5"
-                      style={{ backgroundColor: item.swatchDark.bg }}
+                      style={{ backgroundColor: 'hsl(var(--bg))' }}
                     >
                       <span
                         className="h-3 w-3 rounded-full"
-                        style={{ backgroundColor: item.swatchDark.accent }}
+                        style={{ backgroundColor: 'hsl(var(--accent))' }}
                       />
                     </span>
                     <span
+                      data-theme="light"
+                      data-preset={item.id}
                       className="flex flex-1 items-center justify-start pl-1.5"
-                      style={{ backgroundColor: item.swatchLight.bg }}
+                      style={{ backgroundColor: 'hsl(var(--bg))' }}
                     >
                       <span
                         className="h-3 w-3 rounded-full"
-                        style={{ backgroundColor: item.swatchLight.accent }}
+                        style={{ backgroundColor: 'hsl(var(--accent))' }}
                       />
                     </span>
                   </span>
@@ -279,6 +307,70 @@ export function DisplayTab() {
               );
             })}
           </div>
+        </SettingsRow>
+        <SettingsRow
+          label="Interface density"
+          hint="Adjust spacing and control proportions across lists and workspaces."
+          stacked
+        >
+          <div
+            id="display-density"
+            role="radiogroup"
+            aria-label="Interface density"
+            className="grid w-full grid-cols-3 gap-2.5"
+          >
+            {UI_DENSITIES.map((item) => {
+              const isActive = density === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isActive}
+                  tabIndex={isActive ? 0 : -1}
+                  onKeyDown={(event) => {
+                    const direction = ['ArrowRight', 'ArrowDown'].includes(event.key)
+                      ? 1
+                      : ['ArrowLeft', 'ArrowUp'].includes(event.key)
+                        ? -1
+                        : 0;
+                    if (!direction) return;
+                    event.preventDefault();
+                    const index = UI_DENSITIES.findIndex((entry) => entry.id === item.id);
+                    const nextIndex = (index + direction + UI_DENSITIES.length) % UI_DENSITIES.length;
+                    const buttons =
+                      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>(
+                        '[role="radio"]',
+                      );
+                    buttons?.[nextIndex]?.focus();
+                    setDensity(UI_DENSITIES[nextIndex].id);
+                  }}
+                  onClick={() => setDensity(item.id)}
+                  className={cn(
+                    'pressable flex min-w-0 items-center justify-between gap-1.5 rounded-xl border px-3 py-2 text-left text-xs font-medium shadow-sm transition-[border-color,background-color,box-shadow,color,scale] duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                    isActive
+                      ? 'border-accent bg-surface text-text-primary ring-1 ring-accent/25'
+                      : 'border-border-subtle bg-surface text-text-secondary hover:border-border-default hover:text-text-primary',
+                  )}
+                >
+                  <span className="truncate">{item.label}</span>
+                  {isActive ? <Check className="h-3 w-3 shrink-0 text-accent" aria-hidden="true" /> : null}
+                </button>
+              );
+            })}
+          </div>
+        </SettingsRow>
+        <SettingsRow
+          label="High contrast"
+          hint="Strengthen borders, muted text, and focus rings for maximum legibility."
+          htmlFor="display-high-contrast"
+        >
+          <Switch
+            id="display-high-contrast"
+            className={SWITCH_CLASS}
+            checked={highContrast}
+            onCheckedChange={setHighContrast}
+          />
         </SettingsRow>
         <SettingsRow
           label="Translucent sidebar"

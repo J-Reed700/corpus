@@ -97,4 +97,30 @@ describe('SplitHandle', () => {
     fireEvent.keyDown(handle, { key: 'ArrowRight' });
     expect(onResize).toHaveBeenLastCalledWith(200);
   });
+
+  it('resets to defaultWidth on double-click when onReset is omitted and supports Home/End keys', () => {
+    const onResize = vi.fn();
+    render(
+      <SplitHandle
+        label="Resize inspector"
+        width={340}
+        min={200}
+        max={500}
+        side={1}
+        defaultWidth={280}
+        onResize={onResize}
+      />,
+    );
+    const handle = screen.getByRole('separator', { name: 'Resize inspector' });
+    expect(handle).toHaveAttribute('title', 'Drag to resize · Double-click to reset');
+
+    fireEvent.doubleClick(handle);
+    expect(onResize).toHaveBeenLastCalledWith(280);
+
+    fireEvent.keyDown(handle, { key: 'Home' });
+    expect(onResize).toHaveBeenLastCalledWith(200);
+
+    fireEvent.keyDown(handle, { key: 'End' });
+    expect(onResize).toHaveBeenLastCalledWith(500);
+  });
 });

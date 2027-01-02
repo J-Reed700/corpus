@@ -73,9 +73,7 @@ export function CommandPalettePreview({
             </div>
             <div>
               <div className="text-sm font-semibold text-text-primary">
-                {activeSearchResult.title && activeSearchResult.metadata.filename && activeSearchResult.title !== activeSearchResult.metadata.filename
-                  ? activeSearchResult.title
-                  : `Preview · ${activeSearchResult.title || activeSearchResult.metadata.filename || 'Untitled document'}`}
+                {activeSearchResult.title || activeSearchResult.metadata.filename || 'Untitled document'}
               </div>
               {(activeSearchResult.path ?? (typeof activeSearchResult.metadata.path === 'string' ? activeSearchResult.metadata.path : '')) && (
                 <p className="mt-0.5 break-all font-mono text-xxs text-text-muted">
@@ -110,7 +108,9 @@ export function CommandPalettePreview({
             </button>
           </div>
         </>
-      ) : null}
+      ) : (
+        <p className="text-xs text-text-muted">Highlight a document to preview it.</p>
+      )}
     </aside>
   )
 }

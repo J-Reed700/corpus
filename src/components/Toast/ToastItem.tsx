@@ -8,12 +8,15 @@
  * - Optional action button
  * - Progress bar for auto-dismiss countdown
  * - Pause on hover support
+ * - Synchronized exit via `onTransitionEnd` with fallback timer
  *
- * States: default, hover, exiting
- * Accessibility: WCAG AA, keyboard navigation, ARIA live regions
+ * Accessibility: WCAG AA, `role="alert"` + `aria-live="assertive"` for errors,
+ * `role="status"` + `aria-live="polite"` for non-error notifications.
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+
+import { MOTION_DURATION_MS } from '@/lib/motion/tokens';
 
 import { SuccessIcon, ErrorIcon, WarningIcon, InfoIcon, CloseIcon } from './ToastIcons';
 import { useToastStore, type Toast } from '../../stores/toastStore';
@@ -26,6 +29,9 @@ interface ToastItemProps {
   index: number;
 }
 
+// Give CSS `transitionend` (180ms) a 60ms safety margin before fallback removal fires.
+const EXIT_FALLBACK_MS = MOTION_DURATION_MS.base + 60;
+
 export const ToastItem: React.FC<ToastItemProps> = ({
   toast,
   onDismiss,
@@ -35,6 +41,7 @@ export const ToastItem: React.FC<ToastItemProps> = ({
   const [isExiting, setIsExiting] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dismissedRef = useRef(false);
   const remainingTimeRef = useRef<number>(toast.duration || 0);
   const isPausedRef = useRef(false);
   isPausedRef.current = isPaused;
@@ -43,45 +50,55 @@ export const ToastItem: React.FC<ToastItemProps> = ({
     switch (toast.type) {
       case 'success':
         return {
-          bg: 'hsl(var(--success-muted))',
           border: 'hsl(var(--success-fg))',
-          icon: <SuccessIcon className="text-[hsl(var(--success-fg))]" />,
-          iconBg: 'hsl(var(--success-muted))',
+          icon: <SuccessIcon className="text-success-fg" />,
         };
       case 'error':
         return {
-          bg: 'hsl(var(--danger-muted))',
           border: 'hsl(var(--danger-fg))',
-          icon: <ErrorIcon className="text-[hsl(var(--danger-fg))]" />,
-          iconBg: 'hsl(var(--danger-muted))',
+          icon: <ErrorIcon className="text-danger-fg" />,
         };
       case 'warning':
         return {
-          bg: 'hsl(var(--warning-muted))',
           border: 'hsl(var(--warning-fg))',
-          icon: <WarningIcon className="text-[hsl(var(--warning-fg))]" />,
-          iconBg: 'hsl(var(--warning-muted))',
+          icon: <WarningIcon className="text-warning-fg" />,
         };
       case 'info':
         return {
-          bg: 'hsl(var(--accent-muted))',
           border: 'hsl(var(--accent))',
-          icon: <InfoIcon className="text-[hsl(var(--accent))]" />,
-          iconBg: 'hsl(var(--accent-muted))',
+          icon: <InfoIcon className="text-accent" />,
         };
     }
   };
 
   const styles = getTypeStyles();
+  const isError = toast.type === 'error';
+
+  const finishDismiss = useCallback(() => {
+    if (dismissedRef.current) return;
+    dismissedRef.current = true;
+    if (dismissTimerRef.current !== null) {
+      clearTimeout(dismissTimerRef.current);
+      dismissTimerRef.current = null;
+    }
+    onDismiss(toast.id);
+  }, [onDismiss, toast.id]);
 
   const handleDismiss = useCallback(() => {
-    if (dismissTimerRef.current !== null) return;
+    if (dismissedRef.current || dismissTimerRef.current !== null) return;
     useToastStore.getState().pauseToast?.(toast.id);
     setIsExiting(true);
-    dismissTimerRef.current = setTimeout(() => {
-      onDismiss(toast.id);
-    }, 300); // Match animation duration
-  }, [onDismiss, toast.id]);
+    dismissTimerRef.current = setTimeout(finishDismiss, EXIT_FALLBACK_MS);
+  }, [finishDismiss, toast.id]);
+
+  const handleTransitionEnd = useCallback(
+    (event: React.TransitionEvent<HTMLDivElement>) => {
+      if (!isExiting || event.target !== event.currentTarget) return;
+      if (event.propertyName && event.propertyName !== 'opacity') return;
+      finishDismiss();
+    },
+    [finishDismiss, isExiting],
+  );
 
   useEffect(() => () => {
     if (dismissTimerRef.current !== null) {
@@ -140,8 +157,8 @@ export const ToastItem: React.FC<ToastItemProps> = ({
 
   return (
     <div
-      role="status"
-      aria-live="polite"
+      role={isError ? 'alert' : 'status'}
+      aria-live={isError ? 'assertive' : 'polite'}
       aria-atomic="true"
       className={`
         liquid-glass relative w-full max-w-sm overflow-hidden
@@ -150,6 +167,7 @@ export const ToastItem: React.FC<ToastItemProps> = ({
         ${isExiting ? 'opacity-0' : 'opacity-100'}
         ${index > 0 ? 'mt-2' : ''}
       `}
+      onTransitionEnd={handleTransitionEnd}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >

@@ -6,8 +6,8 @@
 @custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
 
 /*
- * The type scale: the only font sizes the app uses. `static` puts every size in the stylesheet, so a feature's own CSS
- * file can say `var(--text-xs)`; Tailwind would otherwise drop the ones that only such a file uses.
+ * The type scale (the only font sizes the app uses) and the stacking layers. `static` puts every one in the stylesheet,
+ * so a feature's own CSS file can say `var(--text-xs)`; Tailwind would otherwise drop the ones that only such a file uses.
  */
 @theme static {
   --text-xxs: 0.6875rem;
@@ -50,6 +50,23 @@
   --text-3xl--line-height: 1.2;
   --text-3xl--letter-spacing: -0.02em;
   --text-3xl--font-weight: 600;
+
+  /*
+   * Stacking layers. Everything opened over the page shares one layer, so whatever opened last is on top: a menu inside a
+   * dialog covers the dialog, and a second dialog's backdrop covers the first. A layer of its own is only for what must
+   * cover all of those.
+   */
+  --z-sticky: 20;
+  --z-drawer: 50;
+  --z-modal-backdrop: 50;
+  --z-modal: 50;
+  --z-dropdown: 50;
+  --z-popover: 50;
+  --z-tooltip: 60;
+  --z-palette-backdrop: 80;
+  --z-palette: 80;
+  --z-toast: 100;
+  --z-lockout: 110;
 }
 
 @theme inline {
@@ -137,7 +154,9 @@
 
 
 @layer base {
-  :root {
+  /* The attribute lets a part of a dark page show the light colors, as the theme previews in Settings do. */
+  :root,
+  [data-theme="light"] {
     color-scheme: light;
 
     /* Surfaces — light mode ("Archival Paper & Ink"). Perceptually calibrated
@@ -160,7 +179,7 @@
     --text-primary: 30 12% 10%;
     --text-secondary: 30 8% 26%;
     --text-tertiary: 30 6% 40%;
-    --text-muted: 30 5% 42%;
+    --text-muted: 27 4% 39.2%;
     --text-disabled: 30 6% 68%;
 
     /* Accent — light mode (§2.4) */
@@ -234,10 +253,6 @@
     --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, Monaco, Consolas, monospace;
     --font-serif: 'Source Serif 4 Variable', 'Source Serif 4', 'Charter', 'Iowan Old Style', 'Apple Garamond', Georgia, Cambria, 'Times New Roman', serif;
 
-    /* Window chrome: room for the macOS traffic lights under an overlay
-       title bar. Zero everywhere else. */
-    --titlebar-inset: 0px;
-
     /* Chart palette (§10) */
     --chart-1: 12 52% 40%;
     --chart-2: 152 66% 37%;
@@ -270,7 +285,7 @@
     --text-primary: 38 20% 92%;
     --text-secondary: 35 10% 75%;
     --text-tertiary: 32 7% 59%;
-    --text-muted: 32 6% 56%;
+    --text-muted: 31 3.5% 58.8%;
     --text-disabled: 30 5% 34%;
 
     /* Accent — dark mode (§1.4) */
@@ -331,7 +346,7 @@
     --text-primary: 232 18% 10%;
     --text-secondary: 232 12% 26%;
     --text-tertiary: 232 9% 40%;
-    --text-muted: 232 8% 43%;
+    --text-muted: 221 5% 40.6%;
     --text-disabled: 232 8% 68%;
     --accent: 243 62% 55%;
     --accent-hover: 243 64% 47%;
@@ -359,7 +374,7 @@
     --text-primary: 230 16% 93%;
     --text-secondary: 230 11% 75%;
     --text-tertiary: 230 9% 59%;
-    --text-muted: 230 8% 55%;
+    --text-muted: 220 5.5% 59.5%;
     --text-disabled: 230 8% 34%;
     --accent: 242 84% 76%;
     --accent-hover: 242 88% 82%;
@@ -386,7 +401,7 @@
     --text-primary: 206 22% 11%;
     --text-secondary: 206 14% 26%;
     --text-tertiary: 206 10% 40%;
-    --text-muted: 206 9% 43%;
+    --text-muted: 202 6.6% 39.4%;
     --text-disabled: 206 9% 68%;
     --accent: 189 63% 32%;
     --accent-hover: 189 65% 26%;
@@ -414,7 +429,7 @@
     --text-primary: 200 18% 92%;
     --text-secondary: 202 12% 74%;
     --text-tertiary: 204 9% 59%;
-    --text-muted: 204 8% 55%;
+    --text-muted: 201 6.3% 59.3%;
     --text-disabled: 206 8% 34%;
     --accent: 186 50% 62%;
     --accent-hover: 186 54% 70%;
@@ -441,7 +456,7 @@
     --text-primary: 352 16% 11%;
     --text-secondary: 352 11% 26%;
     --text-tertiary: 352 8% 40%;
-    --text-muted: 352 7% 43%;
+    --text-muted: 354 3.8% 40.2%;
     --text-disabled: 352 7% 68%;
     --accent: 350 45% 42%;
     --accent-hover: 350 48% 35%;
@@ -469,7 +484,7 @@
     --text-primary: 355 16% 92%;
     --text-secondary: 352 10% 74%;
     --text-tertiary: 352 8% 59%;
-    --text-muted: 352 7% 55%;
+    --text-muted: 355 4.2% 60.2%;
     --text-disabled: 350 7% 34%;
     --accent: 352 48% 74%;
     --accent-hover: 352 52% 81%;
@@ -480,6 +495,98 @@
     --action-fg: 350 12% 9%;
     --ring: 352 48% 74%;
     --chart-1: 352 48% 74%;
+  }
+
+  /* High contrast, from the Display setting or from the system. Text at 7:1 or better, clear hairlines, a solid rail. */
+  :root[data-contrast="high"],
+  [data-theme="light"][data-preset][data-contrast="high"] {
+    --chrome-glass: var(--chrome);
+    --text-primary: 30 8% 4%;
+    --text-secondary: 30 6% 14%;
+    --text-tertiary: 30 5% 23%;
+    --text-muted: 30 5% 26%;
+    --border-subtle: 30 14% 12% / 0.24;
+    --border-default: 30 14% 12% / 0.42;
+    --border-strong: 30 14% 12% / 0.68;
+  }
+
+  :root.dark[data-contrast="high"],
+  [data-theme="dark"][data-preset][data-contrast="high"] {
+    --chrome-glass: var(--chrome);
+    --text-primary: 36 10% 98%;
+    --text-secondary: 35 8% 87%;
+    --text-tertiary: 32 6% 79%;
+    --text-muted: 32 6% 76%;
+    --border-subtle: 36 20% 96% / 0.24;
+    --border-default: 36 20% 96% / 0.42;
+    --border-strong: 36 20% 96% / 0.68;
+  }
+
+  @media (prefers-contrast: more) {
+    :root,
+    :root[data-theme="light"][data-preset] {
+      --chrome-glass: var(--chrome);
+      --text-primary: 30 8% 4%;
+      --text-secondary: 30 6% 14%;
+      --text-tertiary: 30 5% 23%;
+      --text-muted: 30 5% 26%;
+      --border-subtle: 30 14% 12% / 0.24;
+      --border-default: 30 14% 12% / 0.42;
+      --border-strong: 30 14% 12% / 0.68;
+    }
+
+    :root.dark,
+    :root[data-theme="dark"][data-preset] {
+      --chrome-glass: var(--chrome);
+      --text-primary: 36 10% 98%;
+      --text-secondary: 35 8% 87%;
+      --text-tertiary: 32 6% 79%;
+      --text-muted: 32 6% 76%;
+      --border-subtle: 36 20% 96% / 0.24;
+      --border-default: 36 20% 96% / 0.42;
+      --border-strong: 36 20% 96% / 0.68;
+    }
+  }
+
+  :root {
+    /* Window chrome: room for the macOS traffic lights under an overlay
+       title bar. Zero everywhere else. */
+    --titlebar-inset: 0px;
+
+    /* Density: how much room controls and rows take. */
+    --density-control-h: 2rem;
+    --density-row-py: 0.5rem;
+    --density-gap: 0.5rem;
+    --density-section-gap: 1.5rem;
+  }
+
+  [data-density="compact"] {
+    --density-control-h: 1.75rem;
+    --density-row-py: 0.3125rem;
+    --density-gap: 0.375rem;
+    --density-section-gap: 1rem;
+    --text-ui: 0.78125rem;
+    --text-sm: 0.84375rem;
+  }
+
+  [data-density="comfortable"] {
+    --density-control-h: 2.25rem;
+    --density-row-py: 0.6875rem;
+    --density-gap: 0.75rem;
+    --density-section-gap: 2rem;
+    --text-ui: 0.84375rem;
+    --text-sm: 0.90625rem;
+  }
+
+  [data-density="compact"] .settings-workspace .settings-section {
+    margin-bottom: var(--density-section-gap);
+  }
+  [data-density="comfortable"] .settings-workspace .settings-section {
+    margin-bottom: calc(var(--density-section-gap) * 1.15);
+  }
+  :is([data-density="compact"], [data-density="comfortable"]) .settings-workspace .settings-row {
+    padding-block: calc(var(--density-row-py) * 1.6);
+    gap: var(--density-gap);
   }
 
   /* Translucent sidebar: keep the page transparent so the macOS sidebar material
@@ -627,6 +734,18 @@
     outline: 2px solid hsl(var(--ring) / 0.9);
     outline-offset: 2px;
     box-shadow: none;
+  }
+
+  [data-contrast="high"] :focus-visible {
+    outline-width: 2.5px;
+    outline-color: hsl(var(--ring));
+  }
+
+  @media (prefers-contrast: more) {
+    :focus-visible {
+      outline-width: 2.5px;
+      outline-color: hsl(var(--ring));
+    }
   }
 
   /* Reduced-motion respect */
@@ -989,7 +1108,7 @@
 /* Reading surfaces share the journal's material and retain a visible workspace. */
 .source-reader {
   position: fixed;
-  z-index: 50;
+  z-index: var(--z-drawer);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1138,4 +1257,20 @@
 [data-theme-switching] *::before,
 [data-theme-switching] *::after {
   transition: none !important;
+}
+
+/* While the sliding indicator marks the active tab, the tab's own highlight would
+   double it and jump ahead of it. The keyboard focus ring stays. Unlayered, because
+   the highlight comes from utilities, which outrank every component rule. */
+[role="tablist"][data-indicator-active="true"][data-variant="pill"] > [role="tab"][data-state="active"] {
+  background: transparent;
+}
+[role="tablist"][data-indicator-active="true"][data-variant="pill"] > [role="tab"][data-state="active"]:not(:focus-visible) {
+  box-shadow: none;
+}
+[role="tablist"][data-indicator-active="true"][data-variant="underline"] > [role="tab"][data-state="active"] {
+  border-bottom-color: transparent;
+}
+[role="tablist"][data-indicator-active="true"][data-variant="underline"] > [role="tab"][data-state="active"]::after {
+  content: none;
 }

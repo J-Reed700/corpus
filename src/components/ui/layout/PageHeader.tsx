@@ -2,32 +2,53 @@ import { type ReactNode } from 'react';
 
 import { cn } from '@/lib/dom/utils';
 
+export type PageHeaderVariant = 'architectural' | 'editorial';
+
 /**
  * PageHeader
  *
- * The only page title component. Reading-column routes (Home, Search,
- * Import, Settings panes, Library) render exactly one of these at the top.
+ * The unified page title component shared across workspace (`architectural`)
+ * and long-form reading/journal (`editorial`) routes.
  *
- * - `title` is a noun. Crisp architectural sans, one line.
+ * - `variant`: `'architectural'` (default) renders crisp architectural sans;
+ *   `'editorial'` renders Source Serif 4 optical-display typography.
+ * - `title` is a noun, one line.
  * - `meta` is a single line of data ("1,247 documents · 2 folders"), never
  *   a sentence explaining the page.
  * - `actions` is an optional right-aligned cluster of small ghost or
  *   secondary buttons.
- *
  */
-interface PageHeaderProps {
+export interface PageHeaderProps {
   title: string;
   description?: string;
   meta?: ReactNode;
   actions?: ReactNode;
+  variant?: PageHeaderVariant;
   className?: string;
 }
 
-export function PageHeader({ title, description, meta, actions, className }: PageHeaderProps) {
+export function PageHeader({
+  title,
+  description,
+  meta,
+  actions,
+  variant = 'architectural',
+  className,
+}: PageHeaderProps) {
   return (
-    <header className={cn('mb-6 flex flex-wrap items-end justify-between gap-4', className)}>
+    <header
+      data-variant={variant}
+      className={cn('mb-[var(--density-section-gap)] flex flex-wrap items-end justify-between gap-4', className)}
+    >
       <div className="min-w-0">
-        <h1 className="font-sans text-3xl font-semibold leading-[1.15] tracking-[-0.025em] text-text-primary">
+        <h1
+          className={cn(
+            'text-text-primary',
+            variant === 'editorial'
+              ? 'editorial-display font-serif text-[clamp(1.875rem,3vw,2.5rem)] font-normal leading-[1.12] tracking-[-0.03em]'
+              : 'font-sans text-3xl font-semibold leading-[1.15] tracking-[-0.025em]',
+          )}
+        >
           {title}
         </h1>
         {description ? (

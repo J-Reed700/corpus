@@ -48,7 +48,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
     );
 
     return (
-      <Tooltip delayDuration={300}>
+      <Tooltip>
         <TooltipTrigger asChild>{button}</TooltipTrigger>
         <TooltipContent side={tooltipSide} sideOffset={6}>
           <span className="flex items-center gap-2">

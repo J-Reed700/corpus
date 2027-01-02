@@ -34,7 +34,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "overlay-fade fixed inset-0 z-50 bg-[hsl(var(--overlay))]",
+      "overlay-fade fixed inset-0 z-[var(--z-modal-backdrop)] bg-overlay",
       className
     )}
     {...props}
@@ -74,7 +74,7 @@ const DialogContent = React.forwardRef<
         forceMount={forceMount}
         data-modal={modal || undefined}
         className={unstyled ? className : cn(
-          "surface-pop fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-32px)] max-w-lg grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl bg-surface-overlay p-6 shadow-lg outline-hidden [translate:-50%_-50%]",
+          "surface-pop fixed left-1/2 top-1/2 z-[var(--z-modal)] grid w-[calc(100%-32px)] max-w-lg grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl bg-surface-overlay p-6 shadow-lg outline-hidden [translate:-50%_-50%]",
           className
         )}
         onOpenAutoFocus={(event) => {
