@@ -101,6 +101,64 @@ pub fn is_initialize_request(value: &Value) -> bool {
         == Some("initialize")
 }
 
+/// Returns the target `params.requestId` when `value` is a
+/// `notifications/cancelled` JSON-RPC notification.
+pub fn extract_cancelled_request_id(value: &Value) -> Option<Value> {
+    let obj = value.as_object()?;
+    if obj.get("id").is_some() {
+        return None;
+    }
+    if obj.get("method").and_then(Value::as_str) != Some("notifications/cancelled") {
+        return None;
+    }
+    obj.get("params")
+        .and_then(Value::as_object)
+        .and_then(|params| params.get("requestId"))
+        .filter(|id| id.is_string() || id.is_number())
+        .cloned()
+}
+
+/// Parses an HTTP 200 payload that may be either a single JSON-RPC object or a
+/// `text/event-stream` SSE body containing `data:` JSON-RPC frames, returning
+/// compact `\n`-terminated JSON lines.
+pub fn extract_response_json_lines(body: &[u8]) -> Result<Vec<String>, serde_json::Error> {
+    match compact_json_line(body) {
+        Ok(line) => Ok(vec![line]),
+        Err(json_err) => {
+            let Ok(text) = std::str::from_utf8(body) else {
+                return Err(json_err);
+            };
+            let mut frames = Vec::new();
+            let mut current_data = String::new();
+            for raw_line in text.lines() {
+                let line = raw_line.strip_suffix('\r').unwrap_or(raw_line);
+                if line.is_empty() {
+                    if !current_data.trim().is_empty() {
+                        frames.push(compact_json_line(current_data.as_bytes())?);
+                        current_data.clear();
+                    }
+                    continue;
+                }
+                if let Some(rest) = line.strip_prefix("data:") {
+                    let piece = rest.strip_prefix(' ').unwrap_or(rest);
+                    if !current_data.is_empty() {
+                        current_data.push('\n');
+                    }
+                    current_data.push_str(piece);
+                }
+            }
+            if !current_data.trim().is_empty() {
+                frames.push(compact_json_line(current_data.as_bytes())?);
+            }
+            if frames.is_empty() {
+                Err(json_err)
+            } else {
+                Ok(frames)
+            }
+        }
+    }
+}
+
 /// Extracts `result.protocolVersion` from a JSON-RPC `initialize` response body.
 pub fn extract_negotiated_protocol_version(body: &[u8]) -> Option<String> {
     let value: Value = serde_json::from_slice(body).ok()?;
@@ -202,5 +260,38 @@ mod tests {
     #[test]
     fn max_stdin_frame_bytes_matches_hub_jsonrpc_body_limit() {
         assert_eq!(MAX_STDIN_FRAME_BYTES, 1024 * 1024);
+    }
+
+    #[test]
+    fn extracts_cancelled_request_id_and_sse_json_frames() {
+        let cancel = json!({
+            "jsonrpc": "2.0",
+            "method": "notifications/cancelled",
+            "params": { "requestId": 77, "reason": "timeout" }
+        });
+        assert_eq!(extract_cancelled_request_id(&cancel), Some(json!(77)));
+
+        let not_notif = json!({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "notifications/cancelled",
+            "params": { "requestId": 77 }
+        });
+        assert_eq!(extract_cancelled_request_id(&not_notif), None);
+
+        let sse = concat!(
+            "event: message\n",
+            "data: {\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n\n",
+            "event: message\n",
+            "data: {\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"ok\":true}}\n\n"
+        )
+        .as_bytes();
+        assert_eq!(
+            extract_response_json_lines(sse).ok(),
+            Some(vec![
+                "{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}\n".to_owned(),
+                "{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"ok\":true}}\n".to_owned(),
+            ])
+        );
     }
 }

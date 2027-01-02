@@ -8846,7 +8846,6 @@ dependencies = [
  "lazy-regex",
  "lopdf",
  "lru",
- "notify",
  "objc2",
  "opener",
  "opentelemetry",

@@ -18,27 +18,28 @@ use sourcework_core::shared::error::{AppError, Result};
 /// The commit a revision names: a ref, a short or full id, `HEAD~2`, a tag
 /// (followed to the commit it tags).
 pub(crate) fn resolve(repo: &GixRepository, spec: &RevSpec) -> Result<CommitId> {
-    let handle = repo.handle();
-    let parsed = handle
-        .rev_parse(spec.as_str())
-        .map_err(|err| revision_error(spec, &err))?;
-    // A range (`a..b`) is a pair of revisions, not one.
-    let id = parsed
-        .single()
-        .ok_or_else(|| not_one_revision(spec.as_str()))?;
-    let object = id.object().map_err(|err| revision_error(spec, &err))?;
-    // A tree or a file is a thing git can name, but not a commit to review.
-    if !matches!(object.kind, gix::objs::Kind::Commit | gix::objs::Kind::Tag) {
-        return Err(not_a_commit(spec.as_str()));
-    }
-    let commit = object.peel_to_commit().map_err(|err| {
-        if err.is_not_found() {
-            no_revision(spec.as_str())
-        } else {
-            not_a_commit(spec.as_str())
+    repo.with_handle(|handle| {
+        let parsed = handle
+            .rev_parse(spec.as_str())
+            .map_err(|err| revision_error(spec, &err))?;
+        // A range (`a..b`) is a pair of revisions, not one.
+        let id = parsed
+            .single()
+            .ok_or_else(|| not_one_revision(spec.as_str()))?;
+        let object = id.object().map_err(|err| revision_error(spec, &err))?;
+        // A tree or a file is a thing git can name, but not a commit to review.
+        if !matches!(object.kind, gix::objs::Kind::Commit | gix::objs::Kind::Tag) {
+            return Err(not_a_commit(spec.as_str()));
         }
-    })?;
-    commit_id(&commit.id)
+        let commit = object.peel_to_commit().map_err(|err| {
+            if err.is_not_found() {
+                no_revision(spec.as_str())
+            } else {
+                not_a_commit(spec.as_str())
+            }
+        })?;
+        commit_id(&commit.id)
+    })
 }
 
 /// A revision gix couldn't resolve, as the person should hear it: ambiguous
@@ -68,16 +69,17 @@ pub(crate) fn merge_base(
     a: &CommitId,
     b: &CommitId,
 ) -> Result<Option<CommitId>> {
-    let handle = repo.handle();
-    let (a, b) = (object_id(a.as_str())?, object_id(b.as_str())?);
-    // A missing commit is "no such commit", not "no common ancestor".
-    lookup::commit_by_oid(&handle, a)?;
-    lookup::commit_by_oid(&handle, b)?;
-    handle
-        .merge_base(a, b)
-        .map_err(|err| read_failed("the repository's history", err))?
-        .map(|id| commit_id(&id))
-        .transpose()
+    repo.with_handle(|handle| {
+        let (a, b) = (object_id(a.as_str())?, object_id(b.as_str())?);
+        // A missing commit is "no such commit", not "no common ancestor".
+        lookup::commit_by_oid(handle, a)?;
+        lookup::commit_by_oid(handle, b)?;
+        handle
+            .merge_base(a, b)
+            .map_err(|err| read_failed("the repository's history", err))?
+            .map(|id| commit_id(&id))
+            .transpose()
+    })
 }
 
 /// Commits reachable from `range.head` and from none of `range.exclude`,
@@ -95,56 +97,58 @@ pub(crate) fn commits(
     if limit == 0 {
         return Ok(Vec::new());
     }
-    let handle = repo.handle();
-    let head = object_id(range.head.as_str())?;
-    lookup::commit_by_oid(&handle, head)?;
-    let hidden = range
-        .exclude
-        .iter()
-        .map(|id| object_id(id.as_str()))
-        .collect::<Result<Vec<_>>>()?;
-    let walk = handle
-        .rev_walk([head])
-        .with_hidden(hidden)
-        .sorting(Sorting::ByCommitTime(CommitTimeOrder::NewestFirst))
-        .all()
-        .map_err(|err| read_failed("the repository's history", err))?;
-    let mut found = Vec::new();
-    for item in walk {
-        let info = item.map_err(|err| read_failed("the repository's history", err))?;
-        if let Some(path) = path {
-            let parents: Vec<ObjectId> = info.parent_ids.iter().copied().collect();
-            if !touches(&handle, info.id, &parents, path)? {
-                continue;
+    repo.with_handle(|handle| {
+        let head = object_id(range.head.as_str())?;
+        lookup::commit_by_oid(handle, head)?;
+        let hidden = range
+            .exclude
+            .iter()
+            .map(|id| object_id(id.as_str()))
+            .collect::<Result<Vec<_>>>()?;
+        let walk = handle
+            .rev_walk([head])
+            .with_hidden(hidden)
+            .sorting(Sorting::ByCommitTime(CommitTimeOrder::NewestFirst))
+            .all()
+            .map_err(|err| read_failed("the repository's history", err))?;
+        let mut found = Vec::new();
+        for item in walk {
+            let info = item.map_err(|err| read_failed("the repository's history", err))?;
+            if let Some(path) = path {
+                let parents: Vec<ObjectId> = info.parent_ids.iter().copied().collect();
+                if !touches(handle, info.id, &parents, path)? {
+                    continue;
+                }
+            }
+            let commit = info.object().map_err(|err| read_failed("a commit", err))?;
+            found.push(summarize(&commit)?);
+            if found.len() >= limit {
+                break;
             }
         }
-        let commit = info.object().map_err(|err| read_failed("a commit", err))?;
-        found.push(summarize(&commit)?);
-        if found.len() >= limit {
-            break;
-        }
-    }
-    Ok(found)
+        Ok(found)
+    })
 }
 
 /// One commit in full.
 pub(crate) fn commit(repo: &GixRepository, id: &CommitId) -> Result<CommitDetail> {
-    let handle = repo.handle();
-    let commit = lookup::commit(&handle, id)?;
-    let message = commit
-        .message_raw()
-        .map_err(|err| read_failed("a commit message", err))?;
-    let committer = commit
-        .committer()
-        .map_err(|err| read_failed("a commit's committer", err))?;
-    let tree = commit
-        .tree_id()
-        .map_err(|err| read_failed("a commit's files", err))?;
-    Ok(CommitDetail {
-        summary: summarize(&commit)?,
-        message: message_text(message),
-        committer: signature(committer),
-        tree: tree_id(&tree)?,
+    repo.with_handle(|handle| {
+        let commit = lookup::commit(handle, id)?;
+        let message = commit
+            .message_raw()
+            .map_err(|err| read_failed("a commit message", err))?;
+        let committer = commit
+            .committer()
+            .map_err(|err| read_failed("a commit's committer", err))?;
+        let tree = commit
+            .tree_id()
+            .map_err(|err| read_failed("a commit's files", err))?;
+        Ok(CommitDetail {
+            summary: summarize(&commit)?,
+            message: message_text(message),
+            committer: signature(committer),
+            tree: tree_id(&tree)?,
+        })
     })
 }
 

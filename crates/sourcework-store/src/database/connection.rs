@@ -45,6 +45,17 @@ const WRITER_CACHE_SIZE_KIB: &str = "-16000";
 /// bound, which keeps it short on a large library.
 const ANALYSIS_LIMIT: u32 = 400;
 
+/// Prepared-statement LRU capacity per SQLite connection. Raised from SQLx's
+/// default of 100 because Sourcework's schema spans ~190 tables across
+/// documents, search, chat, memory, learning, review, and hub workflows;
+/// keeping 512 statements warm avoids repeated SQLite bytecode recompilation.
+const STATEMENT_CACHE_CAPACITY: usize = 512;
+
+/// Auxiliary SQLite worker threads allowed per connection for large sorts and
+/// index builds (`PRAGMA threads`), bounded to match the reader pool's
+/// concurrency budget.
+const SQLITE_WORKER_THREADS: &str = "4";
+
 pub struct DatabaseConnection {
     database: Database,
     /// Where a corrupt database was moved before a fresh one was created, when
@@ -164,12 +175,14 @@ impl DatabaseConnection {
             .filename(&db_path)
             .create_if_missing(false)
             .busy_timeout(BUSY_TIMEOUT)
+            .statement_cache_capacity(STATEMENT_CACHE_CAPACITY)
             .pragma("foreign_keys", "ON")
             .pragma("journal_mode", "WAL")
             .pragma("synchronous", "NORMAL")
             .pragma("journal_size_limit", JOURNAL_SIZE_LIMIT_BYTES)
             .pragma("temp_store", "MEMORY")
             .pragma("mmap_size", "268435456")
+            .pragma("threads", SQLITE_WORKER_THREADS)
             .analysis_limit(ANALYSIS_LIMIT)
             .optimize_on_close(false, None);
 
@@ -212,12 +225,14 @@ impl DatabaseConnection {
             .filename(db_path)
             .create_if_missing(true)
             .busy_timeout(BUSY_TIMEOUT)
+            .statement_cache_capacity(STATEMENT_CACHE_CAPACITY)
             .pragma("foreign_keys", "ON") // Enable foreign keys
             .pragma("journal_mode", "WAL") // Write-ahead logging for better concurrency
             .pragma("synchronous", "NORMAL") // Balance between safety and speed
             .pragma("journal_size_limit", JOURNAL_SIZE_LIMIT_BYTES) // Cap retained WAL size at 64 MiB
             .pragma("temp_store", "MEMORY") // Use memory for temp tables
             .pragma("mmap_size", "268435456") // 256MB mapped database cache
+            .pragma("threads", SQLITE_WORKER_THREADS) // Auxiliary sorter worker threads
             .analysis_limit(ANALYSIS_LIMIT)
             .optimize_on_close(false, None);
 
@@ -408,10 +423,24 @@ mod tests {
                     .unwrap(),
                 1
             );
+            assert_eq!(
+                sqlx::query_scalar::<_, i64>("PRAGMA threads")
+                    .fetch_one(&mut *conn)
+                    .await
+                    .unwrap(),
+                4
+            );
         }
         drop((first, second));
 
         let mut writer = database.begin_write().await.unwrap();
+        assert_eq!(
+            sqlx::query_scalar::<_, i64>("PRAGMA threads")
+                .fetch_one(&mut *writer)
+                .await
+                .unwrap(),
+            4
+        );
         assert_eq!(
             sqlx::query_scalar::<_, i64>("PRAGMA query_only")
                 .fetch_one(&mut *writer)
@@ -462,6 +491,7 @@ mod tests {
 
         assert_eq!(limit, i64::from(ANALYSIS_LIMIT));
         assert_eq!(limit, 400);
+        assert_eq!(STATEMENT_CACHE_CAPACITY, 512);
         connection.close().await.unwrap();
     }
 
@@ -728,5 +758,18 @@ mod tests {
         assert_eq!(ro_busy, expected_ms);
         r.commit().await.unwrap();
         ro.close().await;
+    }
+
+    #[test]
+    fn uuidv7_ids_are_version_7_and_time_ordered() {
+        let first = uuid::Uuid::now_v7();
+        std::thread::sleep(Duration::from_millis(2));
+        let second = uuid::Uuid::now_v7();
+        assert_eq!(first.get_version_num(), 7);
+        assert_eq!(second.get_version_num(), 7);
+        assert!(
+            first.to_string() < second.to_string(),
+            "UUIDv7 string representation must preserve chronological ordering: {first} vs {second}"
+        );
     }
 }

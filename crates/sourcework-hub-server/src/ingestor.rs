@@ -201,7 +201,7 @@ impl Ingestor for CasHubIngestor {
             Trust::Client
         };
         let params = AdoptDocumentParams {
-            document_id: Uuid::new_v4().to_string(),
+            document_id: Uuid::now_v7().to_string(),
             sha256: hex.clone(),
             library_path: library_path.to_string_lossy().into_owned(),
             filename: req.meta.filename.as_str().to_owned(),

@@ -171,7 +171,7 @@ pub async fn insert_memory_note_tx(
     now: &str,
 ) -> Result<(String, i64)> {
     let sequence = allocate_message_sequence_tx(tx, conv_id).await?;
-    let message_id = Uuid::new_v4().to_string();
+    let message_id = Uuid::now_v7().to_string();
     let digest = compute_digest(text);
     let tokens = i64::try_from(estimate_tokens(text)).unwrap_or(i64::MAX);
 
@@ -275,7 +275,7 @@ pub async fn bump_memory_state_tx(
 
     let op_id = match event_operation_id {
         Some(explicit) => explicit.to_owned(),
-        None => Uuid::new_v4().to_string(),
+        None => Uuid::now_v7().to_string(),
     };
     let ids_json = serde_json::to_string(item_ids).map_err(|err| {
         AppError::Serialization(format!("Failed to encode affected item ids: {err}"))
@@ -286,7 +286,7 @@ pub async fn bump_memory_state_tx(
          SELECT ?, ?, ?, memory_revision, ?, ? \
          FROM conversation_memory_state WHERE conversation_id = ?",
     )
-    .bind(Uuid::new_v4().to_string())
+    .bind(Uuid::now_v7().to_string())
     .bind(conv_id)
     .bind(&op_id)
     .bind(operation)
@@ -353,7 +353,7 @@ async fn insert_item_with_evidence_tx(
     item: NewMemoryItem<'_>,
     attrs: MemoryAttrs<'_>,
 ) -> Result<String> {
-    let item_id = Uuid::new_v4().to_string();
+    let item_id = Uuid::now_v7().to_string();
     sqlx::query(
         "INSERT INTO conversation_memory_items \
             (id, conversation_id, kind, label, created_at_sequence, \

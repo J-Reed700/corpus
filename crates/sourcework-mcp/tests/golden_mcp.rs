@@ -24,6 +24,7 @@ use sourcework_hub::ports::{AuditLog, GrantStore, MemoryRecall, PassageSearch, S
 use sourcework_hub::{Hub, ReadPorts};
 use sourcework_mcp::{
     generate_bearer_token, router, BearerTokens, OriginHostPolicy, MCP_PROTOCOL_VERSION_HEADER,
+    REQUEST_CANCELLED, RESOURCE_NOT_FOUND,
 };
 use tower::ServiceExt;
 
@@ -296,7 +297,7 @@ impl TestHarness {
 async fn initializes_across_supported_versions_and_accepts_initialized_notification() {
     let h = TestHarness::new(false, OriginHostPolicy::loopback());
 
-    for ver in ["2024-11-05", "2025-03-26", "2025-06-18"] {
+    for ver in ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"] {
         let (status, resp) = h
             .call_json(
                 &h.full_token,
@@ -313,6 +314,8 @@ async fn initializes_across_supported_versions_and_accepts_initialized_notificat
         assert_eq!(resp["result"]["protocolVersion"], ver);
         assert_eq!(resp["result"]["serverInfo"]["name"], "sourcework-hub");
         assert!(resp["result"]["capabilities"]["tools"].is_object());
+        assert!(resp["result"]["capabilities"]["resources"].is_object());
+        assert!(resp["result"]["capabilities"]["prompts"].is_object());
     }
 
     let (_, fallback) = h
@@ -327,7 +330,7 @@ async fn initializes_across_supported_versions_and_accepts_initialized_notificat
             }),
         )
         .await;
-    assert_eq!(fallback["result"]["protocolVersion"], "2025-06-18");
+    assert_eq!(fallback["result"]["protocolVersion"], "2025-11-25");
 
     let auth = format!("Bearer {}", h.full_token);
     let (status, _, body) = h
@@ -368,9 +371,22 @@ async fn tools_list_exposes_read_only_schemas_and_annotations() {
         assert_eq!(tool["annotations"]["idempotentHint"], true);
         assert_eq!(tool["annotations"]["openWorldHint"], false);
         assert_eq!(tool["inputSchema"]["type"], "object");
+        assert_eq!(tool["outputSchema"]["type"], "object");
     }
     assert!(tools[1]["inputSchema"]["properties"]["passageId"].is_object());
     assert!(tools[1]["inputSchema"]["properties"]["documentId"].is_object());
+
+    // Pre-2025-06-18 revisions omit `outputSchema`.
+    let (_, legacy_resp) = h
+        .call_json(
+            &h.full_token,
+            Some("2025-03-26"),
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }),
+        )
+        .await;
+    for tool in legacy_resp["result"]["tools"].as_array().unwrap() {
+        assert!(tool.get("outputSchema").is_none());
+    }
 }
 
 #[tokio::test]
@@ -901,4 +917,297 @@ async fn cors_preflight_and_allowlisted_origin_headers() {
     assert!(no_origin_headers
         .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
         .is_none());
+}
+
+#[tokio::test]
+async fn resources_and_prompts_wire_through_hub_read_ports_and_respect_grants() {
+    let h = TestHarness::new(false, OriginHostPolicy::loopback());
+
+    // resources/list & resources/templates/list
+    let (status, list_res) = h
+        .call_json(
+            &h.full_token,
+            Some("2025-11-25"),
+            json!({ "jsonrpc": "2.0", "id": 1, "method": "resources/list" }),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        list_res["result"]["resources"][0]["uri"],
+        "sourcework://memories"
+    );
+
+    let (_, tmpl_res) = h
+        .call_json(
+            &h.full_token,
+            Some("2025-11-25"),
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "resources/templates/list" }),
+        )
+        .await;
+    let templates = tmpl_res["result"]["resourceTemplates"].as_array().unwrap();
+    assert_eq!(templates.len(), 3);
+
+    // resources/read for memories & passage
+    let (_, read_mem) = h
+        .call_json(
+            &h.full_token,
+            Some("2025-11-25"),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 3,
+                "method": "resources/read",
+                "params": { "uri": "sourcework://memories" }
+            }),
+        )
+        .await;
+    assert!(read_mem["result"]["contents"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("Prefers Rust over Go"));
+
+    let (_, read_passage) = h
+        .call_json(
+            &h.full_token,
+            Some("2025-11-25"),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 4,
+                "method": "resources/read",
+                "params": { "uri": "sourcework://passage/passage-1" }
+            }),
+        )
+        .await;
+    assert!(read_passage["result"]["contents"][0]["text"]
+        .as_str()
+        .unwrap()
+        .contains("Full passage body."));
+
+    let (_, read_missing) = h
+        .call_json(
+            &h.full_token,
+            Some("2025-11-25"),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 5,
+                "method": "resources/read",
+                "params": { "uri": "sourcework://passage/missing" }
+            }),
+        )
+        .await;
+    assert_eq!(read_missing["error"]["code"], RESOURCE_NOT_FOUND);
+
+    // Scoped client cannot read memories of an ungranted vault.
+    let (_, forbidden_vault) = h
+        .call_json(
+            &h.work_only_token,
+            Some("2025-11-25"),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 6,
+                "method": "resources/read",
+                "params": { "uri": "sourcework://vault/finance/memories" }
+            }),
+        )
+        .await;
+    assert_eq!(forbidden_vault["error"]["code"], -32602);
+
+    // prompts/list & prompts/get
+    let (_, prompts_list) = h
+        .call_json(
+            &h.full_token,
+            Some("2025-11-25"),
+            json!({ "jsonrpc": "2.0", "id": 7, "method": "prompts/list" }),
+        )
+        .await;
+    let prompt_names: Vec<&str> = prompts_list["result"]["prompts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        prompt_names,
+        vec!["search-library", "recall-context", "review-source"]
+    );
+
+    let (_, prompt_res) = h
+        .call_json(
+            &h.full_token,
+            Some("2025-11-25"),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 8,
+                "method": "prompts/get",
+                "params": {
+                    "name": "search-library",
+                    "arguments": { "query": "memory architecture" }
+                }
+            }),
+        )
+        .await;
+    assert_eq!(prompt_res["result"]["messages"][0]["role"], "user");
+    assert!(prompt_res["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .unwrap()
+        .contains("Notes on Memory"));
+
+    let (_, recall_prompt) = h
+        .call_json(
+            &h.full_token,
+            Some("2025-11-25"),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 9,
+                "method": "prompts/get",
+                "params": { "name": "recall-context" }
+            }),
+        )
+        .await;
+    assert!(recall_prompt["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .unwrap()
+        .contains("Prefers Rust over Go"));
+
+    let (_, missing_arg) = h
+        .call_json(
+            &h.full_token,
+            Some("2025-11-25"),
+            json!({
+                "jsonrpc": "2.0",
+                "id": 10,
+                "method": "prompts/get",
+                "params": { "name": "search-library", "arguments": {} }
+            }),
+        )
+        .await;
+    assert_eq!(missing_arg["error"]["code"], -32602);
+}
+
+#[tokio::test]
+async fn notifications_cancelled_aborts_active_request_for_matching_client_only() {
+    struct BlockingSearch {
+        started: Arc<tokio::sync::Notify>,
+        release: Arc<tokio::sync::Notify>,
+    }
+
+    #[async_trait]
+    impl PassageSearch for BlockingSearch {
+        async fn search(
+            &self,
+            _q: &PassageQuery,
+            _scope: &EffectiveScope,
+        ) -> HubResult<SearchPage<Passage>> {
+            self.started.notify_one();
+            self.release.notified().await;
+            Ok(SearchPage::ok(Vec::new()))
+        }
+    }
+
+    let started = Arc::new(tokio::sync::Notify::new());
+    let release = Arc::new(tokio::sync::Notify::new());
+    let grants = Arc::new(InMemoryGrants::default());
+    let (tok_a, digest_a) = generate_bearer_token();
+    let (tok_b, digest_b) = generate_bearer_token();
+    grants.insert(
+        digest_a,
+        "client-a",
+        Grant::read_only(VaultSelector::all(), GrantableSensitivity::PERSONAL),
+    );
+    grants.insert(
+        digest_b,
+        "client-b",
+        Grant::read_only(VaultSelector::all(), GrantableSensitivity::PERSONAL),
+    );
+
+    let hub = Hub::builder(
+        InstanceId::new("inst-hub").unwrap(),
+        ReadPorts {
+            search: Arc::new(BlockingSearch {
+                started: Arc::clone(&started),
+                release: Arc::clone(&release),
+            }),
+            reader: Arc::new(FakeReader),
+            recall: Arc::new(FakeRecall),
+        },
+        Arc::new(NoopAudit),
+    )
+    .build();
+    let auth = Arc::new(BearerTokens::new(Arc::clone(&grants) as Arc<dyn GrantStore>));
+    let app = router(hub, auth, OriginHostPolicy::loopback());
+
+    let app_for_req = app.clone();
+    let auth_a = format!("Bearer {tok_a}");
+    let slow_req = tokio::spawn(async move {
+        let req = Request::builder()
+            .method("POST")
+            .uri("/mcp")
+            .header(header::HOST, "127.0.0.1:7420")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::AUTHORIZATION, auth_a)
+            .header(MCP_PROTOCOL_VERSION_HEADER, "2025-11-25")
+            .body(Body::from(
+                json!({
+                    "jsonrpc": "2.0",
+                    "id": "req-cancel-1",
+                    "method": "tools/call",
+                    "params": { "name": "search", "arguments": { "query": "slow" } }
+                })
+                .to_string(),
+            ))
+            .unwrap();
+        let resp = app_for_req.oneshot(req).await.unwrap();
+        let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+        serde_json::from_slice::<Value>(&bytes).unwrap()
+    });
+
+    started.notified().await;
+
+    // Client B cannot cancel client A's request.
+    let wrong_cancel = Request::builder()
+        .method("POST")
+        .uri("/mcp")
+        .header(header::HOST, "127.0.0.1:7420")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::AUTHORIZATION, format!("Bearer {tok_b}"))
+        .header(MCP_PROTOCOL_VERSION_HEADER, "2025-11-25")
+        .body(Body::from(
+            json!({
+                "jsonrpc": "2.0",
+                "method": "notifications/cancelled",
+                "params": { "requestId": "req-cancel-1" }
+            })
+            .to_string(),
+        ))
+        .unwrap();
+    let wrong_resp = app.clone().oneshot(wrong_cancel).await.unwrap();
+    assert_eq!(wrong_resp.status(), StatusCode::ACCEPTED);
+    tokio::task::yield_now().await;
+    assert!(!slow_req.is_finished());
+
+    // Client A cancels its own request and receives REQUEST_CANCELLED immediately.
+    let cancel_req = Request::builder()
+        .method("POST")
+        .uri("/mcp")
+        .header(header::HOST, "127.0.0.1:7420")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::AUTHORIZATION, format!("Bearer {tok_a}"))
+        .header(MCP_PROTOCOL_VERSION_HEADER, "2025-11-25")
+        .body(Body::from(
+            json!({
+                "jsonrpc": "2.0",
+                "method": "notifications/cancelled",
+                "params": { "requestId": "req-cancel-1", "reason": "user aborted" }
+            })
+            .to_string(),
+        ))
+        .unwrap();
+    let cancel_resp = app.clone().oneshot(cancel_req).await.unwrap();
+    assert_eq!(cancel_resp.status(), StatusCode::ACCEPTED);
+
+    let cancelled_body = tokio::time::timeout(std::time::Duration::from_secs(2), slow_req)
+        .await
+        .expect("cancelled request must finish promptly")
+        .unwrap();
+    assert_eq!(cancelled_body["id"], "req-cancel-1");
+    assert_eq!(cancelled_body["error"]["code"], REQUEST_CANCELLED);
 }

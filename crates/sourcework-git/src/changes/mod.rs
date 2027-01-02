@@ -35,56 +35,57 @@ pub(crate) fn changes(
     to: &TreeSource,
     options: &ChangeOptions,
 ) -> Result<ChangeSet> {
-    let handle = repo.handle();
-    let config = Config::read(&handle);
-    let wants_untracked = |source: &TreeSource| {
-        matches!(source, TreeSource::Worktree { untracked: true }) && config.untracked
-    };
-    let reads_worktree = |source: &TreeSource| matches!(source, TreeSource::Worktree { .. });
-    let worktree_state = if reads_worktree(from) || reads_worktree(to) {
-        let files = Files::new(&repo.root, &handle)?;
-        let any_untracked = wants_untracked(from) || wants_untracked(to);
-        let walked = worktree::walk(&handle, any_untracked.then_some(options.max_untracked))?;
-        Some((files, walked))
-    } else {
-        None
-    };
-    let load = |source: &TreeSource| -> Result<Vec<Entry>> {
-        match (source, &worktree_state) {
-            (TreeSource::Empty, _) => Ok(Vec::new()),
-            (TreeSource::Commit(id), _) => view::commit_entries(&handle, id),
-            (TreeSource::Index, _) => view::index_entries(&handle, false),
-            (TreeSource::Worktree { .. }, Some((files, walked))) => {
-                view::worktree_entries(&handle, files, walked, wants_untracked(source))
+    repo.with_handle(|handle| {
+        let config = Config::read(handle);
+        let wants_untracked = |source: &TreeSource| {
+            matches!(source, TreeSource::Worktree { untracked: true }) && config.untracked
+        };
+        let reads_worktree = |source: &TreeSource| matches!(source, TreeSource::Worktree { .. });
+        let worktree_state = if reads_worktree(from) || reads_worktree(to) {
+            let files = Files::new(&repo.root, handle)?;
+            let any_untracked = wants_untracked(from) || wants_untracked(to);
+            let walked = worktree::walk(handle, any_untracked.then_some(options.max_untracked))?;
+            Some((files, walked))
+        } else {
+            None
+        };
+        let load = |source: &TreeSource| -> Result<Vec<Entry>> {
+            match (source, &worktree_state) {
+                (TreeSource::Empty, _) => Ok(Vec::new()),
+                (TreeSource::Commit(id), _) => view::commit_entries(handle, id),
+                (TreeSource::Index, _) => view::index_entries(handle, false),
+                (TreeSource::Worktree { .. }, Some((files, walked))) => {
+                    view::worktree_entries(handle, files, walked, wants_untracked(source))
+                }
+                // Unreachable: the state is built whenever a side is the worktree.
+                (TreeSource::Worktree { .. }, None) => Ok(Vec::new()),
             }
-            // Unreachable: the state is built whenever a side is the worktree.
-            (TreeSource::Worktree { .. }, None) => Ok(Vec::new()),
-        }
-    };
-    let untracked_truncated = worktree_state.as_ref().is_some_and(|(_, walked)| {
-        walked.untracked_more && (wants_untracked(from) || wants_untracked(to))
-    });
-    let sorted = match (as_tree(&handle, from)?, as_tree(&handle, to)?) {
-        (Some(old), Some(new)) => treediff::between(&mut Odb(&handle), b"", old, new)?,
-        _ => Sorted::merge(load(from)?, load(to)?),
-    };
-    let rename_settings =
-        options
-            .renames
-            .filter(|_| config.renames)
-            .map(|rename| renames::Settings {
-                similarity: rename.similarity,
-                limit: rename.limit,
-                copies: rename.copies,
-            });
-    let mut files = records(&handle, worktree_state.as_ref(), sorted, rename_settings)?;
-    files.sort_by(|a, b| a.path.cmp(&b.path));
-    let truncated = files.len() > options.max_files;
-    files.truncate(options.max_files);
-    Ok(ChangeSet {
-        files,
-        truncated,
-        untracked_truncated,
+        };
+        let untracked_truncated = worktree_state.as_ref().is_some_and(|(_, walked)| {
+            walked.untracked_more && (wants_untracked(from) || wants_untracked(to))
+        });
+        let sorted = match (as_tree(handle, from)?, as_tree(handle, to)?) {
+            (Some(old), Some(new)) => treediff::between(&mut Odb(handle), b"", old, new)?,
+            _ => Sorted::merge(load(from)?, load(to)?),
+        };
+        let rename_settings =
+            options
+                .renames
+                .filter(|_| config.renames)
+                .map(|rename| renames::Settings {
+                    similarity: rename.similarity,
+                    limit: rename.limit,
+                    copies: rename.copies,
+                });
+        let mut files = records(handle, worktree_state.as_ref(), sorted, rename_settings)?;
+        files.sort_by(|a, b| a.path.cmp(&b.path));
+        let truncated = files.len() > options.max_files;
+        files.truncate(options.max_files);
+        Ok(ChangeSet {
+            files,
+            truncated,
+            untracked_truncated,
+        })
     })
 }
 

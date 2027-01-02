@@ -83,8 +83,8 @@ impl HubMemoryForwardingService {
     ) -> Result<String> {
         let (action_tag, nonce) = match &revision {
             RevisionAction::Correct { .. } => ("correct", memory_item_id.to_owned()),
-            RevisionAction::Forget => ("forget", Uuid::new_v4().to_string()),
-            RevisionAction::Verify => ("verify", Uuid::new_v4().to_string()),
+            RevisionAction::Forget => ("forget", Uuid::now_v7().to_string()),
+            RevisionAction::Verify => ("verify", Uuid::now_v7().to_string()),
         };
         let payload = MemoryForwardJobPayload {
             memory_item_id: memory_item_id.to_owned(),
@@ -135,8 +135,8 @@ impl HubMemoryForwardingService {
     ) -> Result<String> {
         let (action_tag, nonce) = match &revision {
             RevisionAction::Correct { .. } => ("correct", memory_item_id.to_owned()),
-            RevisionAction::Forget => ("forget", Uuid::new_v4().to_string()),
-            RevisionAction::Verify => ("verify", Uuid::new_v4().to_string()),
+            RevisionAction::Forget => ("forget", Uuid::now_v7().to_string()),
+            RevisionAction::Verify => ("verify", Uuid::now_v7().to_string()),
         };
         let payload = MemoryForwardJobPayload {
             memory_item_id: memory_item_id.to_owned(),
@@ -181,7 +181,7 @@ impl HubMemoryForwardingService {
             if forward.is_queued {
                 continue;
             }
-            let operation_id = Uuid::new_v4().to_string();
+            let operation_id = Uuid::now_v7().to_string();
             match self.jobs.retry(&forward.job_id, &operation_id).await {
                 Ok(_) => queued += 1,
                 Err(error) => tracing::warn!(

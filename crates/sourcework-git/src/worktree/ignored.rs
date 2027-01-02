@@ -26,40 +26,41 @@ pub(crate) fn of(repo: &GixRepository, paths: &[RepoPath]) -> Result<Vec<bool>> 
     if paths.is_empty() {
         return Ok(Vec::new());
     }
-    let handle = repo.handle();
-    let files = Files::new(&repo.root, &handle)?;
-    let index = handle
-        .index_or_empty()
-        .map_err(|err| read_failed("the repository's ignore rules", err))?;
-    let mut stack = handle
-        .excludes(&index, None, Source::WorktreeThenIdMappingIfNotSkipped)
-        .map_err(|err| read_failed("the repository's ignore rules", err))?
-        .detach();
-    paths
-        .iter()
-        .map(|path| -> Result<bool> {
-            // A path through a symlink out of the folder is not looked into:
-            // no ignore file of whatever it leads to is read for it.
-            if !files.within(path.as_str()) {
-                return Ok(false);
-            }
-            let folder = files.is_folder(path);
-            let tracked = if folder {
-                let prefix = format!("{}/", path.as_str());
-                index
-                    .prefixed_entries_range(prefix.as_bytes().as_bstr())
-                    .is_some()
-            } else {
-                index.entry_range(path_bytes(path)).is_some()
-            };
-            if tracked {
-                return Ok(false);
-            }
-            let mode = folder.then_some(gix::index::entry::Mode::DIR);
-            let platform = stack
-                .at_entry(path_bytes(path), mode, &handle.objects)
-                .map_err(|err| read_failed("the repository's ignore rules", err))?;
-            Ok(platform.is_excluded())
-        })
-        .collect()
+    repo.with_handle(|handle| {
+        let files = Files::new(&repo.root, handle)?;
+        let index = handle
+            .index_or_empty()
+            .map_err(|err| read_failed("the repository's ignore rules", err))?;
+        let mut stack = handle
+            .excludes(&index, None, Source::WorktreeThenIdMappingIfNotSkipped)
+            .map_err(|err| read_failed("the repository's ignore rules", err))?
+            .detach();
+        paths
+            .iter()
+            .map(|path| -> Result<bool> {
+                // A path through a symlink out of the folder is not looked into:
+                // no ignore file of whatever it leads to is read for it.
+                if !files.within(path.as_str()) {
+                    return Ok(false);
+                }
+                let folder = files.is_folder(path);
+                let tracked = if folder {
+                    let prefix = format!("{}/", path.as_str());
+                    index
+                        .prefixed_entries_range(prefix.as_bytes().as_bstr())
+                        .is_some()
+                } else {
+                    index.entry_range(path_bytes(path)).is_some()
+                };
+                if tracked {
+                    return Ok(false);
+                }
+                let mode = folder.then_some(gix::index::entry::Mode::DIR);
+                let platform = stack
+                    .at_entry(path_bytes(path), mode, &handle.objects)
+                    .map_err(|err| read_failed("the repository's ignore rules", err))?;
+                Ok(platform.is_excluded())
+            })
+            .collect()
+    })
 }

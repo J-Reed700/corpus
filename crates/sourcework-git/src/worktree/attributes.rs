@@ -19,13 +19,13 @@ const DIFF: &str = "diff";
 const FILTER: &str = "filter";
 
 pub(crate) fn of(repo: &GixRepository, path: &RepoPath) -> Result<PathAttributes> {
-    lookup(&repo.handle(), path)
+    repo.with_handle(|handle| lookup(handle, path))
 }
 
 /// The attributes of each of `paths`, sharing one load of the staged files
 /// and the `.gitattributes` files between them.
 pub(crate) fn of_all(repo: &GixRepository, paths: &[RepoPath]) -> Vec<Result<PathAttributes>> {
-    lookup_all(&repo.handle(), paths)
+    repo.with_handle(|handle| lookup_all(handle, paths))
 }
 
 /// The attributes of `path` as the worktree's `.gitattributes` files give them,

@@ -64,7 +64,7 @@ reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-
 rust-stemmers = "1.2"
 # The two reqwest itself uses to find and check the machine's trusted
 # certificates, so those can be read once (sourcework-http's client.rs).
-rustls = { version = "0.23", default-features = false, features = ["std"] }
+rustls = { version = "0.23", default-features = false, features = ["std", "ring", "tls12"] }
 rustls-native-certs = "0.8"
 serde = { version = "1.0", features = ["derive"] }
 # preserve_order: a JSON schema's properties reach the grammar in the order
@@ -88,7 +88,7 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"]
 unicode-normalization = "0.1"
 url = "2.5"
 urlencoding = "2.1.3"
-uuid = { version = "1.6", features = ["v4", "v5", "serde"] }
+uuid = { version = "1.6", features = ["v4", "v5", "v7", "serde"] }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

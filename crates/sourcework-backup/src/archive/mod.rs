@@ -10,6 +10,7 @@
 
 use std::path::{Path, PathBuf};
 
+pub mod chunker;
 pub mod config;
 pub mod crypto;
 pub mod format;

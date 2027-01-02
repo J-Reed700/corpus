@@ -70,7 +70,7 @@ pub fn run_id() -> &'static str {
     // global-state: the process's own id, as its pid is; each intent it records
     // must carry the one value.
     static RUN_ID: OnceLock<String> = OnceLock::new();
-    RUN_ID.get_or_init(|| uuid::Uuid::new_v4().to_string())
+    RUN_ID.get_or_init(|| uuid::Uuid::now_v7().to_string())
 }
 
 /// SQL recording a release of `name` for every row `from` selects, for a

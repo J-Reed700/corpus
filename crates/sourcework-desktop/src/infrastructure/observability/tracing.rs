@@ -139,6 +139,7 @@ pub fn init_otel_tracing(
 
     tracing_subscriber::registry()
         .with(env_filter)
+        .with(super::ring::local_metrics_layer())
         .with(telemetry)
         .with(fmt_layer)
         .with(file_layer)
@@ -214,6 +215,7 @@ pub fn init_regular_tracing() {
 
     tracing_subscriber::registry()
         .with(env_filter)
+        .with(super::ring::local_metrics_layer())
         .with(fmt_layer)
         .with(file_layer)
         .init();
@@ -228,6 +230,7 @@ pub fn init_regular_tracing() {
 /// spans is exported. Without this, spans from the last few seconds of
 /// execution are silently lost.
 pub fn shutdown_tracing() {
+    super::ring::log_shutdown_summary();
     tracing::info!("Shutting down tracing");
 
     #[cfg(feature = "otel")]

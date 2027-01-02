@@ -4,7 +4,10 @@ use std::time::Duration;
 use bytes::Bytes;
 use http::{Response, StatusCode};
 
-use super::{loopback_client_builder, reqwest_client_builder, trusted_roots};
+use super::{
+    loopback_client_builder, reqwest_client_builder, shared_client, shared_loopback_client,
+    shared_tls_config, trusted_roots,
+};
 
 const FRAMES: usize = 2_000;
 const FRAME: &[u8] = b"data: {}\n\n";
@@ -77,11 +80,35 @@ async fn a_reader_that_falls_behind_keeps_the_connection() {
 #[test]
 fn every_client_shares_one_reading_of_the_trusted_certificates() {
     let first = trusted_roots().expect("this machine trusts no certificate");
+    let tls_first = shared_tls_config().expect("prebuilt rustls ClientConfig should exist");
     reqwest_client_builder()
         .build()
-        .expect("a client takes every certificate in the list");
+        .expect("a client takes the prebuilt rustls ClientConfig");
     let later = trusted_roots().expect("this machine trusts no certificate");
+    let tls_later = shared_tls_config().expect("prebuilt rustls ClientConfig should exist");
     assert!(std::ptr::eq(first, later));
+    assert!(std::sync::Arc::ptr_eq(&tls_first, &tls_later));
+    assert_eq!(
+        tls_first.alpn_protocols,
+        vec![b"h2".to_vec(), b"http/1.1".to_vec()]
+    );
+}
+
+#[test]
+fn shared_clients_and_custom_builders_build_cleanly() {
+    let _public_a = shared_client().expect("shared public client builds");
+    let _public_b = shared_client().expect("shared public client clones");
+    let _loop_a = shared_loopback_client().expect("shared loopback client builds");
+    let _loop_b = shared_loopback_client().expect("shared loopback client clones");
+
+    // Custom builders (cookie jars, redirect overrides, timeouts) still work
+    // cleanly on top of the prebuilt TLS configuration.
+    reqwest_client_builder()
+        .cookie_store(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(5))
+        .build()
+        .expect("custom builder with cookie jar builds cleanly");
 }
 
 #[tokio::test]

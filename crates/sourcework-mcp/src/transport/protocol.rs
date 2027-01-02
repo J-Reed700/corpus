@@ -23,14 +23,18 @@ use sourcework_hub::Hub;
 
 use crate::auth::{require_auth, BearerTokens};
 use crate::blobs::{handle_blob_get, handle_blob_head, handle_blob_put};
+use crate::cancellation::{InFlightRequests, REQUEST_CANCELLED};
 use crate::jsonrpc::{
     accepted_notification, error_response, ok_response, JsonRpcRequest, INVALID_PARAMS,
     INVALID_REQUEST, METHOD_NOT_FOUND, PARSE_ERROR,
 };
+use crate::prompts;
 use crate::render;
+use crate::resources;
 use crate::schema::{
-    tool_definitions, EvidenceArg, ImportArgs, ReadParams, RecallParams, RememberArgs, ReviseArgs,
-    SearchParams, TOOL_IMPORT, TOOL_READ, TOOL_RECALL, TOOL_REMEMBER, TOOL_REVISE, TOOL_SEARCH,
+    tool_definitions_for, EvidenceArg, ImportArgs, ReadParams, RecallParams, RememberArgs,
+    ReviseArgs, SearchParams, TOOL_IMPORT, TOOL_READ, TOOL_RECALL, TOOL_REMEMBER, TOOL_REVISE,
+    TOOL_SEARCH,
 };
 use crate::security::{enforce_origin_host, OriginHostPolicy};
 use crate::sync::{handle_proposal_withdraw, handle_sync_documents, handle_sync_memories};
@@ -52,6 +56,14 @@ pub const MAX_JSONRPC_BODY_BYTES: usize = 1024 * 1024;
 #[derive(Clone)]
 pub(crate) struct AppState {
     pub(crate) hub: Hub,
+    pub(crate) in_flight: InFlightRequests,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CancelledNotificationParams {
+    #[serde(default)]
+    request_id: Option<Value>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -71,9 +83,9 @@ struct InitializeParams {
 /// Builds the stateless Streamable HTTP MCP [`Router`].
 ///
 /// Routes:
-/// - `POST /mcp`: authenticated JSON-RPC 2.0 endpoint supporting `2025-06-18`,
-///   `2025-03-26`, and `2024-11-05` with no `Mcp-Session-Id` requirement (1 MiB
-///   body limit applied specifically to this route).
+/// - `POST /mcp`: authenticated JSON-RPC 2.0 endpoint supporting `2025-11-25`,
+///   `2025-06-18`, `2025-03-26`, and `2024-11-05` with no `Mcp-Session-Id`
+///   requirement (1 MiB body limit applied specifically to this route).
 /// - `GET|HEAD|PUT /v1/blobs/{sha256}`: authenticated streaming blob endpoint
 ///   with `DefaultBodyLimit::disable()` so uploads/downloads stream without
 ///   buffering whole payloads in RAM.
@@ -92,7 +104,10 @@ struct InitializeParams {
 /// unauthenticated requests are rejected on headers with zero body bytes
 /// buffered.
 pub fn router(hub: Hub, auth: Arc<BearerTokens>, security: OriginHostPolicy) -> Router {
-    let state = AppState { hub };
+    let state = AppState {
+        hub,
+        in_flight: InFlightRequests::new(),
+    };
     let authenticated = Router::new()
         .route(
             "/mcp",
@@ -167,19 +182,50 @@ async fn handle_mcp_post(
     }
 
     if req.is_notification() {
+        if req.method == "notifications/cancelled" {
+            if let Some(params) = req.params {
+                if let Ok(parsed) = serde_json::from_value::<CancelledNotificationParams>(params) {
+                    if let Some(request_id) = parsed.request_id {
+                        state.in_flight.cancel(principal.client(), &request_id);
+                    }
+                }
+            }
+        }
         return accepted_notification();
     }
 
     let id = req.id.unwrap_or(Value::Null);
-    dispatch_request(
-        &state.hub,
-        &principal,
-        header_version,
-        id,
-        req.method,
-        req.params,
-    )
-    .await
+    let registered = state.in_flight.register(principal.client().clone(), &id);
+    match registered {
+        Some((token, _guard)) => {
+            let cancel_id = id.clone();
+            tokio::select! {
+                biased;
+                () = token.cancelled() => {
+                    error_response(cancel_id, REQUEST_CANCELLED, "request cancelled by client")
+                }
+                response = dispatch_request(
+                    &state.hub,
+                    &principal,
+                    header_version,
+                    id,
+                    req.method,
+                    req.params,
+                ) => response,
+            }
+        }
+        None => {
+            dispatch_request(
+                &state.hub,
+                &principal,
+                header_version,
+                id,
+                req.method,
+                req.params,
+            )
+            .await
+        }
+    }
 }
 
 async fn dispatch_request(
@@ -195,9 +241,23 @@ async fn dispatch_request(
         "ping" => ok_response(id, json!({})),
         "tools/list" => ok_response(
             id,
-            json!({ "tools": tool_definitions(hub.available_to(principal)) }),
+            json!({ "tools": tool_definitions_for(header_version, hub.available_to(principal)) }),
         ),
         "tools/call" => handle_tool_call(hub, principal, header_version, id, params).await,
+        "resources/list" => ok_response(id, resources::list_resources(hub.available_to(principal))),
+        "resources/templates/list" => ok_response(
+            id,
+            resources::list_resource_templates(hub.available_to(principal)),
+        ),
+        "resources/read" => match resources::read_resource(hub, principal, params).await {
+            Ok(result) => ok_response(id, result),
+            Err((code, message)) => error_response(id, code, message),
+        },
+        "prompts/list" => ok_response(id, prompts::list_prompts(hub.available_to(principal))),
+        "prompts/get" => match prompts::get_prompt(hub, principal, params).await {
+            Ok(result) => ok_response(id, result),
+            Err((code, message)) => error_response(id, code, message),
+        },
         _ => error_response(id, METHOD_NOT_FOUND, format!("method not found: {method}")),
     }
 }
@@ -220,6 +280,13 @@ fn handle_initialize(id: Value, params: Option<Value>) -> Response {
             "protocolVersion": negotiated.as_str(),
             "capabilities": {
                 "tools": {},
+                "resources": {
+                    "subscribe": false,
+                    "listChanged": false,
+                },
+                "prompts": {
+                    "listChanged": false,
+                },
             },
             "serverInfo": {
                 "name": SERVER_NAME,

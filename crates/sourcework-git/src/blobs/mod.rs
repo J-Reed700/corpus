@@ -36,9 +36,8 @@ pub(crate) fn read(
     source: &BlobSource,
     limits: &ReadLimits,
 ) -> Result<FileText> {
-    let handle = repo.handle();
-    match source {
-        BlobSource::Blob(id) => read_object(&handle, object_id(id.as_str())?, limits, false),
+    repo.with_handle(|handle| match source {
+        BlobSource::Blob(id) => read_object(handle, object_id(id.as_str())?, limits, false),
         BlobSource::IndexEntry(path) => {
             let index = handle
                 .index_or_empty()
@@ -50,7 +49,7 @@ pub(crate) fn read(
                 ),
                 // A sparse index keeps a collapsed folder as one entry; the
                 // file is in that folder's tree.
-                None => match view::sparse_entry_at(&handle, path)? {
+                None => match view::sparse_entry_at(handle, path)? {
                     Some((id, mode)) => (
                         id,
                         matches!(
@@ -66,10 +65,10 @@ pub(crate) fn read(
                     "{path} is a folder or a submodule, not a file."
                 )));
             }
-            read_object(&handle, id, limits, marked_binary(&handle, path))
+            read_object(handle, id, limits, marked_binary(handle, path))
         }
-        BlobSource::WorktreeFile(path) => read_worktree(repo, &handle, path, limits),
-    }
+        BlobSource::WorktreeFile(path) => read_worktree(repo, handle, path, limits),
+    })
 }
 
 /// Whether `.gitattributes` says the path has no text diff. A lookup that

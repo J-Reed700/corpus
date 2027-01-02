@@ -1,11 +1,12 @@
 //! An opened repository (design §5.3, §6.3).
 //!
-//! `GixRepository` holds gix's thread-safe repository and hands each call its
-//! own thread-local handle, so the port can be shared across the blocking pool
-//! without a lock. Opening is where the "read-only, runs nothing" guarantee is
-//! set up (see [`lock_down`]); every other module reads through [`handle`].
+//! `GixRepository` holds gix's thread-safe repository plus a bounded pool of
+//! warm thread-local handles, so sequential diff/blame/tree calls reuse each
+//! handle's 32 MiB decoded object cache across threads while concurrent calls
+//! never block. Opening is where the "read-only, runs nothing" guarantee is set
+//! up (see [`lock_down`]); every other module reads through [`with_handle`].
 //!
-//! [`handle`]: GixRepository::handle
+//! [`with_handle`]: GixRepository::with_handle
 
 use crate::error::{
     bare_repository, folder_error, not_a_folder, not_a_repository, read_failed, unrepresentable,
@@ -25,16 +26,89 @@ use sourcework_core::domain::git_review::{
     BlobRef, CommitId, FileMode, HeadState, LineSpan, ObjectFormat, RefName, RepoPath, RevSpec,
 };
 use sourcework_core::shared::error::{AppError, Result};
+use std::fmt;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 /// How much decoded object data a handle keeps for repeated lookups. Commit
 /// walks and tree diffs read the same trees again and again.
 const OBJECT_CACHE_BYTES: usize = 32 * 1024 * 1024;
 
+/// Physical memory bound on idle warm `gix::Repository` handles retained per
+/// open repository. Each handle caches up to [`OBJECT_CACHE_BYTES`] (32 MiB) of
+/// decoded git objects, so keeping at most 4 warm handles caps per-repo idle
+/// cache RSS at ~128 MiB while letting concurrent diff/blame/tree threads reuse
+/// warm object caches; bursts above this ceiling allocate transient handles on
+/// demand without blocking and drop them on release.
+const MAX_POOLED_HANDLES: usize = 4;
+
 /// Config sections that name programs: `filter.<driver>.clean/smudge/process`
 /// and `diff.<driver>.command/textconv`. gix would run a configured driver
 /// whenever an attribute names it, so none of them is loaded.
 const PROGRAM_SECTIONS: [&str; 2] = ["filter", "diff"];
+
+/// Thread-safe LIFO pool of warm `gix::Repository` handles.
+struct HandlePool {
+    handles: Mutex<Vec<gix::Repository>>,
+    #[cfg(test)]
+    created: std::sync::atomic::AtomicUsize,
+}
+
+impl HandlePool {
+    fn new() -> Self {
+        Self {
+            handles: Mutex::new(Vec::with_capacity(MAX_POOLED_HANDLES)),
+            #[cfg(test)]
+            created: std::sync::atomic::AtomicUsize::new(0),
+        }
+    }
+
+    fn pop(&self) -> Option<gix::Repository> {
+        self.handles
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .pop()
+    }
+
+    fn push(&self, handle: gix::Repository) {
+        let mut guard = self.handles.lock().unwrap_or_else(PoisonError::into_inner);
+        if guard.len() < MAX_POOLED_HANDLES {
+            guard.push(handle);
+        }
+    }
+
+    #[cfg(test)]
+    fn idle_len(&self) -> usize {
+        self.handles
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .len()
+    }
+
+    #[cfg(test)]
+    fn record_created(&self) {
+        self.created
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    #[cfg(test)]
+    fn created_count(&self) -> usize {
+        self.created.load(std::sync::atomic::Ordering::Relaxed)
+    }
+}
+
+impl fmt::Debug for HandlePool {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let idle = self
+            .handles
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .len();
+        f.debug_struct("HandlePool")
+            .field("idle_handles", &idle)
+            .finish()
+    }
+}
 
 #[derive(Debug)]
 pub(crate) struct GixRepository {
@@ -44,6 +118,7 @@ pub(crate) struct GixRepository {
     git_dir: PathBuf,
     common_dir: PathBuf,
     repo: gix::ThreadSafeRepository,
+    pool: HandlePool,
     object_format: ObjectFormat,
 }
 
@@ -101,22 +176,38 @@ impl GixRepository {
             git_dir,
             common_dir,
             repo: repo.into_sync(),
+            pool: HandlePool::new(),
             object_format,
         })
     }
 
-    /// A handle for one call: thread-local, with a cache for repeated lookups,
-    /// and with object writes kept in memory. Nothing here writes an object;
-    /// the memory is a second guard, so a write that slipped in could never
-    /// reach the repository.
-    pub(crate) fn handle(&self) -> gix::Repository {
+    fn create_handle(&self) -> gix::Repository {
+        #[cfg(test)]
+        self.pool.record_created();
         let mut handle = self.repo.to_thread_local().with_object_memory();
         handle.object_cache_size_if_unset(OBJECT_CACHE_BYTES);
         handle
     }
 
+    /// Runs `f` with a warm, read-only [`gix::Repository`] handle checked out
+    /// from the pool, returning it on normal exit so subsequent calls reuse its
+    /// 32 MiB decoded object cache.
+    ///
+    /// No lock is held while `f` executes, so concurrent threads run in
+    /// parallel and nested checkouts never deadlock. If `f` unwinds, the handle
+    /// is dropped rather than returned to the pool.
+    pub(crate) fn with_handle<T>(&self, f: impl FnOnce(&gix::Repository) -> T) -> T {
+        let handle = self.pool.pop().unwrap_or_else(|| self.create_handle());
+        let output = f(&handle);
+        self.pool.push(handle);
+        output
+    }
+
     pub(crate) fn head_state(&self) -> Result<HeadState> {
-        let handle = self.handle();
+        self.with_handle(Self::head_state_with)
+    }
+
+    pub(crate) fn head_state_with(handle: &gix::Repository) -> Result<HeadState> {
         let mut head = handle.head().map_err(|err| read_failed("HEAD", err))?;
         let name = head.referent_name().and_then(ids::ref_name);
         let (detached, unborn) = (head.is_detached(), head.is_unborn());
@@ -261,7 +352,7 @@ impl GitRepoIdentity for GixRepository {
     }
 
     fn remotes(&self) -> Result<Vec<Remote>> {
-        Ok(remotes::configured(&self.handle()))
+        Ok(self.with_handle(remotes::configured))
     }
 }
 
@@ -307,8 +398,9 @@ impl GitDiffPort for GixRepository {
     }
 
     fn entry_at(&self, commit: &CommitId, path: &RepoPath) -> Result<Option<BlobRef>> {
-        let handle = self.handle();
-        let Some((id, mode)) = lookup::entry_at(&handle, object_id(commit.as_str())?, path)? else {
+        let oid = object_id(commit.as_str())?;
+        let Some((id, mode)) = self.with_handle(|handle| lookup::entry_at(handle, oid, path))?
+        else {
             return Ok(None);
         };
         // A folder or a submodule's commit has no file to read.
@@ -329,8 +421,7 @@ impl GitDiffPort for GixRepository {
         // No index file is the state of a repository nothing has been staged
         // in yet.
         let index = self
-            .handle()
-            .try_index()
+            .with_handle(gix::Repository::try_index)
             .map_err(|err| read_failed("the staged files", err))?;
         Ok(index.is_none_or(|index| index.entries().is_empty()))
     }

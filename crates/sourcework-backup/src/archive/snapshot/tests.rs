@@ -1025,3 +1025,50 @@ async fn a_snapshot_that_fails_while_clearing_keeps_the_tables_it_cleared_first(
     );
     snap.close().await;
 }
+
+#[test]
+fn multithreaded_zstd_payload_round_trips_with_standard_decoder() {
+    use super::payload::{create_zstd_encoder, zstd_worker_count};
+    use std::io::Write;
+
+    assert!(zstd_worker_count() >= 1);
+
+    let dir = tempdir().unwrap();
+    let db = dir.path().join("snapshot.db");
+    // Write a multi-megabyte repetitive + high-entropy file so libzstd spawns
+    // multiple compression jobs across worker threads and exercises frame
+    // assembly end-to-end.
+    let mut big = Vec::with_capacity(2 * 1024 * 1024);
+    for i in 0u32..(2 * 1024 * 1024 / 4) {
+        big.extend_from_slice(&i.wrapping_mul(2_654_435_761).to_le_bytes());
+    }
+    write_file(&db, &big);
+
+    // Direct encoder smoke test.
+    let mut compressed = Vec::new();
+    let mut encoder = create_zstd_encoder(&mut compressed, ZSTD_LEVEL).unwrap();
+    encoder.write_all(&big).unwrap();
+    encoder.finish().unwrap();
+    let decoded = zstd::stream::decode_all(Cursor::new(&compressed)).unwrap();
+    assert_eq!(decoded, big);
+
+    // Full v1 write_payload -> read_manifest / extract_payload compatibility.
+    let inputs = ArchiveInputs {
+        db_snapshot: db,
+        migration_version: Some(42),
+        app_version: "1.0.0".to_string(),
+        created_at: "2026-09-16T00:00:00Z".to_string(),
+        ..ArchiveInputs::default()
+    };
+    let mut archive_bytes = Vec::new();
+    let (manifest, _) = write_payload(&mut archive_bytes, &inputs, &mut |_| {}).unwrap();
+    assert_eq!(manifest.version, FORMAT_VERSION);
+    assert_eq!(manifest.total_plaintext_bytes, big.len() as u64);
+
+    let read_back = read_manifest(Cursor::new(&archive_bytes)).unwrap();
+    assert_eq!(read_back, manifest);
+
+    let dest = tempdir().unwrap();
+    let extracted = extract_payload(Cursor::new(&archive_bytes), dest.path(), &mut |_| {}).unwrap();
+    assert_eq!(std::fs::read(&extracted.db_file).unwrap(), big);
+}

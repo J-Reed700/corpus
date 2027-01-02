@@ -1,10 +1,14 @@
 //! MCP tool parameter schemas (`search`, `read`, `recall`, `import`, `remember`, `revise`)
 //! and `tools/list` metadata.
 
+use std::sync::LazyLock;
+
 use schemars::{schema_for, JsonSchema};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use sourcework_hub::AvailableOperations;
+
+use crate::version::ProtocolVersion;
 
 pub const TOOL_SEARCH: &str = "search";
 pub const TOOL_READ: &str = "read";
@@ -151,7 +155,7 @@ pub struct ReviseArgs {
 }
 
 /// Builds the JSON Schema object for a tool input parameter struct.
-fn input_schema<T: JsonSchema>() -> Value {
+fn build_input_schema<T: JsonSchema>() -> Value {
     let schema = schema_for!(T);
     let mut value = serde_json::to_value(schema).unwrap_or_else(|_| json!({ "type": "object" }));
     if let Some(obj) = value.as_object_mut() {
@@ -187,64 +191,281 @@ fn destructive_write_annotations() -> Value {
     })
 }
 
-/// Returns the `tools` array for the MCP `tools/list` response: one tool for
-/// each operation the hub offers the authenticated caller.
-pub fn tool_definitions(available: AvailableOperations) -> Value {
+fn search_output_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "items": {
+                "type": "array",
+                "description": "Matching passages ranked by relevance.",
+                "items": { "type": "object" }
+            },
+            "degraded": {
+                "type": "string",
+                "description": "Optional degradation code when retrieval fell back to lexical search."
+            }
+        },
+        "required": ["items"]
+    })
+}
+
+fn read_output_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "items": {
+                "type": "array",
+                "description": "Source text chunks for the requested passage or document.",
+                "items": { "type": "object" }
+            },
+            "nextCursor": {
+                "type": ["string", "null"],
+                "description": "Keyset cursor for reading subsequent pages, or null on the final page."
+            }
+        },
+        "required": ["items", "nextCursor"]
+    })
+}
+
+fn recall_output_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "items": {
+                "type": "array",
+                "description": "Remembered facts matching the query within granted scopes.",
+                "items": { "type": "object" }
+            },
+            "nextCursor": {
+                "type": ["string", "null"],
+                "description": "Keyset cursor for reading subsequent pages, or null on the final page."
+            }
+        },
+        "required": ["items", "nextCursor"]
+    })
+}
+
+fn import_output_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "document": {
+                "type": "object",
+                "description": "Reference to the adopted document."
+            },
+            "vault": {
+                "type": ["string", "null"],
+                "description": "Destination vault ID, or null when unfiled."
+            },
+            "alreadyExisted": { "type": "boolean" },
+            "indexingQueued": { "type": "boolean" }
+        },
+        "required": ["document", "vault", "alreadyExisted", "indexingQueued"]
+    })
+}
+
+fn proposal_output_schema() -> Value {
+    json!({
+        "type": "object",
+        "properties": {
+            "disposition": {
+                "type": "string",
+                "enum": ["queued", "applied"]
+            },
+            "proposalId": { "type": "string" },
+            "state": { "type": "string" },
+            "alreadyExisted": { "type": "boolean" },
+            "queueReason": { "type": ["string", "null"] },
+            "fact": { "type": "object" }
+        },
+        "required": ["disposition", "queueReason"]
+    })
+}
+
+struct CachedToolSpec {
+    with_output_schema: Value,
+    without_output_schema: Value,
+}
+
+impl CachedToolSpec {
+    fn build(
+        name: &'static str,
+        description: &'static str,
+        input_schema: Value,
+        output_schema: Value,
+        annotations: Value,
+    ) -> Self {
+        let mut base = Map::new();
+        base.insert("name".to_owned(), Value::String(name.to_owned()));
+        base.insert(
+            "description".to_owned(),
+            Value::String(description.to_owned()),
+        );
+        base.insert("inputSchema".to_owned(), input_schema);
+        base.insert("annotations".to_owned(), annotations);
+
+        let without_output_schema = Value::Object(base.clone());
+        base.insert("outputSchema".to_owned(), output_schema);
+        let with_output_schema = Value::Object(base);
+
+        Self {
+            with_output_schema,
+            without_output_schema,
+        }
+    }
+
+    fn for_version(&self, include_output_schema: bool) -> Value {
+        if include_output_schema {
+            self.with_output_schema.clone()
+        } else {
+            self.without_output_schema.clone()
+        }
+    }
+}
+
+struct ToolSchemaCache {
+    search: CachedToolSpec,
+    read: CachedToolSpec,
+    recall: CachedToolSpec,
+    import: CachedToolSpec,
+    remember: CachedToolSpec,
+    revise: CachedToolSpec,
+}
+
+fn cached_schemas() -> &'static ToolSchemaCache {
+    // global-state: immutable JSON schemas derived once from compile-time Rust
+    // parameter structs so `tools/list` never re-runs `schemars` reflection.
+    static CACHE: LazyLock<ToolSchemaCache> = LazyLock::new(|| ToolSchemaCache {
+        search: CachedToolSpec::build(
+            TOOL_SEARCH,
+            "Search the granted Sourcework library vaults for relevant passages with citations.",
+            build_input_schema::<SearchParams>(),
+            search_output_schema(),
+            read_only_annotations(),
+        ),
+        read: CachedToolSpec::build(
+            TOOL_READ,
+            "Read full source text for a passage or document within granted vaults.",
+            build_input_schema::<ReadParams>(),
+            read_output_schema(),
+            read_only_annotations(),
+        ),
+        recall: CachedToolSpec::build(
+            TOOL_RECALL,
+            "Recall remembered facts from the Sourcework memory ledger within granted scopes.",
+            build_input_schema::<RecallParams>(),
+            recall_output_schema(),
+            read_only_annotations(),
+        ),
+        import: CachedToolSpec::build(
+            TOOL_IMPORT,
+            "Adopt a previously staged blob (uploaded via PUT /v1/blobs/{sha256}) into the hub library.",
+            build_input_schema::<ImportArgs>(),
+            import_output_schema(),
+            non_destructive_write_annotations(),
+        ),
+        remember: CachedToolSpec::build(
+            TOOL_REMEMBER,
+            "Propose a new memory fact for owner review (or auto-accept for trusted, evidenced space facts when enabled).",
+            build_input_schema::<RememberArgs>(),
+            proposal_output_schema(),
+            non_destructive_write_annotations(),
+        ),
+        revise: CachedToolSpec::build(
+            TOOL_REVISE,
+            "Propose correcting, forgetting, or verifying an existing remembered fact for owner review.",
+            build_input_schema::<ReviseArgs>(),
+            proposal_output_schema(),
+            destructive_write_annotations(),
+        ),
+    });
+    &CACHE
+}
+
+/// Returns the `tools` array for the MCP `tools/list` response for `version`:
+/// includes `outputSchema` on `2025-06-18` and newer revisions alongside
+/// `structuredContent`, and omits it on older revisions.
+pub fn tool_definitions_for(version: ProtocolVersion, available: AvailableOperations) -> Value {
+    let cache = cached_schemas();
+    let include_output_schema = version.supports_output_schema();
     let mut tools = Vec::new();
 
     if available.search {
-        tools.push(json!({
-            "name": TOOL_SEARCH,
-            "description": "Search the granted Sourcework library vaults for relevant passages with citations.",
-            "inputSchema": input_schema::<SearchParams>(),
-            "annotations": read_only_annotations(),
-        }));
+        tools.push(cache.search.for_version(include_output_schema));
     }
-
     if available.read {
-        tools.push(json!({
-            "name": TOOL_READ,
-            "description": "Read full source text for a passage or document within granted vaults.",
-            "inputSchema": input_schema::<ReadParams>(),
-            "annotations": read_only_annotations(),
-        }));
+        tools.push(cache.read.for_version(include_output_schema));
     }
-
     if available.recall {
-        tools.push(json!({
-            "name": TOOL_RECALL,
-            "description": "Recall remembered facts from the Sourcework memory ledger within granted scopes.",
-            "inputSchema": input_schema::<RecallParams>(),
-            "annotations": read_only_annotations(),
-        }));
+        tools.push(cache.recall.for_version(include_output_schema));
     }
-
     if available.import {
-        tools.push(json!({
-            "name": TOOL_IMPORT,
-            "description": "Adopt a previously staged blob (uploaded via PUT /v1/blobs/{sha256}) into the hub library.",
-            "inputSchema": input_schema::<ImportArgs>(),
-            "annotations": non_destructive_write_annotations(),
-        }));
+        tools.push(cache.import.for_version(include_output_schema));
     }
-
     if available.propose {
-        tools.push(json!({
-            "name": TOOL_REMEMBER,
-            "description": "Propose a new memory fact for owner review (or auto-accept for trusted, evidenced space facts when enabled).",
-            "inputSchema": input_schema::<RememberArgs>(),
-            "annotations": non_destructive_write_annotations(),
-        }));
+        tools.push(cache.remember.for_version(include_output_schema));
     }
-
     if available.revise {
-        tools.push(json!({
-            "name": TOOL_REVISE,
-            "description": "Propose correcting, forgetting, or verifying an existing remembered fact for owner review.",
-            "inputSchema": input_schema::<ReviseArgs>(),
-            "annotations": destructive_write_annotations(),
-        }));
+        tools.push(cache.revise.for_version(include_output_schema));
     }
 
     Value::Array(tools)
+}
+
+/// Returns the `tools` array for the latest MCP protocol revision (including
+/// `outputSchema`).
+pub fn tool_definitions(available: AvailableOperations) -> Value {
+    tool_definitions_for(ProtocolVersion::LATEST, available)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn schemas_are_cached_in_lazylock_and_emit_output_schema_by_version() {
+        let first_ptr: *const ToolSchemaCache = cached_schemas();
+        let second_ptr: *const ToolSchemaCache = cached_schemas();
+        assert_eq!(first_ptr, second_ptr);
+
+        let all = AvailableOperations {
+            search: true,
+            read: true,
+            recall: true,
+            import: true,
+            propose: true,
+            revise: true,
+        };
+
+        let modern = tool_definitions_for(ProtocolVersion::V2025_11_25, all);
+        let tools = modern.as_array().map(Vec::as_slice).unwrap_or(&[]);
+        assert_eq!(tools.len(), 6);
+        for tool in tools {
+            assert_eq!(
+                tool.get("inputSchema")
+                    .and_then(|s| s.get("type"))
+                    .and_then(Value::as_str),
+                Some("object")
+            );
+            assert_eq!(
+                tool.get("outputSchema")
+                    .and_then(|s| s.get("type"))
+                    .and_then(Value::as_str),
+                Some("object")
+            );
+        }
+
+        let legacy = tool_definitions_for(ProtocolVersion::V2025_03_26, all);
+        let legacy_tools = legacy.as_array().map(Vec::as_slice).unwrap_or(&[]);
+        assert_eq!(legacy_tools.len(), 6);
+        for tool in legacy_tools {
+            assert_eq!(
+                tool.get("inputSchema")
+                    .and_then(|s| s.get("type"))
+                    .and_then(Value::as_str),
+                Some("object")
+            );
+            assert!(tool.get("outputSchema").is_none());
+        }
+    }
 }

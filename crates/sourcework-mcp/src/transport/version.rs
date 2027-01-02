@@ -1,4 +1,4 @@
-//! MCP protocol version negotiation (`2025-06-18`, `2025-03-26`, `2024-11-05`).
+//! MCP protocol version negotiation (`2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`).
 
 use http::HeaderMap;
 
@@ -11,11 +11,12 @@ pub enum ProtocolVersion {
     V2024_11_05,
     V2025_03_26,
     V2025_06_18,
+    V2025_11_25,
 }
 
 impl ProtocolVersion {
     /// Latest protocol revision supported by this server.
-    pub const LATEST: Self = Self::V2025_06_18;
+    pub const LATEST: Self = Self::V2025_11_25;
 
     /// Wire string representation of this protocol revision.
     pub const fn as_str(self) -> &'static str {
@@ -23,6 +24,7 @@ impl ProtocolVersion {
             Self::V2024_11_05 => "2024-11-05",
             Self::V2025_03_26 => "2025-03-26",
             Self::V2025_06_18 => "2025-06-18",
+            Self::V2025_11_25 => "2025-11-25",
         }
     }
 
@@ -32,6 +34,7 @@ impl ProtocolVersion {
             "2024-11-05" => Some(Self::V2024_11_05),
             "2025-03-26" => Some(Self::V2025_03_26),
             "2025-06-18" => Some(Self::V2025_06_18),
+            "2025-11-25" => Some(Self::V2025_11_25),
             _ => None,
         }
     }
@@ -44,16 +47,21 @@ impl ProtocolVersion {
 
     /// Returns `true` when `structuredContent` is part of `CallToolResult` in this revision.
     pub const fn supports_structured_content(self) -> bool {
-        matches!(self, Self::V2025_06_18)
+        matches!(self, Self::V2025_06_18 | Self::V2025_11_25)
+    }
+
+    /// Returns `true` when `outputSchema` is part of `tools/list` definitions in this revision.
+    pub const fn supports_output_schema(self) -> bool {
+        self.supports_structured_content()
     }
 }
 
 /// Extracts and validates the optional `MCP-Protocol-Version` HTTP header.
 ///
-/// Per the MCP `2025-06-18` Streamable HTTP specification, when the header is
-/// absent (as sent by `2025-03-26` clients predating the header), default to
+/// Per the MCP Streamable HTTP specification, when the header is absent (as
+/// sent by `2025-03-26` clients predating the header), default to
 /// [`ProtocolVersion::V2025_03_26`] for backward compatibility rather than
-/// sending `2025-06-18`-only fields like `structuredContent`.
+/// sending `2025-06-18+`-only fields like `structuredContent`.
 pub fn from_headers(headers: &HeaderMap) -> Result<ProtocolVersion, &'static str> {
     let mut values = headers.get_all(MCP_PROTOCOL_VERSION_HEADER).iter();
     let Some(first) = values.next() else {
@@ -89,26 +97,40 @@ mod tests {
             ProtocolVersion::V2025_06_18
         );
         assert_eq!(
+            ProtocolVersion::negotiate(Some("2025-11-25")),
+            ProtocolVersion::V2025_11_25
+        );
+        assert_eq!(
             ProtocolVersion::negotiate(Some("2099-01-01")),
-            ProtocolVersion::V2025_06_18
+            ProtocolVersion::V2025_11_25
         );
         assert_eq!(
             ProtocolVersion::negotiate(None),
-            ProtocolVersion::V2025_06_18
+            ProtocolVersion::V2025_11_25
         );
     }
 
     #[test]
-    fn structured_content_only_for_2025_06_18() {
+    fn structured_content_and_output_schema_for_2025_06_18_and_newer() {
         assert!(!ProtocolVersion::V2024_11_05.supports_structured_content());
         assert!(!ProtocolVersion::V2025_03_26.supports_structured_content());
         assert!(ProtocolVersion::V2025_06_18.supports_structured_content());
+        assert!(ProtocolVersion::V2025_11_25.supports_structured_content());
+        assert!(!ProtocolVersion::V2025_03_26.supports_output_schema());
+        assert!(ProtocolVersion::V2025_06_18.supports_output_schema());
+        assert!(ProtocolVersion::V2025_11_25.supports_output_schema());
     }
 
     #[test]
     fn parses_header_and_rejects_unsupported() {
         let mut headers = HeaderMap::new();
         assert_eq!(from_headers(&headers), Ok(ProtocolVersion::V2025_03_26));
+
+        headers.insert(
+            MCP_PROTOCOL_VERSION_HEADER,
+            HeaderValue::from_static("2025-11-25"),
+        );
+        assert_eq!(from_headers(&headers), Ok(ProtocolVersion::V2025_11_25));
 
         headers.insert(
             MCP_PROTOCOL_VERSION_HEADER,

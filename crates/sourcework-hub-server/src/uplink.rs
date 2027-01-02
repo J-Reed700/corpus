@@ -476,7 +476,7 @@ impl HubUplinkService {
         }
         let retry = self
             .jobs
-            .retry(&newest.id, &Uuid::new_v4().to_string())
+            .retry(&newest.id, &Uuid::now_v7().to_string())
             .await?;
         Ok(retry.id)
     }

@@ -507,7 +507,7 @@ impl HubPullSyncService {
             .map_err(|err| HubError::Internal(format!("CAS adoption failed during pull: {err}")))?;
 
         let params = CommitPulledDocumentParams {
-            local_document_id: Uuid::new_v4().to_string(),
+            local_document_id: Uuid::now_v7().to_string(),
             library_path: imported.path.to_string_lossy().into_owned(),
             doc,
         };

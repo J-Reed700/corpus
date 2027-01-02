@@ -168,7 +168,7 @@ pub(in crate::edits) async fn revert_in(
         let (new_edit_id, row_sha) = if pos == 0 {
             (request.revert_id.clone(), request_sha256.as_str())
         } else {
-            (uuid::Uuid::new_v4().to_string(), "")
+            (uuid::Uuid::now_v7().to_string(), "")
         };
         let reverted_receipts = store::receipts_for_edit(&mut tx.reading(), &row.id).await?;
         let (after, new_inverse) = apply_ops(&state.doc, &loaded.form, &row.inverse)?;

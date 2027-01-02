@@ -8,6 +8,7 @@ use crate::archive::format::{
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::{self, Read, Write};
+use std::num::NonZeroUsize;
 use std::path::{Component, Path, PathBuf};
 use tracing::{debug, info, warn};
 use walkdir::WalkDir;
@@ -346,6 +347,36 @@ fn header_for(meta: &std::fs::Metadata) -> tar::Header {
     header
 }
 
+/// Number of zstd compression worker threads bounded to the host's available
+/// hardware parallelism (physical CPU bound).
+pub(super) fn zstd_worker_count() -> u32 {
+    let available = std::thread::available_parallelism()
+        .map(NonZeroUsize::get)
+        .unwrap_or(1);
+    u32::try_from(available).unwrap_or(u32::MAX)
+}
+
+/// Build a zstd encoder with multi-threaded compression enabled when multiple
+/// hardware threads are available, falling back cleanly to single-threaded
+/// compression if `multithread` is unsupported by the underlying zstd build.
+pub(super) fn create_zstd_encoder<W: Write>(
+    out: W,
+    level: i32,
+) -> io::Result<zstd::Encoder<'static, W>> {
+    let mut encoder = zstd::Encoder::new(out, level)?;
+    let workers = zstd_worker_count();
+    if workers > 1 {
+        if let Err(error) = encoder.multithread(workers) {
+            debug!(
+                workers,
+                %error,
+                "zstd multithreading unsupported; falling back to single-threaded compression"
+            );
+        }
+    }
+    Ok(encoder)
+}
+
 /// Write `manifest.json` + entries as a zstd-compressed tar into `out`.
 /// Synchronous; callers run it inside `spawn_blocking`. Returns the manifest
 /// and the inner writer (so the caller can `finish` the encryptor).
@@ -502,7 +533,7 @@ pub fn write_payload<W: Write>(
         total_plaintext_bytes: total_bytes,
     };
 
-    let encoder = zstd::Encoder::new(out, ZSTD_LEVEL)?;
+    let encoder = create_zstd_encoder(out, ZSTD_LEVEL)?;
     let mut builder = tar::Builder::new(encoder);
     builder.follow_symlinks(false);
 

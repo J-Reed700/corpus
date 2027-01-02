@@ -25,32 +25,33 @@ use sourcework_core::domain::git_review::{HeadState, RepoPath};
 use sourcework_core::shared::error::Result;
 
 pub(crate) fn of(repo: &GixRepository, options: &FingerprintOptions) -> Result<RepoFingerprint> {
-    let handle = repo.handle();
-    let head = match repo.head_state()? {
-        HeadState::Branch { commit, .. } | HeadState::Detached { commit } => Some(commit),
-        HeadState::Unborn { .. } => None,
-    };
-    let index = if options.index {
-        Some(index_digest(&handle)?)
-    } else {
-        None
-    };
-    let worktree = match options.worktree {
-        Some(request) => {
-            let files = Files::new(&repo.root, &handle)?;
-            Some(worktree_digest(
-                &handle,
-                &files,
-                request.untracked && Config::read(&handle).untracked,
-            )?)
-        }
-        None => None,
-    };
-    Ok(RepoFingerprint {
-        head,
-        refs: refs_digest(&handle)?,
-        index,
-        worktree,
+    repo.with_handle(|handle| {
+        let head = match GixRepository::head_state_with(handle)? {
+            HeadState::Branch { commit, .. } | HeadState::Detached { commit } => Some(commit),
+            HeadState::Unborn { .. } => None,
+        };
+        let index = if options.index {
+            Some(index_digest(handle)?)
+        } else {
+            None
+        };
+        let worktree = match options.worktree {
+            Some(request) => {
+                let files = Files::new(&repo.root, handle)?;
+                Some(worktree_digest(
+                    handle,
+                    &files,
+                    request.untracked && Config::read(handle).untracked,
+                )?)
+            }
+            None => None,
+        };
+        Ok(RepoFingerprint {
+            head,
+            refs: refs_digest(handle)?,
+            index,
+            worktree,
+        })
     })
 }
 

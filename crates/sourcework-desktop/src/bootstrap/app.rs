@@ -1,9 +1,11 @@
 //! The app's startup sequence.
 
+use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use tauri::{AppHandle, Manager};
+use tokio_util::sync::CancellationToken;
 
 use super::idle_maintenance::{spawn_idle_maintenance, ActiveModelSpace, IdleMaintenanceContext};
 use super::startup_reconciliation::{settle_before_workers, start_in_background};
@@ -17,6 +19,7 @@ use crate::features::hub::di::{app_indexer, maybe_auto_start_in_app_host};
 use crate::features::hub::runtime_host::HubHostController;
 use crate::infrastructure::setup::{setup_app_directories, setup_database, setup_model_directory};
 use crate::interfaces::di::Container;
+use sourcework_core::application::ports::download_manager::DownloadManager;
 use sourcework_core::application::ports::SettingsRepositoryPort;
 use sourcework_core::shared::error::AppError;
 use sourcework_core::shared::runtime::background::BackgroundTasks;
@@ -43,8 +46,9 @@ impl StartupFailure {
     }
 }
 
-/// Start the app: open its library, build the container, and start what runs in
-/// the background. Tauri's setup hook is not async, so this blocks until done.
+/// Start the app: open its library, build the container, register managed state,
+/// and hand non-critical startup sweeps off to background tasks so the window
+/// paints without blocking on backup sweeps, reconciliation, or Hub auto-start.
 ///
 /// # Failure
 ///
@@ -81,7 +85,15 @@ fn give_up(app: &AppHandle, failure: &StartupFailure) -> ! {
     std::process::exit(1);
 }
 
-/// The order matters: each step says what it needs from the ones before it.
+/// Synchronous pre-paint critical path: only what Tauri IPC commands and the
+/// initial window render strictly require before returning from `setup()`.
+///
+/// Non-critical work (`refresh_allowed_roots`, `sweep_backup_scratch` +
+/// auto-backup scheduler, `settle_before_workers` + background reconciliation +
+/// download workers, `register_hub_uplink` + `maybe_auto_start_in_app_host`,
+/// and summary tier registration) runs asynchronously on [`BackgroundTasks`]
+/// once the container and feature states are managed, preserving every ordering
+/// invariant and cancelling cleanly on shutdown.
 #[tracing::instrument(skip(app_handle))]
 async fn initialize_app_async(app_handle: AppHandle) -> Result<(), StartupFailure> {
     let background = Arc::new(BackgroundTasks::default());
@@ -92,46 +104,156 @@ async fn initialize_app_async(app_handle: AppHandle) -> Result<(), StartupFailur
     let container = open_container(&app_handle, directories.data, &background)
         .await
         .map_err(StartupFailure::initialization)?;
-    start_backups(&container).await;
 
     let downloads: Arc<dyn DownloadRepository> =
         Arc::new(SqliteDownloadRepository::new(container.database().clone()));
     let download_manager = container.download_manager().map_err(|error| {
         StartupFailure::initialization(error.with_context("Failed to get shared download manager"))
     })?;
-    settle_before_workers(&container, &downloads).await;
-    start_in_background(
-        &container,
-        Arc::clone(&downloads),
-        directories.models,
-        &background,
-    );
-    super::downloads::start(
-        &app_handle,
-        &container,
-        downloads,
-        &download_manager,
-        &background,
-    );
 
-    register_hub_uplink(&app_handle, &container, &background).await;
-    let summaries_enabled = read_summary_tier_flag(container.settings_repository().as_ref()).await;
     start_idle_maintenance(&container, &background);
 
     let embedding_state = EmbeddingState::new(container.embedding_runtime().clone());
     crate::interfaces::di::states::manage_feature_states(&app_handle, &container);
+    container.prewarm_embedding_model(app_handle.clone());
     app_handle.manage(container);
     app_handle.manage(embedding_state);
-    app_handle.manage(DownloadCommandState::new(download_manager));
+    app_handle.manage(DownloadCommandState::new(Arc::clone(&download_manager)));
 
-    start_from_managed_container(&app_handle).await;
-    if let Err(error) =
-        crate::features::summaries::di::register(app_handle.clone(), summaries_enabled).await
-    {
-        tracing::warn!(%error, "Could not enable the document summary tier");
-    }
+    spawn_deferred_startup(
+        app_handle,
+        downloads,
+        download_manager,
+        directories.models,
+        background,
+    );
 
     Ok(())
+}
+
+/// Launch non-blocking post-paint startup tasks on `background`, honoring
+/// shutdown cancellation (`background.token()`) and preserving exact phase
+/// ordering invariants within each task.
+fn spawn_deferred_startup(
+    app_handle: AppHandle,
+    downloads: Arc<dyn DownloadRepository>,
+    download_manager: Arc<dyn DownloadManager>,
+    models_dir: PathBuf,
+    background: Arc<BackgroundTasks>,
+) {
+    // 1. Widen file-access allowed roots to the user's vault and indexed folders.
+    {
+        let app_handle = app_handle.clone();
+        let cancel = background.token();
+        background.spawn(async move {
+            run_if_active(&cancel, async {
+                let Some(container) = app_handle.try_state::<Container>() else {
+                    return;
+                };
+                if let Err(error) = container.refresh_allowed_roots().await {
+                    tracing::warn!(%error, "failed to compute file-access allowed roots");
+                }
+            })
+            .await;
+        });
+    }
+
+    // 2. Sweep stale unencrypted backup scratch dirs BEFORE starting the
+    //    auto-backup scheduler so new scratch dirs are never raced.
+    {
+        let app_handle = app_handle.clone();
+        let cancel = background.token();
+        background.spawn(async move {
+            run_if_active(&cancel, async {
+                let Some(container) = app_handle.try_state::<Container>() else {
+                    return;
+                };
+                start_backups(&container, &cancel).await;
+            })
+            .await;
+        });
+    }
+
+    // 3. Settle ownership gate + stale downloads BEFORE launching background
+    //    library sweeps and download event listeners.
+    {
+        let app_handle = app_handle.clone();
+        let bg = Arc::clone(&background);
+        let cancel = background.token();
+        background.spawn(async move {
+            run_if_active(&cancel, async {
+                let Some(container) = app_handle.try_state::<Container>() else {
+                    return;
+                };
+                settle_before_workers(&container, &downloads).await;
+                if cancel.is_cancelled() {
+                    return;
+                }
+                start_in_background(&container, Arc::clone(&downloads), models_dir, &bg);
+                super::downloads::start(&app_handle, &container, downloads, &download_manager, &bg);
+            })
+            .await;
+        });
+    }
+
+    // 4. Register Hub spoke uplink jobs, then auto-start the in-app Memory Hub
+    //    host if configured.
+    {
+        let app_handle = app_handle.clone();
+        let bg = Arc::clone(&background);
+        let cancel = background.token();
+        background.spawn(async move {
+            run_if_active(&cancel, async {
+                let Some(container) = app_handle.try_state::<Container>() else {
+                    return;
+                };
+                register_hub_uplink(&app_handle, &container, &bg).await;
+                if cancel.is_cancelled() {
+                    return;
+                }
+                if let (Some(hub_state), Some(controller)) = (
+                    app_handle.try_state::<crate::interfaces::di::states::HubState>(),
+                    app_handle.try_state::<HubHostController>(),
+                ) {
+                    maybe_auto_start_in_app_host(&hub_state, &controller).await;
+                }
+            })
+            .await;
+        });
+    }
+
+    // 5. Register the document summary tier once settings are read.
+    {
+        let cancel = background.token();
+        background.spawn(async move {
+            run_if_active(&cancel, async {
+                let Some(container) = app_handle.try_state::<Container>() else {
+                    return;
+                };
+                let summaries_enabled =
+                    read_summary_tier_flag(container.settings_repository().as_ref()).await;
+                if cancel.is_cancelled() {
+                    return;
+                }
+                if let Err(error) =
+                    crate::features::summaries::di::register(app_handle.clone(), summaries_enabled)
+                        .await
+                {
+                    tracing::warn!(%error, "Could not enable the document summary tier");
+                }
+            })
+            .await;
+        });
+    }
+}
+
+/// Runs `work` only when `cancel` has not already fired.
+async fn run_if_active(cancel: &CancellationToken, work: impl Future<Output = ()>) -> bool {
+    if cancel.is_cancelled() {
+        return false;
+    }
+    work.await;
+    true
 }
 
 /// Where this app keeps its library and its models.
@@ -168,19 +290,12 @@ async fn open_container(
     .await
     .map_err(|error| error.with_context("Failed to create container"))?;
     tracing::info!("DI container initialized");
-
-    // File access starts at the app's data directory only; widen it to the
-    // user's vault and indexed folders now that settings can be read. Without
-    // this, indexed documents can't be opened at all.
-    if let Err(error) = container.refresh_allowed_roots().await {
-        tracing::warn!(%error, "failed to compute file-access allowed roots");
-    }
     Ok(container)
 }
 
 /// Delete the unencrypted working copies a crash left behind, then start the
 /// scheduler, which makes new ones.
-async fn start_backups(container: &Container) {
+async fn start_backups(container: &Container, cancel: &CancellationToken) {
     match sweep_backup_scratch(container.core.data_dir()).await {
         Ok(0) => {}
         Ok(removed) => {
@@ -192,6 +307,10 @@ async fn start_backups(container: &Container) {
         Err(error) => {
             tracing::warn!(%error, "Failed to sweep stale backup scratch directories on startup");
         }
+    }
+
+    if cancel.is_cancelled() {
+        return;
     }
 
     let scheduler = container.system.startup_auto_backup_use_case();
@@ -235,21 +354,6 @@ fn start_idle_maintenance(container: &Container, background: &BackgroundTasks) {
     spawn_idle_maintenance(context, background);
 }
 
-/// Start what looks the container up in Tauri's state.
-async fn start_from_managed_container(app_handle: &AppHandle) {
-    let Some(container) = app_handle.try_state::<Container>() else {
-        tracing::warn!("prewarm: Container missing from Tauri state immediately after manage()");
-        return;
-    };
-    container.prewarm_embedding_model(app_handle.clone());
-    if let (Some(hub_state), Some(controller)) = (
-        app_handle.try_state::<crate::interfaces::di::states::HubState>(),
-        app_handle.try_state::<HubHostController>(),
-    ) {
-        maybe_auto_start_in_app_host(&hub_state, &controller).await;
-    }
-}
-
 /// Read the stored `summary_index_enabled` search setting, defaulting to off
 /// when settings cannot be read so startup never depends on it.
 async fn read_summary_tier_flag(settings_repo: &dyn SettingsRepositoryPort) -> bool {
@@ -259,5 +363,40 @@ async fn read_summary_tier_flag(settings_repo: &dyn SettingsRepositoryPort) -> b
             tracing::warn!(error = %e, "Could not read search settings; summary tier stays off");
             false
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[tokio::test]
+    async fn deferred_startup_guard_skips_work_when_shutdown_cancelled() {
+        let cancel = CancellationToken::new();
+        cancel.cancel();
+
+        let ran = AtomicBool::new(false);
+        let executed = run_if_active(&cancel, async {
+            ran.store(true, Ordering::SeqCst);
+        })
+        .await;
+
+        assert!(!executed);
+        assert!(!ran.load(Ordering::SeqCst));
+    }
+
+    #[tokio::test]
+    async fn deferred_startup_guard_executes_when_active() {
+        let cancel = CancellationToken::new();
+        let ran = AtomicBool::new(false);
+
+        let executed = run_if_active(&cancel, async {
+            ran.store(true, Ordering::SeqCst);
+        })
+        .await;
+
+        assert!(executed);
+        assert!(ran.load(Ordering::SeqCst));
     }
 }

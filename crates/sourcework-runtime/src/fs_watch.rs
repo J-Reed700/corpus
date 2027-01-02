@@ -341,4 +341,30 @@ mod tests {
             "{error:?}"
         );
     }
+
+    #[test]
+    fn access_only_events_are_ignored_while_modifications_pass_through() {
+        use notify_debouncer_full::notify::event::{AccessKind, AccessMode, DataChange, ModifyKind};
+        use notify_debouncer_full::notify::Event;
+
+        let access = DebouncedEvent::new(
+            Event::new(EventKind::Access(AccessKind::Close(AccessMode::Read)))
+                .add_path(PathBuf::from("spotlight-touched.md")),
+            std::time::Instant::now(),
+        );
+        assert!(
+            change_from(vec![access.clone()]).is_none(),
+            "read-only access events must not trigger watcher reads"
+        );
+
+        let modify = DebouncedEvent::new(
+            Event::new(EventKind::Modify(ModifyKind::Data(DataChange::Content)))
+                .add_path(PathBuf::from("edited.md")),
+            std::time::Instant::now(),
+        );
+        assert!(matches!(
+            change_from(vec![access, modify]),
+            Some(Change::Paths(paths)) if paths == [PathBuf::from("edited.md")]
+        ));
+    }
 }

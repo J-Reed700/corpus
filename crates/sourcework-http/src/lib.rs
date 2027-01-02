@@ -24,6 +24,9 @@ pub use bounded::{
     read_bytes_bounded, read_json_bounded, MAX_ERROR_BODY_BYTES, MAX_METADATA_BODY_BYTES,
     MAX_UNTRUSTED_BODY_BYTES,
 };
-pub use client::{loopback_client_builder, reqwest_client_builder, should_disable_system_proxy};
+pub use client::{
+    loopback_client_builder, reqwest_client_builder, shared_client, shared_loopback_client,
+    shared_tls_config, should_disable_system_proxy,
+};
 pub use retry_after::{parse_retry_after, parse_retry_after_now, parse_retry_after_value};
 pub use sourcework_core::shared::http::{host_of, normalize_web_source_url, url_identity};

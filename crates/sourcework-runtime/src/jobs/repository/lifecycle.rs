@@ -132,7 +132,7 @@ impl JobStore {
                 created: false,
             });
         }
-        let id = uuid::Uuid::new_v4().to_string();
+        let id = uuid::Uuid::now_v7().to_string();
         let stamp = now();
         sqlx::query("INSERT INTO jobs(id,kind,subject_id,operation_id,payload_hash,status,requested_json,progress_current,progress_total,progress_message,created_at,heartbeat_at,rank) VALUES(?,?,?,?,?,'pending',?,0,?,?,?,?,?)")
             .bind(&id)
@@ -380,7 +380,7 @@ impl JobStore {
                 created: false,
             });
         }
-        let retry = uuid::Uuid::new_v4().to_string();
+        let retry = uuid::Uuid::now_v7().to_string();
         let stamp = now();
         let (requested, total) = match attempt {
             Attempt::Retry => (None, None),

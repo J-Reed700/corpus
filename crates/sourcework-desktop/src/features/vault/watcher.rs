@@ -1,19 +1,18 @@
 //! Re-imports external `.md` edits into SQLite and dynamically reconfigures
 //! when vault settings change.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use notify::{RecursiveMode, Watcher};
-use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
 use sourcework_core::application::contracts::notes::VaultNoteUpsert;
 use sourcework_core::application::ports::{SettingsReaderPort, WorkspaceNotesPort};
 use sourcework_core::shared::runtime::background::BackgroundTasks;
+use sourcework_runtime::fs_watch::{self, Change};
 use sourcework_runtime::persistence::Database;
 
 mod rescan;
@@ -294,6 +293,10 @@ impl VaultWatcherHandle {
     }
 }
 
+fn is_watched_markdown_path(path: &Path) -> bool {
+    path.extension().and_then(|s| s.to_str()) == Some("md") && !is_set_aside_conflict_file(path)
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn run_watcher(
     vault_root: PathBuf,
@@ -306,62 +309,20 @@ async fn run_watcher(
     cancel: CancellationToken,
     ready: tokio::sync::oneshot::Sender<()>,
 ) {
-    // Queue paths, never arbitrarily large callback batches. Overflow is a
-    // request to reconcile the directory; it cannot silently lose an edit.
-    const PATH_CAPACITY: usize = 256;
-    let (tx, mut rx) = tokio::sync::mpsc::channel::<PathBuf>(PATH_CAPACITY);
-    let overflow = Arc::new(AtomicBool::new(false));
-    let wake = Arc::new(tokio::sync::Notify::new());
-    let callback_overflow = overflow.clone();
-    let callback_wake = wake.clone();
     let watch_root = vault_root.clone();
-    let _debouncer = match tokio::task::spawn_blocking(move || {
-        let mut watcher =
-            notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
-                match result {
-                    Ok(event) => {
-                        for path in event.paths {
-                            if path.extension().and_then(|s| s.to_str()) != Some("md")
-                                || is_set_aside_conflict_file(&path)
-                            {
-                                continue;
-                            }
-                            if tx.try_send(path).is_err() {
-                                callback_overflow.store(true, Ordering::Release);
-                            }
-                        }
-                    }
-                    Err(error) => {
-                        tracing::warn!(%error, "Vault watcher requires reconciliation");
-                        callback_overflow.store(true, Ordering::Release);
-                    }
-                }
-                callback_wake.notify_one();
-            })
-            .map_err(|error| format!("Vault watcher failed to start: {error}"))?;
-
-        watcher
-            .watch(&watch_root, RecursiveMode::Recursive)
-            .map_err(|e| {
-                tracing::warn!(
-                    vault_root = %watch_root.display(),
-                    error = %e,
-                    "vault watcher: failed to watch vault root"
-                );
-                format!(
-                    "Vault watcher couldn't watch '{}': {}",
-                    watch_root.display(),
-                    e
-                )
-            })?;
-
-        Ok::<_, String>(watcher)
+    let (_watcher, mut changes) = match tokio::task::spawn_blocking(move || {
+        fs_watch::watch(&watch_root, DEBOUNCE_WINDOW, "Vault watcher")
     })
     .await
     {
-        Ok(Ok(watcher)) => watcher,
-        Ok(Err(message)) => {
-            super::events::emit_watcher_error(&app_handle, &message);
+        Ok(Ok(pair)) => pair,
+        Ok(Err(error)) => {
+            tracing::warn!(
+                vault_root = %vault_root.display(),
+                error = %error,
+                "vault watcher: failed to watch vault root"
+            );
+            super::events::emit_watcher_error(&app_handle, &error.to_string());
             return;
         }
         Err(error) => {
@@ -386,49 +347,49 @@ async fn run_watcher(
         "vault watcher started"
     );
 
+    // Single worker serializes updates/deletes to the same note. `fs_watch`
+    // filters out `EventKind::Access(_)` (Spotlight/backup touches), debounces
+    // editor save bursts, and coalesces overflow or lost events into
+    // `Change::Rescan`.
     loop {
-        tokio::select! {
+        let change = tokio::select! {
             biased;
             _ = cancel.cancelled() => break,
-            _ = wake.notified() => {}
-        }
-        tokio::select! {
-            biased;
-            _ = cancel.cancelled() => break,
-            _ = tokio::time::sleep(DEBOUNCE_WINDOW) => {}
-        }
-        let mut paths = std::collections::HashSet::with_capacity(PATH_CAPACITY);
-        for _ in 0..PATH_CAPACITY {
-            match rx.try_recv() {
-                Ok(path) => {
-                    paths.insert(path);
+            change = changes.recv() => match change {
+                Some(change) => change,
+                None => break,
+            },
+        };
+
+        match change {
+            Change::Rescan => {
+                if let Err(error) = rescan_vault(
+                    database.clone(),
+                    vault_root.clone(),
+                    suppression.clone(),
+                    &rescan_lock,
+                    app_handle.clone(),
+                    Arc::clone(&background),
+                    Some(&vault_writer),
+                )
+                .await
+                {
+                    super::events::emit_watcher_error(&app_handle, &error.to_string());
                 }
-                Err(_) => break,
             }
-        }
-        // A single worker serializes updates/deletes to the same note. There
-        // are no detached path tasks and the pending set has a hard bound.
-        if overflow.swap(false, Ordering::AcqRel) {
-            if let Err(error) = rescan_vault(
-                database.clone(),
-                vault_root.clone(),
-                suppression.clone(),
-                &rescan_lock,
-                app_handle.clone(),
-                Arc::clone(&background),
-                Some(&vault_writer),
-            )
-            .await
-            {
-                super::events::emit_watcher_error(&app_handle, &error.to_string());
-            }
-        }
-        for path in paths {
-            if cancel.is_cancelled() {
-                break;
-            }
-            if !suppression.was_just_written(&path).await {
-                import_one(&path, &database, &app_handle, Some(&vault_writer)).await;
+            Change::Paths(raw_paths) => {
+                let mut seen = HashSet::new();
+                for path in raw_paths {
+                    if cancel.is_cancelled() {
+                        break;
+                    }
+                    if !is_watched_markdown_path(&path) || !seen.insert(path.clone()) {
+                        continue;
+                    }
+                    if !suppression.was_just_written(&path).await {
+                        import_one(&path, &database, &app_handle, Some(&vault_writer)).await;
+                    }
+                }
             }
         }
     }

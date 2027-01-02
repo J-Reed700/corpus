@@ -1,7 +1,9 @@
 use serde::Serialize;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+use super::ring::{local_metrics_ring, LocalMetricsSnapshot, MetricCategory};
 
 #[derive(Clone)]
 pub struct Metrics {
@@ -43,6 +45,7 @@ impl Metrics {
         self.search_count.fetch_add(1, Ordering::Relaxed);
         self.search_duration_total_ms
             .fetch_add(duration_ms, Ordering::Relaxed);
+        local_metrics_ring().record(MetricCategory::Search, Duration::from_millis(duration_ms));
         tracing::info!(
             duration_ms = duration_ms,
             total_searches = self.search_count.load(Ordering::Relaxed),
@@ -52,6 +55,7 @@ impl Metrics {
 
     pub fn record_search_error(&self) {
         self.search_errors.fetch_add(1, Ordering::Relaxed);
+        local_metrics_ring().record_error(MetricCategory::Search);
         tracing::error!("Search operation failed");
     }
 
@@ -59,6 +63,7 @@ impl Metrics {
         self.llm_requests.fetch_add(1, Ordering::Relaxed);
         self.llm_duration_total_ms
             .fetch_add(duration_ms, Ordering::Relaxed);
+        local_metrics_ring().record(MetricCategory::Llm, Duration::from_millis(duration_ms));
         tracing::info!(
             duration_ms = duration_ms,
             total_requests = self.llm_requests.load(Ordering::Relaxed),
@@ -68,7 +73,24 @@ impl Metrics {
 
     pub fn record_llm_error(&self) {
         self.llm_errors.fetch_add(1, Ordering::Relaxed);
+        local_metrics_ring().record_error(MetricCategory::Llm);
         tracing::error!("LLM operation failed");
+    }
+
+    pub fn record_write_turn(&self, duration: Duration) {
+        local_metrics_ring().record(MetricCategory::WriteTurn, duration);
+    }
+
+    pub fn record_ipc(&self, duration: Duration) {
+        local_metrics_ring().record(MetricCategory::Ipc, duration);
+    }
+
+    pub fn record_job(&self, duration: Duration) {
+        local_metrics_ring().record(MetricCategory::Job, duration);
+    }
+
+    pub fn latency_snapshot(&self) -> LocalMetricsSnapshot {
+        local_metrics_ring().snapshot()
     }
 
     pub fn record_cache_hit(&self) {

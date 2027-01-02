@@ -103,7 +103,7 @@ impl MentionRepository {
         mention_type: &str,
         metadata: Option<&str>,
     ) -> Result<MentionData, AppError> {
-        let id = Uuid::new_v4().to_string();
+        let id = Uuid::now_v7().to_string();
         let created_at = Utc::now().to_rfc3339();
 
         let row = sqlx::query!(
@@ -193,7 +193,7 @@ impl MentionRepository {
             );
             query.push_values(batch, |mut builder, (name, mention_type)| {
                 builder
-                    .push_bind(Uuid::new_v4().to_string())
+                    .push_bind(Uuid::now_v7().to_string())
                     .push_bind(*name)
                     .push_bind(*mention_type)
                     .push_bind(Option::<&str>::None)
@@ -266,7 +266,7 @@ impl MentionRepository {
             );
             query.push_values(batch, |mut builder, item| {
                 builder
-                    .push_bind(Uuid::new_v4().to_string())
+                    .push_bind(Uuid::now_v7().to_string())
                     .push_bind(document_id)
                     .push_bind(&item.mention.id)
                     .push_bind(item.context.as_deref())
