@@ -61,6 +61,8 @@ const LANG_LOADERS: Record<string, LangLoader> = {
   rust: () => import('@shikijs/langs/rust'),
   scss: () => import('@shikijs/langs/scss'),
   sql: () => import('@shikijs/langs/sql'),
+  // Its own grammar: read as plain TypeScript, an apostrophe in JSX text opens a string.
+  tsx: () => import('@shikijs/langs/tsx'),
   typescript: () => import('@shikijs/langs/typescript'),
   xml: () => import('@shikijs/langs/xml'),
   yaml: () => import('@shikijs/langs/yaml'),
@@ -75,7 +77,6 @@ const LANG_ALIASES: Record<string, string> = {
   mjs: 'javascript',
   cjs: 'javascript',
   ts: 'typescript',
-  tsx: 'typescript',
   py: 'python',
   rs: 'rust',
   md: 'markdown',

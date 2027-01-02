@@ -17,7 +17,7 @@
 }
 
 .iris[data-tone='alert'] {
-  --iris-hue: 8;
+  --iris-hue: 354;
 }
 
 /* The bloom: subtle warm metallic halo rather than harsh neon spill. */
@@ -223,7 +223,7 @@
   transition: width 400ms var(--ease-out);
 }
 
-/* The dot beside a note: copper for news, coral-amber for something that failed. */
+/* The dot beside a note: copper for news, red for something that failed. */
 .iris-dot {
   --iris-hue: 26;
   flex-shrink: 0;
@@ -236,12 +236,15 @@
 }
 
 .iris-dot[data-tone='alert'] {
-  --iris-hue: 8;
+  --iris-hue: 354;
 }
 
-/* The dot beside a piece of work: lit while it runs, amber while it holds, dim while it waits. */
+/* The dot beside a piece of work: lit while it runs, a hollow gold
+   ring while it holds (copper and gold are too close to tell apart by colour alone), dim while it waits. */
 .iris-dot[data-state='paused'] {
-  --iris-hue: 36;
+  --iris-hue: 46;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px hsl(var(--iris-hue) 84% 56%);
 }
 
 .iris-dot[data-state='waiting'] {

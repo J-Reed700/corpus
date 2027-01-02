@@ -17,6 +17,13 @@ describe('highlightCodeLines', () => {
     expect(lightLines?.[0]?.some((t) => t.color?.toLowerCase() === '#9e3f24')).toBe(true);
   });
 
+  it('reads JSX as JSX, so an apostrophe in its text does not start a string', async () => {
+    const [line] = (await highlightCodeLines("const a = <p>Don't stop</p>;", 'tsx', 'dark')) ?? [];
+    const colourOf = (text: string) => line?.find((t) => t.content.includes(text))?.color?.toLowerCase();
+    expect(colourOf('stop')).toBe('#ebe6de');
+    expect(line?.some((t) => t.color?.toLowerCase() === '#f09bb2')).toBe(true);
+  });
+
   it('returns null for unknown or empty languages so callers fall back cleanly', async () => {
     expect(await highlightCodeLines('hello world', 'plaintext', 'dark')).toBeNull();
     expect(await highlightCodeLines('hello world', undefined, 'light')).toBeNull();

@@ -37,15 +37,15 @@ export const TextViewer: FC<TextViewerProps> = ({ content, language = 'text' }) 
   const gutterChars = Math.max(2, String(lineCount).length);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border-subtle bg-surface-sunken shadow-sm">
-      <pre className="m-0 overflow-x-auto py-3.5 font-mono text-ui leading-[1.65] text-text-primary">
+    <div className="overflow-hidden rounded-xl border border-border-subtle shadow-sm">
+      <pre className="m-0 overflow-x-auto bg-surface-sunken py-3.5 font-mono text-ui leading-[1.65] text-text-primary">
         <code>
           {tokenLines
             ? tokenLines.map((tokens, lineIdx) => (
                 <span key={lineIdx} className="sourcework-line flex px-4 hover:bg-[hsl(var(--text-primary)/0.03)]">
                   <span
                     aria-hidden="true"
-                    className="mr-5 shrink-0 select-none text-right tabular-nums text-text-muted/60"
+                    className="mr-5 shrink-0 select-none text-right tabular-nums text-text-muted"
                     style={{ minWidth: `${gutterChars}ch` }}
                   >
                     {lineIdx + 1}
@@ -74,7 +74,7 @@ export const TextViewer: FC<TextViewerProps> = ({ content, language = 'text' }) 
                 <span key={lineIdx} className="sourcework-line flex px-4 hover:bg-[hsl(var(--text-primary)/0.03)]">
                   <span
                     aria-hidden="true"
-                    className="mr-5 shrink-0 select-none text-right tabular-nums text-text-muted/60"
+                    className="mr-5 shrink-0 select-none text-right tabular-nums text-text-muted"
                     style={{ minWidth: `${gutterChars}ch` }}
                   >
                     {lineIdx + 1}

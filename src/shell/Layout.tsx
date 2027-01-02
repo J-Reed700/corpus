@@ -221,7 +221,7 @@ export function Layout() {
             <div className="flex w-full flex-col gap-0.5">
               <div
                 aria-hidden="true"
-                className={cn('hidden px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.11em] text-text-muted/80', wide('xl:block'))}
+                className={cn('hidden px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.11em] text-text-muted', wide('xl:block'))}
               >
                 Workspace
               </div>
@@ -235,7 +235,7 @@ export function Layout() {
             <div className="flex w-full flex-col gap-0.5">
               <div
                 aria-hidden="true"
-                className={cn('hidden px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.11em] text-text-muted/80', wide('xl:block'))}
+                className={cn('hidden px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.11em] text-text-muted', wide('xl:block'))}
               >
                 Knowledge &amp; Code
               </div>

@@ -160,7 +160,7 @@
     --text-primary: 30 12% 10%;
     --text-secondary: 30 8% 26%;
     --text-tertiary: 30 6% 40%;
-    --text-muted: 30 5% 43%;
+    --text-muted: 30 5% 42%;
     --text-disabled: 30 6% 68%;
 
     /* Accent — light mode (§2.4) */
@@ -270,7 +270,7 @@
     --text-primary: 38 20% 92%;
     --text-secondary: 35 10% 75%;
     --text-tertiary: 32 7% 59%;
-    --text-muted: 32 6% 54%;
+    --text-muted: 32 6% 56%;
     --text-disabled: 30 5% 34%;
 
     /* Accent — dark mode (§1.4) */
@@ -532,8 +532,8 @@
     );
   }
 
-  /* Refractive Liquid Glass floating surface for Command HUD, floating
-     composers, formatting pills, and stacked toasts. */
+  /* Refractive Liquid Glass floating surface for formatting pills and
+     stacked toasts. */
   .liquid-glass {
     background: hsl(var(--surface-overlay) / 0.82);
     backdrop-filter: blur(26px) saturate(175%);

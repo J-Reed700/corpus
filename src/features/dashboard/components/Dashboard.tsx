@@ -281,7 +281,7 @@ export const Dashboard = () => {
               <Icon className="h-3.5 w-3.5 shrink-0 text-text-tertiary transition-colors duration-fast group-hover:text-accent" strokeWidth={1.75} />
               <span className="font-sans text-ui font-medium tracking-[-0.01em] text-text-primary">{label}</span>
               <span className="hidden text-xs text-text-muted md:inline">{detail}</span>
-              <kbd className="hidden font-mono text-[10px] tabular-nums text-text-muted/70 opacity-0 transition-opacity duration-fast group-hover:opacity-100 sm:inline">
+              <kbd className="hidden font-mono text-[10px] tabular-nums text-text-muted opacity-0 transition-opacity duration-fast group-hover:opacity-100 sm:inline">
                 {shortcut}
               </kbd>
             </button>
