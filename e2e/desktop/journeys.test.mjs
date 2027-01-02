@@ -159,15 +159,16 @@ test('packaged desktop: model download, imports, chat, live folders and restore'
       await closeNormally();
       await launch();
       await (await displayedElement('button[aria-label="Chat"]')).click();
+      await (await displayedElement('button[aria-label="Create new conversation"]')).click();
       await ask(QUESTION);
       await pageSays(ANSWER, 180_000);
       await answerFinished();
       await browser.saveScreenshot(path.join(reports, 'chat-answer.png'));
 
-      await (await displayedElement('button[aria-label^="Citation 1"]')).click();
-      await (await displayedElement('button*=View source')).click();
+      await (await displayedElement('.chat-answer [data-cite]')).click();
+      // The reader is docked beside the chat, or a dialog when the window is narrow.
       await eventually(() => browser.execute(() => [...document.querySelectorAll('[aria-label="Source reader"], [role="dialog"]')]
-        .some(reader => !reader.querySelector('button[aria-label^="Citation 1"]') && reader.innerText.includes('CEDAR-7319'))),
+        .some(reader => reader.innerText.includes('CEDAR-7319'))),
       { timeout: 60_000, what: 'The reader never showed the cited document' });
       await browser.saveScreenshot(path.join(reports, 'citation-reader.png'));
       await (await displayedElement('button[aria-label="Close"]')).click();
@@ -205,11 +206,11 @@ test('packaged desktop: model download, imports, chat, live folders and restore'
       const branch = await eventually(async () =>
         (await conversations()).find(({ forkedFromConversationId }) => forkedFromConversationId === conversationId),
       { timeout: 30_000, what: 'Branching made no conversation' });
-      assert.deepEqual((await messagesOf(branch.id)).map(({ content }) => content), before.slice(0, 2).map(({ content }) => content));
+      const copied = await messagesOf(branch.id);
+      assert.deepEqual(copied.map(({ content }) => content), before.slice(0, 2).map(({ content }) => content));
 
-      // The stopped answer is only in the original, so the page has moved once it is gone.
-      await eventually(() => browser.execute(word => !document.body.innerText.includes(word), LONG_WORD.trim()),
-        { timeout: 30_000, what: 'The branch never opened' });
+      // The branch is open once the page shows its own copy of the answer.
+      await displayedElement(`[id="message-${copied[1].id}"]`);
       const earlier = model.asked.length;
       await ask(`And again: ${QUESTION}`);
       const saved = await eventually(async () => {
