@@ -34,49 +34,25 @@ describe('queryClient', () => {
     expect([0, 1, 2, 10].map((attempt) => retryDelay(attempt))).toEqual([1000, 2000, 4000, 30000]);
   });
 
-  it('fails fast on deterministic local SQLite and filesystem IPC errors', async () => {
-    const deterministicCodes = [
-      ErrorCode.NOT_FOUND,
-      ErrorCode.FILE_NOT_FOUND,
-      ErrorCode.FILE_READ_ERROR,
-      ErrorCode.FILE_SYSTEM_ERROR,
-      ErrorCode.DATABASE_ERROR,
-      ErrorCode.PERMISSION_DENIED,
-      ErrorCode.VALIDATION_ERROR,
-      ErrorCode.INVALID_INPUT,
-      ErrorCode.CANCELLED,
-      ErrorCode.UNKNOWN,
-    ];
-    for (const code of deterministicCodes) {
-      expect(shouldRetryQuery(0, new ApiRequestError({ code, message: 'local failure' }))).toBe(false);
+  it('shows a failure at once when asking again cannot change it', async () => {
+    for (const code of [ErrorCode.NOT_FOUND, ErrorCode.FILE_NOT_FOUND, ErrorCode.PERMISSION_DENIED, ErrorCode.INVALID_INPUT, ErrorCode.CANCELLED]) {
+      expect(shouldRetryQuery(0, new ApiRequestError({ code, message: 'final' }))).toBe(false);
     }
-    expect(shouldRetryQuery(0, new Error('plain local error'))).toBe(false);
-    expect(shouldRetryQuery(0, null)).toBe(false);
 
     const queryFn = vi.fn().mockRejectedValue(
       new ApiRequestError({ code: ErrorCode.FILE_NOT_FOUND, message: 'Missing file' }),
     );
     await expect(
-      queryClient.fetchQuery({ queryKey: ['test', 'deterministic-fail-fast'], queryFn }),
+      queryClient.fetchQuery({ queryKey: ['test', 'final-failure'], queryFn, retry: shouldRetryQuery }),
     ).rejects.toThrow('Missing file');
     expect(queryFn).toHaveBeenCalledTimes(1);
   });
 
-  it('retries only transient network and busy error codes up to 3 times', () => {
-    const transientCodes = [
-      ErrorCode.NETWORK_ERROR,
-      ErrorCode.TIMEOUT,
-      ErrorCode.RATE_LIMIT_EXCEEDED,
-      ErrorCode.SERVICE_NOT_AVAILABLE,
-      ErrorCode.DATABASE_BUSY,
-    ];
-    for (const code of transientCodes) {
-      const err = new ApiRequestError({ code, message: 'transient' });
-      expect(shouldRetryQuery(0, err)).toBe(true);
-      expect(shouldRetryQuery(1, err)).toBe(true);
-      expect(shouldRetryQuery(2, err)).toBe(true);
-      expect(shouldRetryQuery(3, err)).toBe(false);
+  it('retries a failure that may pass, and one that does not say what it is, three times', () => {
+    const passing = [ErrorCode.DATABASE_BUSY, ErrorCode.TIMEOUT, ErrorCode.NETWORK_ERROR, ErrorCode.UNKNOWN]
+      .map((code) => new ApiRequestError({ code, message: 'busy' }));
+    for (const error of [...passing, new Error('The library database is locked.')]) {
+      expect([0, 1, 2, 3].map((failures) => shouldRetryQuery(failures, error))).toEqual([true, true, true, false]);
     }
-    expect(shouldRetryQuery(0, { details: { code: ErrorCode.NETWORK_ERROR } })).toBe(true);
   });
 });

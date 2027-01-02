@@ -1,44 +1,38 @@
 import { QueryClient, QueryCache, MutationCache } from '@tanstack/react-query';
 
 import { ErrorCode } from '@/types/api/errorCodes';
+import { ApiRequestError } from '@/types/api/result';
 import { diagnostics } from '@/utils/diagnostics/diagnostics';
 
 /**
- * Only transient network / contention codes should retry automatically.
- * Deterministic local SQLite/FS IPC failures (missing file, validation error,
- * permission denied, etc.) fail immediately instead of stalling the UI for
- * 7s across 3 exponential backoff attempts.
+ * Failures that asking again cannot change, so they show at once instead of
+ * after 7 s of backoff. Everything else is retried: a busy database or a slow
+ * service clears by itself, and most queries throw a plain `Error` that no
+ * longer says which kind of failure it was.
  */
-const TRANSIENT_QUERY_ERROR_CODES: ReadonlySet<string> = new Set<string>([
-  ErrorCode.NETWORK_ERROR,
-  ErrorCode.TIMEOUT,
-  ErrorCode.RATE_LIMIT_EXCEEDED,
-  ErrorCode.SERVICE_NOT_AVAILABLE,
-  ErrorCode.DATABASE_BUSY,
+const FINAL_QUERY_ERROR_CODES: ReadonlySet<string> = new Set<string>([
+  ErrorCode.NOT_FOUND,
+  ErrorCode.GONE,
+  ErrorCode.FILE_NOT_FOUND,
+  ErrorCode.FILE_TOO_LARGE,
+  ErrorCode.UNSUPPORTED_FILE_TYPE,
+  ErrorCode.PERMISSION_DENIED,
+  ErrorCode.UNAUTHORIZED,
+  ErrorCode.SECURITY_VIOLATION,
+  ErrorCode.VALIDATION_ERROR,
+  ErrorCode.INVALID_INPUT,
+  ErrorCode.INVALID_CONFIG,
+  ErrorCode.NOT_IMPLEMENTED,
+  ErrorCode.CANCELLED,
 ]);
 
-/** Protocol retry cap for transient network/contention query errors (1s + 2s + 4s backoff). */
-const MAX_TRANSIENT_QUERY_RETRIES = 3;
+/** With the 1 s, 2 s, 4 s backoff below, a passing failure gets 7 s to clear. */
+const MAX_QUERY_RETRIES = 3;
 
-function extractErrorCode(error: unknown): string | null {
-  if (!error || typeof error !== 'object') return null;
-  const record = error as { code?: unknown; details?: { code?: unknown } };
-  if (typeof record.code === 'string') return record.code;
-  if (record.details && typeof record.details === 'object' && typeof record.details.code === 'string') {
-    return record.details.code;
-  }
-  return null;
-}
-
-/**
- * Default TanStack Query retry predicate: retries up to 3 times ONLY for
- * transient network/contention error codes, returning `false` for deterministic
- * local SQLite/filesystem IPC errors.
- */
+/** Default retry rule: up to three more tries, unless the failure is final. */
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
-  if (failureCount >= MAX_TRANSIENT_QUERY_RETRIES) return false;
-  const code = extractErrorCode(error);
-  return code !== null && TRANSIENT_QUERY_ERROR_CODES.has(code);
+  if (failureCount >= MAX_QUERY_RETRIES) return false;
+  return !(error instanceof ApiRequestError && FINAL_QUERY_ERROR_CODES.has(error.code));
 }
 
 /**
@@ -49,7 +43,7 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
  * **Configuration rationale**:
  * - `staleTime: 1000 * 60 * 5` (5 minutes) - Data considered fresh for 5 minutes to reduce unnecessary refetches
  * - `gcTime: 1000 * 60 * 30` (30 minutes) - Cache persists for 30 minutes after queries become inactive
- * - `retry: shouldRetryQuery` - Retry only transient/network errors up to 3 times; fail fast on deterministic local IPC errors
+ * - `retry: shouldRetryQuery` - Retry up to 3 times, except failures that asking again cannot change
  * - `refetchOnWindowFocus: false` - Don't refetch on window focus (desktop app behavior)
  * - `refetchOnReconnect: true` - Refetch when network reconnects (important for sync)
  * - `networkMode: 'always'` - The data is local, so going offline must not pause reads or saves
@@ -80,7 +74,7 @@ export const queryClient = new QueryClient({
       // Previously called 'cacheTime' in v4, renamed to 'gcTime' (garbage collection time) in v5
       gcTime: 1000 * 60 * 30,
 
-      // Retry only transient/network failures; fail fast on deterministic local IPC errors.
+      // Up to three retries, except for failures that asking again cannot change.
       retry: shouldRetryQuery,
 
       // Retry delay function (exponential backoff: 1s, 2s, 4s)

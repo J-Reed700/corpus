@@ -1,7 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { DocxViewer } from '../DocxViewer';
@@ -105,7 +105,7 @@ it('prefers custom loadBytes over corpusRef and falls back to corpusRef when loa
   expect(mocks.readFileBytes).not.toHaveBeenCalled();
 });
 
-it('reuses cached HTML across remounts without re-reading unchanged DOCX files', async () => {
+it('reads the file again when it is reopened, so an edit made elsewhere shows', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
@@ -117,8 +117,10 @@ it('reuses cached HTML across remounts without re-reading unchanged DOCX files',
   expect((await screen.findByTitle<HTMLIFrameElement>('DOCX Document')).srcdoc).toContain('Cached docx');
   first.unmount();
 
+  mocks.convertToHtml.mockResolvedValue({ value: '<p>Edited docx</p>' });
   render(<DocxViewer filePath="/cached.docx" />, { wrapper });
-  expect((await screen.findByTitle<HTMLIFrameElement>('DOCX Document')).srcdoc).toContain('Cached docx');
-  expect(mocks.readFileBytes).toHaveBeenCalledTimes(1);
-  expect(mocks.convertToHtml).toHaveBeenCalledTimes(1);
+  await waitFor(() =>
+    expect(screen.getByTitle<HTMLIFrameElement>('DOCX Document').srcdoc).toContain('Edited docx'),
+  );
+  expect(mocks.readFileBytes).toHaveBeenCalledTimes(2);
 });
