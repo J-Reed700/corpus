@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import { ChevronDown, ChevronRight, ExternalLink, Library, Trash2 } from 'lucide-react';
 
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { useApi } from '@/contexts/ApiContext';
 import { useConversationSourceFiling } from '@/features/chat/hooks/useConversationSourceFiling';
 import { openDocumentFile } from '@/features/files';
@@ -177,10 +178,13 @@ export function ConversationLinkedDocumentsPanel({
     }
   };
 
+  const [deletingAttachment, setDeletingAttachment] = useState<{ id: string; fileName: string } | null>(null);
+
   const handleRemoveDocument = async (documentId: string, attached: boolean) => {
     setRemovingDocumentId(documentId);
     try {
-      await removeConversationLinkedDocument(conversationId, documentId);
+      // The chat says why it could not be removed.
+      if (!(await removeConversationLinkedDocument(conversationId, documentId))) return;
       // An attachment has nowhere else to be, so removing it from this chat is
       // a deletion. Saying "removed the link" would imply a file that is still
       // somewhere.
@@ -339,6 +343,18 @@ export function ConversationLinkedDocumentsPanel({
 
   return (
     <section className="border-t border-border-subtle py-4">
+      <ConfirmDialog
+        isOpen={deletingAttachment !== null}
+        variant="danger"
+        title="Delete this attachment?"
+        message={`“${deletingAttachment?.fileName ?? ''}” is only in this chat. Deleting it can't be undone.`}
+        confirmLabel="Delete attachment"
+        onCancel={() => setDeletingAttachment(null)}
+        onConfirm={async () => {
+          if (deletingAttachment) await handleRemoveDocument(deletingAttachment.id, true);
+          setDeletingAttachment(null);
+        }}
+      />
       {/* No count when there is nothing to count: "· 0" is a stat that is always
           zero, and there is nothing behind it to open. */}
       {(linkedContextCount > 0 || expanded) && (
@@ -406,10 +422,9 @@ export function ConversationLinkedDocumentsPanel({
                     <button
                       type="button"
                       onClick={() =>
-                        void handleRemoveDocument(
-                          document.documentId,
-                          document.attachedToConversation
-                        )
+                        document.attachedToConversation
+                          ? setDeletingAttachment({ id: document.documentId, fileName: document.fileName })
+                          : void handleRemoveDocument(document.documentId, false)
                       }
                       disabled={removingDocumentId === document.documentId}
                       className="inline-flex items-center gap-1 rounded-sm border border-border-default px-2 py-1 text-xs text-[hsl(var(--text-muted))] transition-colors duration-fast hover:text-[hsl(var(--danger-fg))] disabled:opacity-60"

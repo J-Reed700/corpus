@@ -136,7 +136,7 @@ export function VaultTab() {
 
         <SettingsRow
           label="Watch for external edits"
-          hint="Takes effect on next launch."
+          hint="Edits made in other apps come back into Sourcework. Deleting a note's file deletes the note."
         >
           <Switch
             className={SWITCH_CLASS}

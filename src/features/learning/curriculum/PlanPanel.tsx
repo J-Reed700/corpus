@@ -35,6 +35,7 @@ import type {
 } from '@/lib/bindings';
 import { newId } from '@/lib/contracts/apiResult';
 import { jobErrorToError } from '@/lib/errors/errorHandling';
+import { useDraft } from '@/shared/drafts/drafts';
 import { openEditor } from '@/shared/edits/editorStore';
 
 
@@ -181,13 +182,23 @@ function LessonPlanActionsMenu({
   );
 }
 
+/** The changes as last queued; text that is not a list of them is none. */
+function readOperations(stored: string): LearningCurriculumOperation[] {
+  if (!stored) return [];
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    return Array.isArray(parsed) ? (parsed as LearningCurriculumOperation[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 export function PlanPanel({ programId, onStartingPoint }: { programId: string; onStartingPoint?: () => void }) {
   const planQuery = useLearningPlan(programId);
   const preview = usePreviewLearningCurriculumRevision();
   const accept = useAcceptLearningCurriculumRevision();
   const discard = useDiscardLearningCurriculumRevision();
   const [reason, setReason] = useState('Adapt the curriculum to current goals and evidence.');
-  const [operations, setOperations] = useState<LearningCurriculumOperation[]>([]);
   const [title, setTitle] = useState('');
   const [objective, setObjective] = useState('');
   const [minutes, setMinutes] = useState(DEFAULT_LESSON_MINUTES);
@@ -197,6 +208,11 @@ export function PlanPanel({ programId, onStartingPoint }: { programId: string; o
   const plan = planQuery.data;
   const revision = plan?.acceptedRevision;
   const draft = plan?.draftRevision;
+  // Each preview rebuilds the draft from every change, so the changes are kept
+  // with the revision they were made to, not with this tab.
+  const [storedOperations, storeOperations] = useDraft(revision ? `plan-changes:${programId}:${revision.id}` : null);
+  const operations = useMemo(() => readOperations(storedOperations), [storedOperations]);
+  const setOperations = (next: LearningCurriculumOperation[]) => storeOperations(next.length ? JSON.stringify(next) : '');
   const expectedRevision = plan?.programRevision ?? 0;
   const current = draft ?? revision;
   const busy = preview.isPending || accept.isPending || discard.isPending;
@@ -264,7 +280,7 @@ export function PlanPanel({ programId, onStartingPoint }: { programId: string; o
         <Input label="Why revise this curriculum?" value={reason} onChange={(event) => setReason(event.target.value)} />
       </div>
       {!current?.modules.length ? <p className="mt-4 rounded-xl border border-dashed border-border-default p-5 text-sm text-text-muted">No curriculum revision is available to edit.</p> : <div className="mt-5 space-y-4">{current.modules.map((module, moduleIndex) => <section key={module.id} className="rounded-xl border border-border-subtle bg-bg/40 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><span className="text-xxs font-semibold uppercase tracking-wider text-text-muted">Module {String(moduleIndex + 1).padStart(2, '0')}</span><h4 className="mt-1 font-sans text-base font-semibold tracking-tight text-text-primary">{module.title}</h4><p className="mt-1 text-xs leading-5 text-text-secondary">{module.purpose}</p></div><span className="rounded-full border border-border-subtle bg-surface px-2.5 py-0.5 text-xs tabular-nums text-text-muted">{module.lessons.length} {module.lessons.length === 1 ? 'lesson' : 'lessons'}</span></div><div className="mt-3 divide-y divide-border-subtle">{module.lessons.map((lesson) => <article key={lesson.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><span className="text-sm font-medium text-text-primary">{lesson.title}</span><span className="rounded-full border border-border-subtle bg-surface px-2 py-0.5 text-xxs capitalize text-text-muted">{lessonState(lesson.state)}</span>{protectedLessonIds.has(lesson.id) && <span className="text-xxs text-warning-fg">Protected</span>}</div><p className="mt-1 line-clamp-2 text-xs leading-5 text-text-secondary">{lesson.objective}</p><span className="mt-1 inline-block text-xs text-text-muted">{lesson.estimatedMinutes} min</span></div><div className="flex items-center gap-1"><Button type="button" variant="ghost" size="sm" className="h-7 px-2.5 text-xs text-text-secondary hover:bg-surface-raised hover:text-text-primary" onClick={(event) => openEditor({ content: { kind: 'learning.lesson', key: lesson.id }, path: null, fragment: null }, { returnFocusTo: event.currentTarget })}>Edit</Button><LessonPlanActionsMenu lesson={lesson} isProtected={protectedLessonIds.has(lesson.id)} busy={busy} onMove={() => openEdit('move', lesson.id)} onSkip={() => queueLessonOperation('skip_lesson', lesson.id)} onReplace={() => openEdit('replace', lesson.id)} onChallengePrereq={() => queueLessonOperation('challenge_prerequisite', lesson.id)} /></div></article>)}</div></section>)}</div>}
-      {operations.length > 0 && <div className="mt-4 rounded-xl border border-accent/25 bg-accent-muted/40 p-4"><div className="flex items-center justify-between gap-3"><h4 className="text-xs font-semibold text-text-primary">Proposed operations</h4><button type="button" onClick={() => setOperations([])} disabled={busy} className="text-xs text-text-muted underline">Clear all</button></div><ol className="mt-2 space-y-1 text-xs text-text-secondary">{operations.map((operation, index) => <li key={`${index}-${operation.kind}`} className="flex items-center justify-between gap-2"><span>{index + 1}. {operationName(operation)}{operation.kind !== 'add_lesson' ? ` · ${findLesson(plan, operation.lesson_id)?.lesson.title ?? operation.lesson_id.slice(0, 8)}` : ` · ${operation.lesson.title}`}</span><button type="button" aria-label={`Remove ${operationName(operation)} operation ${index + 1}`} disabled={busy} onClick={() => setOperations((current) => current.filter((_, i) => i !== index))} className="rounded p-1 text-text-muted hover:bg-surface"><X size={13} /></button></li>)}</ol></div>}
+      {operations.length > 0 && <div className="mt-4 rounded-xl border border-accent/25 bg-accent-muted/40 p-4"><div className="flex items-center justify-between gap-3"><h4 className="text-xs font-semibold text-text-primary">Proposed operations</h4><button type="button" onClick={() => setOperations([])} disabled={busy} className="text-xs text-text-muted underline">Clear all</button></div><ol className="mt-2 space-y-1 text-xs text-text-secondary">{operations.map((operation, index) => <li key={`${index}-${operation.kind}`} className="flex items-center justify-between gap-2"><span>{index + 1}. {operationName(operation)}{operation.kind !== 'add_lesson' ? ` · ${findLesson(plan, operation.lesson_id)?.lesson.title ?? operation.lesson_id.slice(0, 8)}` : ` · ${operation.lesson.title}`}</span><button type="button" aria-label={`Remove ${operationName(operation)} operation ${index + 1}`} disabled={busy} onClick={() => setOperations(operations.filter((_, i) => i !== index))} className="rounded p-1 text-text-muted hover:bg-surface"><X size={13} /></button></li>)}</ol></div>}
       <Dialog open={editor.open} onOpenChange={(open) => { if (!open) closeEditor(); }}><DialogContent hideClose aria-describedby={undefined} overlayClassName="z-40 bg-overlay" className="z-40 block max-w-lg space-y-3.5 rounded-xl border border-border-subtle bg-surface p-5 shadow-xl" onInteractOutside={(event) => event.preventDefault()}><DialogTitle asChild><h4 className="font-sans text-lg font-semibold tracking-tight text-text-primary">{editor.mode === 'add' ? 'Add a lesson' : editor.mode === 'replace' ? 'Replace lesson' : 'Move lesson'}</h4></DialogTitle>{editor.mode !== 'move' ? <><Input label="Title" value={title} onChange={(event) => setTitle(event.target.value)} /><Textarea label="Objective" value={objective} onChange={(event) => setObjective(event.target.value)} rows={3} /><NumberStepper label="Estimated minutes" min={1} max={240} step={5} suffix="min" value={minutes} onValueChange={setMinutes} /></> : <p className="text-sm text-text-secondary">Choose the destination module. A lesson with completed work or a started assessment is protected.</p>}<div><label htmlFor="plan-editor-module" className="mb-1.5 block text-xs font-medium text-text-secondary">Module</label><Select value={moduleId} onValueChange={setModuleId}><SelectTrigger id="plan-editor-module" aria-label="Module"><SelectValue placeholder="Choose a module" /></SelectTrigger><SelectContent>{current?.modules.map((module) => <SelectItem key={module.id} value={module.id}>{module.title}</SelectItem>)}</SelectContent></Select></div><div className="flex justify-end gap-2 pt-2"><Button type="button" variant="outline" size="sm" onClick={closeEditor}>Cancel</Button><Button type="button" size="sm" disabled={!moduleId || (editor.mode !== 'move' && (!title.trim() || !objective.trim()))} onClick={saveLessonOperation}>Add to preview</Button></div></DialogContent></Dialog>
       {preview.isPending && <div role="status" className="mt-4 rounded-xl bg-bg p-4 text-xs text-text-muted">Building a semantic revision preview…</div>}
       {preview.error && <p role="alert" className="mt-4 rounded-xl border border-danger/25 bg-danger-muted p-4 text-xs text-danger-fg">{message(preview.error)} <button type="button" onClick={previewRequest} className="ml-2 font-semibold underline">Retry preview</button></p>}

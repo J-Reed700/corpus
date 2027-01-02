@@ -23,9 +23,18 @@ export function newId(): string {
 
 /** Whether the backend refused a write because the record changed since it was read. */
 export function isConflict(error: unknown): boolean {
+  return hasErrorCode(error, 'CONFLICT');
+}
+
+/** Whether the backend has no record of what was asked for, because it was deleted. */
+export function isNotFound(error: unknown): boolean {
+  return hasErrorCode(error, 'NOT_FOUND');
+}
+
+function hasErrorCode(error: unknown, code: string): boolean {
   if (typeof error !== 'object' || error === null) return false;
-  if ('code' in error && error.code === 'CONFLICT') return true;
+  if ('code' in error && error.code === code) return true;
   if (!('details' in error)) return false;
   const { details } = error;
-  return typeof details === 'object' && details !== null && 'code' in details && details.code === 'CONFLICT';
+  return typeof details === 'object' && details !== null && 'code' in details && details.code === code;
 }

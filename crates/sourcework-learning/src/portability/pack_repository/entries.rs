@@ -119,6 +119,7 @@ pub(super) struct CheckedPack {
     /// Each practical exercise the pack carries, at its revision: the only
     /// ones a lab draft on this computer can return to after a replace.
     pub(super) incoming_exercises: HashSet<(String, i64)>,
+    pub(super) carries_evidence: bool,
 }
 
 /// Run every section's checks and read its claims.
@@ -130,6 +131,7 @@ pub(super) fn check(
         warnings: Vec::new(),
         claims: Vec::new(),
         incoming_exercises: HashSet::new(),
+        carries_evidence: super::evidence_entries::carries_evidence_tables(pack),
     };
     for rows in SECTION_ROWS {
         checked.warnings.extend(rows.check(pack, program)?);

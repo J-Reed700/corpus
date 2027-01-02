@@ -143,7 +143,7 @@ export interface ConversationsState {
     _note?: string | null
   ) => Promise<boolean>;
   unbookmarkMessage: (_conversationId: string, _messageId: string) => Promise<boolean>;
-  moveConversationToSpace: (_id: string, _spaceId: string) => Promise<void>;
+  moveConversationToSpace: (_id: string, _spaceId: string) => Promise<boolean>;
   loadConversationLinkedDocuments: (_conversationId: string) => Promise<void>;
   loadConversationWebSources: (_conversationId: string) => Promise<void>;
   addConversationWebSource: (
@@ -152,7 +152,7 @@ export interface ConversationsState {
     _options?: { title?: string; excerpt?: string; relevanceScore?: number }
   ) => Promise<boolean>;
   removeConversationWebSource: (_conversationId: string, _sourceId: string) => Promise<boolean>;
-  removeConversationLinkedDocument: (_conversationId: string, _documentId: string) => Promise<void>;
+  removeConversationLinkedDocument: (_conversationId: string, _documentId: string) => Promise<boolean>;
   loadDocumentSpaceMemberships: (_documentId: string) => Promise<void>;
   setDocumentSpaceMembership: (
     _documentId: string,

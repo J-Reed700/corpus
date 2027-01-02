@@ -147,6 +147,23 @@ describe('synthesis progress', () => {
     await waitFor(() => expect(screen.getByText('Research notes')).toBeInTheDocument());
   });
 
+  it('discards a finished synthesis the user does not want', async () => {
+    mount([synthesis({ status: 'completed', resultRef: 'capture', finishedAt: START + 5_000 })]);
+    fireEvent.click(screen.getByRole('button', { name: 'Discard this synthesis' }));
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Conversation synthesis' })).not.toBeInTheDocument());
+    expect(VaultAPI.dismissJournalSynthesis).toHaveBeenCalledWith('synthesis');
+  });
+
+  it('saves to a new page when the page it was for is gone', async () => {
+    vi.mocked(VaultAPI.listWorkspaceNotes).mockResolvedValue({ ok: true, data: { notes: [] } });
+    mount([synthesis({ status: 'completed', resultRef: 'note', finishedAt: START + 5_000 }, { destination: { kind: 'note', noteId: 'deleted' } })]);
+    fireEvent.click(screen.getByRole('button', { name: 'Save to Journal' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('no longer exists'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save to a new page instead' }));
+    await waitFor(() => expect(screen.getByText('Research notes')).toBeInTheDocument());
+    expect(VaultAPI.quickCapture).toHaveBeenCalledOnce();
+  });
+
   it('explains a failed synthesis and offers a new attempt or dismissal', async () => {
     mount([synthesis({ status: 'failed', error: 'Model unavailable', finishedAt: START + 5_000 })]);
     expect(screen.getByRole('alert')).toHaveTextContent('Model unavailable');

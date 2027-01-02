@@ -117,7 +117,7 @@ describe('the hosts', () => {
 
   it('make the hosts, every change request list, the projects and every linked change request stale when one is saved or removed', async () => {
     const gitReviewSaveForgeHost = vi.fn().mockResolvedValue(ok(hostFixture()));
-    const gitReviewRemoveForgeHost = vi.fn().mockResolvedValue(ok(null));
+    const gitReviewRemoveForgeHost = vi.fn().mockResolvedValue(ok(0));
     api = createTestApi({ gitReviewSaveForgeHost, gitReviewRemoveForgeHost });
     const save = renderHook(() => useSaveForgeHost(), { wrapper });
     await run(save.result, { host: 'git.example.com', kind: 'gitlab', token: 'secret' });

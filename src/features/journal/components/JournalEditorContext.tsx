@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from 'react';
 
 import type { SynthesisScope, WeekCandidateCounts } from '@/features/journal/components/SynthesizePopover';
 import type { JournalEntrySummary } from '@/features/journal/hooks/useJournalEntries';
+import type { DraftBlock } from '@/features/journal/hooks/useJournalNote';
 import type { JournalSourceSummary } from '@/features/journal/hooks/useJournalSources';
 import type { SnapshotMessage, WorkspaceNote } from '@/types/api/dailyNotes';
 
@@ -10,9 +11,13 @@ export interface JournalEditorNoteState {
   isLoadingNote: boolean;
   loadError: string | null;
   saveError: string | null;
+  /** Set while the draft can never be saved over its page, and the user has to choose. */
+  draftBlock: DraftBlock | null;
   hasPendingChanges: boolean;
   isSaving: boolean;
   onSaveNow: () => void;
+  onDiscardDraft: () => void;
+  onSaveDraftAsNewPage: () => void;
   onUpdateNoteContent: (content: string) => void;
 }
 

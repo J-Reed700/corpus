@@ -225,8 +225,15 @@ pub(super) async fn scan(
         (None, _) => {}
         (Some(title), ExistingAction::Replace) => {
             conflicts.extend(replace_conflicts(&mut read, id, &title).await?);
-            warnings
-                .extend(replace_warnings(&mut read, program, &checked.incoming_exercises).await?);
+            warnings.extend(
+                replace_warnings(
+                    &mut read,
+                    program,
+                    &checked.incoming_exercises,
+                    checked.carries_evidence,
+                )
+                .await?,
+            );
         }
         (Some(title), _) => conflicts.push(conflict(
             LearningPackConflictKind::Program,

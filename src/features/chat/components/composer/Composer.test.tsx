@@ -4,6 +4,8 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { flushSync } from 'react-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { shortcutLabel } from '@/config/shortcuts';
+
 import { Composer } from './Composer';
 
 type Props = Record<string, any>;
@@ -195,7 +197,7 @@ describe('Composer', () => {
 
   it('shows a hint, sends, and waits for the model', () => {
     const first = renderComposer({ composer: { input: 'Why?' } });
-    expect(screen.getByText('↵ send · ⇧↵ new line')).toBeInTheDocument();
+    expect(screen.getByText(`${shortcutLabel('↵')} send · ${shortcutLabel('⇧↵')} new line`)).toBeInTheDocument();
     fireEvent.submit(textarea().closest('form')!);
     expect(h.props.ChatModelButton.effective.label).toBe('Qwen 9B');
     first.unmount();
@@ -277,7 +279,7 @@ describe('Composer', () => {
     attaching.unmount();
 
     renderComposer({ composer: { input: 'Draft question' } });
-    const hint = screen.getByText('↵ send · ⇧↵ new line').parentElement!;
+    const hint = screen.getByText(`${shortcutLabel('↵')} send · ${shortcutLabel('⇧↵')} new line`).parentElement!;
     expect(hint.className).toContain('hidden @lg:inline-flex');
   });
 });

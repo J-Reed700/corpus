@@ -75,10 +75,8 @@ export function useSaveForgeHost() {
 export function useRemoveForgeHost() {
   const api = useApi();
   const client = useQueryClient();
-  return useMutation<void, Failure, { host: string }>({
-    mutationFn: async ({ host }) => {
-      unwrapApiResult(await api.gitReviewRemoveForgeHost(host));
-    },
+  return useMutation<number, Failure, { host: string }>({
+    mutationFn: async ({ host }) => unwrapApiResult(await api.gitReviewRemoveForgeHost(host)),
     onSuccess: () => hostChanged(client),
   });
 }

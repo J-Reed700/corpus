@@ -327,7 +327,14 @@ async fn start_with_saved_settings_locked(
             )
         })?;
 
-    let mut security = OriginHostPolicy::loopback();
+    let mut security = OriginHostPolicy::loopback()
+        .with_bind_ip(bind_addr.ip())
+        .map_err(|err| {
+            AppError::InvalidInput(format!(
+                "Invalid bind address '{}': {err}",
+                settings.bind_addr
+            ))
+        })?;
     for host in &settings.allow_hosts {
         security = security.with_host(host).map_err(|err| {
             AppError::InvalidInput(format!("Invalid allowed host '{host}': {err}"))

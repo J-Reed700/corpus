@@ -218,11 +218,12 @@ export const chatApi = {
     apiCall('restage_message_image', { conversationId, imageId }),
 
   /**
-   * Cancels active model generation for a conversation if one is currently in-flight.
+   * Cancels active model generation for a conversation if one is currently in-flight:
+   * the one `requestId` names, or whichever is running.
    */
   cancelConversationGeneration: async (
     conversationId: string,
-    requestId: string,
+    requestId: string | null,
   ): Promise<ApiResult<null>> => {
     const response = await apiCall(
       'chat_with_conversation',

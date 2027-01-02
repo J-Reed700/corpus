@@ -4,7 +4,9 @@ import { PanelRight, PanelRightClose } from 'lucide-react';
 
 import { TiptapEditor, type SelectionAction } from '@/components/TiptapEditor';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui';
+import { shortcutLabel } from '@/config/shortcuts';
 import { useApi } from '@/contexts/ApiContext';
+import { DraftBlockedNotice } from '@/features/journal/components/DraftBlockedNotice';
 import { EntryActionRail } from '@/features/journal/components/EntryActionRail';
 import { EntryFromConversation } from '@/features/journal/components/EntryFromConversation';
 import { EntryHeader } from '@/features/journal/components/EntryHeader';
@@ -60,6 +62,9 @@ export function EntryEditor() {
       isLoadingNote,
       loadError,
       saveError,
+      draftBlock,
+      onDiscardDraft,
+      onSaveDraftAsNewPage,
       hasPendingChanges,
       isSaving,
       onSaveNow,
@@ -357,17 +362,26 @@ export function EntryEditor() {
                       <TooltipContent>
                         <span className="inline-flex items-center gap-2">
                           <span>{railOpen ? 'Hide context inspector' : 'Show conversation and highlights'}</span>
-                          <kbd className="font-mono text-xxs opacity-70">⌘.</kbd>
+                          <kbd className="font-mono text-xxs opacity-70">{shortcutLabel('⌘.')}</kbd>
                         </span>
                       </TooltipContent>
                     </Tooltip>
                   }
                 />
+                {draftBlock ? (
+                  <DraftBlockedNotice
+                    block={draftBlock}
+                    onSaveAsNewPage={onSaveDraftAsNewPage}
+                    onDiscard={onDiscardDraft}
+                  />
+                ) : null}
                 <div
                   ref={editorContainerRef}
                   className="journal-editorial-prose mx-auto min-h-[52vh] w-full max-w-[740px] flex-1 px-8 font-serif text-lg font-normal leading-[1.85] text-text-primary lg:px-14"
                 >
                   <TiptapEditor
+                    // A page has its own undo history: undo must never bring another page's text here.
+                    key={activeNote.id}
                     value={activeNote.content ?? ''}
                     onChange={onUpdateNoteContent}
                     onEditorReady={setTiptapEditor}

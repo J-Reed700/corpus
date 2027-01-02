@@ -13,7 +13,7 @@ const h = vi.hoisted(() => ({
   },
   searchArgs: [] as unknown[],
   selectConversation: vi.fn(),
-  scrollToMessage: vi.fn(),
+  navigate: vi.fn(),
   reducedMotion: false,
 }));
 
@@ -28,7 +28,7 @@ vi.mock('@/shared/conversations/conversationsStore', () => ({
     spaces: [{ id: 's-hist', name: 'History', accentColor: '#884422' }, { id: 's-plain', name: 'Plain', accentColor: null }],
   }),
 }));
-vi.mock('@/utils/chat/chatMessageNavigation', () => ({ scrollToMessage: h.scrollToMessage }));
+vi.mock('@/hooks/app/useAppNavigate', () => ({ useAppNavigate: () => h.navigate }));
 vi.mock('framer-motion', async (importOriginal) => ({
   ...(await importOriginal<typeof import('framer-motion')>()),
   useReducedMotion: () => h.reducedMotion,
@@ -97,15 +97,15 @@ describe('ConversationSpotlight', () => {
     fireEvent.click(screen.getByText('Bread'));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(h.selectConversation).toHaveBeenCalledWith('c2');
-    expect(h.scrollToMessage).not.toHaveBeenCalled();
+    expect(h.navigate).not.toHaveBeenCalled();
   });
 
   it('opens a reference at its message', async () => {
     const onClose = vi.fn();
     render(<ConversationSpotlight isOpen onClose={onClose} />);
     fireEvent.click(screen.getByText('Fall of Constantinople'));
-    await waitFor(() => expect(h.scrollToMessage).toHaveBeenCalledWith('m-b1'));
-    expect(h.selectConversation).toHaveBeenCalledWith('c9');
+    await waitFor(() => expect(h.navigate).toHaveBeenCalledWith('/chat?conversationId=c9&messageId=m-b1'));
+    expect(h.selectConversation).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
   });
 
@@ -123,7 +123,7 @@ describe('ConversationSpotlight', () => {
     fireEvent.mouseEnter(screen.getByText('Fall of Constantinople').closest('button')!);
     fireEvent.keyDown(window, { key: 'x' });
     await act(async () => { fireEvent.keyDown(window, { key: 'Enter' }); });
-    expect(h.selectConversation).toHaveBeenCalledWith('c9');
+    expect(h.navigate).toHaveBeenCalledWith('/chat?conversationId=c9&messageId=m-b1');
   });
 
   it('draws a still selection bar when motion is reduced', () => {

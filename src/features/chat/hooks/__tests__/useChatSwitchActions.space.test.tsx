@@ -34,18 +34,26 @@ describe('useChatSwitchActions spaces and defaults', () => {
     vi.clearAllMocks();
     h.state = {
       conversations: [{ id: 'c1', modelChoice: { kind: 'explicit', model: { kind: 'local', model_id: 'gemma' } } }],
-      moveConversationToSpace: vi.fn().mockResolvedValue(undefined),
+      moveConversationToSpace: vi.fn().mockResolvedValue(true),
       setConversationModelChoice: vi.fn().mockResolvedValue({}),
       createConversation: vi.fn().mockResolvedValue('n1'),
     };
   });
 
-  it('moves the chat to a space, unpinning documents first, and names it', async () => {
+  it('moves the chat to a space, unpinning documents, and names it', async () => {
     const { actions, applyFocusDocuments } = render();
     await act(() => actions.handleChangeSpace('s-hist', 'History'));
     expect(applyFocusDocuments).toHaveBeenCalledWith([]);
     expect(h.state.moveConversationToSpace).toHaveBeenCalledWith('c1', 's-hist');
     expect(h.toast.success).toHaveBeenCalledWith('Now searching History', { message: 'Answers from here on use the documents filed there.' });
+  });
+
+  it('keeps the pinned documents and claims nothing when the move fails', async () => {
+    h.state.moveConversationToSpace.mockResolvedValueOnce(false);
+    const { actions, applyFocusDocuments } = render();
+    await act(() => actions.handleChangeSpace('s-hist', 'History'));
+    expect(applyFocusDocuments).not.toHaveBeenCalled();
+    expect(h.toast.success).not.toHaveBeenCalled();
   });
 
   it('moves the chat to General', async () => {

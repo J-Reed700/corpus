@@ -359,6 +359,9 @@ impl WatchTask {
             while let Some(change) = changes.try_recv() {
                 take(change);
             }
+            // The panel lists the folder again on each report, so it hears of
+            // a change whether or not there is an index to bring up to date.
+            self.status.announce();
             if rescan || paths.len() > RESCAN_PATHS {
                 if let Some(manager) = self.manager.upgrade() {
                     // Closing the folder waits for this task, holding the

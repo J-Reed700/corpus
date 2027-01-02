@@ -80,18 +80,19 @@ export function useConversationSourceActions({
   const removeConversationLinkedDocument = useCallback(async (
     conversationId: string,
     documentId: string
-  ) => {
+  ): Promise<boolean> => {
     const startedAsScoped = isScopedConversation(conversationId);
     const result = await api.removeConversationLinkedDocument(conversationId, documentId);
     if (!result.ok) {
       setUiError(result.error, conversationId, { scopedAtStart: startedAsScoped });
-      return;
+      return false;
     }
     queryClient.setQueryData<ConversationLinkedDocumentDto[]>(
       conversationKeys.linkedDocuments(conversationId),
       current => current?.filter(document => document.documentId !== documentId)
     );
     queryClient.removeQueries({ queryKey: conversationKeys.memberships(documentId), exact: true });
+    return true;
   }, [api, queryClient]);
 
   const loadDocumentSpaceMemberships = useCallback(async (documentId: string) => {

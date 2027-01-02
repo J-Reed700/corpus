@@ -3,6 +3,7 @@ import { NotebookPen, PanelLeft, Plus } from 'lucide-react';
 import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { Skeleton } from '@/components/Skeleton/Skeleton';
 import { Button } from '@/components/ui';
+import { shortcutLabel } from '@/config/shortcuts';
 import type { Notice } from '@/features/journal/hooks/useJournalNotice';
 
 /** Shown when the journal list could not be loaded or the first journal not created. */
@@ -89,7 +90,7 @@ export function CollapsedJournalSidebar({
         onClick={onExpand}
         className="row-hover pressable inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-tertiary hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         aria-label="Expand sidebar"
-        title="Expand sidebar (⌘\\)"
+        title={`Expand sidebar (${shortcutLabel('⌘\\')})`}
       >
         <PanelLeft className="h-4 w-4" strokeWidth={1.75} />
       </button>
@@ -98,7 +99,7 @@ export function CollapsedJournalSidebar({
         onClick={onNewPage}
         className="row-hover pressable inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-tertiary hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         aria-label="New page"
-        title="New page (⌘N)"
+        title={`New page (${shortcutLabel('⌘N')})`}
       >
         <Plus className="h-4 w-4" strokeWidth={1.75} />
       </button>

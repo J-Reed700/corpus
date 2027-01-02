@@ -56,13 +56,14 @@ pub async fn git_review_save_forge_host(
         .await?)
 }
 
-/// Removes a host and deletes its token.
+/// Removes a host and deletes its token. Returns how many linked reviews keep
+/// it listed, 0 when it is gone.
 #[tauri::command]
 #[specta::specta]
 pub async fn git_review_remove_forge_host(
     host: String,
     state: State<'_, GitReviewState>,
-) -> Result<(), ApiError> {
+) -> Result<u32, ApiError> {
     Ok(state.git_review.forge().remove_host(&host).await?)
 }
 

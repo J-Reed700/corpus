@@ -342,6 +342,7 @@ pub async fn add_card(
         recall_format: None,
         deck_id: request.deck_id,
         question: request.question.trim().to_owned(),
+        asked_question: None,
         answer: normalized.answer,
         options: normalized.options,
         correct_index: normalized.correct_index,

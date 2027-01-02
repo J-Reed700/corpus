@@ -299,9 +299,9 @@ export const DOMAIN_METHODS = {
   ],
   settings: [
     'listCloudModels', 'getModelLimits', 'addWatchFolder', 'removeWatchFolder', 'getSettings',
-    'updateSettings', 'resetSettings', 'exportSettings', 'importSettings', 'saveTextFile', 'openTextFile',
+    'updateSettings', 'resetSettings', 'exportSettings', 'importSettings', 'saveTextFile', 'saveBinaryFile', 'openTextFile',
     'testLlamaCppConnection', 'getRemoteAuthHeaderStatus', 'saveRemoteAuthHeaderValue',
-    'testOllamaConnection', 'testCustomTool', 'setCloudApiKey', 'getSourcesStatus', 'saveSourceKey',
+    'testOllamaConnection', 'testCustomTool', 'setCloudApiKey', 'removeCloudApiKey', 'getSourcesStatus', 'saveSourceKey',
     'removeSourceKey', 'checkSourcingAddress',
   ],
   speech: [

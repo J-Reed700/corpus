@@ -123,12 +123,6 @@ describe('TuningTab', () => {
       fireEvent.blur(maxTokens);
       expect(h.llm.saveLlmUpdates).toHaveBeenLastCalledWith({ maxTokens: 32768 });
     });
-
-    it('switches streaming', () => {
-      render(<TuningTab />);
-      fireEvent.click(screen.getByRole('switch', { name: 'Stream responses' }));
-      expect(h.llm.saveLlmUpdates).toHaveBeenCalledWith({ streamResponses: false });
-    });
   });
 
   describe('router', () => {
@@ -137,8 +131,6 @@ describe('TuningTab', () => {
       fireEvent.click(screen.getByRole('switch', { name: 'Route follow-up questions' }));
       expect(h.llm.saveLlmUpdates).toHaveBeenLastCalledWith({ router: { ...router, enabled: false } });
       expect(screen.getByRole('switch', { name: 'Route follow-up questions' })).not.toBeChecked();
-      fireEvent.click(screen.getByRole('switch', { name: 'Prefer the last document' }));
-      expect(h.llm.saveLlmUpdates).toHaveBeenLastCalledWith({ router: { ...router, preferLastDocument: true } });
     });
 
     it('saves text and numbers on blur, clamped and trimmed', () => {

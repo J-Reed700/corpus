@@ -575,11 +575,48 @@ async fn typed_recall_formats_round_trip_through_canonical_study_rows() -> Resul
     for card_id in saved {
         assert!(workspace.cards.iter().any(|card| card.id == card_id));
     }
+    let deck_id: String =
+        sqlx::query_scalar("SELECT deck_id FROM learning_memory WHERE program_id=?")
+            .bind(&program.summary.id)
+            .fetch_one(&pool)
+            .await
+            .map_err(sourcework_runtime::persistence::db_err)?;
+    let deck = crate::recall::study_repository::StudyRepository::new(db.clone())
+        .get(&deck_id)
+        .await?;
+    let asked: Vec<_> = deck
+        .cards
+        .iter()
+        .filter_map(|card| card.asked_question.as_deref())
+        .collect();
+    assert_eq!(
+        asked,
+        ["A ＿＿＿＿ moves slowly."],
+        "only a cloze card hides its answer"
+    );
     assert!(workspace.cards.iter().any(|card| {
         card.format == LearningRecallCardFormat::CodePrediction
             && card.content.language.as_deref() == Some("Rust")
     }));
     Ok(())
+}
+
+#[test]
+fn a_cloze_prompt_hides_the_longer_of_two_overlapping_deletions_whole() {
+    let hidden = ["ice".to_string(), "ice sheet".to_string()];
+    assert_eq!(
+        crate::recall::recall_content::asked_prompt("An ice sheet is ice.", &hidden),
+        "An ＿＿＿＿ is ＿＿＿＿."
+    );
+}
+
+#[test]
+fn a_short_cloze_deletion_leaves_longer_words_whole() {
+    let asked = |prompt: &str, hidden: &str| {
+        crate::recall::recall_content::asked_prompt(prompt, &[hidden.to_string()])
+    };
+    assert_eq!(asked("This is it.", "is"), "This ＿＿＿＿ it.");
+    assert_eq!(asked("光合作用需要光", "作用"), "光合＿＿＿＿需要光");
 }
 
 #[test]

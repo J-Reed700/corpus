@@ -111,7 +111,7 @@ describe('Settings', () => {
 
   it('resolves all canonical tab IDs, domain IDs, and legacy ?tab= aliases cleanly', () => {
     expect(SETTINGS_DOMAINS).toHaveLength(6);
-    expect(ALL_SETTINGS_TABS).toHaveLength(16);
+    expect(ALL_SETTINGS_TABS).toHaveLength(15);
 
     for (const tab of ALL_SETTINGS_TABS) {
       const resolved = resolveSettingsTab(tab.id);
@@ -139,7 +139,7 @@ describe('Settings', () => {
     expect(resolveSettingsTab('system-diagnostics')).toBe('tuning');
     // Friendly aliases for new domain/tab names
     expect(resolveSettingsTab('studio-review')).toBe('source-trust');
-    expect(resolveSettingsTab('system')).toBe('privacy');
+    expect(resolveSettingsTab('system')).toBe('logs');
     expect(resolveSettingsTab('nonexistent')).toBeNull();
   });
 
@@ -222,8 +222,8 @@ describe('Settings', () => {
       expect(searchInput).toHaveValue('');
       expect(await screen.findByRole('heading', { level: 1, name: 'General' })).toBeInTheDocument();
 
-      await user.type(searchInput, 'telemetry{Enter}');
-      expect(await screen.findByRole('heading', { level: 1, name: 'Privacy' })).toBeInTheDocument();
+      await user.type(searchInput, 'diagnostics{Enter}');
+      expect(await screen.findByRole('heading', { level: 1, name: 'Logs' })).toBeInTheDocument();
     });
 
     it.each([

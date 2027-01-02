@@ -21,8 +21,8 @@ function formatIndividualConflict(conflict: EventSchemas.Vault.NoteConflict): {
     };
   }
   return {
-    title: `Kept the file that replaced "${conflict.noteTitle}"`,
-    message: `Its file was replaced by one that isn't this note. That file is kept at ${conflict.setAsidePath}, and the note was saved back to its own file.`,
+    title: `Kept the other file for "${conflict.noteTitle}"`,
+    message: `Its file didn't match the note. That file is kept at ${conflict.setAsidePath}, and the note was saved back to its own file.`,
   };
 }
 
@@ -35,7 +35,7 @@ function formatAggregatedConflicts(conflicts: EventSchemas.Vault.NoteConflict[])
   const lines = conflicts.map((conflict) =>
     conflict.kind === 'keptCopy'
       ? `"${conflict.noteTitle}" -> "${conflict.copyTitle}"`
-      : `"${conflict.noteTitle}" (replaced file at ${conflict.setAsidePath})`,
+      : `"${conflict.noteTitle}" (other file at ${conflict.setAsidePath})`,
   );
   return {
     title,

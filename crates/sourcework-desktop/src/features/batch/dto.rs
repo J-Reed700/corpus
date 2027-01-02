@@ -190,6 +190,9 @@ pub struct BatchJobSummaryDto {
     /// Number of failed items
     pub failed_items: i64,
 
+    /// Why the import as a whole stopped, when it failed before finishing its items
+    pub error: Option<String>,
+
     /// Job creation timestamp (ISO 8601 string)
     pub created_at: String,
 }

@@ -1515,6 +1515,17 @@ describe('opening a given attempt', () => {
   });
 });
 
+describe('a drill opened from what is due', () => {
+  it('is set up on the lesson that is due, whatever was chosen last', async () => {
+    localStorage.setItem('lattice.drills.choices', JSON.stringify({ material: 'code', mode: 'practice', size: 'short', minutes: 30 }));
+    render(<CourseDrillsPanel programId="course-1" choices={{ material: 'passage', lessonId: 'lesson-1' }} openNonce={1} />);
+    await clickStart(userEvent.setup());
+    await waitFor(() => expect(api.startCourseDrill).toHaveBeenCalled());
+    const [, lessonId, material] = api.startCourseDrill.mock.calls[0]!;
+    expect({ lessonId, material }).toEqual({ lessonId: 'lesson-1', material: { kind: 'passage' } });
+  });
+});
+
 describe('the timed clock', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });

@@ -176,6 +176,7 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
         "settings",
         &[
             "set_cloud_api_key",
+            "remove_cloud_api_key",
             "list_cloud_models",
             "get_model_limits",
             "get_settings",
@@ -184,6 +185,7 @@ pub const PLUGINS: &[(&str, &[&str])] = &[
             "export_settings",
             "import_settings",
             "save_text_file",
+            "save_binary_file",
             "open_text_file",
             "test_ollama_connection",
             "get_remote_auth_header_status",

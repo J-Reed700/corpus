@@ -42,7 +42,7 @@ describe('Exporting every course', () => {
     const user = userEvent.setup();
     const { invalidate } = renderExport();
     expect(screen.getByRole('heading', { level: 2, name: 'Export all courses' })).toBeVisible();
-    expect(screen.getByText('Lesson notes and unsaved lab drafts stay on this computer. They are not part of the files.')).toBeVisible();
+    expect(screen.getByText(/^Lesson notes, unsaved lab drafts, .* stay on this computer\. They are not part of the files/)).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Choose folder and export' }));
     await waitFor(() => expect(mocks.exportAll).toHaveBeenCalledTimes(1));
     expect(mocks.exportAll.mock.calls[0][0]).toEqual({ operationId: expect.any(String), options: { includeEvidence: true, includePracticalArtifacts: true, includeSourceBodies: false, sourceBodyRedistributionConfirmed: false } });

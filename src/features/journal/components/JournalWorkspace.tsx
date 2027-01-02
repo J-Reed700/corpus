@@ -97,10 +97,13 @@ export function JournalWorkspace() {
     isLoadingNote,
     loadError: noteLoadError,
     saveError,
+    draftBlock,
     hasPendingChanges,
     isSavingNow,
     updateNote,
     saveNow,
+    discardDraft,
+    saveDraftAsNewPage,
     selectPage,
     createPage,
     renamePage,
@@ -252,6 +255,12 @@ export function JournalWorkspace() {
   const handleSaveNow = useCallback(() => {
     void saveNow();
   }, [saveNow]);
+  const handleDiscardDraft = useCallback(() => {
+    void discardDraft();
+  }, [discardDraft]);
+  const handleSaveDraftAsNewPage = useCallback(() => {
+    void saveDraftAsNewPage();
+  }, [saveDraftAsNewPage]);
 
   const handleRenameActivePage = useCallback(
     (title: string) => {
@@ -275,9 +284,12 @@ export function JournalWorkspace() {
         isLoadingNote,
         loadError: noteLoadError,
         saveError,
+        draftBlock,
         hasPendingChanges,
         isSaving: isSavingNow,
         onSaveNow: handleSaveNow,
+        onDiscardDraft: handleDiscardDraft,
+        onSaveDraftAsNewPage: handleSaveDraftAsNewPage,
         onUpdateNoteContent: handleUpdateNoteContent,
       },
       highlights: {
@@ -314,10 +326,13 @@ export function JournalWorkspace() {
       activeNote,
       activePageTitle,
       deckCount,
+      draftBlock,
       handleAddHighlight,
+      handleDiscardDraft,
       handleJumpToEntry,
       handleRemoveHighlight,
       handleRenameActivePage,
+      handleSaveDraftAsNewPage,
       handleSaveNow,
       handleSelectPage,
       handleSynthesize,

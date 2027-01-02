@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 
+import type { DrillOptions } from '@/features/learning/drills/drillOptions';
 import type { CodingBuildChoice } from '@/features/learning/practice/kinds';
 import type { ComposerRequest } from '@/features/learning/practice/practical/PracticalWorkbenchPanel';
 
@@ -11,9 +12,13 @@ export interface AttemptRef {
   lessonId: string;
 }
 
+export type DrillChoices = Partial<Pick<DrillOptions, 'material' | 'language' | 'lessonId'>>;
+
 /** A review drill open request: a new nonce distinguishes explicit re-opens from retained tab switches. */
 export interface DrillOpenState {
   attemptId: string | null;
+  /** What a new drill is set up on; none leaves the choices as they were. */
+  choices?: DrillChoices;
   nonce: number;
 }
 
@@ -30,7 +35,7 @@ export type PracticeView =
   | { kind: 'coding-build'; choice: CodingBuildChoice }
   | { kind: 'coding'; sessionId: string }
   | { kind: 'attempt'; mode: AttemptMode; attempt: AttemptRef | null }
-  | { kind: 'drill'; attemptId: string | null }
+  | { kind: 'drill'; attemptId: string | null; choices?: DrillChoices }
   | { kind: 'activity'; activityId: string | null; composer: ComposerRequest | null; lessonId?: string | null };
 
 /** Views whose screens stay mounted, hidden, once opened, so their work is still there on return. */
@@ -51,7 +56,7 @@ export interface PracticeViewState {
   openCodingBuild: (choice: CodingBuildChoice) => void;
   openCoding: (sessionId: string) => void;
   openAttempt: (mode?: AttemptMode, attempt?: AttemptRef | null) => void;
-  openDrill: (attemptId?: string | null) => void;
+  openDrill: (attemptId?: string | null, choices?: DrillChoices) => void;
   resumeDrill: () => void;
   openActivity: (activityId?: string | null, composer?: ComposerRequest | null, lessonId?: string | null) => void;
   resumeActivity: () => void;
@@ -88,7 +93,7 @@ function stateOf(view: PracticeView, previous: State | null, bumpNonce = true): 
   if (kind) visited.add(kind);
   const previousDrill = previous?.drill ?? NO_DRILL;
   const drill = view.kind === 'drill'
-    ? { attemptId: view.attemptId, nonce: bumpNonce ? previousDrill.nonce + 1 : previousDrill.nonce }
+    ? { attemptId: view.attemptId, choices: view.choices, nonce: bumpNonce ? previousDrill.nonce + 1 : previousDrill.nonce }
     : previousDrill;
   const previousActivityNonce = previous?.activityOpenNonce ?? 0;
   const activityOpenNonce = view.kind === 'activity' && bumpNonce ? previousActivityNonce + 1 : previousActivityNonce;
@@ -116,9 +121,12 @@ export function usePracticeView(initial: PracticeView = { kind: 'home' }): Pract
     (mode: AttemptMode = 'practice', attempt: AttemptRef | null = null) => show({ kind: 'attempt', mode, attempt }),
     [show],
   );
-  const openDrill = useCallback((attemptId: string | null = null) => show({ kind: 'drill', attemptId }), [show]);
+  const openDrill = useCallback(
+    (attemptId: string | null = null, choices?: DrillChoices) => show({ kind: 'drill', attemptId, choices }),
+    [show],
+  );
   const resumeDrill = useCallback(
-    () => setState((current) => stateOf({ kind: 'drill', attemptId: current.drill.attemptId }, current, false)),
+    () => setState((current) => stateOf({ kind: 'drill', attemptId: current.drill.attemptId, choices: current.drill.choices }, current, false)),
     [],
   );
   const openActivity = useCallback(

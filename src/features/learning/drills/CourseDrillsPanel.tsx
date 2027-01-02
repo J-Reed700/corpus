@@ -14,14 +14,19 @@ import { DrillReview } from './DrillReview';
 import { DrillReveal } from './reveal/DrillReveal';
 import { useCodeReviewDrill } from './useCodeReviewDrill';
 
+import type { DrillOptions } from './drillOptions';
+
 /** A course's review drills, from the choice of a lesson to the reveal of what was planted in it. */
 export function CourseDrillsPanel({
   programId,
   attemptId = null,
+  choices,
   openNonce,
 }: {
   programId: string;
   attemptId?: string | null;
+  /** What a new drill is set up on, taken once per `openNonce`. */
+  choices?: Partial<DrillOptions>;
   openNonce?: number;
 }) {
   const drill = useCodeReviewDrill(programId);
@@ -36,8 +41,9 @@ export function CourseDrillsPanel({
       openedAttempt.current = attemptId;
       if (attemptId) {
         drillRef.current.restore(attemptId);
-      } else if (openNonce > 0 && drillRef.current.stage !== 'choose') {
-        drillRef.current.toChoices();
+      } else {
+        if (openNonce > 0 && drillRef.current.stage !== 'choose') drillRef.current.toChoices();
+        if (choices) drillRef.current.setOptions(choices);
       }
       return;
     }
@@ -45,7 +51,7 @@ export function CourseDrillsPanel({
       openedAttempt.current = attemptId;
       drillRef.current.restore(attemptId);
     }
-  }, [attemptId, openNonce]);
+  }, [attemptId, choices, openNonce]);
   const { stage, failure, result, session } = drill;
   const back = (
     <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5" onClick={drill.toChoices}>

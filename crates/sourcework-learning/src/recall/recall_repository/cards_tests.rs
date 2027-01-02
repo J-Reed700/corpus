@@ -211,6 +211,7 @@ async fn malformed_or_foreign_card_saves_are_rejected_without_writing() -> Resul
             recall_format: None,
             deck_id: deck_id.clone(),
             question: "Who won at Hastings?".into(),
+            asked_question: None,
             answer: "William".into(),
             options: vec![],
             correct_index: 0,

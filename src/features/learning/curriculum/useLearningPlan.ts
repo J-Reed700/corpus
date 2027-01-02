@@ -70,6 +70,12 @@ export function useLearningPlan(programId: string, preparing = false) {
       void client.invalidateQueries({ queryKey: LEARNING_PROGRAMS_KEY });
     }
   }, [client, programId, revision]);
+  // A job that ends or changes state has changed its lessons' claim reviews.
+  const jobStates = query.data?.jobs?.map((job) => `${job.id}:${job.status}`).join(' ');
+  useEffect(() => {
+    if (!jobStates) return;
+    void client.invalidateQueries({ queryKey: learningClaimReviewPrefix(programId) });
+  }, [client, programId, jobStates]);
   return query;
 }
 function usePlanMutation<TRequest>(mutation: (request: TRequest) => ReturnType<typeof VaultAPI.getLearningPlan>, changesProgram = false) {

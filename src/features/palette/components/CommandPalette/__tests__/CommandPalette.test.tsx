@@ -69,11 +69,11 @@ it('tells the user when an action fails after the palette closed', async () => {
 it('searches the library once typing settles and lists the matches', async () => {
   api.searchDocuments = vi.fn().mockResolvedValue({
     ok: true,
-    data: [{ id: 'doc-1', title: 'Canopy survey', path: '/vault/canopy.md', score: 0.91, content: '', metadata: { filename: 'canopy.md' } }],
+    data: [{ id: 'doc-1', title: 'Canopy survey', path: '/vault/canopy.pages', score: 0.91, content: '', metadata: { filename: 'canopy.pages' } }],
   });
   await openPalette();
   fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), { target: { value: 'canopy' } });
-  expect(await screen.findByText('canopy.md')).toBeInTheDocument();
+  expect(await screen.findByText('canopy.pages')).toBeInTheDocument();
   expect(api.searchDocuments).toHaveBeenCalledTimes(1);
   expect(api.searchDocuments).toHaveBeenCalledWith({ query: 'canopy', limit: 10, searchMode: 'hybrid' });
 });
@@ -93,10 +93,10 @@ it('shows a live preview pane for search matches and lets the user ask about the
         id: 'doc-1',
         documentId: 'doc-1',
         title: 'Canopy survey',
-        path: '/vault/canopy.md',
+        path: '/vault/canopy.pages',
         score: 0.91,
         content: 'Old-growth cedars hold moisture across dry summers.',
-        metadata: { filename: 'canopy.md' },
+        metadata: { filename: 'canopy.pages' },
       },
     ],
   });
@@ -127,23 +127,23 @@ const CANOPY = {
   id: 'doc-1',
   documentId: 'doc-1',
   title: 'Canopy survey',
-  path: '/vault/canopy.md',
+  path: '/vault/canopy.pages',
   score: 0.03,
   content: 'Old-growth cedars hold moisture across dry summers.',
-  metadata: { filename: 'canopy.md' },
+  metadata: { filename: 'canopy.pages' },
 };
 
 async function searchForCanopy() {
   api.searchDocuments = vi.fn().mockResolvedValue({
     ok: true,
-    data: [CANOPY, { ...CANOPY, id: 'doc-2', documentId: 'doc-2', title: 'Fern notes', path: '/vault/fern.md', score: 0.015, metadata: { filename: 'fern.md' } }],
+    data: [CANOPY, { ...CANOPY, id: 'doc-2', documentId: 'doc-2', title: 'Fern notes', path: '/vault/fern.pages', score: 0.015, metadata: { filename: 'fern.pages' } }],
   });
   api.openFile = vi.fn().mockResolvedValue({ ok: true, data: null });
   await openPalette();
   const input = screen.getByPlaceholderText('Search, or type a command');
   fireEvent.change(input, { target: { value: 'canopy' } });
   // Enter acts on the highlighted row, so wait until there is one.
-  await screen.findByRole('option', { selected: true, name: /canopy.md/ });
+  await screen.findByRole('option', { selected: true, name: /canopy.pages/ });
   return input;
 }
 
@@ -165,7 +165,7 @@ it('leaves Enter on a focused button to that button', async () => {
   expect(api.openFile).not.toHaveBeenCalled();
 
   fireEvent.keyDown(input, { key: 'Enter' });
-  await waitFor(() => expect(api.openFile).toHaveBeenCalledWith('/vault/canopy.md'));
+  await waitFor(() => expect(api.openFile).toHaveBeenCalledWith('/vault/canopy.pages'));
 });
 
 it('shows hybrid matches relative to the best one, as the Search page does', async () => {

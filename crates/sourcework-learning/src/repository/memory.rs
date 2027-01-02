@@ -322,6 +322,7 @@ impl LearningRepository {
             recall_format: None,
             deck_id: deck_id.clone(),
             question: row.get("question"),
+            asked_question: None,
             answer,
             options: vec![],
             correct_index: 0,

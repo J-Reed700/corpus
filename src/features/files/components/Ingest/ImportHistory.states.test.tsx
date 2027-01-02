@@ -95,6 +95,18 @@ describe('ImportHistory states', () => {
     await waitFor(() => expect(onRefresh).toHaveBeenCalled());
   });
 
+  it('says why an import stopped as a whole, and offers the files it never reached', async () => {
+    const job = { ...base, status: 'failed', completedItems: 1, failedItems: 0, totalItems: 3, error: 'The disk is full' };
+    api.listAllBatchJobs.mockResolvedValue([job]);
+    api.getBatchJobDetails.mockResolvedValue({ ...job, items: [] });
+    api.retryFailedItems.mockResolvedValue('job-2');
+    renderHistory();
+    expect(await screen.findByText('The disk is full')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry unfinished' }));
+    await waitFor(() => expect(api.retryFailedItems).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Retry all failed' })).not.toBeInTheDocument();
+  });
+
   it('refuses a replacement it cannot import', async () => {
     const job = { ...base, completedItems: 1, failedItems: 1 };
     api.listAllBatchJobs.mockResolvedValue([job]);

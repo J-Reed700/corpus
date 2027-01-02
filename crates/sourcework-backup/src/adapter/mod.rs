@@ -281,6 +281,7 @@ impl BackupAdapter {
     /// Prepares the copy of a backup that is about to become the library.
     async fn settle_restored(&self, copy: &Path) -> Result<(), AppError> {
         sourcework_store::file_intents::forget_all_in(copy).await?;
+        sourcework_store::restored_notes::queue_all_in(copy).await?;
         let settings_file = self.db_path.with_file_name("settings.json");
         sourcework_store::moved_folders::update_paths_in_backup(copy, Some(&settings_file)).await?;
         Ok(())

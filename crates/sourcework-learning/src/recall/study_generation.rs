@@ -91,6 +91,7 @@ impl ChoiceCard<'_> {
             id: uuid::Uuid::new_v4().to_string(),
             format: StudyCardFormat::MultipleChoice,
             recall_format: None,
+            asked_question: None,
             deck_id: deck_id.to_owned(),
             question: self.question.trim().to_owned(),
             answer: self.answer.to_owned(),

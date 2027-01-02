@@ -19,6 +19,7 @@ import { selectPaletteGroups, usePaletteCommandsStore } from '@/shared/commands/
 import { toast } from '@/stores/toastStore'
 import type { SearchResult } from '@/types'
 import { logger } from '@/utils/diagnostics/logger'
+import { opensInReader } from '@/utils/files/fileTypeDetector'
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers'
 
 import { CommandPalettePreview } from './CommandPalettePreview'
@@ -232,6 +233,10 @@ export function CommandPaletteDialog({
           }
           const { filePath } = docResult.data
           if (!filePath) return
+          if (opensInReader(filePath)) {
+            onPreviewTarget?.(fromDocumentMetadata(docResult.data))
+            return
+          }
           const openResult = await openFilePath(filePath, api)
           if (!openResult.ok) {
             logger.error('Failed to open document', { component: 'command-palette', docId, path: filePath, error: openResult.error })
@@ -257,12 +262,17 @@ export function CommandPaletteDialog({
   const handleSearchResultSelect = useCallback(
     async (result: SearchResult) => {
       addRecentSearch(effectiveQuery)
-      addRecentDocument(result.id, result.metadata.filename ?? result.title)
+      // A result is a passage; recents open documents.
+      addRecentDocument(result.documentId ?? result.id, result.metadata.filename ?? result.title)
       close()
       try {
         const metadataPath = result.metadata.path
         const filePath = result.path ?? (typeof metadataPath === 'string' ? metadataPath : undefined)
         if (!filePath) return
+        if (opensInReader(filePath)) {
+          onPreviewTarget?.(fromSearchResult(result))
+          return
+        }
         const openResult = await openFilePath(filePath, api)
         if (!openResult.ok) {
           logger.error('Failed to open file:', { error: openResult.error })

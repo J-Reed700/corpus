@@ -129,7 +129,7 @@ impl FileLibraryPort for SqliteFileLibrary {
 
     async fn indexing_activities(&self, limit: usize) -> Result<Vec<IndexingActivity>> {
         let mut read = self.db.begin_read().await?;
-        let rows = sqlx::query_as::<_, ActivityRow>("SELECT d.id, d.file_path as file_path, d.status, d.indexed_at as timestamp FROM documents d ORDER BY d.indexed_at DESC LIMIT ?")
+        let rows = sqlx::query_as::<_, ActivityRow>("SELECT d.id, d.file_path as file_path, d.status, d.indexed_at as timestamp FROM documents d WHERE d.owner_conversation_id IS NULL ORDER BY d.indexed_at DESC LIMIT ?")
             .bind(Page::first(limit)?.sql_limit()).fetch_all(&mut *read).await.map_err(sourcework_runtime::persistence::PersistenceError::from)?;
         read.commit().await?;
         Ok(rows
@@ -210,6 +210,26 @@ mod tests {
     fn sorted(mut ids: Vec<String>) -> Vec<String> {
         ids.sort();
         ids
+    }
+
+    #[tokio::test]
+    async fn activity_leaves_out_files_attached_to_a_chat() {
+        let (pool, library) = library(&[]).await;
+        sqlx::query("INSERT INTO conversations (id, title) VALUES ('chat', 'Chat')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("UPDATE documents SET owner_conversation_id = 'chat' WHERE id = 'other'")
+            .execute(&pool)
+            .await
+            .unwrap();
+
+        let shown = library.indexing_activities(10).await.unwrap();
+
+        assert_eq!(
+            sorted(shown.into_iter().map(|activity| activity.id).collect()),
+            ["inside", "sibling"]
+        );
     }
 
     #[tokio::test]

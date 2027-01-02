@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 
 import { Play, Send } from 'lucide-react';
 
+import { shortcutLabel } from '@/config/shortcuts';
 import type * as Wire from '@/lib/bindings';
 
 export interface RunBarProps {
@@ -36,7 +37,7 @@ export function RunBar({ signature, running, onRunExamples, onSubmit, onTryInput
         >
           <Play className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Run examples</span>
-          <kbd className="rounded border border-action-fg/30 px-1.5 py-0.5 font-mono text-xxs">Ctrl+Enter</kbd>
+          <kbd className="rounded border border-action-fg/30 px-1.5 py-0.5 font-mono text-xxs">{shortcutLabel('⌘Enter')}</kbd>
         </button>
         <button type="button" onClick={() => setOpen((value) => !value)} aria-expanded={open} className={SECONDARY}>
           Try an input
@@ -45,7 +46,7 @@ export function RunBar({ signature, running, onRunExamples, onSubmit, onTryInput
           <Send className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Submit</span>
           <kbd className="rounded border border-border-default px-1.5 py-0.5 font-mono text-xxs text-text-secondary">
-            Ctrl+Shift+Enter
+            {shortcutLabel('⌘⇧Enter')}
           </kbd>
         </button>
       </div>

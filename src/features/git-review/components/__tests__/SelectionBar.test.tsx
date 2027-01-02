@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { shortcutLabel } from '@/config/shortcuts';
+
 import { availableActions } from '../../model/selectionActions';
 import { SelectionBar } from '../SelectionBar';
 
@@ -35,7 +37,7 @@ describe('the bar on picked lines', () => {
   it('names each action’s key in its title', () => {
     bar();
     expect(screen.getByRole('button', { name: 'Comment' })).toHaveAttribute('title', 'Comment (c)');
-    expect(screen.getByRole('button', { name: 'Suggest' })).toHaveAttribute('title', 'Suggest (⇧C)');
+    expect(screen.getByRole('button', { name: 'Suggest' })).toHaveAttribute('title', `Suggest (${shortcutLabel('⇧C')})`);
     expect(screen.getByRole('button', { name: 'Ask' })).toHaveAttribute('title', 'Ask (t)');
     expect(screen.getByRole('button', { name: 'Copy link' })).toHaveAttribute('title', 'Copy link (y)');
     expect(screen.getByRole('button', { name: 'Explore' })).toHaveAttribute('title', 'Explore (e)');

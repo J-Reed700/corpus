@@ -384,7 +384,14 @@ async fn run_serve(args: ServeArgs) -> Result<(), String> {
     let data_dir = resolve_data_dir(args.data_dir)?;
     let _instance_lock = acquire_instance_lock(&data_dir).map_err(|err| err.to_string())?;
 
-    let mut security = OriginHostPolicy::loopback();
+    let bind_addr: SocketAddr = args
+        .bind
+        .parse()
+        .map_err(|err| format!("invalid --bind address '{}': {err}", args.bind))?;
+
+    let mut security = OriginHostPolicy::loopback()
+        .with_bind_ip(bind_addr.ip())
+        .map_err(|err| format!("invalid --bind address '{}': {err}", args.bind))?;
     for host in &args.allow_hosts {
         security = security
             .with_host(host)
@@ -395,11 +402,6 @@ async fn run_serve(args: ServeArgs) -> Result<(), String> {
             .with_origin(origin)
             .map_err(|err| format!("invalid --allow-origin '{origin}': {err}"))?;
     }
-
-    let bind_addr: SocketAddr = args
-        .bind
-        .parse()
-        .map_err(|err| format!("invalid --bind address '{}': {err}", args.bind))?;
 
     let conn = open_library(&data_dir).await?;
 

@@ -1643,6 +1643,11 @@ export async function installLearningStudioBackend(page: Page) {
       },
       accept_learning_practice_proposal: (args) => decidePracticeProposal('accept_learning_practice_proposal', args),
       reject_learning_practice_proposal: (args) => decidePracticeProposal('reject_learning_practice_proposal', args),
+      // The system's save dialog: it takes the name it is offered.
+      save_binary_file: (args) => {
+        localStorage.setItem('test:saved-file', String(args.suggestedName));
+        return true;
+      },
       get_learning_canvas_workspace: () => copyCanvasWorkspace(),
       create_learning_canvas: (args) => {
         const command = 'create_learning_canvas';

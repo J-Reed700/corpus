@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/primitives/button';
 import {
+  useClearIndexingFailuresMutation,
   useIndexingActivitiesQuery,
   useIndexingControlMutation,
 } from '@/features/files/hooks/useIndexingStatusQuery';
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { INDEXING_SETTINGS_PATH } from '@/lib/dom/settingsLinks';
+import { describeError } from '@/lib/errors/errorHandling';
 import { basename } from '@/shared/formatting/path';
+import { toast } from '@/stores/toastStore';
 import type { IndexingSnapshot } from '@/types/api/indexing';
 import { formatDistanceFromNow } from '@/utils/formatting/dateUtils';
 
@@ -28,6 +31,7 @@ export interface IndexingStatusPopoverProps {
 export function IndexingStatusPopover({ snapshot, open, onClose }: IndexingStatusPopoverProps) {
   const navigate = useAppNavigate();
   const control = useIndexingControlMutation();
+  const clearFailures = useClearIndexingFailuresMutation();
   const activities = useIndexingActivitiesQuery(5, open);
 
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => new Set<string>());
@@ -51,6 +55,17 @@ export function IndexingStatusPopover({ snapshot, open, onClose }: IndexingStatu
     'Nothing indexing.';
 
   const failureLine = formatFailureLine(snapshot);
+
+  const clearAll = () => {
+    const paths = snapshot.failures.map((failure) => failure.path);
+    setDismissed(new Set(paths));
+    clearFailures.mutate(paths, {
+      onError: (error) => {
+        setDismissed(new Set<string>());
+        toast.error("Couldn't clear the failures", { message: describeError(error) });
+      },
+    });
+  };
 
   const showAll = () => {
     navigate(INDEXING_SETTINGS_PATH);
@@ -114,9 +129,7 @@ export function IndexingStatusPopover({ snapshot, open, onClose }: IndexingStatu
             <button
               type="button"
               className="shrink-0 text-xs text-text-secondary transition-colors duration-fast hover:text-text-primary"
-              onClick={() =>
-                setDismissed(new Set(snapshot.failures.map((failure) => failure.path)))
-              }
+              onClick={clearAll}
             >
               Clear all
             </button>

@@ -7,6 +7,7 @@ use super::{dto::*, edit, folders, fs};
 use crate::interfaces::di::states::ExplorerState;
 use sourcework_core::shared::fs::scope::Scope;
 use sourcework_core::shared::{ipc::ApiError, AppError};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tauri::{
     plugin::{Builder, TauriPlugin},
@@ -255,6 +256,8 @@ pub async fn explorer_locate_file(
     blocking(move || fs::locate_file(&scope, &path)).await
 }
 
+/// Searches the folder's text to its end. A newer search stops this one, whose
+/// answer the panel no longer shows.
 #[tauri::command]
 #[specta::specta]
 pub async fn explorer_search(
@@ -265,9 +268,11 @@ pub async fn explorer_search(
     max_results: Option<u32>,
     state: State<'_, ExplorerState>,
 ) -> Result<ExplorerSearchResultDto, ApiError> {
+    let searches = Arc::clone(&state.searches);
+    let this_search = searches.fetch_add(1, Ordering::Relaxed) + 1;
     let scope = open_known_explorer_scope(state.inner(), root).await?;
     blocking(move || {
-        fs::search(
+        fs::search_unless(
             &scope,
             &fs::SearchRequest {
                 query: &query,
@@ -275,6 +280,7 @@ pub async fn explorer_search(
                 path_prefix: path_prefix.as_deref(),
                 max_results: max_results.unwrap_or(DEFAULT_SEARCH_RESULTS).max(1) as usize,
             },
+            || searches.load(Ordering::Relaxed) != this_search,
         )
     })
     .await

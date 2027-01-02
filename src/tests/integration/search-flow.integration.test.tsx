@@ -40,8 +40,8 @@ vi.mock('@/features/search/hooks/useSearchQuery', () => ({
 
 const result = (overrides: Partial<SearchResult> & { id: string }): SearchResult => ({
   documentId: overrides.id,
-  title: 'RAG survey 2025.pdf',
-  path: '/Users/example/Documents/Research/RAG survey 2025.pdf',
+  title: 'RAG survey 2025.pages',
+  path: '/Users/example/Documents/Research/RAG survey 2025.pages',
   content: 'The survey categorizes retrievers into sparse, dense, and hybrid families.',
   score: 0.92,
   vectorScore: 0.9,
@@ -94,7 +94,7 @@ describe('Search flow', () => {
 
     await waitFor(
       () => {
-        expect(screen.getByText('RAG survey 2025.pdf')).toBeInTheDocument();
+        expect(screen.getByText('RAG survey 2025.pages')).toBeInTheDocument();
       },
       { timeout: 2000 }
     );
@@ -159,7 +159,7 @@ describe('Search flow', () => {
 
     await user.type(screen.getByRole('textbox'), 'retriever');
 
-    const row = await screen.findByText('RAG survey 2025.pdf', {}, { timeout: 2000 });
+    const row = await screen.findByText('RAG survey 2025.pages', {}, { timeout: 2000 });
     await user.click(row);
 
     await waitFor(() => {

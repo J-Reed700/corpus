@@ -211,7 +211,8 @@ export function NotebookPanel({ enabled, program, lessonId, memory, memoryLoadin
       <div className="mt-5" hidden={noteMode === 'handwritten'}>
         <label className="mb-2 block text-xxs font-semibold uppercase tracking-[.12em] text-text-muted">Your notes</label>
         <div className="min-h-[260px] rounded-lg border border-border-subtle bg-bg/40 px-4 py-3 transition-colors focus-within:border-accent focus-within:ring-2 focus-within:ring-ring/20">
-          <TiptapEditor value={content} onChange={(markdown) => write({ title, content: markdown })} ariaLabel="Your notes" placeholder="What stands out? What do you want to remember, question, or explain in your own words?" className="min-h-[240px] text-sm leading-7 text-text-primary" />
+          {/* Keyed by page: undo must never bring another lesson's text here. */}
+          <TiptapEditor key={note.id} value={content} onChange={(markdown) => write({ title, content: markdown })} ariaLabel="Your notes" placeholder="What stands out? What do you want to remember, question, or explain in your own words?" className="min-h-[240px] text-sm leading-7 text-text-primary" />
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">

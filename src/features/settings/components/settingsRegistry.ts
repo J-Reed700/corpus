@@ -99,9 +99,6 @@ const LazySourceTrustSettings = lazy(() =>
 const LazyForgeHostsTab = lazy(() =>
   import('@/features/git-review/settings').then((module) => ({ default: module.ForgeHostsTab })),
 );
-const LazyPrivacyTab = lazy(() =>
-  import('./PrivacyTab').then((module) => ({ default: module.PrivacyTab })),
-);
 const LazyLogsTab = lazy(() =>
   import('./LogsTab').then((module) => ({ default: module.LogsTab })),
 );
@@ -238,15 +235,9 @@ export const SETTINGS_DOMAINS: SettingsDomain[] = [
   {
     id: 'system-diagnostics',
     label: 'System',
-    description: 'Privacy controls and local diagnostic logs.',
+    description: 'Diagnostic logs, kept on this device.',
     icon: SlidersHorizontal,
     tabs: [
-      {
-        id: 'privacy',
-        label: 'Privacy',
-        description: 'Anonymous usage telemetry and crash reporting.',
-        component: LazyPrivacyTab,
-      },
       {
         id: 'logs',
         label: 'Logs',
@@ -293,7 +284,8 @@ const TAB_ALIASES: Readonly<Record<string, SettingsTab>> = {
   'web-sources': 'sources',
   'learning-studio': 'source-trust',
   review: 'code-hosts',
-  system: 'privacy',
+  system: 'logs',
+  privacy: 'logs',
 };
 
 export const DEFAULT_SETTINGS_TAB: SettingsTab = 'display';

@@ -150,6 +150,15 @@ export function PracticalWorkbenchPanel({
       await query.refetch();
     },
   });
+  // The start command answers only when the run ends, so the run it started,
+  // and with it "Cancel run", is read from the workspace meanwhile.
+  const { refetch } = query;
+  const runStarting = runMutation.isPending;
+  useEffect(() => {
+    if (!runStarting) return;
+    const timer = setInterval(() => void refetch(), 1_000);
+    return () => clearInterval(timer);
+  }, [runStarting, refetch]);
   const cancelRun = useMutation({
     retry: false,
     mutationFn: async (request: {
