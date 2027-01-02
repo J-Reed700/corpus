@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 
 import { FRECENCY_STORAGE_KEY } from '@/features/palette/model/frecency';
 import { VaultAPI } from '@/lib/api/api';
@@ -32,6 +32,12 @@ function LocationProbe() {
     </output>
   );
 }
+
+beforeAll(async () => {
+  // Pre-warm the lazy dialog chunk transform so test #1 doesn't race Vite's
+  // cold module compilation against findByRole's 3s UI timeout.
+  await import('../CommandPaletteDialog');
+}, 15_000);
 
 beforeEach(() => {
   useToastStore.setState({ toasts: [] });
