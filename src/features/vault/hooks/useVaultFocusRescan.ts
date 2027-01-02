@@ -16,6 +16,8 @@ import { invalidateVaultQueries } from './vaultInvalidation';
 
 const RESCAN_THROTTLE_MS = 2000;
 
+const notes = (count: number) => `${count} note${count === 1 ? '' : 's'}`;
+
 export function useVaultFocusRescan(): void {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -42,13 +44,12 @@ export function useVaultFocusRescan(): void {
 
         const parts: string[] = [];
         if (imported > 0) {
-          parts.push(`re-imported ${imported}`);
+          parts.push(`re-imported ${notes(imported)}`);
         }
         if (deleted > 0) {
-          parts.push(`synced ${deleted} deletion${deleted === 1 ? '' : 's'}`);
+          parts.push(`removed ${notes(deleted)}`);
         }
-        const total = imported + deleted;
-        toast.info(`Vault sync: ${parts.join(', ')} note${total === 1 ? '' : 's'}`);
+        toast.info(`Vault sync: ${parts.join(', ')}`);
       }
     };
 

@@ -153,8 +153,8 @@ impl GitReviewService {
 
     /// Removes a host and deletes its token. Reviews of its change requests
     /// stay readable from what they stored; the host's row stays for them,
-    /// without who it was verified as.
-    pub async fn remove_forge_host(&self, host: &str) -> Result<()> {
+    /// without who it was verified as. Returns how many reviews it stays for.
+    pub async fn remove_forge_host(&self, host: &str) -> Result<u32> {
         let hub = self.forge_hub()?;
         let host = ForgeHost::parse(host)?;
         let service = token_service(&host);
@@ -166,12 +166,12 @@ impl GitReviewService {
         {
             hub.credentials().delete_api_key(&service).await?;
         }
-        if let HostRemoval::Kept { reviews } =
-            repository::remove_host(&self.database, &host).await?
-        {
-            tracing::debug!(reviews, "A host stays for the reviews linked through it");
-        }
-        hub.rebuild(&self.database).await
+        let reviews = match repository::remove_host(&self.database, &host).await? {
+            HostRemoval::Deleted => 0,
+            HostRemoval::Kept { reviews } => reviews,
+        };
+        hub.rebuild(&self.database).await?;
+        Ok(reviews)
     }
 
     /// Asks the host who its token belongs to, and keeps the answer: the way

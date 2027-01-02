@@ -1,5 +1,6 @@
 import { type ComponentPropsWithoutRef, forwardRef } from 'react';
 
+import { shortcutLabel } from '@/config/shortcuts';
 import { cn } from '@/lib/dom/utils';
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '../primitives/tooltip';
@@ -52,7 +53,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
         <TooltipContent side={tooltipSide} sideOffset={6}>
           <span className="flex items-center gap-2">
             <span>{tooltip}</span>
-            {shortcut ? <kbd className="kbd">{shortcut}</kbd> : null}
+            {shortcut ? <kbd className="kbd">{shortcutLabel(shortcut)}</kbd> : null}
           </span>
         </TooltipContent>
       </Tooltip>

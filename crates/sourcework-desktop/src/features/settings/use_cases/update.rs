@@ -51,14 +51,13 @@ impl UpdateSettingsUseCase {
             .map_or(&[][..], |settings| &settings.indexing.indexed_paths);
         validate_security_constraints(&request, self.app_data_dir.as_deref(), known_folders)?;
 
-        let preflight_vault_enabled = preflight_previous
-            .as_ref()
-            .map(|s| s.vault.enabled)
-            .unwrap_or(false);
-
-        // Pre-flight vault writability and sensitive-root confinement on enable flip.
+        // Pre-flight vault writability and sensitive-root confinement whenever
+        // the notes are about to be written to a folder they weren't before.
         if let Some(proposed) = compute_proposed_vault(&request, preflight_previous.as_ref()) {
-            if !preflight_vault_enabled && proposed.enabled {
+            let already_written_there = preflight_previous.as_ref().is_some_and(|previous| {
+                previous.vault.enabled && previous.vault.vault_path == proposed.vault_path
+            });
+            if proposed.enabled && !already_written_there {
                 if !proposed.vault_path.trim().is_empty() {
                     InputValidator::new()
                         .validate_directory_path_with_app_data(
@@ -682,6 +681,28 @@ mod tests {
         );
         let stored = repository.get_all().await.expect("settings stay readable");
         assert!(!stored.vault.enabled, "a refused update writes nothing");
+
+        // Another folder for a vault that is on gets the same check.
+        let chosen = tempfile::tempdir().expect("a folder");
+        repository
+            .update_with_previous(
+                Some(SettingsCategory::Vault),
+                HashMap::from([("enabled".to_string(), json!(true))]),
+            )
+            .await
+            .expect("the vault is on");
+        let moved = use_case
+            .update_category(
+                SettingsCategory::Vault,
+                HashMap::from([(
+                    "vaultPath".to_string(),
+                    json!(chosen.path().to_string_lossy()),
+                )]),
+            )
+            .await;
+        assert!(moved.is_err(), "a folder that fails the check is refused");
+        let stored = repository.get_all().await.expect("settings stay readable");
+        assert_ne!(stored.vault.vault_path, chosen.path().to_string_lossy());
     }
 
     #[tokio::test]

@@ -5,7 +5,19 @@ import { Check, ChevronDown, ChevronUp } from "lucide-react"
 
 import { cn } from "@/lib/dom/utils"
 
-const Select = SelectPrimitive.Root
+/**
+ * In a form, Radix reports an empty value when the value is set before its
+ * option is there, which would wipe what was just chosen. No option can be
+ * empty, so an empty value is never the person's choice.
+ */
+function Select({ onValueChange, ...props }: React.ComponentPropsWithoutRef<typeof SelectPrimitive.Root>) {
+  return (
+    <SelectPrimitive.Root
+      {...props}
+      onValueChange={onValueChange && ((value) => { if (value !== "") onValueChange(value) })}
+    />
+  )
+}
 
 const SelectGroup = SelectPrimitive.Group
 

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { TooltipProvider } from '@/components/ui/primitives/tooltip';
+import { shortcutLabel } from '@/config/shortcuts';
 
 import { ZoomControls } from '../ZoomControls';
 
@@ -21,7 +22,7 @@ describe('the zoom control', () => {
   it('shows the three levels, with the one the reader is at pressed', () => {
     controls({ zoom: 'focus' });
     const group = screen.getByRole('group', { name: 'Zoom' });
-    expect(group).toHaveAttribute('title', expect.stringContaining('⌘='));
+    expect(group).toHaveAttribute('title', expect.stringContaining(shortcutLabel('⌘=')));
     expect(screen.getByRole('button', { name: 'Map' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: 'Strip' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('button', { name: 'Focus' })).toHaveAttribute('aria-pressed', 'true');

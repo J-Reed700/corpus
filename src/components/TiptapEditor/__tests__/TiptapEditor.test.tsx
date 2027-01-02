@@ -47,6 +47,17 @@ describe('TiptapEditor external content synchronization', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('never undoes back past loaded content', async () => {
+    const onChange = vi.fn();
+    const view = render(<TiptapEditor value="First page." onChange={onChange} />, { wrapper: MemoryRouter });
+    await waitFor(() => expect(view.getByRole('textbox')).toHaveTextContent('First page.'));
+    view.rerender(<TiptapEditor value="Second page." onChange={onChange} />);
+    await waitFor(() => expect(view.getByRole('textbox')).toHaveTextContent('Second page.'));
+    act(() => { captured.editor!.commands.undo(); });
+    expect(view.getByRole('textbox')).toHaveTextContent('Second page.');
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('reports subsequent edits once using the latest onChange callback', async () => {
     const previousOnChange = vi.fn();
     const onChange = vi.fn();

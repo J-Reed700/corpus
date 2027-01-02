@@ -319,7 +319,21 @@ describe('Dashboard', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('opens a local document in the reader, at its own path, only when the app renders it', async () => {
+  it('opens a recently indexed PDF in the reader, never in another app', async () => {
+    const user = userEvent.setup();
+    renderHome({
+      data: data({
+        recentDocuments: [
+          { id: 'd1', documentId: 'd1', documentName: 'cells.pdf', documentPath: '/library/cells.pdf', lastAccessedAt: NOW.toISOString() },
+        ] as unknown as DashboardData['recentDocuments'],
+      }),
+    });
+    await user.click(screen.getByRole('button', { name: /cells\.pdf/ }));
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Reader' })).toHaveTextContent('/library/cells.pdf'));
+    expect(openDocumentFile).not.toHaveBeenCalled();
+  });
+
+  it('opens a document the reader has no view for in its system app, unless the app renders it', async () => {
     const user = userEvent.setup();
     vi.mocked(openDocumentFile)
       .mockResolvedValueOnce({ ok: true, data: { action: 'opened_external' } } as never)
@@ -327,17 +341,17 @@ describe('Dashboard', () => {
     renderHome({
       data: data({
         recentDocuments: [
-          { id: 'd2', documentId: '', documentName: '', documentPath: '/library/notes.docx', lastAccessedAt: NOW.toISOString() },
+          { id: 'd2', documentId: '', documentName: '', documentPath: '/library/notes.pages', lastAccessedAt: NOW.toISOString() },
           { id: '', documentId: '', documentName: '', documentPath: '', lastAccessedAt: NOW.toISOString() },
         ] as unknown as DashboardData['recentDocuments'],
       }),
     });
-    await user.click(screen.getByRole('button', { name: /\/library\/notes\.docx/ }));
+    await user.click(screen.getByRole('button', { name: /\/library\/notes\.pages/ }));
     expect(openDocumentFile).toHaveBeenCalledWith('d2', VaultAPI);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /\/library\/notes\.docx/ }));
-    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Reader' })).toHaveTextContent('/library/notes.docx'));
+    await user.click(screen.getByRole('button', { name: /\/library\/notes\.pages/ }));
+    await waitFor(() => expect(screen.getByRole('dialog', { name: 'Reader' })).toHaveTextContent('/library/notes.pages'));
     expect(screen.getByRole('dialog', { name: 'Reader' })).not.toHaveTextContent('/cache/notes.html');
 
     // A row with no id at all has nothing to open.
@@ -359,12 +373,12 @@ describe('Dashboard', () => {
     renderHome({
       data: data({
         recentDocuments: [
-          { id: 'd3', documentId: 'd3', documentName: 'Field notes.pdf', documentPath: '/library/field.pdf', lastAccessedAt: NOW.toISOString() },
+          { id: 'd3', documentId: 'd3', documentName: 'Field notes.pages', documentPath: '/library/field.pages', lastAccessedAt: NOW.toISOString() },
         ] as DashboardData['recentDocuments'],
       }),
     });
 
-    await user.click(screen.getByRole('button', { name: /Field notes\.pdf/ }));
+    await user.click(screen.getByRole('button', { name: /Field notes\.pages/ }));
 
     await waitFor(() => {
       const toasts = useToastStore.getState().toasts;

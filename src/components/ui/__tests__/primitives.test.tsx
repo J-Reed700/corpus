@@ -117,6 +117,7 @@ describe('Tabs variants', () => {
     expect(screen.getByRole('tablist')).toHaveAttribute('data-variant', 'underline');
     expect(screen.getByRole('tab', { name: 'One' })).toHaveAttribute('data-variant', 'underline');
   });
+
   it('renders a ResizeObserver sliding indicator that moves across tabs and disconnects on unmount', async () => {
     const user = userEvent.setup();
     const observe = vi.fn();
@@ -128,27 +129,18 @@ describe('Tabs variants', () => {
       disconnect = disconnect;
     } as unknown as typeof ResizeObserver;
 
-    const makeRect = (left: number, width: number, top = 0, height = 28): DOMRect =>
-      ({
-        left,
-        top,
-        width,
-        height,
-        right: left + width,
-        bottom: top + height,
-        x: left,
-        y: top,
-        toJSON: () => ({}),
-      }) as DOMRect;
-
-    const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      if (this.getAttribute('role') === 'tablist') return makeRect(10, 200, 0, 32);
-      if (this.textContent === 'General') return makeRect(14, 72, 2, 28);
-      if (this.textContent === 'Models') return makeRect(90, 68, 2, 28);
-      return makeRect(0, 0, 0, 0);
-    });
+    const boxes: Record<string, [left: number, width: number]> = { General: [4, 72], Models: [80, 68] };
+    const mockOffset = (name: 'offsetLeft' | 'offsetTop' | 'offsetWidth' | 'offsetHeight', read: (box: [number, number]) => number) =>
+      vi.spyOn(HTMLElement.prototype, name, 'get').mockImplementation(function (this: HTMLElement) {
+        const box = boxes[this.textContent ?? ''];
+        return box ? read(box) : 0;
+      });
+    const spies = [
+      mockOffset('offsetLeft', ([left]) => left),
+      mockOffset('offsetTop', () => 2),
+      mockOffset('offsetWidth', ([, width]) => width),
+      mockOffset('offsetHeight', () => 28),
+    ];
 
     try {
       const { unmount } = render(
@@ -175,7 +167,7 @@ describe('Tabs variants', () => {
       unmount();
       expect(disconnect).toHaveBeenCalled();
     } finally {
-      rectSpy.mockRestore();
+      spies.forEach((spy) => spy.mockRestore());
       globalThis.ResizeObserver = OriginalResizeObserver;
     }
   });

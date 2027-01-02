@@ -9,14 +9,13 @@ import { IconButton } from '@/components/ui/controls/IconButton';
 import { formatRoleLabel, formatShortRelativeTime, isReferenceInboxEnabled } from '@/features/chat/components/sidebar/sidebarUtils';
 import { useCapturedReferencesQuery, useSidebarBookmarksQuery } from '@/features/chat/hooks/workspaceQueries';
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
+import { conversationMessageHref } from '@/shared/conversations/conversationHref';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { ConversationMessageBookmarkDto } from '@/types';
-import { scrollToMessage } from '@/utils/chat/chatMessageNavigation';
 import {
   chatReferenceKey,
   type CapturedChatReference
 } from '@/utils/chat/chatReferenceIndex';
-import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 
 const INITIAL_VISIBLE_REFERENCES = 20;
@@ -25,7 +24,6 @@ const REFERENCES_PAGE_STEP = 20;
 export function SidebarReferences({ query, active }: { query: string; active: boolean }) {
   const navigate = useAppNavigate();
   const selectedSpaceId = useConversationsStore((state) => state.selectedSpaceId);
-  const selectConversation = useConversationsStore((state) => state.selectConversation);
   const [referenceInboxEnabled] = useState(isReferenceInboxEnabled);
   const bookmarks = useSidebarBookmarksQuery(query, selectedSpaceId, active);
   const captures = useCapturedReferencesQuery(active && referenceInboxEnabled);
@@ -73,10 +71,8 @@ export function SidebarReferences({ query, active }: { query: string; active: bo
     setSelectedSnippetId(resolved.id);
   }, [filteredSnippets, selectedSnippetId]);
 
-  const openSnippet = async (bookmark: ConversationMessageBookmarkDto) => {
-    await selectConversation(bookmark.conversationId);
-    scrollToMessage(bookmark.messageId);
-  };
+  const openSnippet = (bookmark: ConversationMessageBookmarkDto) =>
+    navigate(conversationMessageHref(bookmark.conversationId, bookmark.messageId));
 
   const getCapturedSnippetReference = (
     bookmark: Pick<ConversationMessageBookmarkDto, 'conversationId' | 'messageId'>
@@ -173,7 +169,7 @@ export function SidebarReferences({ query, active }: { query: string; active: bo
                 <div className="pointer-events-none absolute right-2 top-1.5 flex items-center gap-0.5 rounded-md bg-surface pl-1 opacity-0 shadow-sm ring-1 ring-border-subtle transition-opacity duration-fast group-hover:pointer-events-auto group-hover:opacity-100">
                   <IconButton
                     label="Open in chat"
-                    onClick={handleAsyncEvent(() => openSnippet(bookmark))}
+                    onClick={() => openSnippet(bookmark)}
                   >
                     <ArrowUpRight />
                   </IconButton>

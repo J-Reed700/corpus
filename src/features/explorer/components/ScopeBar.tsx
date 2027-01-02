@@ -2,6 +2,7 @@ import { Folder, PanelLeft, SlidersHorizontal, X } from 'lucide-react';
 
 import { SurfaceSwitch } from '@/components/SurfaceSwitch/SurfaceSwitch';
 import { Button } from '@/components/ui/primitives/button';
+import { shortcutLabel } from '@/config/shortcuts';
 import { useExplorerStore, type ExplorerRoot, type FolderIndexStatus } from '@/features/explorer/stores/explorerStore';
 
 import { IndexStatusPill } from './IndexStatusPill';
@@ -55,7 +56,7 @@ export function ScopeBar({
           onClick={onToggleTree}
           aria-label={treeHidden ? 'Show folder tree' : 'Hide folder tree'}
           aria-pressed={!treeHidden}
-          title={`${treeHidden ? 'Show' : 'Hide'} folder tree (⌘\\)`}
+          title={`${treeHidden ? 'Show' : 'Hide'} folder tree (${shortcutLabel('⌘\\')})`}
           className="-ml-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-tertiary transition-colors duration-fast hover:bg-[hsl(var(--text-primary)/0.07)] hover:text-text-primary aria-pressed:bg-accent-muted aria-pressed:text-accent focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
           <PanelLeft className="h-[15px] w-[15px]" strokeWidth={1.75} aria-hidden="true" />

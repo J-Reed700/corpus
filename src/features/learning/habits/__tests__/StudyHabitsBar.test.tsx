@@ -24,6 +24,9 @@ async function openTimer(props: ComponentProps<typeof StudyHabitsBar> = {}) {
   return user;
 }
 
+/** The checklist as it is stored on a day, today unless another is given. */
+const ticked = (done: Record<string, boolean>, day = new Date().toLocaleDateString('en-CA')) => JSON.stringify({ day, done });
+
 /** Runs one full 30-minute block, then starts the next from the same preset. */
 function studyThroughBlocks(blocks: number) {
   for (let block = 0; block < blocks; block += 1) {
@@ -322,7 +325,7 @@ describe('Study habits checklist', () => {
 
     const raw = window.localStorage.getItem(HABIT_CHECKLIST_STORAGE_KEY);
     expect(raw).toBeTruthy();
-    expect(JSON.parse(raw!)['sleep-consolidation']).toBe(true);
+    expect(JSON.parse(raw!).done['sleep-consolidation']).toBe(true);
 
     await user.click(screen.getByText('Did some aerobic exercise'));
     expect(screen.getByText('2 of 6')).toBeInTheDocument();
@@ -341,11 +344,7 @@ describe('Study habits checklist', () => {
   it('counts the habits already checked on the Habits button', async () => {
     window.localStorage.setItem(
       HABIT_CHECKLIST_STORAGE_KEY,
-      JSON.stringify({
-        'sleep-consolidation': true,
-        'aerobic-movement': true,
-        'focused-block': true,
-      })
+      ticked({ 'sleep-consolidation': true, 'aerobic-movement': true, 'focused-block': true })
     );
 
     await openTimer();
@@ -420,7 +419,7 @@ describe('useHabitChecklist hook functionality', () => {
     // Simulate external update via storage event
     window.localStorage.setItem(
       HABIT_CHECKLIST_STORAGE_KEY,
-      JSON.stringify({ 'aerobic-movement': true })
+      ticked({ 'aerobic-movement': true })
     );
     act(() => {
       window.dispatchEvent(new Event('storage'));
@@ -430,12 +429,26 @@ describe('useHabitChecklist hook functionality', () => {
     // Simulate sourcework custom event
     window.localStorage.setItem(
       HABIT_CHECKLIST_STORAGE_KEY,
-      JSON.stringify({ 'focused-block': true })
+      ticked({ 'focused-block': true })
     );
     act(() => {
       window.dispatchEvent(new CustomEvent('sourcework:habit-checklist-update'));
     });
     expect(result.current.checklist['focused-block']).toBe(true);
+  });
+
+  it('starts over the next day, in an app left open overnight too', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2027, 0, 1, 21));
+    const { result } = renderHook(() => useHabitChecklist());
+    act(() => result.current.setItemState('sleep-consolidation', true));
+    expect(result.current.completedCount).toBe(1);
+
+    vi.setSystemTime(new Date(2027, 0, 2, 8));
+    act(() => { window.dispatchEvent(new Event('focus')); });
+    expect(result.current.completedCount).toBe(0);
+    expect(renderHook(() => useHabitChecklist()).result.current.completedCount).toBe(0);
+    vi.useRealTimers();
   });
 
   it('handles invalid JSON in localStorage safely', () => {

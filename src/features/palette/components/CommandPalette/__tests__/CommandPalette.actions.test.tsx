@@ -59,7 +59,7 @@ beforeEach(() => {
   api.selectFolder = vi.fn().mockResolvedValue(null);
   api.indexFile = vi.fn().mockResolvedValue({ ok: true, data: null });
   api.startIndexing = vi.fn().mockResolvedValue({ ok: true, data: null });
-  api.getDocument = vi.fn().mockResolvedValue({ ok: true, data: { filePath: '/library/cells.pdf' } });
+  api.getDocument = vi.fn().mockResolvedValue({ ok: true, data: { filePath: '/library/cells.pages' } });
   api.openFile = vi.fn().mockResolvedValue({ ok: true, data: null });
   api.searchDocuments = vi.fn().mockResolvedValue({ ok: true, data: [] });
   vi.spyOn(logger, 'error').mockImplementation(() => {});
@@ -170,29 +170,29 @@ describe('CommandPalette actions', () => {
   it('opens a search result, then offers it and the query as recents', async () => {
     api.searchDocuments.mockResolvedValue({
       ok: true,
-      data: [{ id: 'doc-1', title: 'Cell cycle', path: null, score: 0.8, content: 'Mitosis has four phases.', metadata: { filename: 'cells.pdf', path: '/library/cells.pdf' } }],
+      data: [{ id: 'chunk-7', documentId: 'doc-1', title: 'Cell cycle', path: null, score: 0.8, content: 'Mitosis has four phases.', metadata: { filename: 'cells.pages', path: '/library/cells.pages' } }],
     });
     renderPalette();
     await open();
     fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), { target: { value: 'mitosis' } });
     expect(await screen.findByText('Mitosis has four phases.')).toBeInTheDocument();
     expect(screen.getByLabelText('80% relevance')).toBeInTheDocument();
-    choose('cells.pdf');
-    await waitFor(() => expect(api.openFile).toHaveBeenCalledWith('/library/cells.pdf'));
+    choose('cells.pages');
+    await waitFor(() => expect(api.openFile).toHaveBeenCalledWith('/library/cells.pages'));
 
     await open();
     const searches = screen.getByText('Recent searches').closest<HTMLElement>('[cmdk-group]')!;
     expect(within(searches).getByText('mitosis')).toBeInTheDocument();
     const documents = screen.getByText('Recent documents').closest<HTMLElement>('[cmdk-group]')!;
-    expect(within(documents).getByText('cells.pdf')).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('lattice-command-palette')!).recentDocuments[0]).toMatchObject({ id: 'doc-1', label: 'cells.pdf' });
+    expect(within(documents).getByText('cells.pages')).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('lattice-command-palette')!).recentDocuments[0]).toMatchObject({ id: 'doc-1', label: 'cells.pages' });
   });
 
   it('logs a search result that has no file or fails to open', async () => {
     api.searchDocuments.mockResolvedValue({
       ok: true,
       data: [
-        { id: 'doc-2', title: 'Saffron', path: '/library/saffron.md', score: 0.5, content: '', metadata: {} },
+        { id: 'doc-2', title: 'Saffron', path: '/library/saffron.pages', score: 0.5, content: '', metadata: {} },
         { id: 'doc-3', title: 'Pathless', path: null, score: 0.4, content: '', metadata: {} },
       ],
     });
@@ -248,7 +248,7 @@ describe('CommandPalette actions', () => {
     renderPalette();
     await open();
     choose('Cell cycle');
-    await waitFor(() => expect(api.openFile).toHaveBeenCalledWith('/library/cells.pdf'));
+    await waitFor(() => expect(api.openFile).toHaveBeenCalledWith('/library/cells.pages'));
     expect(api.getDocument).toHaveBeenCalledWith('doc-1');
   });
 
@@ -347,15 +347,54 @@ describe('CommandPalette actions', () => {
     expect(setItemSpy).not.toHaveBeenCalledWith('lattice-command-palette', JSON.stringify({ recentSearches: [], recentDocuments: [] }));
   });
 
+  it.each([
+    ['a search result', async () => {
+      fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), { target: { value: 'mitosis' } });
+      choose(await screen.findByText('cells.pdf').then((node) => node.textContent!));
+    }],
+    ['a recent document', async () => choose('Cell cycle')],
+  ])('opens %s the app can show in its own reader, never in another app', async (_case, pick) => {
+    const onPreviewTarget = vi.fn();
+    api.searchDocuments.mockResolvedValue({
+      ok: true,
+      data: [{ id: 'chunk-7', documentId: 'doc-1', title: 'Mitosis', path: '/library/cells.pdf', score: 0.8, content: 'Four phases.', metadata: { filename: 'cells.pdf' } }],
+    });
+    api.getDocument.mockResolvedValue({ ok: true, data: { id: 'doc-1', fileName: 'cells.pdf', filePath: '/library/cells.pdf' } });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
+        <MemoryRouter initialEntries={['/home']}>
+          <CommandPaletteDialog
+            isOpen
+            recentSearches={[]}
+            recentDocuments={[{ id: 'doc-1', label: 'Cell cycle', timestamp: 1 }]}
+            close={vi.fn()}
+            addRecentSearch={vi.fn()}
+            addRecentDocument={vi.fn()}
+            clearRecentSearches={vi.fn()}
+            onShowShortcuts={vi.fn()}
+            onPreviewTarget={onPreviewTarget}
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    await pick();
+    await waitFor(() =>
+      expect(onPreviewTarget).toHaveBeenCalledWith(
+        expect.objectContaining({ source: expect.objectContaining({ documentId: 'doc-1' }) }),
+      ),
+    );
+    expect(api.openFile).not.toHaveBeenCalled();
+  });
+
   it('opens an internal preview when openFile returns render_internal and surfaces open failures as error toasts', async () => {
     const onPreviewTarget = vi.fn();
     api.getDocument.mockResolvedValue({
       ok: true,
       data: {
         id: 'doc-1',
-        fileName: 'cells.pdf',
-        filePath: '/library/cells.pdf',
-        mimeType: 'application/pdf',
+        fileName: 'cells.pages',
+        filePath: '/library/cells.pages',
+        mimeType: 'application/octet-stream',
         category: 'Document',
         fileSizeBytes: 512,
         modifiedAt: '2026-10-01T00:00:00Z',

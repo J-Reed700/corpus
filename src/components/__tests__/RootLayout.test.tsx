@@ -181,6 +181,14 @@ describe('RootLayout', () => {
     expect(screen.queryByRole('dialog', { name: 'Quick capture' })).not.toBeInTheDocument();
   });
 
+  it('names the new folder a restored vault went to', async () => {
+    renderAt('/home');
+    act(() => {
+      useRestoreLockoutStore.getState().markDatabaseRestoredRestartRequired(true, false, null, '/Users/x/Vault (restored)');
+    });
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Your vault folder was restored to /Users/x/Vault (restored).');
+  });
+
   it('blocks window keydown handlers and marks portaled dialogs inert while restore lockout is active', async () => {
     const windowKeydown = vi.fn();
     window.addEventListener('keydown', windowKeydown);

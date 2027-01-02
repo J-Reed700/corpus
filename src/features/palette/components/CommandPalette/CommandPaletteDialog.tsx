@@ -24,6 +24,7 @@ import { useOptionalConversationsStore } from '@/shared/conversations/conversati
 import { toast } from '@/stores/toastStore'
 import type { ConversationSpaceDto, SearchResult } from '@/types'
 import { logger } from '@/utils/diagnostics/logger'
+import { opensInReader } from '@/utils/files/fileTypeDetector'
 import { copyText } from '@/utils/ui/clipboard'
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers'
 
@@ -34,7 +35,7 @@ import { CommandPaletteSubPage, resolveResultDisplayName, resolveResultPath } fr
 import '@/styles/command-palette.css'
 
 const NO_RESULTS: SearchResult[] = []
-const LOCAL_SEARCH_DEBOUNCE_MS = 50
+const LOCAL_SEARCH_DEBOUNCE_MS = 300
 
 interface DocumentActionsPage {
   type: 'document-actions'
@@ -241,12 +242,8 @@ export function CommandPaletteDialog({
   const handleSelectSpace = useCallback(
     (space: ConversationSpaceDto) => {
       run(() => {
-        if (setSelectedSpace) {
-          setSelectedSpace(space.id)
-          navigate('/chat')
-        } else {
-          navigate(`/chat?${new URLSearchParams({ spaceId: space.id }).toString()}`)
-        }
+        setSelectedSpace?.(space.id)
+        navigate('/chat')
       })
     },
     [navigate, run, setSelectedSpace],
@@ -345,6 +342,10 @@ export function CommandPaletteDialog({
           }
           const { filePath } = docResult.data
           if (!filePath) return
+          if (opensInReader(filePath)) {
+            onPreviewTarget?.(fromDocumentMetadata(docResult.data))
+            return
+          }
           const openResult = await openFilePath(filePath, api)
           if (!openResult.ok) {
             logger.error('Failed to open document', { component: 'command-palette', docId, path: filePath, error: openResult.error })
@@ -372,11 +373,16 @@ export function CommandPaletteDialog({
       if (effectiveQuery.trim()) {
         addRecentSearch(effectiveQuery)
       }
-      addRecentDocument(result.id, resolveResultDisplayName(result))
+      // A result is a passage; recents open documents.
+      addRecentDocument(result.documentId ?? result.id, resolveResultDisplayName(result))
       close()
       try {
         const filePath = resolveResultPath(result)
         if (!filePath) return
+        if (opensInReader(filePath)) {
+          onPreviewTarget?.(fromSearchResult(result))
+          return
+        }
         const openResult = await openFilePath(filePath, api)
         if (!openResult.ok) {
           logger.error('Failed to open file:', { error: openResult.error })
@@ -409,6 +415,8 @@ export function CommandPaletteDialog({
 
   const handlePaletteKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLDivElement>) => {
+      // While an input method is composing, its keys choose the text.
+      if (event.nativeEvent.isComposing) return
       if (activePage) {
         if ((event.key === 'Backspace' || event.key === 'ArrowLeft') && subPageQuery === '') {
           event.preventDefault()
@@ -438,22 +446,15 @@ export function CommandPaletteDialog({
       }
 
       // Open nested document action sub-page via Tab or ArrowRight (at end of input).
-      if (isHighlightedDocument && activeSearchResult && !event.metaKey && !event.ctrlKey && !event.altKey) {
-        const isTab = event.key === 'Tab' && !event.shiftKey
-        let isRightAtEnd = false
-        if (event.key === 'ArrowRight' && !event.shiftKey) {
-          const target = event.target
-          if (target instanceof HTMLInputElement) {
-            const atEnd =
-              target.selectionStart === null ||
-              (target.selectionStart === target.value.length &&
-                target.selectionEnd === target.value.length)
-            isRightAtEnd = atEnd
-          } else {
-            isRightAtEnd = true
-          }
-        }
-        if (isTab || isRightAtEnd) {
+      // Only from the input: on a focused button, Tab still moves to the next one.
+      const input = inputRef.current
+      const plainKey = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey
+      if (isHighlightedDocument && activeSearchResult && plainKey && input && event.target === input) {
+        const isRightAtEnd =
+          event.key === 'ArrowRight' &&
+          input.selectionStart === input.value.length &&
+          input.selectionEnd === input.value.length
+        if (event.key === 'Tab' || isRightAtEnd) {
           event.preventDefault()
           pushDocumentActions(activeSearchResult)
         }

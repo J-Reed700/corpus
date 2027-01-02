@@ -433,3 +433,37 @@ async fn rescan_deletes_nothing_when_the_vault_looks_incomplete() {
     assert_eq!(half_synced.rescan().await.deleted, 0);
     assert_eq!(half_synced.note_ids().await, ["a", "b", "c", "d"]);
 }
+
+/// Choosing another folder must not read as every note having been deleted
+/// there, and choosing the first one again must not either.
+#[tokio::test]
+async fn rescan_of_a_newly_chosen_folder_queues_the_notes_and_deletes_none() {
+    let mut vault = RescannedVault::new().await;
+    for id in ["a", "b", "c", "d"] {
+        vault.add_note(id, LONG_AGO).await;
+        vault.write_file(&format!("{id}.md"), &note(id));
+    }
+    assert_eq!(vault.rescan().await.deleted, 0);
+    let waiting = "SELECT COUNT(*) FROM vault_write_outbox WHERE mirror_complete = 0";
+    let count = || sqlx::query_scalar::<_, i64>(waiting).fetch_one(&vault.pool);
+    assert_eq!(count().await.unwrap(), 0, "the first folder seen is home");
+
+    // All but one note are in the new folder already, so the count of missing
+    // notes alone would not stop the deletion.
+    let first = std::mem::replace(&mut vault.dir, tempfile::tempdir().unwrap());
+    std::fs::create_dir_all(vault.dir.path().join("notes")).unwrap();
+    for id in ["a", "b", "c"] {
+        vault.write_file(&format!("{id}.md"), &note(id));
+    }
+    assert_eq!(vault.rescan().await.deleted, 0);
+    assert_eq!(vault.note_ids().await, ["a", "b", "c", "d"]);
+    let queued: i64 = sqlx::query_scalar(waiting)
+        .fetch_one(&vault.pool)
+        .await
+        .unwrap();
+    assert_eq!(queued, 4, "every note is written to the new folder");
+
+    vault.dir = first;
+    assert_eq!(vault.rescan().await.deleted, 0);
+    assert_eq!(vault.note_ids().await, ["a", "b", "c", "d"]);
+}

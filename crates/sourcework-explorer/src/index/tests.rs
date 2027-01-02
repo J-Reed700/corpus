@@ -2093,4 +2093,29 @@ mod builds {
         );
         manager.close().await;
     }
+
+    /// The panel lists the folder again on each report, so a folder with no
+    /// index (no embedding model yet) still says that a file appeared.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_change_is_announced_in_a_folder_that_has_no_index() {
+        let rig = Rig::new();
+        let manager = rig.manager_with(rig.config(), None).await;
+        let announced = Arc::new(Mutex::new(0usize));
+        let sink = Arc::clone(&announced);
+        manager.on_folder_changed(Arc::new(move |_: &FolderIndexStatusDto| *sink.lock() += 1));
+        let root = rig.project("bare", &[("src/retry.rs", RETRY_RS)]);
+        open_settled(&manager, &root).await;
+        let before = *announced.lock();
+
+        write(&root, "src/parser.rs", PARSER_RS);
+
+        tokio::time::timeout(Duration::from_secs(20), async {
+            while *announced.lock() == before {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("the new file was never announced");
+        manager.close().await;
+    }
 }

@@ -131,7 +131,7 @@
 .ui-pairing-card:disabled { cursor: default; opacity: .6; }
 .ui-pairing-left[data-active='true'], .ui-pairing-left[data-drop-target='true'] { border-color: hsl(var(--accent)); background: hsl(var(--accent-muted)); box-shadow: 0 0 0 1px hsl(var(--accent) / .15); }
 .ui-pairing-right:hover, .ui-pairing-right[data-paired='true'] { border-color: hsl(var(--accent) / .6); background: hsl(var(--accent-muted)); }
-.ui-pairing-right[data-dragging='true'] { opacity: .5; }
+.ui-pairing-right[data-dragging='true'] { opacity: .8; position: relative; z-index: 2; cursor: grabbing; }
 .ui-pairing-marker { display: grid; place-items: center; width: 22px; height: 24px; flex-shrink: 0; border: 1px solid hsl(var(--border-subtle)); border-radius: 3px; color: hsl(var(--accent)); font: 10px var(--font-mono); }
 .ui-pairing-grip { flex-shrink: 0; color: hsl(var(--text-muted)); }
 .ui-pairing-left .ui-pairing-clear { flex-shrink: 0; width: 26px; height: 36px; margin-right: 4px; }

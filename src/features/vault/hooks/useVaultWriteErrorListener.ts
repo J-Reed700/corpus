@@ -33,6 +33,15 @@ export function useVaultWriteErrorListener(): void {
     const isMounted = { current: true };
     const unlisteners: UnlistenFn[] = [];
     let blockedToastId: string | null = null;
+    let writeErrorToastId: string | null = null;
+
+    /** Updates the toast still on screen; returns whether there was one. */
+    const updateShown = (id: string | null, message: string): boolean => {
+      const { toasts, updateToast } = useToastStore.getState();
+      if (!id || !toasts.some((shown) => shown.id === id)) return false;
+      updateToast(id, { message });
+      return true;
+    };
 
     const subscribe = async <T,>(
       eventName: string,
@@ -70,8 +79,11 @@ export function useVaultWriteErrorListener(): void {
           const { target, error } = event.payload;
           // duration: 0 = persistent. Title is "saved-but-divergent"
           // so the user understands the SQL save worked.
-          toast.error('Note saved, but vault mirror failed', {
-            message: `${error}\n\nFile: ${target}`,
+          const message = `${error}\n\nFile: ${target}`;
+          // The write is retried until it works, so the one on screen is updated.
+          if (updateShown(writeErrorToastId, message)) return;
+          writeErrorToastId = toast.error('Note saved, but vault mirror failed', {
+            message,
             duration: 0,
           });
         },
@@ -93,11 +105,7 @@ export function useVaultWriteErrorListener(): void {
           const { reason, candidates, totalRows } = event.payload;
           const message = `${reason} (${candidates} of ${totalRows} notes would be removed).`;
           // Every return to the window rescans, so the one on screen is updated.
-          const { toasts, updateToast } = useToastStore.getState();
-          if (blockedToastId && toasts.some((shown) => shown.id === blockedToastId)) {
-            updateToast(blockedToastId, { message });
-            return;
-          }
+          if (updateShown(blockedToastId, message)) return;
           blockedToastId = toast.warning('Vault rescan paused deletions', { message, duration: 0 });
         },
       ),

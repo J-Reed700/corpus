@@ -83,7 +83,7 @@ Only these things, and only when you use them:
 - **Code hosts.** Only if you add a GitHub or GitLab host and a token in **Review**. Sourcework then asks that host for the pull or merge requests you open, and sends what you choose to publish: comments, replies and reviews. The token stays in your keychain. Avatars are fetched by Sourcework, and pictures in a description only when you press **Load images**. With a cloud model, a review chat sends that turn's prompt and what the chat reads to the provider, like any chat.
 - **Update checks**, only when you click **Check for updates**.
 
-**Settings → System → Privacy** has switches for anonymous usage statistics and crash reports. Both are off by default, and this version doesn't send either. Crash reports are only written to the `crashes/` folder in Sourcework's app data. OpenTelemetry trace export is a developer-only build option and is not included in release builds.
+Sourcework sends no usage statistics or crash reports, so there is nothing to switch off. Crash reports are only written to the `crashes/` folder in Sourcework's app data. OpenTelemetry trace export is a developer-only build option and is not included in release builds.
 
 ### Where is my data stored?
 

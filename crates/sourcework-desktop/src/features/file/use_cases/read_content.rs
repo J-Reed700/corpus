@@ -142,7 +142,15 @@ impl ReadFileContentUseCase {
             check_read_content_admission(size_bytes, memory_probe.available_memory_bytes())
                 .into_result(MemoryOperation::Preview, &validated_path, size_bytes)?;
 
+            // An RTF file reads as text, but the text is markup.
+            let is_markup = validated_path
+                .extension()
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("rtf"));
             let body = match validated_file.read_to_string() {
+                Ok(_) if is_markup => PreparedBody::NeedsExtraction {
+                    read_error: "The text of this RTF file could not be read".to_string(),
+                    validated_file: Box::new(validated_file),
+                },
                 Ok(content) => PreparedBody::Text(content),
                 Err(read_error) => PreparedBody::NeedsExtraction {
                     read_error: read_error.to_string(),
@@ -388,6 +396,31 @@ mod tests {
         assert_eq!(content_dto.content, "Hello, World!");
         assert_eq!(content_dto.size_bytes, 13);
         assert_eq!(content_dto.encoding, "UTF-8");
+    }
+
+    /// RTF is plain text to the disk, but its text is markup.
+    #[tokio::test]
+    async fn an_rtf_file_reads_as_its_words_rather_than_its_markup() {
+        use crate::infrastructure::security::FileAccessConfig;
+
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("letter.rtf");
+        let markup = r"{\rtf1\ansi{\fonttbl\f0\fswiss Helvetica;}\f0 Dear reader, the harvest was good this year.\par}";
+        std::fs::write(&file, markup).unwrap();
+        let canonical = file.canonicalize().unwrap();
+        let use_case = ReadFileContentUseCase::new(
+            Arc::new(MockFileStorage::new().with_file(&canonical.to_string_lossy(), markup)),
+            Arc::new(FileAccessConfig::new(vec![dir.path().to_path_buf()])),
+            preview_extractor(),
+        );
+        let read = use_case
+            .execute(ReadFileContentRequestDto {
+                path: file.to_string_lossy().to_string(),
+            })
+            .await
+            .unwrap();
+        assert!(read.content.contains("the harvest was good this year"));
+        assert!(!read.content.contains("fonttbl"), "{}", read.content);
     }
 
     #[tokio::test]

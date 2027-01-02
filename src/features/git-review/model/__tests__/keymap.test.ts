@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isMacOS } from '@/config/shortcuts';
+import { isMacOS, shortcutLabel } from '@/config/shortcuts';
 
 import {
   boundReviewKeys,
@@ -125,18 +125,18 @@ describe('the table', () => {
   });
 
   it('shows a key in a tooltip only while it does something', () => {
-    expect(shortcutFor('toggleWrap')).toBe('w');
-    expect(shortcutFor('refresh')).toBe('r');
-    expect(shortcutFor('cycleToolbar')).toBe('⌘\\');
-    expect(shortcutFor('toggleChat')).toBe('⌘J');
-    expect(shortcutFor('comment')).toBe('c');
-    expect(shortcutFor('overview')).toBe('o');
-    expect(shortcutFor('submitReview')).toBe('⌘⇧↵');
-    expect(shortcutFor('zoomIn')).toBe('⌘=');
-    expect(shortcutFor('textSmaller')).toBe('⌥⌘-');
-    expect(shortcutFor('suggestChange')).toBe('⇧C');
-    expect(shortcutFor('toggleEdit')).toBe('⌘E');
-    expect(shortcutFor('saveFile')).toBe('⌘S');
+    expect(shortcutFor('toggleWrap')).toBe(shortcutLabel('w'));
+    expect(shortcutFor('refresh')).toBe(shortcutLabel('r'));
+    expect(shortcutFor('cycleToolbar')).toBe(shortcutLabel('⌘\\'));
+    expect(shortcutFor('toggleChat')).toBe(shortcutLabel('⌘J'));
+    expect(shortcutFor('comment')).toBe(shortcutLabel('c'));
+    expect(shortcutFor('overview')).toBe(shortcutLabel('o'));
+    expect(shortcutFor('submitReview')).toBe(shortcutLabel('⌘⇧↵'));
+    expect(shortcutFor('zoomIn')).toBe(shortcutLabel('⌘='));
+    expect(shortcutFor('textSmaller')).toBe(shortcutLabel('⌥⌘-'));
+    expect(shortcutFor('suggestChange')).toBe(shortcutLabel('⇧C'));
+    expect(shortcutFor('toggleEdit')).toBe(shortcutLabel('⌘E'));
+    expect(shortcutFor('saveFile')).toBe(shortcutLabel('⌘S'));
   });
 });
 

@@ -86,6 +86,7 @@ export function BackupSection() {
   );
   const restoreFailed = useRestoreLockoutStore((state) => state.restoreFailed);
   const vaultError = useRestoreLockoutStore((state) => state.vaultError);
+  const vaultRestoredTo = useRestoreLockoutStore((state) => state.vaultRestoredTo);
   const markRestored = useRestoreLockoutStore(
     (state) => state.markDatabaseRestoredRestartRequired,
   );
@@ -149,7 +150,7 @@ export function BackupSection() {
                 setSecretPrompt(false);
                 setSecret('');
                 setSecretError(null);
-                markRestored(true, false, result.vaultError);
+                markRestored(true, false, result.vaultError, result.vaultRestoredTo);
                 if (result.vaultError) {
                   toast.warning('Database restored, but not the vault folder', {
                     message: `${result.vaultError} Quit and reopen Sourcework.`,
@@ -317,6 +318,11 @@ export function BackupSection() {
           </p>
           {vaultError && !restoreFailed ? (
             <p className="mt-0.5 text-sm text-text-secondary">{vaultError}</p>
+          ) : null}
+          {vaultRestoredTo && !vaultError && !restoreFailed ? (
+            <p className="mt-0.5 wrap-break-word text-sm text-text-secondary">
+              Your vault folder was restored to {vaultRestoredTo}.
+            </p>
           ) : null}
           {restoredFromArchive && !restoreFailed ? (
             <p className="mt-0.5 text-sm text-text-secondary">

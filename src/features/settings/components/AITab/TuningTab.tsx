@@ -74,7 +74,6 @@ export function TuningTab() {
       <VerificationSection llmSettings={llmSettings} saveLlmUpdates={saveLlmUpdates} />
 
       <RuntimeTuningSection
-        llmSettings={llmSettings}
         runtimeDraft={runtimeDraft}
         setRuntimeDraft={setRuntimeDraft}
         saveLlmUpdates={saveLlmUpdates}

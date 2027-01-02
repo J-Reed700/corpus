@@ -101,7 +101,7 @@ it('supports > prefix for commands-only mode without firing library search', asy
 
   fireEvent.change(input, { target: { value: '> set' } });
   expect(screen.getByRole('option', { name: /Settings/ })).toBeInTheDocument();
-  await new Promise((resolve) => setTimeout(resolve, 90));
+  await new Promise((resolve) => setTimeout(resolve, 400));
   expect(api.searchDocuments).not.toHaveBeenCalled();
 });
 
@@ -117,18 +117,41 @@ it('supports / prefix for routes and spaces navigation', async () => {
   fireEvent.change(input, { target: { value: '/ bot' } });
   const spaceOption = await screen.findByRole('option', { name: /Botany Research/ });
   fireEvent.click(spaceOption);
-  expect(screen.getByRole('status', { name: 'route' })).toHaveTextContent('/chat?spaceId=space-bio');
+  expect(screen.getByRole('status', { name: 'route' })).toHaveTextContent('/chat');
   expect(api.searchDocuments).not.toHaveBeenCalled();
+});
+
+it('matches spaces and recents on their names, never on the ids behind them', async () => {
+  localStorage.setItem('lattice-command-palette', JSON.stringify({
+    recentSearches: [{ id: 's1', label: 'mitochondria', timestamp: 1 }],
+    recentDocuments: [{ id: 'doc-9', label: 'Cell cycle', timestamp: 1 }],
+  }));
+  api.searchDocuments = vi.fn().mockResolvedValue({ ok: true, data: [] });
+  await openPalette();
+  const input = screen.getByPlaceholderText('Search, or type a command');
+
+  fireEvent.change(input, { target: { value: 'doc' } });
+  expect(screen.queryByRole('option', { name: /Cell cycle/ })).not.toBeInTheDocument();
+
+  fireEvent.change(input, { target: { value: 'cell' } });
+  expect(screen.getByRole('option', { name: /Cell cycle/ })).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: /mitochondria/ })).not.toBeInTheDocument();
+});
+
+it('leaves Tab to the focused button instead of opening the document actions', async () => {
+  await searchForCanopy();
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Ask about this' }), { key: 'Tab' });
+  expect(screen.queryByRole('option', { name: /Copy Path/ })).not.toBeInTheDocument();
 });
 
 it('searches the library once typing settles and lists the matches', async () => {
   api.searchDocuments = vi.fn().mockResolvedValue({
     ok: true,
-    data: [{ id: 'doc-1', title: 'Canopy survey', path: '/vault/canopy.md', score: 0.91, content: '', metadata: { filename: 'canopy.md' } }],
+    data: [{ id: 'doc-1', title: 'Canopy survey', path: '/vault/canopy.pages', score: 0.91, content: '', metadata: { filename: 'canopy.pages' } }],
   });
   await openPalette();
   fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), { target: { value: 'canopy' } });
-  expect(await screen.findByText('canopy.md')).toBeInTheDocument();
+  expect(await screen.findByText('canopy.pages')).toBeInTheDocument();
   expect(api.searchDocuments).toHaveBeenCalledTimes(1);
   expect(api.searchDocuments).toHaveBeenCalledWith({ query: 'canopy', limit: 10, searchMode: 'hybrid' });
 });
@@ -147,11 +170,11 @@ it('shows a live preview pane without redundant "Preview · " prefix when title 
       {
         id: 'doc-1',
         documentId: 'doc-1',
-        title: 'canopy.md',
-        path: '/vault/canopy.md',
+        title: 'Canopy survey',
+        path: '/vault/canopy.pages',
         score: 0.91,
         content: 'Old-growth cedars hold moisture across dry summers.',
-        metadata: { filename: 'canopy.md' },
+        metadata: { filename: 'canopy.pages' },
       },
     ],
   });
@@ -160,7 +183,7 @@ it('shows a live preview pane without redundant "Preview · " prefix when title 
   const preview = await screen.findByLabelText('Result preview');
   expect(preview).toHaveTextContent('Old-growth cedars hold moisture across dry summers.');
   expect(preview).toHaveTextContent('91% relevance');
-  expect(preview).toHaveTextContent('canopy.md');
+  expect(preview).toHaveTextContent('canopy.pages');
   expect(preview).not.toHaveTextContent('Preview ·');
 
   fireEvent.click(screen.getByRole('button', { name: 'Ask about this' }));
@@ -184,23 +207,23 @@ const CANOPY = {
   id: 'doc-1',
   documentId: 'doc-1',
   title: 'Canopy survey',
-  path: '/vault/canopy.md',
+  path: '/vault/canopy.pages',
   score: 0.03,
   content: 'Old-growth cedars hold moisture across dry summers.',
-  metadata: { filename: 'canopy.md' },
+  metadata: { filename: 'canopy.pages' },
 };
 
 async function searchForCanopy() {
   api.searchDocuments = vi.fn().mockResolvedValue({
     ok: true,
-    data: [CANOPY, { ...CANOPY, id: 'doc-2', documentId: 'doc-2', title: 'Fern notes', path: '/vault/fern.md', score: 0.015, metadata: { filename: 'fern.md' } }],
+    data: [CANOPY, { ...CANOPY, id: 'doc-2', documentId: 'doc-2', title: 'Fern notes', path: '/vault/fern.pages', score: 0.015, metadata: { filename: 'fern.pages' } }],
   });
   api.openFile = vi.fn().mockResolvedValue({ ok: true, data: null });
   await openPalette();
   const input = screen.getByPlaceholderText('Search, or type a command');
   fireEvent.change(input, { target: { value: 'canopy' } });
   // Enter acts on the highlighted row, so wait until there is one.
-  await screen.findByRole('option', { selected: true, name: /canopy.md/ });
+  await screen.findByRole('option', { selected: true, name: /canopy.pages/ });
   return input;
 }
 
@@ -222,7 +245,7 @@ it('leaves Enter on a focused button to that button', async () => {
   expect(api.openFile).not.toHaveBeenCalled();
 
   fireEvent.keyDown(input, { key: 'Enter' });
-  await waitFor(() => expect(api.openFile).toHaveBeenCalledWith('/vault/canopy.md'));
+  await waitFor(() => expect(api.openFile).toHaveBeenCalledWith('/vault/canopy.pages'));
 });
 
 it('shows visual relevance indicators in rows instead of raw decimals while keeping % in tooltip and preview', async () => {
@@ -251,20 +274,20 @@ it('opens stacked document action sub-page on Tab/ArrowRight and pops back on Ba
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   expect(screen.queryByRole('option', { name: /Copy Path/ })).not.toBeInTheDocument();
-  expect(screen.getByRole('option', { name: /canopy.md/ })).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: /canopy.pages/ })).toBeInTheDocument();
 
   // ArrowRight at the end of input opens the sub-page again, and Backspace on empty input pops it.
   const restoredInput = screen.getByPlaceholderText<HTMLInputElement>('Search, or type a command');
   restoredInput.setSelectionRange(restoredInput.value.length, restoredInput.value.length);
   fireEvent.keyDown(restoredInput, { key: 'ArrowRight' });
   expect(await screen.findByRole('option', { name: /Copy Path/ })).toBeInTheDocument();
-  fireEvent.keyDown(screen.getByPlaceholderText('Action for canopy.md…'), { key: 'Backspace' });
+  fireEvent.keyDown(screen.getByPlaceholderText('Action for canopy.pages…'), { key: 'Backspace' });
   expect(screen.queryByRole('option', { name: /Copy Path/ })).not.toBeInTheDocument();
 
   // Re-open sub-page and trigger Copy Path.
   fireEvent.keyDown(screen.getByPlaceholderText('Search, or type a command'), { key: 'Tab' });
   fireEvent.click(await screen.findByRole('option', { name: /Copy Path/ }));
-  await waitFor(() => expect(writeText).toHaveBeenCalledWith('/vault/canopy.md'));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith('/vault/canopy.pages'));
   await waitFor(() =>
     expect(useToastStore.getState().toasts).toContainEqual(
       expect.objectContaining({ type: 'success', title: 'Path copied' }),

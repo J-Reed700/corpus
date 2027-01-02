@@ -117,10 +117,7 @@ export function buildStaticCommandValueMap(
     }
   }
   for (const space of spaces) {
-    const value = `space ${space.name}`
-    const id = `space.${space.id}`
-    map.set(value, id)
-    map.set(value.toLowerCase(), id)
+    map.set(`space-${space.id}`, `space.${space.id}`)
   }
   return map
 }
@@ -258,7 +255,7 @@ export function CommandPaletteStaticGroups({
                 label={space.name}
                 description={space.description ?? undefined}
                 keywords={space.description ? [space.name, space.description] : [space.name]}
-                value={`space ${space.name}`}
+                value={`space-${space.id}`}
                 onSelect={() => {
                   onRecordUsage(id)
                   onSelectSpace(space)
@@ -282,6 +279,7 @@ export function CommandPaletteStaticGroups({
               label={search.label}
               onSelect={() => onRecentSearch(search.label)}
               value={`recent-search-${search.label}`}
+              keywords={[search.label]}
             />
           ))}
           <CommandItem
@@ -302,6 +300,7 @@ export function CommandPaletteStaticGroups({
               label={doc.label}
               onSelect={() => onRecentDocument(doc.id, doc.label)}
               value={`recent-doc-${doc.id}`}
+              keywords={[doc.label]}
             />
           ))}
         </Command.Group>

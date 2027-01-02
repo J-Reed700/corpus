@@ -43,6 +43,7 @@ fn card(
         id: id(),
         format,
         recall_format: None,
+        asked_question: None,
         deck_id: deck_id.into(),
         question: "Which herb is the base of pesto Genovese?".into(),
         answer: "Basil".into(),

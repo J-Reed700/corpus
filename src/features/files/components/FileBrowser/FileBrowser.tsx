@@ -180,7 +180,6 @@ export function FileBrowser() {
     isLoadingSpaces,
     isAssigningSpace,
     reindexDocument,
-    removeFromIndex,
     handleBulkAssignToSpace,
   } = useLibraryDocumentCommands({ documentActions, selectedDocumentIds, clearSelection });
   const collections = useLibraryCollections({
@@ -332,7 +331,7 @@ export function FileBrowser() {
     focusedDoc,
     askAbout,
     reindexDocument,
-    removeFromIndex,
+    requestDelete: deletion.setPendingDeleteDoc,
     isNeighborhoodOpen,
     toggleNeighborhood,
     hasRunThemes,

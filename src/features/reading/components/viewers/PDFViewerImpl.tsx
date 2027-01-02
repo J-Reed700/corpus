@@ -29,6 +29,15 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url
 ).toString();
 
+/** Where the build puts PDF.js's own files (`packagedPdfAssets` in vite.config.ts). One object, since a new one reloads the document. */
+const pdfAssets = (folder: string) => new URL(`/pdfjs/${folder}/`, window.location.href).href;
+const PDF_OPTIONS = {
+  cMapUrl: pdfAssets('cmaps'),
+  standardFontDataUrl: pdfAssets('standard_fonts'),
+  wasmUrl: pdfAssets('wasm'),
+  iccUrl: pdfAssets('iccs'),
+};
+
 type DestroyablePdfProxy = Parameters<typeof findPassagePage>[0] & {
   destroy?: () => Promise<void> | void;
 };
@@ -357,6 +366,7 @@ export function PDFViewer({
           <div className="shadow-md rounded-lg overflow-hidden">
             <Document
               file={pdfSource}
+              options={PDF_OPTIONS}
               onLoadSuccess={onDocumentLoadSuccess}
               onLoadError={onDocumentLoadError}
               loading={

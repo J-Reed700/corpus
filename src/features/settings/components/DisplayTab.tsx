@@ -184,22 +184,22 @@ export function DisplayTab() {
                         data-scene={scene}
                         data-theme={scene}
                         data-preset={preset}
-                        style={{ backgroundColor: 'var(--c-bg)' }}
+                        style={{ backgroundColor: 'hsl(var(--bg))' }}
                       >
                         <span
                           className="theme-preview-sidebar"
-                          style={{ backgroundColor: 'var(--c-chrome)' }}
+                          style={{ backgroundColor: 'hsl(var(--chrome))' }}
                         >
-                          <span style={{ backgroundColor: 'var(--c-surface)' }} />
+                          <span style={{ backgroundColor: 'hsl(var(--surface))' }} />
                           <span />
                           <span />
                         </span>
                         <span className="theme-preview-page">
                           <span
                             className="theme-preview-card"
-                            style={{ backgroundColor: 'var(--c-surface)' }}
+                            style={{ backgroundColor: 'hsl(var(--surface))' }}
                           >
-                            <span style={{ backgroundColor: 'var(--c-accent)' }} />
+                            <span style={{ backgroundColor: 'hsl(var(--accent))' }} />
                             <span />
                             <span />
                           </span>
@@ -232,7 +232,7 @@ export function DisplayTab() {
         )}
         <SettingsRow
           label="Color palette"
-          hint="Perceptually uniform OKLCH surface and accent pairs across both dark and light modes."
+          hint="Tuned surface and accent pairs across both dark and light modes."
           stacked
         >
           <div
@@ -280,22 +280,22 @@ export function DisplayTab() {
                       data-theme="dark"
                       data-preset={item.id}
                       className="flex flex-1 items-center justify-end pr-1.5"
-                      style={{ backgroundColor: 'var(--c-bg)' }}
+                      style={{ backgroundColor: 'hsl(var(--bg))' }}
                     >
                       <span
                         className="h-3 w-3 rounded-full"
-                        style={{ backgroundColor: 'var(--c-accent)' }}
+                        style={{ backgroundColor: 'hsl(var(--accent))' }}
                       />
                     </span>
                     <span
                       data-theme="light"
                       data-preset={item.id}
                       className="flex flex-1 items-center justify-start pl-1.5"
-                      style={{ backgroundColor: 'var(--c-bg)' }}
+                      style={{ backgroundColor: 'hsl(var(--bg))' }}
                     >
                       <span
                         className="h-3 w-3 rounded-full"
-                        style={{ backgroundColor: 'var(--c-accent)' }}
+                        style={{ backgroundColor: 'hsl(var(--accent))' }}
                       />
                     </span>
                   </span>

@@ -63,6 +63,25 @@ with another dedicated test build directory.
     composer. If the models can't be downloaded the report says so and only the
     message is checked; see `voice-result.json`.
 
+`journeys.test.mjs` then starts again with an empty library and does what a
+person does in their first hour:
+
+1. Downloads the app's default embedding model (1.2 GB), quits while it is
+   downloading, and resumes it from where it stopped.
+2. Imports a Markdown, a PDF and a Word file made by `documents.mjs`, and a
+   public web page, and finds each by its words.
+3. Asks a question in the composer, and opens the cited document from the answer.
+4. Stops an answer: the app must hang up on the model and keep what was written.
+5. Branches from the first answer and asks again there; the original
+   conversation must not change.
+6. Opens a folder in Explorer while this script adds and changes files in it.
+7. Deletes a note after a backup and restores: the note, its Markdown file, the
+   conversations and the search index must be back after a restart.
+
+Answers come from `modelServer.mjs`, a stand-in for a llama.cpp server, so their
+quality isn't tested. This suite needs the network, and fails without it.
+`session.mjs` starts, drives and closes the app for both suites.
+
 Before the UI suite, the build helper runs fixed Python and JavaScript exercises
 through the installed executable. It verifies correct and incorrect results,
 denied host access, and the bundled Python resource hashes. On macOS the probe

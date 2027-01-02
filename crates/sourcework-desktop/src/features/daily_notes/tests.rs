@@ -757,6 +757,31 @@ async fn overlapping_captures_share_one_note_and_preserve_both_additions() {
     assert_eq!(replay.content.matches("Content for first").count(), 1);
 }
 
+/// A page captured before there was a journal is listed by none, until the
+/// first capture that has one brings it along.
+#[tokio::test]
+async fn a_capture_files_the_pages_no_journal_owns() {
+    let pool = fresh_pool().await;
+    let db = Database::new(pool.clone());
+    let repository = DailyNotesRepository::new(db.clone());
+    let early = capture_reference(&db, capture_request("first"))
+        .await
+        .unwrap();
+    let journal_of = |id: String| {
+        let repository = &repository;
+        async move { repository.get(&id).await.unwrap().journal_id }
+    };
+    assert_eq!(journal_of(early.note_id.clone()).await, None);
+
+    insert_journal(&pool, "journal_one", "Journal 1").await;
+    let later = capture_reference(&db, capture_request("second"))
+        .await
+        .unwrap();
+    for id in [early.note_id, later.note_id] {
+        assert_eq!(journal_of(id).await.as_deref(), Some("journal_one"));
+    }
+}
+
 #[tokio::test]
 async fn stale_full_edits_cannot_overwrite_captures_or_vault_writes() {
     let db = Database::new(fresh_pool().await);
@@ -771,7 +796,7 @@ async fn stale_full_edits_cannot_overwrite_captures_or_vault_writes() {
     stale.content = "Stale editor draft".into();
     assert!(matches!(
         repository.update(&stale).await,
-        Err(AppError::InvalidState(_))
+        Err(AppError::Conflict(_))
     ));
     let saved = repository.get(&first.note_id).await.unwrap();
     assert!(saved.content.contains("Content for second"));
@@ -787,7 +812,7 @@ async fn stale_full_edits_cannot_overwrite_captures_or_vault_writes() {
         .unwrap();
     assert!(matches!(
         repository.update(&saved).await,
-        Err(AppError::InvalidState(_))
+        Err(AppError::Conflict(_))
     ));
 }
 

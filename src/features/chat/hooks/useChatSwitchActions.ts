@@ -42,10 +42,11 @@ export function useChatSwitchActions({
   const handleChangeSpace = useCallback(
     async (spaceId: string, spaceName: string) => {
       if (!activeConversationId) return;
+      // The chat says why it could not be moved, and still searches where it did.
+      if (!(await moveConversationToSpace(activeConversationId, spaceId))) return;
       // A document pinned in the old space is not in the new one, and focus
       // fails closed: keeping it would leave the chat asking nothing at all.
       applyFocusDocuments([]);
-      await moveConversationToSpace(activeConversationId, spaceId);
       toast.success(`Now searching ${spaceName}`, {
         message: 'Answers from here on use the documents filed there.',
       });

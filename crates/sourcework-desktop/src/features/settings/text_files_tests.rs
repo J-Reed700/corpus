@@ -74,9 +74,14 @@ async fn saving_writes_what_was_given_to_the_path_the_user_chose() {
     let dir = tempfile::tempdir().unwrap();
     let target = dir.path().join("chosen.json");
 
-    let saved = save(&Chosen::at(&target), "suggested.json", &json(), "{\"a\":1}")
-        .await
-        .unwrap();
+    let saved = save(
+        &Chosen::at(&target),
+        "suggested.json",
+        &json(),
+        b"{\"a\":1}",
+    )
+    .await
+    .unwrap();
 
     assert!(saved);
     assert_eq!(std::fs::read_to_string(&target).unwrap(), "{\"a\":1}");
@@ -87,10 +92,30 @@ async fn saving_writes_what_was_given_to_the_path_the_user_chose() {
 }
 
 #[tokio::test]
+async fn saving_writes_a_picture_byte_for_byte() {
+    let dir = tempfile::tempdir().unwrap();
+    let target = dir.path().join("drawing.png");
+    let png = [0x89, b'P', b'N', b'G', 0x00, 0xff];
+    let sent = base64::engine::general_purpose::STANDARD.encode(png);
+
+    save(
+        &Chosen::at(&target),
+        "drawing.png",
+        &[],
+        &decode(&sent).unwrap(),
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(std::fs::read(&target).unwrap(), png);
+    assert!(decode("not base64!").is_err());
+}
+
+#[tokio::test]
 async fn cancelling_the_save_dialog_writes_nothing_and_returns_false() {
     let suggested = "cancelled-save-must-not-be-written.json";
 
-    let saved = save(&Chosen::cancelled(), suggested, &json(), "{}")
+    let saved = save(&Chosen::cancelled(), suggested, &json(), b"{}")
         .await
         .unwrap();
 
@@ -106,7 +131,7 @@ async fn the_save_dialog_is_offered_the_suggested_name_and_the_filters() {
     let dir = tempfile::tempdir().unwrap();
     let dialogs = Chosen::at(&dir.path().join("out.json"));
 
-    save(&dialogs, "sourcework-custom-tools.json", &json(), "[]")
+    save(&dialogs, "sourcework-custom-tools.json", &json(), b"[]")
         .await
         .unwrap();
 
@@ -124,7 +149,7 @@ async fn a_save_that_cannot_write_fails_naming_the_file() {
     let dir = tempfile::tempdir().unwrap();
     let target = dir.path().join("gone").join("chosen.json");
 
-    let error = save(&Chosen::at(&target), "x.json", &json(), "{}")
+    let error = save(&Chosen::at(&target), "x.json", &json(), b"{}")
         .await
         .unwrap_err();
 
@@ -144,7 +169,9 @@ async fn opening_reads_back_what_saving_wrote() {
     let dialogs = Chosen::at(&dir.path().join("round-trip.json"));
     let contents = "{\"name\": \"café — ünïcode ✓\"}\r\n";
 
-    save(&dialogs, "x.json", &json(), contents).await.unwrap();
+    save(&dialogs, "x.json", &json(), contents.as_bytes())
+        .await
+        .unwrap();
     let opened = open(&dialogs, &json()).await.unwrap();
 
     assert_eq!(opened.as_deref(), Some(contents));

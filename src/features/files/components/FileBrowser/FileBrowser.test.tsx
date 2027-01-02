@@ -165,7 +165,7 @@ describe('FileBrowser', () => {
     h.deletion = { handleDelete: vi.fn(), setPendingBulkDelete: vi.fn() };
     h.commands = {
       spaces: [], isLoadingSpaces: false, isAssigningSpace: false,
-      reindexDocument: vi.fn(), removeFromIndex: vi.fn(), handleBulkAssignToSpace: vi.fn(),
+      reindexDocument: vi.fn(), handleBulkAssignToSpace: vi.fn(),
     };
     h.collections = {
       activeCollection: null,

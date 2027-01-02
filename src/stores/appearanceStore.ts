@@ -7,8 +7,6 @@ export interface ThemePresetMeta {
   id: ThemePreset;
   label: string;
   description: string;
-  swatchDark: { bg: string; rail: string; surface: string; accent: string };
-  swatchLight: { bg: string; rail: string; surface: string; accent: string };
 }
 
 export interface UiDensityMeta {
@@ -28,36 +26,28 @@ export const THEME_PRESETS: readonly ThemePresetMeta[] = [
     id: 'copper',
     label: 'Copper',
     description: 'Warm stone with brushed copper accent.',
-    swatchDark: { bg: '#171513', rail: '#100e0c', surface: '#1e1c19', accent: '#e7ad85' },
-    swatchLight: { bg: '#f7f5f0', rail: '#efece6', surface: '#fdfcf9', accent: '#a64d33' },
   },
   {
     id: 'obsidian',
     label: 'Obsidian',
     description: 'Deep graphite with precision indigo accent.',
-    swatchDark: { bg: '#111319', rail: '#0b0c10', surface: '#171a22', accent: '#949fff' },
-    swatchLight: { bg: '#f8fafd', rail: '#ecf0f5', surface: '#fdfeff', accent: '#4f5fd1' },
   },
   {
     id: 'nordic',
     label: 'Nordic',
     description: 'Cool slate mist with glacier teal accent.',
-    swatchDark: { bg: '#10161a', rail: '#090e12', surface: '#161e23', accent: '#68c3cc' },
-    swatchLight: { bg: '#f4f9fc', rail: '#e7f0f5', surface: '#fcfefe', accent: '#007a85' },
   },
   {
     id: 'rosewood',
     label: 'Rosewood',
     description: 'Muted espresso with editorial rosewood accent.',
-    swatchDark: { bg: '#1a1415', rail: '#120d0e', surface: '#221b1c', accent: '#e79ea6' },
-    swatchLight: { bg: '#fbf6f6', rail: '#f2ecec', surface: '#fffcfc', accent: '#9f4654' },
   },
 ];
 
 export const PRESET_STORAGE_KEY = 'lattice-preset';
 export const VIBRANCY_STORAGE_KEY = 'lattice-vibrancy';
-export const CONTRAST_STORAGE_KEY = 'lattice-high-contrast';
-export const DENSITY_STORAGE_KEY = 'lattice-density';
+export const CONTRAST_STORAGE_KEY = 'sourcework-high-contrast';
+export const DENSITY_STORAGE_KEY = 'sourcework-density';
 
 export function normalizePreset(value: string | null | undefined): ThemePreset {
   if (value === 'copper' || value === 'obsidian' || value === 'nordic' || value === 'rosewood') {

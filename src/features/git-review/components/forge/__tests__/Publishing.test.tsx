@@ -2,6 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { shortcutLabel } from '@/config/shortcuts';
 import type * as Wire from '@/lib/bindings';
 import { setDraft } from '@/shared/drafts/drafts';
 
@@ -87,7 +88,7 @@ describe('the button in the toolbar', () => {
   it('counts the comments waiting, and opens the dialog', async () => {
     const { user } = button();
     const submit = await screen.findByRole('button', { name: 'Submit review (3)' });
-    expect(submit).toHaveAttribute('title', 'Publish your review (⌘⇧↵)');
+    expect(submit).toHaveAttribute('title', `Publish your review (${shortcutLabel('⌘⇧↵')})`);
     await user.click(submit);
     expect(useForgePublishStore.getState().submitOpen).toBe(true);
   });

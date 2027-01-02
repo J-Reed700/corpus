@@ -18,18 +18,18 @@ import {
   Search,
   Settings,
 } from 'lucide-react';
-import { Outlet, useLocation, useNavigate } from 'react-router';
+import { Outlet, useLocation } from 'react-router';
 
 import { AppMark } from '@/components/ui/display/AppMark';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/primitives/tooltip';
+import { shortcutLabel } from '@/config/shortcuts';
 import { IndexingStatusRail } from '@/features/files/shell';
 import { Iris } from '@/features/iris';
 import { DownloadsDrawerOnDemand, HeaderDownloadsIndicator, RailEnginePill } from '@/features/model/shell';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { cn } from '@/lib/dom/utils';
-import { runViewTransition } from '@/lib/motion/tokens';
 import { OPEN_PALETTE_EVENT } from '@/shared/commands/openPaletteEvent';
 import { useLocalStorageFlag } from '@/shared/hooks/useLocalStorageFlag';
-import { diagnostics } from '@/utils/diagnostics/diagnostics';
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { RailSpacesSection } from './RailSpacesSection';
@@ -125,13 +125,13 @@ function NavButton({ item, isActive, onClick, compact }: NavButtonProps) {
           {!isActive && <span aria-hidden="true" className="row-hover absolute inset-0 rounded-lg" />}
           <span className={cn('relative flex', isActive && 'text-accent')}>{item.icon}</span>
           <span className={cn('relative hidden text-ui', !compact && 'xl:block', isActive && 'font-semibold')}>{item.label}</span>
-          <kbd aria-hidden="true" className={cn('relative ml-auto hidden font-sans text-xxs tabular-nums text-text-muted opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-visible:opacity-100', !compact && 'xl:block')}>{item.shortcut}</kbd>
+          <kbd aria-hidden="true" className={cn('relative ml-auto hidden font-sans text-xxs tabular-nums text-text-muted opacity-0 transition-opacity duration-fast group-hover:opacity-100 group-focus-visible:opacity-100', !compact && 'xl:block')}>{shortcutLabel(item.shortcut)}</kbd>
         </button>
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={10} className={compact ? undefined : 'xl:hidden'}>
         <span className="flex items-center gap-2">
           <span>{item.label}</span>
-          <kbd className="kbd">{item.shortcut}</kbd>
+          <kbd className="kbd">{shortcutLabel(item.shortcut)}</kbd>
         </span>
       </TooltipContent>
     </Tooltip>
@@ -139,19 +139,11 @@ function NavButton({ item, isActive, onClick, compact }: NavButtonProps) {
 }
 
 export function Layout() {
-  const routerNavigate = useNavigate();
+  const navigate = useAppNavigate();
   const location = useLocation();
   const activeView = resolveActiveView(location.pathname);
 
-  const go = (view: View) =>
-    runViewTransition(({ isViewTransition }) =>
-      routerNavigate(`/${view}`, isViewTransition ? { flushSync: true } : undefined),
-    );
-  const handleNav = (view: View) =>
-    handleAsyncEvent(
-      () => go(view),
-      (error) => diagnostics.capture(error, 'Navigation'),
-    );
+  const go = (view: View) => navigate(`/${view}`);
   const [compact, setCompact] = useLocalStorageFlag(COMPACT_KEY);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const { navRef, scrollRef, footerRef, pill } = useRailHighlight(activeView, compact);
@@ -201,16 +193,17 @@ export function Layout() {
           <Command className={cn('h-3.5 w-3.5 shrink-0', wide('xl:hidden'))} strokeWidth={STROKE} />
           <Search className={cn('hidden h-3.5 w-3.5 shrink-0', wide('xl:block'))} strokeWidth={STROKE} />
           <span className={cn('hidden text-ui', wide('xl:block'))}>Find anything</span>
-          <kbd className={cn('kbd ml-auto hidden', wide('xl:inline-flex'))}>⌘K</kbd>
+          <kbd className={cn('kbd ml-auto hidden', wide('xl:inline-flex'))}>{shortcutLabel('⌘K')}</kbd>
         </button>
 
         <nav ref={navRef} aria-label="Main navigation" className="relative flex min-h-0 flex-1 flex-col">
-          {/* One pill, shared by every item: it slides to the route you pick without framer-motion. */}
+          {/* One pill, shared by every item: slides cleanly with an illuminated left copper indicator. */}
           <span
             aria-hidden="true"
             data-testid="rail-active-pill"
             className={cn(
               'pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-surface shadow-sm ring-1 ring-border-subtle dark:bg-surface-overlay',
+              'after:absolute after:left-0 after:top-2 after:bottom-2 after:w-[2.5px] after:rounded-r-full after:bg-accent',
               pill ? 'opacity-100' : 'opacity-0',
               pill?.animate && 'transition-[transform,height] duration-fast ease-out motion-reduce:transition-none',
             )}
@@ -226,35 +219,35 @@ export function Layout() {
             }
           />
           <div ref={scrollRef} className="rail-scroll-mask relative z-[1] flex min-h-0 flex-1 flex-col overflow-y-auto pt-1">
-            <div className="flex w-full flex-col gap-px">
+            <div className="flex w-full flex-col gap-0.5">
               <div
                 aria-hidden="true"
-                className={cn('hidden px-2.5 pb-1 text-[10px] font-medium uppercase tracking-[0.07em] text-text-muted', wide('xl:block'))}
+                className={cn('hidden px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.11em] text-text-muted', wide('xl:block'))}
               >
                 Workspace
               </div>
               {WORKSPACE_NAV.map((item) => (
-                <NavButton key={item.view} item={item} isActive={activeView === item.view} onClick={handleNav(item.view)} compact={compact} />
+                <NavButton key={item.view} item={item} isActive={activeView === item.view} onClick={handleAsyncEvent(() => go(item.view))} compact={compact} />
               ))}
             </div>
 
-            <div className="mx-2 my-2 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
+            <div className="mx-2 my-2.5 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
 
-            <div className="flex w-full flex-col gap-px">
+            <div className="flex w-full flex-col gap-0.5">
               <div
                 aria-hidden="true"
-                className={cn('hidden px-2.5 pb-1 text-[10px] font-medium uppercase tracking-[0.07em] text-text-muted', wide('xl:block'))}
+                className={cn('hidden px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.11em] text-text-muted', wide('xl:block'))}
               >
                 Knowledge &amp; Code
               </div>
               {KNOWLEDGE_NAV.map((item) => (
-                <NavButton key={item.view} item={item} isActive={activeView === item.view} onClick={handleNav(item.view)} compact={compact} />
+                <NavButton key={item.view} item={item} isActive={activeView === item.view} onClick={handleAsyncEvent(() => go(item.view))} compact={compact} />
               ))}
             </div>
 
             <div className="mx-2 my-2 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
 
-            <NavButton item={IMPORT_NAV} isActive={activeView === IMPORT_NAV.view} onClick={handleNav(IMPORT_NAV.view)} compact={compact} />
+            <NavButton item={IMPORT_NAV} isActive={activeView === IMPORT_NAV.view} onClick={handleAsyncEvent(() => go(IMPORT_NAV.view))} compact={compact} />
 
             <div className="mx-2 my-2 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
 
@@ -303,7 +296,7 @@ export function Layout() {
                 </span>
               </TooltipContent>
             </Tooltip>
-            <NavButton item={SETTINGS_NAV} isActive={activeView === SETTINGS_NAV.view} onClick={handleNav(SETTINGS_NAV.view)} compact={compact} />
+            <NavButton item={SETTINGS_NAV} isActive={activeView === SETTINGS_NAV.view} onClick={handleAsyncEvent(() => go(SETTINGS_NAV.view))} compact={compact} />
             {/* Only a wide window has a labeled rail to collapse. */}
             <Tooltip>
               <TooltipTrigger asChild>
@@ -334,9 +327,9 @@ export function Layout() {
         </nav>
       </aside>
 
-      {/* The page: one lit sheet set into the chrome. */}
-      <div className="workspace-sheet relative my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl shadow-sheet">
-        <div className="workspace-route-surface flex min-h-0 min-w-0 flex-1 flex-col">
+      {/* The page: one lit architectural sheet set into the matte chrome. */}
+      <div className="workspace-sheet relative my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl shadow-sheet">
+        <div key={activeView} className="page-reveal flex min-h-0 min-w-0 flex-1 flex-col">
           <Outlet />
         </div>
       </div>

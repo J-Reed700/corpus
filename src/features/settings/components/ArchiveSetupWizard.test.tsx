@@ -133,16 +133,17 @@ describe('ArchiveSetupWizard', () => {
       expect(h.toast.error).toHaveBeenCalledWith("Couldn't copy the recovery code", { message: 'Write the words down or print them instead.' });
     });
 
-    it('prints only the words, then removes the print page', () => {
-      let printed = '';
-      const print = vi.fn(() => { printed = document.getElementById('sourcework-recovery-print')?.textContent ?? ''; });
-      vi.spyOn(window, 'print').mockImplementation(print);
-      render(<ArchiveSetupWizard open mode="setup" onClose={vi.fn()} />);
+    it('prints only the words, and removes the print page once the wizard closes', () => {
+      const print = vi.spyOn(window, 'print').mockImplementation(() => {});
+      const { rerender } = render(<ArchiveSetupWizard open mode="setup" onClose={vi.fn()} />);
       toWords();
       click('Print');
       expect(print).toHaveBeenCalled();
-      expect(printed).toContain('Sourcework recovery code');
-      expect(printed).toContain('word17');
+      // The Mac's print call returns before the page is drawn.
+      const page = document.getElementById('sourcework-recovery-print');
+      expect(page).toHaveTextContent('Sourcework recovery code');
+      expect(page).toHaveTextContent('word17');
+      rerender(<ArchiveSetupWizard open={false} mode="setup" onClose={vi.fn()} />);
       expect(document.getElementById('sourcework-recovery-print')).toBeNull();
     });
 

@@ -65,6 +65,15 @@ impl OriginHostPolicy {
         Ok(self)
     }
 
+    /// Adds the address the server listens on, which is the `Host` a client on
+    /// the network sends. An unspecified address (`0.0.0.0`) names no host.
+    pub fn with_bind_ip(self, ip: std::net::IpAddr) -> Result<Self, SecurityConfigError> {
+        if ip.is_unspecified() || ip.is_loopback() {
+            return Ok(self);
+        }
+        self.with_host(&ip.to_string())
+    }
+
     /// Adds an explicit browser origin (e.g. `https://hub.example.com`) to the allowlist.
     pub fn with_origin(mut self, origin: &str) -> Result<Self, SecurityConfigError> {
         let normalized = normalize_allowed_origin(origin)?;
@@ -369,6 +378,27 @@ mod tests {
                 Ok(())
             );
         }
+    }
+
+    #[test]
+    fn the_address_listened_on_is_a_host_clients_may_send() {
+        let allows = |ip: std::net::IpAddr, host: &str| {
+            OriginHostPolicy::loopback()
+                .with_bind_ip(ip)
+                .is_ok_and(|policy| {
+                    policy
+                        .check_headers(&headers_with(Some(host), None))
+                        .is_ok()
+                })
+        };
+        let on_network = std::net::IpAddr::from([192, 168, 1, 20]);
+        let on_network_v6 = std::net::IpAddr::from([0xfd00, 0, 0, 0, 0, 0, 0, 0x20]);
+        let on_every_address = std::net::IpAddr::from([0, 0, 0, 0]);
+        assert!(allows(on_network, "192.168.1.20:7420"));
+        assert!(allows(on_network_v6, "[fd00::20]:7420"));
+        assert!(!allows(on_network, "192.168.1.21:7420"));
+        assert!(!allows(on_every_address, "192.168.1.20:7420"));
+        assert!(allows(on_every_address, "127.0.0.1:7420"));
     }
 
     #[test]

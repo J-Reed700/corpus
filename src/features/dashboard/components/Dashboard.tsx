@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 
 import { RollingNumber } from '@/components/ui/display/RollingNumber';
+import { shortcutLabel } from '@/config/shortcuts';
 import { useApi } from '@/contexts/ApiContext';
 import { useCorpusShapeQuery } from '@/features/corpus-shape';
 import { useDashboardQuery } from '@/features/dashboard/hooks/useDashboardQuery';
@@ -34,6 +35,7 @@ import { toast } from '@/stores/toastStore';
 import type { RecentDocument } from '@/types';
 import type { ConversationMessageBookmarkDto } from '@/types/api/conversation';
 import type { SourceWithMetadata } from '@/types/domain/conversation';
+import { opensInReader } from '@/utils/files/fileTypeDetector';
 import { formatBytes, formatRelativeTime } from '@/utils/formatting/formatters';
 
 import { ActiveSpacesSection } from './ActiveSpacesSection';
@@ -95,8 +97,8 @@ const TYPE_BAR_OPACITY = [0.9, 0.62, 0.42, 0.28, 0.18];
 
 function SectionTitle({ children, action }: { children: string; action?: { label: string; run: () => void } }) {
   return (
-    <div className="mb-2 flex items-baseline justify-between border-b border-border-subtle pb-2">
-      <h2 className="text-xxs font-medium uppercase tracking-[0.06em] text-text-tertiary">{children}</h2>
+    <div className="mb-3 flex items-baseline justify-between border-b border-border-subtle pb-2">
+      <h2 className="font-mono text-[10.5px] font-medium uppercase tracking-[0.11em] text-text-tertiary">{children}</h2>
       {action ? (
         <button
           type="button"
@@ -170,7 +172,7 @@ export const Dashboard = () => {
 
   const openDocument = async (doc: RecentDocument) => {
     const { source } = fromRecentDocument(doc);
-    if (/^https?:\/\//i.test(source.filePath)) {
+    if (opensInReader(source.filePath)) {
       setPreviewSource(source);
       return;
     }
@@ -228,20 +230,25 @@ export const Dashboard = () => {
     { label: 'Add', detail: 'Files, folders, links', icon: Plus, shortcut: '⌘I', run: () => navigate('/ingest') },
   ];
 
+  const greetingText = greeting();
+  const greetingStem = greetingText.endsWith('.') ? greetingText.slice(0, -1) : greetingText;
+  const greetingHasPeriod = greetingText.endsWith('.');
+
   return (
-    <main className="relative h-full overflow-y-auto bg-bg">
-      <div className="mx-auto w-full max-w-[1080px] px-8 pt-8 pb-16">
-        <header className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-border-subtle pb-5">
+    <main className="relative h-full overflow-y-auto bg-transparent">
+      <div className="mx-auto w-full max-w-[1080px] px-8 pt-9 pb-16">
+        <header className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-border-subtle pb-6">
           <div className="min-w-0">
-            <p className="text-xxs font-medium uppercase tracking-[0.08em] text-text-muted tabular-nums">
+            <p className="font-mono text-[10.5px] font-medium uppercase tracking-[0.13em] text-text-muted tabular-nums">
               {formatTodayLabel()}
             </p>
-            <h1 className="editorial-display mt-1 font-serif text-[32px] font-medium leading-[1.12] tracking-[-0.022em] text-text-primary">
-              {greeting()}
+            <h1 className="editorial-display mt-1.5 font-serif text-[36px] font-normal leading-[1.08] tracking-[-0.028em] text-text-primary">
+              {greetingStem}
+              {greetingHasPeriod ? <span className="text-accent">.</span> : null}
             </h1>
           </div>
           {stats ? (
-            <div className="flex items-center gap-2 text-xs tabular-nums text-text-muted">
+            <div className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface px-3 py-1 text-xs tabular-nums text-text-secondary shadow-control">
               <span className="h-1.5 w-1.5 rounded-full bg-success-fg" aria-hidden="true" />
               <span>
                 {numberFormat.format(stats.documentCount)} {stats.documentCount === 1 ? 'document' : 'documents'} indexed
@@ -250,44 +257,42 @@ export const Dashboard = () => {
           ) : null}
         </header>
 
-        {/* The palette is the universal front door. */}
+        {/* The palette is the universal front door: floating elevated command surface. */}
         <button
           type="button"
           onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
-          className="group mb-3.5 flex h-11 w-full items-center gap-3 rounded-xl border border-border-default bg-surface px-4 text-left shadow-sm transition-[border-color,background-color] duration-fast hover:border-border-strong hover:bg-surface-raised/45 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          className="pressable group mb-4 flex h-12 w-full items-center gap-3 rounded-2xl border border-border-default bg-surface px-4 text-left shadow-md transition-[border-color,background-color,box-shadow,scale] duration-fast hover:border-border-strong hover:bg-surface-raised/35 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <Search className="h-4 w-4 text-text-tertiary transition-colors duration-fast group-hover:text-accent" strokeWidth={1.7} />
+          <Search className="h-4 w-4 text-accent/80 transition-colors duration-fast group-hover:text-accent" strokeWidth={1.75} />
           <span className="flex-1 text-sm text-text-muted">Find a document, an idea, a connection…</span>
-          <kbd className="kbd">⌘K</kbd>
+          <span className="hidden rounded-md bg-accent-muted px-2 py-0.5 text-xxs font-medium text-accent sm:inline-flex">
+            Ask AI
+          </span>
+          <kbd className="kbd">{shortcutLabel('⌘K')}</kbd>
         </button>
 
-        <div className="mb-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+        {/* Whisper-quiet hairline intent ribbon (no competing bordered boxes). */}
+        <div className="mb-9 flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-border-subtle pb-5">
           {actions.map(({ label, detail, icon: Icon, shortcut, run }) => (
             <button
               key={label}
               type="button"
               onClick={run}
-              className="pressable group flex items-center gap-2.5 rounded-xl border border-border-subtle bg-surface px-3.5 py-3 text-left shadow-sm transition-[border-color,background-color,scale] duration-fast hover:border-border-default hover:bg-surface-raised/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className="row-hover pressable group inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-[background-color,color,scale] duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-sunken text-text-secondary ring-1 ring-inset ring-border-subtle transition-colors duration-fast group-hover:text-text-primary">
-                <Icon className="h-3.5 w-3.5" strokeWidth={1.65} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center justify-between gap-1">
-                  <span className="truncate font-sans text-ui font-semibold tracking-[-0.015em] text-text-primary">{label}</span>
-                  <kbd className="hidden font-sans text-xxs tabular-nums text-text-muted opacity-0 transition-opacity duration-fast group-hover:opacity-100 sm:inline">
-                    {shortcut}
-                  </kbd>
-                </span>
-                <span className="block truncate text-xxs text-text-muted">{detail}</span>
-              </span>
+              <Icon className="h-3.5 w-3.5 shrink-0 text-text-tertiary transition-colors duration-fast group-hover:text-accent" strokeWidth={1.75} />
+              <span className="font-sans text-ui font-medium tracking-[-0.01em] text-text-primary">{label}</span>
+              <span className="hidden text-xs text-text-muted md:inline">{detail}</span>
+              <kbd className="hidden font-mono text-[10px] tabular-nums text-text-muted opacity-0 transition-opacity duration-fast group-hover:opacity-100 sm:inline">
+                {shortcutLabel(shortcut)}
+              </kbd>
             </button>
           ))}
         </div>
 
-        <div className="grid gap-x-8 gap-y-8 lg:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)]">
+        <div className="grid gap-x-9 gap-y-8 lg:grid-cols-[minmax(0,1.42fr)_minmax(0,1fr)]">
           {/* Left column: Active learning, Today's journal, Weekly synthesis, Recent chats */}
-          <div className="space-y-7">
+          <div className="space-y-8">
             <ContinueLearningSection
               courses={courses}
               error={coursesError}
@@ -295,29 +300,29 @@ export const Dashboard = () => {
               onNavigate={(path) => navigate(path)}
             />
 
-            {/* Today — editorial spotlight card */}
+            {/* Today — the single focal editorial spotlight sheet */}
             <section>
               <SectionTitle>Today</SectionTitle>
               {todayEntry ? (
                 <button
                   type="button"
                   onClick={goToJournal}
-                  className="pressable matte-grain group w-full rounded-xl border border-border-default bg-surface p-5 text-left shadow-md transition-[border-color,background-color,box-shadow,scale] duration-fast hover:border-border-strong hover:bg-surface-raised/45 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  className="pressable matte-grain group w-full rounded-2xl border border-border-default bg-surface p-6 text-left shadow-md transition-[border-color,background-color,box-shadow,scale] duration-fast hover:border-border-strong hover:bg-surface-raised/35 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex items-baseline justify-between gap-3">
-                    <div className="editorial-display truncate font-serif text-xl font-medium tracking-[-0.015em] text-text-primary">
+                    <div className="editorial-display truncate font-serif text-2xl font-normal tracking-[-0.02em] text-text-primary">
                       {todayEntry.title || 'Untitled entry'}
                     </div>
-                    <div className="shrink-0 text-xs tabular-nums text-text-muted">
+                    <div className="shrink-0 font-mono text-xxs tabular-nums text-text-muted">
                       {todayEntry.messageCount} {todayEntry.messageCount === 1 ? 'message' : 'messages'}
                     </div>
                   </div>
                   {todayEntry.lastMessagePreview?.trim() ? (
-                    <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-text-secondary">
+                    <p className="mt-2.5 line-clamp-3 font-serif text-md leading-relaxed text-text-secondary">
                       {truncate(todayEntry.lastMessagePreview, 240)}
                     </p>
                   ) : null}
-                  <div className="mt-3.5 inline-flex items-center gap-1.5 text-xs font-semibold text-accent">
+                  <div className="mt-4 inline-flex items-center gap-1.5 border-t border-border-subtle pt-3.5 text-xs font-semibold text-accent">
                     Continue writing
                     <ArrowRight className="h-3.5 w-3.5 transition-transform duration-fast group-hover:translate-x-0.5" strokeWidth={1.75} aria-hidden="true" />
                   </div>
@@ -332,17 +337,20 @@ export const Dashboard = () => {
               )}
             </section>
 
-            {/* This week */}
+            {/* This week — quiet hairline row */}
             {showWeeklySynthesis ? (
               <section>
                 <SectionTitle>This week</SectionTitle>
-                <div className="rounded-xl border border-border-subtle bg-surface p-1.5 shadow-sm">
+                <div className="divide-y divide-border-subtle">
                   <button type="button" onClick={goToWeeklySynthesis} className={rowClass}>
                     <RowGlyph icon={Combine} accent />
                     <div className="min-w-0 flex-1">
                       <div className="font-sans text-ui font-semibold tracking-[-0.01em] text-text-primary">Synthesize last week</div>
                       <div className="mt-0.5 truncate text-xs tabular-nums text-text-muted">{weeklyParts}</div>
                     </div>
+                    <span className="shrink-0 self-center text-xs font-medium text-text-tertiary transition-colors duration-fast group-hover:text-accent">
+                      Generate →
+                    </span>
                   </button>
                 </div>
               </section>
@@ -366,7 +374,7 @@ export const Dashboard = () => {
                           </div>
                           {preview ? <div className="mt-0.5 truncate text-xs text-text-muted">{preview}</div> : null}
                         </div>
-                        <div className="shrink-0 pt-0.5 text-xs tabular-nums text-text-muted">{formatRelativeTime(conv.updatedAt, '')}</div>
+                        <div className="shrink-0 pt-0.5 font-mono text-xxs tabular-nums text-text-muted">{formatRelativeTime(conv.updatedAt, '')}</div>
                       </button>
                     );
                   })
@@ -375,8 +383,8 @@ export const Dashboard = () => {
             </section>
           </div>
 
-          {/* Right column: Active spaces, Saved references, Library readout, Recently indexed */}
-          <div className="space-y-7">
+          {/* Right column: architectural hairline rail — Spaces, Saved, Library pulse, Recently indexed */}
+          <div className="space-y-8 lg:border-l lg:border-border-subtle lg:pl-8">
             <ActiveSpacesSection
               spaces={spaces}
               error={spacesQuery.error}
@@ -384,7 +392,7 @@ export const Dashboard = () => {
               onNavigate={(path) => navigate(path)}
             />
 
-            {/* Saved references — hairline-divided editorial list */}
+            {/* Saved references — hairline-divided editorial marginalia */}
             <section>
               <SectionTitle action={{ label: 'All references', run: () => navigate('/references') }}>Saved</SectionTitle>
               <div className="divide-y divide-border-subtle">
@@ -399,14 +407,14 @@ export const Dashboard = () => {
                       <button key={bookmark.id} type="button" onClick={() => goToReference(bookmark)} className={rowClass}>
                         <RowGlyph icon={Bookmark} accent />
                         <div className="min-w-0 flex-1">
-                          {excerpt ? <div className="truncate font-sans text-ui font-semibold tracking-[-0.01em] text-text-primary">{excerpt}</div> : null}
+                          {excerpt ? <div className="truncate font-serif text-sm font-medium text-text-primary">{excerpt}</div> : null}
                           <div className="mt-0.5 truncate text-xs text-text-muted">
                             {isJournal ? 'Journal' : 'Chat'}
                             <span> · </span>
                             {bookmark.conversationTitle || 'Untitled'}
                           </div>
                         </div>
-                        <div className="shrink-0 pt-0.5 text-xs tabular-nums text-text-muted">{formatRelativeTime(bookmark.createdAt, '')}</div>
+                        <div className="shrink-0 pt-0.5 font-mono text-xxs tabular-nums text-text-muted">{formatRelativeTime(bookmark.createdAt, '')}</div>
                       </button>
                     );
                   })
@@ -414,14 +422,14 @@ export const Dashboard = () => {
               </div>
             </section>
 
-            {/* Library readout */}
+            {/* Library pulse — architectural optical-size serif numerals with hairlines */}
             <section>
               <SectionTitle action={{ label: 'Open library', run: () => navigate('/files') }}>Library</SectionTitle>
-              <div className="rounded-xl border border-border-subtle bg-surface p-5 shadow-sm">
-                <div className="grid grid-cols-2 gap-x-4 gap-y-4">
+              <div className="pt-1">
+                <div className="grid grid-cols-2 gap-x-6 gap-y-5">
                   {tiles.map((tile) => (
                     <div key={tile.label}>
-                      <div className="font-sans text-2xl font-semibold leading-none tracking-[-0.025em] tabular-nums text-text-primary">
+                      <div className="editorial-display font-serif text-[30px] font-normal leading-none tracking-[-0.02em] tabular-nums text-text-primary">
                         <RollingNumber value={tile.value} />
                       </div>
                       <div className="mt-1.5 text-xs text-text-muted">{tile.label}</div>
@@ -429,12 +437,12 @@ export const Dashboard = () => {
                   ))}
                 </div>
                 {typeTotal > 0 ? (
-                  <div className="mt-4 border-t border-border-subtle pt-3.5">
-                    <div className="flex h-1.5 gap-px overflow-hidden rounded-full bg-[hsl(var(--text-primary)/0.06)]" aria-hidden="true">
+                  <div className="mt-5 border-t border-border-subtle pt-4">
+                    <div className="flex h-1 gap-0.5 overflow-hidden rounded-full bg-[hsl(var(--text-primary)/0.06)]" aria-hidden="true">
                       {fileTypes.map((entry, index) => (
                         <span
                           key={entry.label}
-                          className="bg-accent"
+                          className="rounded-full bg-accent"
                           style={{
                             flexGrow: entry.count,
                             opacity: TYPE_BAR_OPACITY[Math.min(index, TYPE_BAR_OPACITY.length - 1)],
@@ -442,7 +450,7 @@ export const Dashboard = () => {
                         />
                       ))}
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed tabular-nums text-text-tertiary">
+                    <p className="mt-2.5 font-mono text-xxs leading-relaxed tabular-nums text-text-tertiary">
                       {fileTypes.map((entry, index) => (
                         <span key={entry.label}>
                           {index > 0 ? <span className="text-text-muted"> · </span> : null}
@@ -453,7 +461,7 @@ export const Dashboard = () => {
                   </div>
                 ) : null}
                 {corpusShape && corpusShape.grownLast7Days > 0 ? (
-                  <p className="mt-1 text-xs tabular-nums text-text-muted">
+                  <p className="mt-1.5 font-mono text-xxs tabular-nums text-text-muted">
                     {corpusShape.grownLast7Days.toLocaleString()} added in the last 7 days
                   </p>
                 ) : null}
@@ -478,7 +486,7 @@ export const Dashboard = () => {
                       <div className="min-w-0 flex-1 truncate text-ui font-medium text-text-primary">
                         {doc.documentName || doc.documentPath || 'Untitled'}
                       </div>
-                      <div className="shrink-0 text-xs tabular-nums text-text-muted">
+                      <div className="shrink-0 font-mono text-xxs tabular-nums text-text-muted">
                         {formatRelativeTime(doc.lastAccessedAt, '')}
                       </div>
                     </button>

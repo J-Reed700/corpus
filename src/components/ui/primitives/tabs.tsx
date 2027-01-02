@@ -71,9 +71,10 @@ const TabsList = React.forwardRef<
       return
     }
 
-    const listRect = list.getBoundingClientRect()
-    const tabRect = activeTab.getBoundingClientRect()
-    if (tabRect.width <= 0 || tabRect.height <= 0) {
+    // Layout offsets, not screen rectangles: the list is the tab's offset parent,
+    // and a dialog still scaling in would shrink every rectangle.
+    const { offsetLeft: x, offsetTop: y, offsetWidth: width, offsetHeight: height } = activeTab
+    if (width <= 0 || height <= 0) {
       hasMeasuredRef.current = false
       setIndicator((prev) => (prev === null ? prev : null))
       return
@@ -84,13 +85,7 @@ const TabsList = React.forwardRef<
     const animate = (shouldAnimate || tabChanged) && hasMeasuredRef.current
     hasMeasuredRef.current = true
 
-    const next: TabIndicatorRect = {
-      x: tabRect.left - listRect.left,
-      y: tabRect.top - listRect.top,
-      width: tabRect.width,
-      height: tabRect.height,
-      animate,
-    }
+    const next: TabIndicatorRect = { x, y, width, height, animate }
 
     setIndicator((prev) => {
       if (prev === null) return next
@@ -162,20 +157,20 @@ const TabsList = React.forwardRef<
             aria-hidden="true"
             data-testid="tabs-active-indicator"
             className={cn(
-              "pointer-events-none absolute left-0 z-0",
+              "pointer-events-none absolute left-0 top-0 z-0",
               variant === "underline"
-                ? "bottom-[-1px] h-[2px] rounded-full bg-accent"
-                : "top-0 rounded-md bg-surface shadow-sm ring-1 ring-border-subtle",
+                ? "h-[2px] rounded-full bg-accent"
+                : "rounded-md bg-surface shadow-sm ring-1 ring-border-subtle",
               indicator.animate &&
                 "transition-[transform,width] duration-fast ease-out motion-reduce:transition-none"
             )}
             style={{
               width: `${indicator.width}px`,
               height: variant === "underline" ? undefined : `${indicator.height}px`,
-              transform:
-                variant === "underline"
-                  ? `translateX(${indicator.x}px)`
-                  : `translate(${indicator.x}px, ${indicator.y}px)`,
+              // Tab bars may wrap, so the underline follows its tab's own row.
+              transform: `translate(${indicator.x}px, ${
+                variant === "underline" ? indicator.y + indicator.height - 2 : indicator.y
+              }px)`,
             }}
           />
         )}

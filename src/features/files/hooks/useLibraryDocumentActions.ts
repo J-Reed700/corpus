@@ -99,13 +99,6 @@ export function useLibraryDocumentActions() {
       client.invalidateQueries({ queryKey: SEARCH_ROOT_QUERY_KEY }),
     ]),
   });
-  const removeFromIndex = useMutation({
-    mutationFn: async (doc: LibraryDocument) => unwrapApiResult(await api.removeIndexedFile(await pathFor(doc, api))),
-    onSuccess: () => Promise.all([
-      refreshDocumentViews(client),
-      client.invalidateQueries({ queryKey: INDEXING_STATUS_QUERY_KEY }),
-    ]),
-  });
   const setSpaceMembership = useMutation({
     mutationFn: async ({ documentId, spaceId, assigned }: { documentId: string; spaceId: string; assigned: boolean }) =>
       unwrapApiResult(await api.setDocumentSpaceMembership(documentId, spaceId, assigned)),
@@ -140,5 +133,5 @@ export function useLibraryDocumentActions() {
     onSettled: () => refreshDocumentViews(client),
   });
 
-  return { reindex, removeFromIndex, setSpaceMembership, addToSpace, deleteDocuments };
+  return { reindex, setSpaceMembership, addToSpace, deleteDocuments };
 }

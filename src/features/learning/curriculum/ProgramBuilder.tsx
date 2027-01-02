@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useMemo, useState } from 'react';
 
 import { ArrowLeft, ArrowRight, BookOpen, Check, Clock3, Layers3, Link2, Sparkles } from 'lucide-react';
 
@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/primitives/button';
 import { Slider } from '@/components/ui/slider';
 import { Textarea } from '@/components/ui/textarea';
 import { OutlineGenerationProgress } from '@/features/learning/curriculum/OutlineGenerationProgress';
-import { programBuilderDraftKeys } from '@/features/learning/curriculum/programBuilderDraft';
+import { parseDocumentsDraft, programBuilderDraftKeys } from '@/features/learning/curriculum/programBuilderDraft';
 import { LearningDocumentPicker, type LearningDocumentSelection } from '@/features/learning/sources/LearningDocumentPicker';
 import type { GenerateLearningProgramRequestDto, LearningCourseDepth, LearningOutlineProgressDto } from '@/lib/bindings';
 import { COURSE_DEPTHS } from '@/lib/contracts/bindingConstants';
@@ -44,13 +44,15 @@ export function ProgramBuilder({ pending, error, onDismissError, activeDepth, on
   progress?: LearningOutlineProgressDto | null; onStop?: () => void; onOpenDraft?: () => void; cancelling?: boolean; cancelError?: string;
   pending: boolean; error?: Error; onDismissError?: () => void; activeDepth?: LearningCourseDepth | null; onGenerate: (request: GenerateLearningProgramRequestDto) => void; onCancel: () => void;
 }) {
-  // The text survives leaving the builder; it clears once a course is made from it.
+  // What was entered survives leaving the builder; it clears once a course is made from it.
   const [goal, setGoal] = useDraft(programBuilderDraftKeys.goal);
   const [prior, setPrior] = useDraft(programBuilderDraftKeys.prior);
   const [minutesDraft, setMinutesDraft] = useDraft(programBuilderDraftKeys.minutes);
   const [depthDraft, setDepthDraft] = useDraft(programBuilderDraftKeys.depth);
   const [urls, setUrls] = useDraft(programBuilderDraftKeys.urls);
-  const [documents, setDocuments] = useState<LearningDocumentSelection[]>([]);
+  const [documentsDraft, setDocumentsDraft] = useDraft(programBuilderDraftKeys.documents);
+  const documents = useMemo(() => parseDocumentsDraft(documentsDraft), [documentsDraft]);
+  const setDocuments = (next: LearningDocumentSelection[]) => setDocumentsDraft(next.length > 0 ? JSON.stringify(next) : '');
   const [materialsOpen, setMaterialsOpen] = useState(false);
   const [formError, setFormError] = useState('');
   const minutes = parseSessionMinutes(minutesDraft);

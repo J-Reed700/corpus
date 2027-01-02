@@ -237,3 +237,53 @@ async fn successful_replace_returns_a_readable_recovery_backup() -> Result<()> {
     assert_eq!(restored_title, program.summary.title);
     Ok(())
 }
+
+/// A file exported without learner evidence cannot put back what replacing
+/// deletes, so the preview says so; one exported with it can.
+#[tokio::test]
+async fn a_replace_that_would_lose_the_learners_work_says_so() -> Result<()> {
+    let pool = pool().await?;
+    let db = Database::new(pool.clone());
+    let program = fixture();
+    LearningRepository::new(db.clone()).create(&program).await?;
+    sqlx::query("INSERT INTO learning_evidence_events(id,program_id,outcome_id,source_kind,source_id,dimension,result,score,observation,evidence_quote,assistance_json,observed_at) VALUES(?,?,NULL,'manual','note','recall','observed',1.0,'Named every step',NULL,'[]',1)")
+        .bind(id())
+        .bind(&program.summary.id)
+        .execute(&pool)
+        .await
+        .expect("an evidence event");
+    let workspace = tempfile::tempdir().expect("pack workspace");
+    let packs = super::packs(&db, workspace.path());
+
+    for (include_evidence, warned) in [(false, true), (true, false)] {
+        let exported = packs
+            .export(&ExportLearningPackRequestDto {
+                operation_id: id(),
+                program_id: program.summary.id.clone(),
+                options: LearningPackExportOptionsDto {
+                    include_evidence,
+                    include_practical_artifacts: false,
+                    include_source_bodies: false,
+                    source_body_redistribution_confirmed: false,
+                },
+            })
+            .await?;
+        let preview = packs
+            .preview(&PreviewLearningPackImportRequestDto {
+                operation_id: id(),
+                preview_id: id(),
+                source_path: exported.exports[0].destination_path.clone(),
+                conflict_policy: LearningPackConflictPolicy::ReplaceAfterBackup,
+            })
+            .await?;
+        let warnings = &preview.import_previews[0].warnings;
+        assert_eq!(
+            warnings
+                .iter()
+                .any(|warning| warning.contains("without learner evidence")),
+            warned,
+            "evidence in the file: {include_evidence}; {warnings:?}"
+        );
+    }
+    Ok(())
+}

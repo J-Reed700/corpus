@@ -37,6 +37,8 @@ export async function installShell(page: Page): Promise<ShellBackend> {
     // Iris, in the rail, lists what is running and counts the flashcards due.
     activity_snapshot: () => ({ items: [], running: 0 }),
     list_study_decks: () => [],
+    // Chat asks for research turns still running after a restart; none are.
+    list_jobs: () => [],
     // Every answer and lesson offers Listen; the voice is not downloaded.
     get_speech_status: () => ({
       modelReady: false, modelId: 'kokoro-82m-british', modelName: 'Kokoro 82M', downloadBytes: 0, license: 'Apache-2.0',

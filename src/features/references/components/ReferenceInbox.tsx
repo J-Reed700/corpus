@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Bookmark, Copy, PanelLeft, Trash2 } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 
+import { shortcutLabel } from '@/config/shortcuts';
 import { FilePreviewModal } from '@/features/reading/viewers';
 import { PassageReader } from '@/features/references/components/PassageReader';
 import { ReferenceList } from '@/features/references/components/ReferenceList';
@@ -11,6 +12,7 @@ import { useReferenceInbox } from '@/features/references/hooks/useReferenceInbox
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
+import { conversationMessageHref } from '@/shared/conversations/conversationHref';
 import { useLocalStorageFlag } from '@/shared/hooks/useLocalStorageFlag';
 import { locatorFromSource } from '@/shared/sources/passageLocator';
 import { toast } from '@/stores/toastStore';
@@ -102,11 +104,7 @@ export function ReferenceInbox() {
 
   const openBookmarkInChat = useCallback(
     (bookmark: ConversationMessageBookmarkDto) => {
-      const params = new URLSearchParams({
-        conversationId: bookmark.conversationId,
-        messageId: bookmark.messageId,
-      });
-      navigate(`/chat?${params.toString()}`);
+      navigate(conversationMessageHref(bookmark.conversationId, bookmark.messageId));
     },
     [navigate],
   );
@@ -315,7 +313,7 @@ export function ReferenceInbox() {
             onClick={() => setSidebarCollapsed(false)}
             className="row-hover pressable inline-flex h-8 w-8 items-center justify-center rounded-lg text-text-tertiary transition-colors duration-fast hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Expand sidebar"
-            title="Expand sidebar (⌘\\)"
+            title={`Expand sidebar (${shortcutLabel('⌘\\')})`}
           >
             <PanelLeft className="h-4 w-4" strokeWidth={1.75} />
           </button>

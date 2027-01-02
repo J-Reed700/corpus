@@ -1,14 +1,11 @@
 /*
- * Iris: a dark glass lens with a light behind it.
- *
- * The only cool colour in a warm app, kept to this file so it reads as a
- * presence rather than another control. Each mood sets a resting brightness;
- * the animations move around it, so with reduced motion (the global rule in
- * index.css stops every animation) the mood still shows as a steady level.
+ * Iris: a dark obsidian glass lens with a warm metallic copper/amber light
+ * behind it, harmonized with Sourcework's Atelier material palette.
+ * Each mood sets a resting brightness; reduced-motion stops animations cleanly.
  */
 
 .iris {
-  --iris-hue: 208;
+  --iris-hue: 26;
   --iris-size: 18px;
   position: relative;
   display: inline-flex;
@@ -20,21 +17,21 @@
 }
 
 .iris[data-tone='alert'] {
-  --iris-hue: 36;
+  --iris-hue: 354;
 }
 
-/* The bloom: light spilling onto whatever the lens sits on. */
+/* The bloom: subtle warm metallic halo rather than harsh neon spill. */
 .iris::before {
   content: '';
   position: absolute;
-  inset: -60%;
+  inset: -48%;
   z-index: -1;
   border-radius: 9999px;
   background: radial-gradient(
     circle,
-    hsl(var(--iris-hue) 100% 62% / 0.42) 0%,
-    hsl(var(--iris-hue) 100% 56% / 0.14) 38%,
-    transparent 68%
+    hsl(var(--iris-hue) 74% 64% / 0.30) 0%,
+    hsl(var(--iris-hue) 68% 58% / 0.10) 42%,
+    transparent 70%
   );
   pointer-events: none;
   transition: opacity 600ms var(--ease-out);
@@ -45,25 +42,25 @@
   inset: 0;
   overflow: hidden;
   border-radius: inherit;
-  background: radial-gradient(circle at 50% 50%, hsl(var(--iris-hue) 45% 13%) 0%, hsl(220 22% 4%) 74%);
+  background: radial-gradient(circle at 50% 50%, hsl(var(--iris-hue) 34% 16%) 0%, hsl(30 14% 7%) 76%);
   box-shadow:
-    inset 0 0 0 1px hsl(0 0% 100% / 0.09),
-    inset 0 1px 1px hsl(0 0% 100% / 0.14),
-    0 0 0 1px hsl(220 12% 3% / 0.55),
-    0 1px 2px hsl(220 20% 2% / 0.4);
+    inset 0 0 0 1px hsl(38 40% 96% / 0.12),
+    inset 0 1px 1px hsl(38 40% 96% / 0.18),
+    0 0 0 1px hsl(30 12% 4% / 0.55),
+    0 1px 2px hsl(30 18% 2% / 0.4);
 }
 
 .iris-light {
   position: absolute;
-  inset: 12%;
+  inset: 14%;
   border-radius: 9999px;
   background: radial-gradient(
     circle,
-    hsl(var(--iris-hue) 100% 97%) 0%,
-    hsl(var(--iris-hue) 100% 74%) 16%,
-    hsl(var(--iris-hue) 96% 54%) 40%,
-    hsl(var(--iris-hue) 92% 38% / 0.55) 64%,
-    transparent 74%
+    hsl(var(--iris-hue) 90% 94%) 0%,
+    hsl(var(--iris-hue) 78% 72%) 22%,
+    hsl(var(--iris-hue) 66% 54%) 46%,
+    hsl(var(--iris-hue) 56% 36% / 0.45) 68%,
+    transparent 76%
   );
   transition:
     opacity 600ms var(--ease-out),
@@ -207,44 +204,47 @@
   to { transform: rotate(360deg); }
 }
 
-/* A thin progress line in the card, in Iris's colour. */
+/* A thin progress line in the card, in Iris's warm copper accent. */
 .iris-bar {
-  --iris-hue: 208;
+  --iris-hue: 26;
   display: block;
   height: 2px;
   overflow: hidden;
   border-radius: 9999px;
-  background: hsl(var(--iris-hue) 80% 60% / 0.16);
+  background: hsl(var(--iris-hue) 64% 62% / 0.16);
 }
 
 .iris-bar > span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: hsl(var(--iris-hue) 100% 64%);
-  box-shadow: 0 0 6px hsl(var(--iris-hue) 100% 60% / 0.6);
+  background: hsl(var(--iris-hue) 74% 66%);
+  box-shadow: 0 0 6px hsl(var(--iris-hue) 74% 60% / 0.45);
   transition: width 400ms var(--ease-out);
 }
 
-/* The dot beside a note: blue for news, amber for something that failed. */
+/* The dot beside a note: copper for news, red for something that failed. */
 .iris-dot {
-  --iris-hue: 208;
+  --iris-hue: 26;
   flex-shrink: 0;
   width: 6px;
   height: 6px;
   margin-top: 6px;
   border-radius: 9999px;
-  background: hsl(var(--iris-hue) 100% 64%);
-  box-shadow: 0 0 6px hsl(var(--iris-hue) 100% 60% / 0.7);
+  background: hsl(var(--iris-hue) 74% 66%);
+  box-shadow: 0 0 6px hsl(var(--iris-hue) 74% 60% / 0.45);
 }
 
 .iris-dot[data-tone='alert'] {
-  --iris-hue: 36;
+  --iris-hue: 354;
 }
 
-/* The dot beside a piece of work: lit while it runs, amber while it holds, dim while it waits. */
+/* The dot beside a piece of work: lit while it runs, a hollow gold
+   ring while it holds (copper and gold are too close to tell apart by colour alone), dim while it waits. */
 .iris-dot[data-state='paused'] {
-  --iris-hue: 36;
+  --iris-hue: 46;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px hsl(var(--iris-hue) 84% 56%);
 }
 
 .iris-dot[data-state='waiting'] {

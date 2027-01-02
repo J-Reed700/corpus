@@ -2,7 +2,6 @@ import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 
 import { createBrowserRouter, Navigate } from 'react-router';
 
-import { runViewTransition } from '@/lib/motion/tokens';
 import { registerAppNavigator } from '@/shared/navigation/appNavigator';
 
 import {
@@ -133,4 +132,4 @@ export const router = createBrowserRouter([
   },
 ]);
 
-registerAppNavigator((to) => runViewTransition(() => router.navigate(to)));
+registerAppNavigator((to) => router.navigate(to));

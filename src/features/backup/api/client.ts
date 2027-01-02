@@ -151,7 +151,7 @@ export const backupApi = {
     if (result.ok && result.data.outcome === 'restored') {
       useRestoreLockoutStore
         .getState()
-        .markDatabaseRestoredRestartRequired(true, false, result.data.vaultError);
+        .markDatabaseRestoredRestartRequired(true, false, result.data.vaultError, result.data.vaultRestoredTo);
     } else if (!result.ok && result.details?.code === 'RESTART_REQUIRED') {
       useRestoreLockoutStore.getState().markDatabaseRestoredRestartRequired(true, true);
     }

@@ -17,7 +17,6 @@ const MAX_RETRY_ATTEMPTS: u32 = 3;
 /// Base delay between retries (exponential backoff)
 const RETRY_BASE_DELAY_MS: u64 = 10;
 
-/// Validates that a path is safe for directory deletion.
 /// Remove the catalog vision projector downloaded beside `model_path`. The
 /// whole model directory usually goes with the model; this covers the
 /// single-file fallback, which would otherwise leave the projector behind.
@@ -40,7 +39,33 @@ async fn remove_vision_projector(model_path: &Path) {
     }
 }
 
-fn is_safe_model_directory(path: &Path, model_id: &str) -> Result<bool> {
+/// How long a model server that was told to stop gets to let go of the file,
+/// which Windows refuses to delete until then.
+const FILE_RELEASE_WAIT: Duration = Duration::from_secs(5);
+const FILE_RELEASE_POLL: Duration = Duration::from_millis(250);
+
+/// Remove a model's folder or file. One already gone is removed.
+async fn remove_when_free(path: &Path, whole_folder: bool) -> std::io::Result<()> {
+    let give_up = tokio::time::Instant::now() + FILE_RELEASE_WAIT;
+    loop {
+        let removed = if whole_folder {
+            fs::remove_dir_all(path).await
+        } else {
+            fs::remove_file(path).await
+        };
+        match removed {
+            Ok(()) => return Ok(()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+            Err(_) if cfg!(windows) && tokio::time::Instant::now() < give_up => {
+                sleep(FILE_RELEASE_POLL).await;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// Validates that a path is safe for directory deletion.
+fn is_safe_model_directory(path: &Path, model_id: &str) -> Result<()> {
     // Gate 1: Must be under the models directory
     let path_str = path.to_str().ok_or_else(|| {
         AppError::FileSystem(format!("Invalid path encoding: {}", path.display()))
@@ -103,7 +128,7 @@ fn is_safe_model_directory(path: &Path, model_id: &str) -> Result<bool> {
         )));
     }
 
-    Ok(true)
+    Ok(())
 }
 
 /// Deletes a downloaded model record and, optionally, the backing file.
@@ -193,82 +218,32 @@ impl DeleteDownloadedModelUseCase {
                         let model_dir = model_dir.as_path();
 
                         remove_vision_projector(file_path).await;
-                        match is_safe_model_directory(model_dir, deleted_model.model_id()) {
-                            Ok(true) => {
-                                // Safe to delete entire directory
-                                match fs::remove_dir_all(model_dir).await {
-                                    Ok(_) => {
-                                        info!(directory = %model_dir.display(), model_id = %deleted_model.model_id(),
-                                              "Model directory deleted successfully");
-                                    }
-                                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                                        warn!(directory = %model_dir.display(), "Model directory already deleted");
-                                    }
-                                    #[cfg(target_os = "windows")]
-                                    Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
-                                        error!(error = %e, directory = %model_dir.display(),
-                                               "Failed to delete model directory: File in use (Windows file locking)");
-                                    }
-                                    Err(e) => {
-                                        error!(error = %e, directory = %model_dir.display(),
-                                               "Failed to delete model directory");
-                                    }
+                        let removed =
+                            match is_safe_model_directory(model_dir, deleted_model.model_id()) {
+                                Ok(()) => remove_when_free(model_dir, true).await,
+                                Err(reason) => {
+                                    warn!(
+                                        directory = %model_dir.display(),
+                                        %reason,
+                                        "Deleting the model file alone, not its folder"
+                                    );
+                                    remove_when_free(file_path, false).await
                                 }
+                            };
+                        if let Err(error) = removed {
+                            error!(%error, path = %file_path.display(), "Failed to delete model files");
+                            // The record is the only way back to the file, so a
+                            // model still on disk stays listed.
+                            // repository-barrier-allow: deletion verifies the model artifact it could not remove.
+                            if file_path.exists() {
+                                self.repository.save(&deleted_model).await?;
                             }
-                            Ok(false) => {
-                                // Safety validation failed — fall back to single file deletion
-                                warn!(
-                                    directory = %model_dir.display(),
-                                    model_id = %deleted_model.model_id(),
-                                    "Falling back to single-file deletion (safety check failed)"
-                                );
-                                match fs::remove_file(&file_path).await {
-                                    Ok(_) => {
-                                        info!(filepath = %file_path.display(), model_id = %deleted_model.model_id(),
-                                              "Model file deleted successfully");
-                                    }
-                                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                                        warn!(filepath = %file_path.display(), "Model file already deleted");
-                                    }
-                                    #[cfg(target_os = "windows")]
-                                    Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
-                                        error!(error = %e, filepath = %file_path.display(),
-                                               "Failed to delete model file: Access denied (file in use)");
-                                    }
-                                    Err(e) => {
-                                        error!(error = %e, filepath = %file_path.display(),
-                                               "Failed to delete model file");
-                                    }
-                                }
-                            }
-                            Err(e) => {
-                                // Safety validation returned an error — fall back to single file deletion
-                                warn!(
-                                    directory = %model_dir.display(),
-                                    error = %e,
-                                    model_id = %deleted_model.model_id(),
-                                    "Falling back to single-file deletion (safety error)"
-                                );
-                                match fs::remove_file(&file_path).await {
-                                    Ok(_) => {
-                                        info!(filepath = %file_path.display(), model_id = %deleted_model.model_id(),
-                                              "Model file deleted successfully");
-                                    }
-                                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                                        warn!(filepath = %file_path.display(), "Model file already deleted");
-                                    }
-                                    #[cfg(target_os = "windows")]
-                                    Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
-                                        error!(error = %e, filepath = %file_path.display(),
-                                               "Failed to delete model file: Access denied (file in use)");
-                                    }
-                                    Err(e) => {
-                                        error!(error = %e, filepath = %file_path.display(),
-                                               "Failed to delete model file");
-                                    }
-                                }
-                            }
-                        };
+                            return Err(AppError::ForUser(format!(
+                                "Could not delete the files of {}: {error}",
+                                deleted_model.model_name()
+                            )));
+                        }
+                        info!(path = %file_path.display(), "Model files deleted");
                     } else {
                         info!(filepath = %file_path.display(), "Model file does not exist, skipping deletion");
                     }
@@ -331,14 +306,14 @@ mod tests {
     #[test]
     fn safe_directory_accepts_model_dir_under_models() {
         let path = Path::new("/home/u/.cache/sourcework/models/my-model");
-        assert!(is_safe_model_directory(path, "my-model").expect("should validate"));
+        is_safe_model_directory(path, "my-model").expect("should validate");
     }
 
     #[test]
     fn safe_directory_accepts_dir_whose_parent_is_models() {
         // Directory name need not contain the model id when the parent is `models`.
         let path = Path::new("/home/u/.cache/sourcework/models/some-other-name");
-        assert!(is_safe_model_directory(path, "my-model").expect("should validate"));
+        is_safe_model_directory(path, "my-model").expect("should validate");
     }
 
     #[test]
@@ -384,6 +359,40 @@ mod tests {
             "record should be gone"
         );
         assert!(!weights.exists(), "weights should be removed from disk");
+    }
+
+    /// Weights that could not be deleted still take up the disk, so the model
+    /// stays listed and can be deleted again.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_model_whose_files_stay_on_disk_stays_listed() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let repo = setup_repo().await;
+        let (_temp, weights) = model_dir_with_weights("test-model-g");
+        let model = local_model("row-g", "test-model-g", &weights);
+        repo.save(&model).await.expect("save model");
+        let folder = weights.parent().expect("the model's folder");
+        let allow = |mode| {
+            std::fs::set_permissions(folder, std::fs::Permissions::from_mode(mode))
+                .expect("set permissions");
+        };
+
+        allow(0o555);
+        let refused = DeleteDownloadedModelUseCase::new(repo.clone())
+            .execute("row-g", true)
+            .await;
+        allow(0o755);
+
+        assert!(refused.is_err(), "the person is told");
+        let listed = repo.find_by_model_id("test-model-g").await.expect("query");
+        assert!(listed.is_some(), "the model is still listed");
+
+        DeleteDownloadedModelUseCase::new(repo.clone())
+            .execute("row-g", true)
+            .await
+            .expect("a second try deletes it");
+        assert!(!weights.exists());
     }
 
     /// A model downloaded again after its deletion must not find the old

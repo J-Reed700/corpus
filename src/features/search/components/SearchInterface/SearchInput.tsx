@@ -37,7 +37,7 @@ export const SearchInput = memo(
           value={value}
           onChange={onChange}
           onKeyDown={onKeyDown}
-          className="h-12 w-full rounded-2xl border border-border-default bg-surface pl-11 pr-11 text-md tracking-[-0.01em] text-text-primary shadow-sm placeholder:text-text-muted outline-hidden transition-[border-color,box-shadow,background-color] duration-fast hover:border-border-strong focus-visible:border-accent/60 focus-visible:shadow-[0_0_0_3px_color-mix(in_oklch,var(--c-accent)_14%,transparent)]"
+          className="h-12 w-full rounded-2xl border border-border-default bg-surface pl-11 pr-11 text-md tracking-[-0.01em] text-text-primary shadow-sm placeholder:text-text-muted outline-hidden transition-[border-color,box-shadow,background-color] duration-fast hover:border-border-strong focus-visible:border-accent/60 focus-visible:shadow-[0_0_0_3px_hsl(var(--accent)/0.14)]"
         />
         {isSearching && (
           <Loader2

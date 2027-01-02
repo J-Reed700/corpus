@@ -88,6 +88,9 @@ pub struct ExplorerState {
     pub folder_index: Option<Arc<FolderIndexManager>>,
     pub git_review: Arc<GitReviewService>,
     pub jobs: Arc<JobRuntime>,
+    /// Counts the folder searches asked for, so one still walking knows a
+    /// newer one took its place.
+    pub searches: Arc<std::sync::atomic::AtomicU64>,
     thread_deleter: ChatThreadDeleter,
 }
 
@@ -99,6 +102,7 @@ impl ExplorerState {
             folder_index: container.folder_index().cloned(),
             git_review: Arc::clone(container.git_review()),
             jobs: Arc::clone(container.jobs()),
+            searches: Arc::default(),
             thread_deleter: container.thread_deleter(),
         }
     }

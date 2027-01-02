@@ -11,9 +11,12 @@
 
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 
+import { isTauri } from '@tauri-apps/api/core';
+
 import { hasWindowMaterial } from '@/lib/dom/windowMaterial';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import { useAppearanceStore } from '@/stores/appearanceStore';
+import { logger } from '@/utils/diagnostics/logger';
 
 type ResolvedTheme = 'light' | 'dark';
 // Also read by public/theme-bootstrap.js before the application bundle loads.
@@ -87,6 +90,15 @@ export function useApplyTheme() {
       }
     }
   }, [data, theme, preset, vibrancy, highContrast, density]);
+
+  // The title bar and native menus are drawn by the system, which has to be told.
+  const chosenTheme = data ? normalizeTheme(data.ui.theme) : undefined;
+  useEffect(() => {
+    if (!chosenTheme || !isTauri()) return;
+    import('@/shared/runtime/nativeWindow')
+      .then(({ setCurrentWindowTheme }) => setCurrentWindowTheme(chosenTheme === 'system' ? null : chosenTheme))
+      .catch((error: unknown) => logger.warn('Could not set the window theme', { error }));
+  }, [chosenTheme]);
 
   // Native desktop polish: subtly quiet sidebar chrome when the window moves to the background.
   useEffect(() => {

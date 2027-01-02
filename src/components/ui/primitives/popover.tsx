@@ -15,10 +15,6 @@ const surfaceTokens = [
   '--border-subtle', '--border-default', '--border-strong', '--text-primary',
   '--text-secondary', '--text-tertiary', '--text-muted', '--accent', '--accent-hover',
   '--accent-muted', '--accent-fg', '--ring',
-  '--c-bg', '--c-surface', '--c-surface-raised', '--c-surface-sunken', '--c-surface-overlay',
-  '--c-border-subtle', '--c-border-default', '--c-border-strong', '--c-text-primary',
-  '--c-text-secondary', '--c-text-tertiary', '--c-text-muted', '--c-accent', '--c-accent-hover',
-  '--c-accent-muted', '--c-accent-fg', '--c-ring',
 ]
 
 interface ScopedThemeAttrs {

@@ -54,7 +54,7 @@ function TokenReveal({ result, onClose }: { result: HubClientTokenResultDto; onC
     return <Icon className={className} />;
   };
 
-  const claudeCodeSnippet = `claude mcp add --transport http sourcework "${result.mcpEndpoint}" \\\n  --header "Authorization: Bearer ${result.token}"`;
+  const claudeCodeSnippet = `claude mcp add --transport http sourcework "${result.mcpEndpoint}" --header "Authorization: Bearer ${result.token}"`;
 
   const desktopJsonSnippet = JSON.stringify(
     {
@@ -63,22 +63,6 @@ function TokenReveal({ result, onClose }: { result: HubClientTokenResultDto; onC
           url: result.mcpEndpoint,
           headers: {
             Authorization: `Bearer ${result.token}`,
-          },
-        },
-      },
-    },
-    null,
-    2,
-  );
-
-  const stdioSnippet = JSON.stringify(
-    {
-      mcpServers: {
-        sourcework: {
-          command: 'sourcework-mcp-stdio',
-          args: ['--hub', result.mcpEndpoint],
-          env: {
-            SOURCEWORK_HUB_TOKEN: result.token,
           },
         },
       },
@@ -121,8 +105,7 @@ function TokenReveal({ result, onClose }: { result: HubClientTokenResultDto; onC
           <Tabs defaultValue="claude-code">
             <TabsList>
               <TabsTrigger value="claude-code">Claude Code</TabsTrigger>
-              <TabsTrigger value="http-json">Claude Desktop / Cursor</TabsTrigger>
-              <TabsTrigger value="stdio">Stdio Bridge (Builder)</TabsTrigger>
+              <TabsTrigger value="http-json">Cursor</TabsTrigger>
             </TabsList>
 
             <TabsContent value="claude-code" className="mt-2">
@@ -152,22 +135,6 @@ function TokenReveal({ result, onClose }: { result: HubClientTokenResultDto; onC
                   onClick={() => void copyText('http', desktopJsonSnippet, 'MCP JSON config')}
                 >
                   {copyIcon('http', 'mr-1 h-3 w-3')}
-                  Copy JSON
-                </Button>
-              </div>
-            </TabsContent>
-
-            <TabsContent value="stdio" className="mt-2">
-              <pre className="overflow-x-auto rounded-lg border border-border-subtle bg-surface-sunken p-3 font-mono text-xxs text-text-secondary">
-                {stdioSnippet}
-              </pre>
-              <div className="mt-1.5 flex justify-end">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void copyText('stdio', stdioSnippet, 'stdio bridge config')}
-                >
-                  {copyIcon('stdio', 'mr-1 h-3 w-3')}
                   Copy JSON
                 </Button>
               </div>

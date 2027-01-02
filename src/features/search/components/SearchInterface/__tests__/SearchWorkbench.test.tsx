@@ -30,7 +30,8 @@ vi.mock('@/lib/api/api', () => ({
 }));
 
 vi.mock('@/features/reading/components/FilePreviewModal', () => ({
-  FilePreviewModal: () => null,
+  FilePreviewModal: ({ isOpen, source }: { isOpen: boolean; source: { filePath: string } | null }) =>
+    isOpen && source ? <div aria-label="Opened file">{source.filePath}</div> : null,
 }));
 
 const FIXTURE_RESULTS: SearchResult[] = [
@@ -179,11 +180,12 @@ describe('SearchInterface workbench facets and quick preview', () => {
     fireEvent.click(inspectButtons[2]);
     expect(within(preview).getByRole('heading', { name: 'History of botany.pdf' })).toBeInTheDocument();
 
-    // Open full reader triggers the document open handler.
+    // Open full reader shows the PDF in the app's own reader, not in another app.
     fireEvent.click(within(preview).getByRole('button', { name: 'Open full reader' }));
     await waitFor(() => {
-      expect(h.openFileById).toHaveBeenCalledWith('doc-botany');
+      expect(screen.getByLabelText('Opened file')).toHaveTextContent('/Users/test/Archive/History of botany.pdf');
     });
+    expect(h.openFileById).not.toHaveBeenCalled();
 
     // Ask in Chat routes to /chat with the selected documentId.
     fireEvent.click(within(preview).getByRole('button', { name: 'Ask in Chat' }));
@@ -238,7 +240,7 @@ describe('SearchInterface workbench facets and quick preview', () => {
     // Enter opens the active result.
     fireEvent.keyDown(document.body, { key: 'Enter' });
     await waitFor(() => {
-      expect(h.openFileById).toHaveBeenCalledWith('doc-botany');
+      expect(screen.getByLabelText('Opened file')).toHaveTextContent('/Users/test/Archive/History of botany.pdf');
     });
 
     // k moves up; Escape outside input returns focus to search input.

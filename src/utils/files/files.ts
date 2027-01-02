@@ -11,7 +11,7 @@ export function getLanguageFromFileName(fileName: string): string {
     js: 'javascript',
     jsx: 'javascript',
     ts: 'typescript',
-    tsx: 'typescript',
+    tsx: 'tsx',
     py: 'python',
     rs: 'rust',
     go: 'go',

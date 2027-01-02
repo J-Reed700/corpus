@@ -12,9 +12,11 @@ import { scaleFusedScores } from '@/features/search/fusedScores';
 import { useSearchQuery } from '@/features/search/hooks/useSearchQuery';
 import { useDebounce } from '@/hooks/ui/useDebounce';
 import { useMediaQuery } from '@/hooks/ui/useMediaQuery';
+import { hasOpenInteractiveOverlay, isEditableTarget } from '@/lib/dom/interactiveSurfaces';
 import { cn } from '@/lib/dom/utils';
 import { getModKeyPrefix } from '@/lib/platform';
 import type { SearchResult } from '@/types';
+import { opensInReader } from '@/utils/files/fileTypeDetector';
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
 import { SearchEmptyState } from './SearchEmptyState';
@@ -32,36 +34,7 @@ const SEARCH_MODES: ReadonlyArray<{ id: SearchMode; label: string }> = [
 ];
 
 const WIDE_WORKBENCH_MEDIA = '(min-width: 1024px)';
-const SEARCH_DEBOUNCE_MS = 60;
-
-const EDITABLE_SELECTOR =
-  'input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="textbox"], [role="combobox"], [role="searchbox"]';
-
-const OPEN_OVERLAY_SELECTOR = [
-  '[role="dialog"]:not([data-state="closed"]):not([hidden])',
-  '[role="alertdialog"]:not([data-state="closed"]):not([hidden])',
-  '[role="menu"]:not([data-state="closed"]):not([hidden])',
-  '[role="listbox"]:not([data-state="closed"]):not([hidden])',
-  '[data-radix-menu-content][data-state="open"]',
-  '[data-radix-popover-content][data-state="open"]',
-  '[data-radix-select-content][data-state="open"]',
-].join(', ');
-
-function hasOpenInteractiveOverlay(): boolean {
-  if (typeof document === 'undefined') return false;
-  if (document.querySelector(OPEN_OVERLAY_SELECTOR) !== null) return true;
-  const poppers = document.querySelectorAll('[data-radix-popper-content-wrapper]');
-  for (const popper of poppers) {
-    if (popper.hasAttribute('hidden')) continue;
-    if (popper.querySelector('[role="tooltip"]') !== null) continue;
-    const content = popper.firstElementChild;
-    if (content?.getAttribute('data-state') === 'closed' || content?.hasAttribute('hidden')) {
-      continue;
-    }
-    return true;
-  }
-  return false;
-}
+const SEARCH_DEBOUNCE_MS = 300;
 
 /**
  * SearchInterface
@@ -287,6 +260,9 @@ function SearchInterfaceBody({
   }, [filteredResults, selectedResultId]);
 
   const selectedResult = activeIndex >= 0 ? filteredResults[activeIndex] ?? null : null;
+  // Until the search catches up with the typing, the list still answers the
+  // previous query, and Enter must not open one of its results.
+  const enterResult = query === debouncedQuery ? selectedResult : null;
   const showTwoPane = isWideScreen && filteredResults.length > 0 && selectedResult !== null;
 
   const moveSelection = useCallback(
@@ -338,7 +314,7 @@ function SearchInterfaceBody({
       return;
     }
 
-    if (/^https?:\/\//i.test(target.source.filePath)) {
+    if (opensInReader(target.source.filePath)) {
       setPreviewTarget(target);
       return;
     }
@@ -375,7 +351,8 @@ function SearchInterfaceBody({
 
   const handleInputKeyDown = useCallback(
     (event: ReactKeyboardEvent<HTMLInputElement>) => {
-      if (event.defaultPrevented) return;
+      // While an input method is composing, its keys choose the text, not a result.
+      if (event.defaultPrevented || event.nativeEvent.isComposing) return;
       if (event.key === 'ArrowDown') {
         if (filteredResults.length === 0) return;
         event.preventDefault();
@@ -388,17 +365,17 @@ function SearchInterfaceBody({
         moveSelection(-1);
         return;
       }
-      if (event.key === 'Enter' && selectedResult) {
+      if (event.key === 'Enter' && enterResult) {
         if (event.metaKey || event.ctrlKey) {
           if (onAskInChat) {
             event.preventDefault();
-            onAskInChat(selectedResult);
+            onAskInChat(enterResult);
           }
           return;
         }
         if (!event.shiftKey && !event.altKey) {
           event.preventDefault();
-          void handleResultOpen(selectedResult);
+          void handleResultOpen(enterResult);
         }
         return;
       }
@@ -414,6 +391,7 @@ function SearchInterfaceBody({
       }
     },
     [
+      enterResult,
       filteredResults.length,
       handleClearQuery,
       handleResultOpen,
@@ -421,7 +399,6 @@ function SearchInterfaceBody({
       moveSelection,
       onAskInChat,
       query.length,
-      selectedResult,
     ],
   );
 
@@ -436,8 +413,7 @@ function SearchInterfaceBody({
       const inSearchInput = target === inputRef.current;
       if (inSearchInput) return;
 
-      const inEditable = target !== null && target.closest(EDITABLE_SELECTOR) !== null;
-      if (inEditable) return;
+      if (isEditableTarget(target)) return;
 
       if (!event.metaKey && !event.ctrlKey && !event.altKey) {
         if (event.key === 'ArrowDown' || event.key === 'j') {
@@ -454,11 +430,11 @@ function SearchInterfaceBody({
         }
       }
 
-      if (event.key === 'Enter' && selectedResult) {
+      if (event.key === 'Enter' && enterResult) {
         if (event.metaKey || event.ctrlKey) {
           if (onAskInChat) {
             event.preventDefault();
-            onAskInChat(selectedResult);
+            onAskInChat(enterResult);
           }
           return;
         }
@@ -467,7 +443,7 @@ function SearchInterfaceBody({
           target !== null && target.closest('button, a, [role="tab"]') !== null;
         if (!onInteractiveControl && !event.shiftKey && !event.altKey) {
           event.preventDefault();
-          void handleResultOpen(selectedResult);
+          void handleResultOpen(enterResult);
         }
         return;
       }
@@ -484,6 +460,7 @@ function SearchInterfaceBody({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    enterResult,
     filteredResults.length,
     handleResultOpen,
     hasActiveFilters,
@@ -491,7 +468,6 @@ function SearchInterfaceBody({
     onAskInChat,
     previewTarget,
     query.length,
-    selectedResult,
     selectedResultId,
   ]);
 

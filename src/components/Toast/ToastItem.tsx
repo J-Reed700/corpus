@@ -50,22 +50,22 @@ export const ToastItem: React.FC<ToastItemProps> = ({
     switch (toast.type) {
       case 'success':
         return {
-          border: 'var(--c-success-fg)',
+          border: 'hsl(var(--success-fg))',
           icon: <SuccessIcon className="text-success-fg" />,
         };
       case 'error':
         return {
-          border: 'var(--c-danger-fg)',
+          border: 'hsl(var(--danger-fg))',
           icon: <ErrorIcon className="text-danger-fg" />,
         };
       case 'warning':
         return {
-          border: 'var(--c-warning-fg)',
+          border: 'hsl(var(--warning-fg))',
           icon: <WarningIcon className="text-warning-fg" />,
         };
       case 'info':
         return {
-          border: 'var(--c-accent)',
+          border: 'hsl(var(--accent))',
           icon: <InfoIcon className="text-accent" />,
         };
     }
@@ -161,8 +161,8 @@ export const ToastItem: React.FC<ToastItemProps> = ({
       aria-live={isError ? 'assertive' : 'polite'}
       aria-atomic="true"
       className={`
-        relative w-full max-w-sm overflow-hidden
-        rounded-xl border border-border-subtle bg-surface-overlay shadow-lg
+        liquid-glass relative w-full max-w-sm overflow-hidden
+        rounded-xl border border-border-default
         transition-opacity duration-base ease-out
         ${isExiting ? 'opacity-0' : 'opacity-100'}
         ${index > 0 ? 'mt-2' : ''}
