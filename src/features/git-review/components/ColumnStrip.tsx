@@ -169,10 +169,23 @@ export function ColumnStrip({ review, files, onAskChat, zoom = 'strip', changeRe
       return at > 0 ? (layout.offsets[at] ?? 0) : 0;
     },
   });
-  // The sizes are ours: a changed layout is told to the virtualizer, which does not measure columns itself.
+  // The sizes are ours: tell the virtualizer when sizes actually change,
+  // skipping full re-measurement during interactive column drag frames (slots
+  // already read live width/offset directly from `layout`).
+  const lastMeasuredSizesRef = useRef<readonly number[] | null>(null);
   useLayoutEffect(() => {
+    if (dragged !== null) return;
+    const prev = lastMeasuredSizesRef.current;
+    if (
+      prev !== null
+      && prev.length === layout.sizes.length
+      && prev.every((size, index) => size === layout.sizes[index])
+    ) {
+      return;
+    }
+    lastMeasuredSizesRef.current = layout.sizes;
     virtualizer.measure();
-  }, [virtualizer, layout]);
+  }, [dragged, layout.sizes, virtualizer]);
   const virtualItems = virtualizer.getVirtualItems();
 
   // The columns on screen, which the chat is told about with each turn: those in view, not the ones kept mounted beside them.

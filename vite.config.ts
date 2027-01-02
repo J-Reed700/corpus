@@ -113,6 +113,9 @@ function packagedPdfAssets(): Plugin {
 
 export default defineConfig({
   plugins: [react(), packagedExcalidrawFonts(), packagedPdfAssets()],
+  worker: {
+    format: 'es',
+  },
   clearScreen: false,
   server: {
     port: 5173,

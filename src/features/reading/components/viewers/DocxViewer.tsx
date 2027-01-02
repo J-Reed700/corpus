@@ -5,6 +5,7 @@ import { useApi } from '@/contexts/ApiContext';
 import { readingKeys, readSourceBytes } from '@/features/reading/hooks/readSourceFile';
 import { useEffectiveTheme } from '@/hooks/app/useApplyTheme';
 import type { ApiClient } from '@/lib/api/api';
+import { convertDocxToHtml } from '@/lib/workers/convertDocx';
 import { sanitizeReadingHtml } from '@/shared/sanitize/sanitize';
 import type { ApiResult } from '@/types';
 import type { CorpusSourceRef } from '@/types/domain/corpus';
@@ -29,11 +30,8 @@ async function loadDocxHtml(
     throw new Error(fileResult.error || 'Failed to read DOCX bytes');
   }
 
-  const bytes = fileResult.data;
-  const arrayBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-  const mammoth = await import('mammoth');
-  const result = await mammoth.convertToHtml({ arrayBuffer });
-  const sanitized = sanitizeReadingHtml(result.value);
+  const rawHtml = await convertDocxToHtml(fileResult.data);
+  const sanitized = sanitizeReadingHtml(rawHtml);
 
   const wrapped = `<!DOCTYPE html>
 <html>
@@ -62,12 +60,14 @@ ${sanitized}
 export function DocxViewer({ filePath, corpusRef, title, loadBytes }: DocxViewerProps) {
   const api = useApi();
   const theme = useEffectiveTheme();
+  const baseKey = corpusRef
+    ? readingKeys.corpusDocxHtml(corpusRef.sourceId, corpusRef.entryPath)
+    : readingKeys.docxHtml(filePath);
   const docxQuery = useQuery({
-    queryKey: corpusRef
-      ? readingKeys.corpusDocxHtml(corpusRef.sourceId, corpusRef.entryPath)
-      : readingKeys.docxHtml(filePath),
+    queryKey: loadBytes ? ([...baseKey, 'custom-loader'] as const) : baseKey,
     queryFn: () => loadDocxHtml(filePath, api, corpusRef, loadBytes),
     retry: false,
+    // The cached copy shows at once; the file is still read again, since Word may have saved over it.
     staleTime: 0,
   });
   const htmlContent = docxQuery.data ?? '';

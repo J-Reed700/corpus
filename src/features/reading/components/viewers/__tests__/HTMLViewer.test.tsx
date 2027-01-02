@@ -1,7 +1,7 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 import { HTMLViewer } from '../HTMLViewer';
@@ -105,4 +105,20 @@ it('reads only the file it is given for a plain HTML path, even one named page.h
   await screen.findByTitle('Plain');
   expect(mocks.readFileContent.mock.calls).toEqual([['/docs/page.html']]);
   expect(screen.queryByRole('button', { name: /Open Original URL/ })).toBeNull();
+});
+
+it('reads the page again when it is reopened, so an edit made elsewhere shows', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  mocks.readFileContent.mockResolvedValue({ ok: true, data: '<p>Cached article</p>' });
+
+  const first = render(<HTMLViewer htmlPath="/docs/cached.html" title="Cached" />, { wrapper });
+  await screen.findByTitle('Cached');
+  first.unmount();
+
+  render(<HTMLViewer htmlPath="/docs/cached.html" title="Cached" />, { wrapper });
+  await waitFor(() => expect(mocks.readFileContent).toHaveBeenCalledTimes(2));
+  expect(await screen.findByTitle('Cached')).toBeTruthy();
 });

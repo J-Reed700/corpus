@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { useReducedMotion } from 'framer-motion';
-
 import { ChatErrorBanner } from '@/features/chat/components/ChatErrorBanner';
 import { chatPaletteCommands } from '@/features/chat/components/chatPaletteCommands';
 import { ChatThreadRegion } from '@/features/chat/components/ChatThreadRegion';
 import { Composer } from '@/features/chat/components/composer/Composer';
 import { ConversationMemoryPanel } from '@/features/chat/components/ConversationMemoryPanel';
 import { ImportFailuresNotice } from '@/features/chat/components/ImportFailuresNotice';
+import type { MessageConversationMeta } from '@/features/chat/components/Message';
 import { NoConversationOpen } from '@/features/chat/components/NoConversationOpen';
 import { ConversationTangents } from '@/features/chat/components/tangents/ConversationTangents';
 import type { ChatPanelProps } from '@/features/chat/components/tangents/types';
@@ -18,6 +17,7 @@ import { useChatModelState } from '@/features/chat/hooks/useChatModelState';
 import { useChatSwitchActions } from '@/features/chat/hooks/useChatSwitchActions';
 import { useComposer } from '@/features/chat/hooks/useComposer';
 import { useOpenConversation } from '@/features/chat/hooks/useOpenConversation';
+import { usePrefersReducedMotion } from '@/features/chat/hooks/usePrefersReducedMotion';
 import { useThreadMessages } from '@/features/chat/hooks/useThreadMessages';
 import { useThreadScroll } from '@/features/chat/hooks/useThreadScroll';
 import { GENERAL_SPACE_ID, useOpenSpaces } from '@/features/spaces';
@@ -107,7 +107,7 @@ export function ChatPanel({
   const [isMemoryOpen, setIsMemoryOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const modelLabelRef = useRef<HTMLButtonElement>(null);
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = usePrefersReducedMotion();
 
   const { messages, messageContentById, getMessageKey, getPersistedMessageId } = useThreadMessages(
     activeConversationId,
@@ -152,7 +152,32 @@ export function ChatPanel({
       : null),
     [conversations, conversationsById, activeConversationId],
   );
-  const conversationSpaceId = activeConversation?.spaceId ?? null;
+  const activeConversationTitle = activeConversation?.title ?? null;
+  const activeConversationSpaceId = activeConversation?.spaceId ?? null;
+  const activeExplorerRoot = activeConversation?.explorerRoot ?? null;
+  const activeReviewId = activeConversation?.reviewId ?? null;
+  const activeModelChoice = activeConversation?.modelChoice;
+  const conversationMeta = useMemo<MessageConversationMeta>(
+    () => ({
+      activeConversationId,
+      title: activeConversationTitle,
+      spaceId: activeConversationSpaceId,
+      explorerRoot: activeExplorerRoot,
+      reviewId: activeReviewId,
+      modelChoice: activeModelChoice,
+      isBusy: isSending,
+    }),
+    [
+      activeConversationId,
+      activeConversationTitle,
+      activeConversationSpaceId,
+      activeExplorerRoot,
+      activeReviewId,
+      activeModelChoice,
+      isSending,
+    ],
+  );
+  const conversationSpaceId = activeConversationSpaceId;
   const isScopedToLinkedFiles = Boolean(
     conversationSpaceId && conversationSpaceId !== GENERAL_SPACE_ID,
   );
@@ -373,6 +398,7 @@ export function ChatPanel({
         prefersReducedMotion={prefersReducedMotion}
         threadStartsAfter={threadStartsAfter}
         chatModelSeesImages={chatModelSeesImages}
+        conversationMeta={conversationMeta}
         starters={starters}
         effectiveStartersNote={effectiveStartersNote}
         startersSpaceId={startersSpaceId}

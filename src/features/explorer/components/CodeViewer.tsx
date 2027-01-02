@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 
 import { bracketMatching, codeFolding, foldGutter, foldKeymap } from '@codemirror/language';
 import { openSearchPanel } from '@codemirror/search';
-import { Compartment, EditorState, type Extension, type Text } from '@codemirror/state';
+import { Compartment, EditorState, type Extension, type StateEffect, type Text } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { createPortal } from 'react-dom';
 
@@ -99,6 +99,32 @@ function linesText(doc: Text, range: ExplorerLineRange): string {
   return doc.sliceString(doc.line(start).from, doc.line(end).to);
 }
 
+/** What the editor shows of the line props before they are first drawn into it. */
+const NOTHING_DRAWN = { selection: undefined, highlight: undefined, marks: undefined, inlines: undefined, actionsLine: undefined } as const;
+
+/** Computes a minimal incremental replacement range between two documents. */
+function incrementalTextChange(current: Text, next: Text): { from: number; to: number; insert: string } | null {
+  if (current.eq(next)) return null;
+  const oldStr = current.toString();
+  const newStr = next.toString();
+  const minLen = Math.min(oldStr.length, newStr.length);
+  let start = 0;
+  while (start < minLen && oldStr.charCodeAt(start) === newStr.charCodeAt(start)) {
+    start += 1;
+  }
+  let endOld = oldStr.length;
+  let endNew = newStr.length;
+  while (
+    endOld > start
+    && endNew > start
+    && oldStr.charCodeAt(endOld - 1) === newStr.charCodeAt(endNew - 1)
+  ) {
+    endOld -= 1;
+    endNew -= 1;
+  }
+  return { from: start, to: endOld, insert: newStr.slice(start, endNew) };
+}
+
 /** Determines the 1-based line under a contextmenu event, or `null` when invoked without pointer coordinates. */
 function contextMenuLine(view: EditorView, event: MouseEvent): number | null {
   if (event.target instanceof Element) {
@@ -178,10 +204,23 @@ export function CodeViewer({
     });
   }, []);
 
+  const appliedRef = useRef<{
+    editor: EditorView;
+    editing: Extension | null | undefined;
+    wrap: boolean;
+    selection: ExplorerLineRange | null | undefined;
+    highlight: ExplorerLineRange | null | undefined;
+    marks: readonly GutterMark[] | undefined;
+    inlines: readonly InlineBlock[] | undefined;
+    actionsLine: number | null | undefined;
+  } | null>(null);
+
   useLayoutEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     const codeLanguage = resolveLanguage(path, languageRef.current);
+    const initialWrap = wrapRef.current;
+    const initialEditing = editingRef.current;
     const view = new EditorView({
       parent: host,
       state: EditorState.create({
@@ -272,43 +311,57 @@ export function CodeViewer({
           rangeHighlight({ className: 'cm-explorer-highlight' }),
           inlineBlocks({ onHost: hostBlock }),
           lineTooltip(actionsHost),
-          wrapSlot.of(wrapping(wrapRef.current)),
-          editableSlot.of(editingRef.current ?? readOnlyExtension),
+          wrapSlot.of(wrapping(initialWrap)),
+          editableSlot.of(initialEditing ?? readOnlyExtension),
           // Focusable, so ⌘F and the fold keys reach it after a click.
           EditorView.contentAttributes.of({ 'aria-label': `Contents of ${path}`, tabindex: '0' }),
         ],
       }),
     });
     viewRef.current = view;
+    appliedRef.current = {
+      editor: view,
+      editing: initialEditing,
+      wrap: initialWrap,
+      ...NOTHING_DRAWN,
+    };
     setEditor(view);
     return () => {
       view.destroy();
       viewRef.current = null;
+      appliedRef.current = null;
       setEditor(null);
     };
   }, [actionsHost, hostBlock, path, builds]);
 
-  // A new text makes a new view, unless the view already shows it: a file saved from the editor is read back as
-  // what the editor holds, and the view, with its scroll and folds, stays.
+  // Update read-only text in place with an incremental `changes` transaction so
+  // scroll, folds, and the EditorView stay intact. While editing is active, an
+  // external replacement rebuilds the editor to reset undo history cleanly.
   useLayoutEffect(() => {
     const view = viewRef.current;
-    if (view && !view.state.doc.eq(view.state.toText(text))) setBuilds((count) => count + 1);
-  }, [text]);
-
-  // Editing begins and ends in the view that is there. A viewer shows `text`, so what was typed
-  // and not kept does not stay on screen once editing ends.
-  const wasEditing = useRef(false);
-  useEffect(() => {
-    const view = viewRef.current;
     if (!view) return;
-    const ending = wasEditing.current && !editing;
-    wasEditing.current = Boolean(editing);
-    const effects = editableSlot.reconfigure(editing ?? readOnlyExtension);
-    const shown = view.state.doc;
-    const wanted = view.state.toText(text);
-    if (ending && !shown.eq(wanted)) view.dispatch({ effects, changes: { from: 0, to: shown.length, insert: wanted } });
-    else view.dispatch({ effects });
-  }, [editing, text]);
+    const nextDoc = view.state.toText(text);
+    if (view.state.doc.eq(nextDoc)) return;
+    if (editingRef.current) {
+      setBuilds((count) => count + 1);
+      return;
+    }
+    // If edit mode is exiting in this same render, defer resetting the doc to
+    // the batched effect below so `editableSlot.reconfigure(readOnlyExtension)`
+    // and the doc replacement apply atomically without firing `onChange`.
+    if (view.state.facet(EditorView.editable)) {
+      return;
+    }
+    const change = incrementalTextChange(view.state.doc, nextDoc);
+    if (change) {
+      view.dispatch({ changes: change });
+      // The editor moved its decorations along with the text, but the props count lines in the
+      // new one: have the effect below draw them again where the props say.
+      if (appliedRef.current) {
+        appliedRef.current = { ...appliedRef.current, ...NOTHING_DRAWN };
+      }
+    }
+  }, [text]);
 
   // The grammar loads after the text shows, and a new language for the same
   // file recolors the open editor: its marks, folds and scroll stay put.
@@ -321,27 +374,67 @@ export function CodeViewer({
     };
   }, [editor, language, path]);
 
-  useEffect(() => {
-    editor?.dispatch({ effects: wrapSlot.reconfigure(wrapping(wrap)) });
-  }, [editor, wrap]);
-
-  useEffect(() => {
-    if (selection === null) pickedByTextRef.current = false;
-    editor?.dispatch({ effects: [setLineSelection.of(selection), setRangeHighlight.of(highlight)] });
-  }, [editor, selection, highlight]);
-
-  useEffect(() => {
-    editor?.dispatch({ effects: setGutterMarks.of(marks ?? []) });
-  }, [editor, marks]);
-
-  useEffect(() => {
-    editor?.dispatch({ effects: setInlineBlocks.of(inlines ?? []) });
-  }, [editor, inlines]);
-
+  // Batch initial and updated compartment / decoration effects into a single
+  // CodeMirror transaction so mount and prop updates trigger one layout pass.
   const actionsLine = selection && selectionActions ? selection.endLine : null;
   useEffect(() => {
-    editor?.dispatch({ effects: setTooltipLine.of(actionsLine) });
-  }, [editor, actionsLine]);
+    if (!editor) return;
+    const prev = appliedRef.current?.editor === editor ? appliedRef.current : null;
+    const effects: StateEffect<unknown>[] = [];
+
+    const ending = Boolean(prev?.editing) && !editing;
+
+    let pendingChanges: { from: number; to: number; insert: Text } | undefined;
+    if (!prev || prev.editing !== editing) {
+      if (prev) {
+        effects.push(editableSlot.reconfigure(editing ?? readOnlyExtension));
+      }
+      const shown = editor.state.doc;
+      const wanted = editor.state.toText(text);
+      if (ending && !shown.eq(wanted)) {
+        pendingChanges = { from: 0, to: shown.length, insert: wanted };
+      }
+    }
+
+    if (prev && prev.wrap !== wrap) {
+      effects.push(wrapSlot.reconfigure(wrapping(wrap)));
+    }
+
+    if (prev?.selection !== selection || prev?.highlight !== highlight) {
+      if (selection === null) pickedByTextRef.current = false;
+      effects.push(setLineSelection.of(selection), setRangeHighlight.of(highlight));
+    }
+
+    if (prev?.marks === undefined || prev.marks !== marks) {
+      effects.push(setGutterMarks.of(marks ?? []));
+    }
+
+    if (prev?.inlines === undefined || prev.inlines !== inlines) {
+      effects.push(setInlineBlocks.of(inlines ?? []));
+    }
+
+    if (prev?.actionsLine !== actionsLine) {
+      effects.push(setTooltipLine.of(actionsLine));
+    }
+
+    appliedRef.current = {
+      editor,
+      editing,
+      wrap,
+      selection,
+      highlight,
+      marks,
+      inlines,
+      actionsLine,
+    };
+
+    if (effects.length > 0 || pendingChanges) {
+      editor.dispatch({
+        ...(effects.length > 0 ? { effects } : {}),
+        ...(pendingChanges ? { changes: pendingChanges } : {}),
+      });
+    }
+  }, [editor, editing, text, wrap, selection, highlight, marks, inlines, actionsLine]);
 
   // Scroll to a reference each time one is revealed, even the same one twice,
   // opening any fold that hides it.

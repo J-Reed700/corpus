@@ -85,21 +85,67 @@ export function ProseRedlineView({
     return indices;
   }, [rows]);
 
-  const blocksByRowKey = useMemo(() => {
+  const rowIndex = useMemo(() => {
+    const byAnchorBase = new Map<number, RedlineRow>();
+    const byAnchorHead = new Map<number, RedlineRow>();
+    const byBaseLine = new Map<number, RedlineRow>();
+    const byHeadLine = new Map<number, RedlineRow>();
+    const indexByBaseLine = new Map<number, number>();
+    const indexByHeadLine = new Map<number, number>();
+    const indexByKey = new Map<string, number>();
+
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index]!;
+      indexByKey.set(row.key, index);
+      if (row.anchorSide === 'base') {
+        if (!byAnchorBase.has(row.anchorLine)) byAnchorBase.set(row.anchorLine, row);
+      } else if (!byAnchorHead.has(row.anchorLine)) {
+        byAnchorHead.set(row.anchorLine, row);
+      }
+      if (row.baseLine !== null && !byBaseLine.has(row.baseLine)) {
+        byBaseLine.set(row.baseLine, row);
+        indexByBaseLine.set(row.baseLine, index);
+      }
+      if (row.headLine !== null && !byHeadLine.has(row.headLine)) {
+        byHeadLine.set(row.headLine, row);
+        indexByHeadLine.set(row.headLine, index);
+      }
+    }
+
+    return {
+      byAnchorBase,
+      byAnchorHead,
+      byBaseLine,
+      byHeadLine,
+      indexByBaseLine,
+      indexByHeadLine,
+      indexByKey,
+    };
+  }, [rows]);
+
+  const { blocksByRowKey, rowIndexByBlockKey } = useMemo(() => {
     const map = new Map<string, InlineBlock[]>();
-    if (rows.length === 0) return map;
+    const blockToRowIndex = new Map<string, number>();
+    if (rows.length === 0) return { blocksByRowKey: map, rowIndexByBlockKey: blockToRowIndex };
+    const lastRow = rows[rows.length - 1]!;
     for (const block of blocks) {
-      const exact = rows.find((row) => row.anchorSide === block.side && row.anchorLine === block.endLine);
+      const exact = block.side === 'base'
+        ? rowIndex.byAnchorBase.get(block.endLine)
+        : rowIndex.byAnchorHead.get(block.endLine);
       const fallback =
         exact ??
-        rows.find((row) => (block.side === 'base' ? row.baseLine === block.endLine : row.headLine === block.endLine)) ??
-        rows[rows.length - 1];
+        (block.side === 'base'
+          ? rowIndex.byBaseLine.get(block.endLine)
+          : rowIndex.byHeadLine.get(block.endLine)) ??
+        lastRow;
       const bucket = map.get(fallback.key);
       if (bucket) bucket.push(block);
       else map.set(fallback.key, [block]);
+      const matchedRowIndex = rowIndex.indexByKey.get(fallback.key);
+      if (matchedRowIndex !== undefined) blockToRowIndex.set(block.key, matchedRowIndex);
     }
-    return map;
-  }, [blocks, rows]);
+    return { blocksByRowKey: map, rowIndexByBlockKey: blockToRowIndex };
+  }, [blocks, rowIndex, rows]);
 
   const fontSizePx = Math.max(13, codePx + 2.5);
   const estimatedRowPx = Math.round(fontSizePx * 1.65);
@@ -139,9 +185,8 @@ export function ProseRedlineView({
 
   const targetBlockIndex = useMemo(() => {
     if (reveal === null || rows.length === 0) return null;
-    const rowIndex = rows.findIndex((row) => blocksByRowKey.get(row.key)?.some((block) => block.key === reveal));
-    return rowIndex >= 0 ? rowIndex : null;
-  }, [blocksByRowKey, reveal, rows]);
+    return rowIndexByBlockKey.get(reveal) ?? null;
+  }, [reveal, rowIndexByBlockKey, rows.length]);
 
   useVirtualizedBlockReveal({
     containerRef: scrollerRef,
@@ -222,19 +267,18 @@ export function ProseRedlineView({
         return row ? { path, side: row.anchorSide, startLine: row.anchorLine, lineCount: 1 } : null;
       },
       revealLines: (side, startLine) => {
-        const rowIndex = rows.findIndex((candidate) =>
-          side === 'base' ? candidate.baseLine === startLine : candidate.headLine === startLine,
-        );
-        if (rowIndex < 0) return;
-        const row = rows[rowIndex];
-        virtualizer.scrollToIndex(rowIndex, { align: 'center' });
+        const matchedIndex = (side === 'base' ? rowIndex.indexByBaseLine : rowIndex.indexByHeadLine).get(startLine);
+        if (matchedIndex === undefined) return;
+        const row = rows[matchedIndex];
+        if (!row) return;
+        virtualizer.scrollToIndex(matchedIndex, { align: 'center' });
         const target = scrollerRef.current?.querySelector<HTMLElement>(`[data-redline-key="${escapeAttr(row.key)}"]`);
         target?.scrollIntoView?.({ block: 'center' });
       },
       text: () => null,
       save: () => false,
     }),
-    [changedIndices, path, rows, virtualizer],
+    [changedIndices, path, rowIndex, rows, virtualizer],
   );
 
   return (

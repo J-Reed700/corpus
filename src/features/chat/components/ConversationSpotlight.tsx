@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 
-import { motion, useReducedMotion } from 'framer-motion';
+import { domAnimation, LazyMotion, m, useReducedMotion } from 'framer-motion';
 import { Bookmark, Loader2, MessageSquare, Search } from 'lucide-react';
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
@@ -30,8 +30,9 @@ export function ConversationSpotlight({ isOpen, onClose }: ConversationSpotlight
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [limit, setLimit] = useState(SPOTLIGHT_PAGE_SIZE);
   const debouncedQuery = useDebounce(query, 180);
+  const deferredQuery = useDeferredValue(debouncedQuery);
   const { isLoading, isFetchingMore, hasMore, conversations, bookmarks } = useSpotlightSearch(
-    debouncedQuery,
+    deferredQuery,
     isOpen,
     limit,
   );
@@ -112,7 +113,8 @@ export function ConversationSpotlight({ isOpen, onClose }: ConversationSpotlight
   }, [activateResult, combinedResults, isOpen, selectedIndex]);
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
+    <LazyMotion features={domAnimation}>
+      <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent
         unstyled
         hideClose
@@ -173,11 +175,12 @@ export function ConversationSpotlight({ isOpen, onClose }: ConversationSpotlight
                               aria-hidden="true"
                             />
                           ) : (
-                            <motion.span
-                              layoutId="spotlight-selection"
+                            <m.span
+                              initial={{ opacity: 0, scaleY: 0.6 }}
+                              animate={{ opacity: 1, scaleY: 1 }}
                               className="absolute inset-y-0 left-0 w-0.5 bg-[hsl(var(--accent))]"
                               aria-hidden="true"
-                              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                              transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
                             />
                           )
                         )}
@@ -221,11 +224,12 @@ export function ConversationSpotlight({ isOpen, onClose }: ConversationSpotlight
                             aria-hidden="true"
                           />
                         ) : (
-                          <motion.span
-                            layoutId="spotlight-selection"
+                          <m.span
+                            initial={{ opacity: 0, scaleY: 0.6 }}
+                            animate={{ opacity: 1, scaleY: 1 }}
                             className="absolute inset-y-0 left-0 w-0.5 bg-[hsl(var(--accent))]"
                             aria-hidden="true"
-                            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                            transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
                           />
                         )
                       )}
@@ -266,5 +270,6 @@ export function ConversationSpotlight({ isOpen, onClose }: ConversationSpotlight
         </div>
       </DialogContent>
     </Dialog>
+    </LazyMotion>
   );
 }

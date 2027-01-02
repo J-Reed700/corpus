@@ -37,7 +37,10 @@ import {
 import type { ConversationCleanupReason, ConversationLifecycleRegistry } from './lifecycleRegistry';
 import type { QueryClient } from '@tanstack/react-query';
 
-const STREAM_COMMIT_INTERVAL_MS = 70;
+// rAF-paced flushing (0ms interval) commits accumulated tokens once per display
+// frame (60/120 Hz) with a 100ms timeout fallback when the window is backgrounded.
+const STREAM_BACKGROUND_FALLBACK_MS = 100;
+const STREAM_COMMIT_INTERVAL_MS = 0;
 
 function getCachedConversations(queryClient: QueryClient): Conversation[] {
   const { selectedSpaceId, filterMode, searchQuery } = conversationUiStore.getState();
@@ -193,23 +196,30 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
 
     let unlisten: (() => void) | undefined;
     let pendingStreamParts: ReplyPiece[] = [];
+    let pendingStreamText = '';
     const flushStreamContent = () => {
       const parts = pendingStreamParts;
+      const textDelta = pendingStreamText;
       pendingStreamParts = [];
+      pendingStreamText = '';
       if (parts.length === 0 || lifecycleCancelled) return;
       conversationUiStore.setState(current => {
-        const optimisticMessages = new Map(current.optimisticMessages);
-        const existing = optimisticMessages.get(assistantTempId);
+        const existing = current.optimisticMessages.get(assistantTempId);
         if (!existing) return current;
+        const optimisticMessages = new Map(current.optimisticMessages);
         optimisticMessages.set(assistantTempId, {
           ...existing,
-          content: existing.content + parts.map(writtenOf).join(''),
+          content: existing.content + textDelta,
           reply: extendReply(existing.reply ?? [], parts),
         });
         return { optimisticMessages };
       });
     };
-    const streamBatcher = createFrameBatcher(flushStreamContent, 100, STREAM_COMMIT_INTERVAL_MS);
+    const streamBatcher = createFrameBatcher(
+      flushStreamContent,
+      STREAM_BACKGROUND_FALLBACK_MS,
+      STREAM_COMMIT_INTERVAL_MS,
+    );
     // The answer returns before its cited pages are captured and before its
     // grounding check finishes; both arrive on this same channel afterwards.
     // The listener stays up for them after the turn settles, and only for them.
@@ -227,6 +237,7 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
     const disposeResources = () => {
       disposed = true;
       pendingStreamParts = [];
+      pendingStreamText = '';
       streamBatcher.cancel();
       if (verificationTimer) clearTimeout(verificationTimer);
       unlisten?.();
@@ -256,10 +267,12 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
           queryClient,
           enqueuePart: part => {
             pendingStreamParts.push(part);
+            pendingStreamText += writtenOf(part);
             streamBatcher.schedule();
           },
           resetParts: () => {
             pendingStreamParts = [];
+            pendingStreamText = '';
             streamBatcher.cancel();
           },
           stopListening,

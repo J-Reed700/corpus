@@ -1,7 +1,12 @@
 import { Suspense, forwardRef, lazy, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 
 import { hasUnsupportedCanvasImage } from '@/features/learning/canvas/canvasPaste';
-import { canvasTextOutline, parseCanvasScene, serializeCanvasScene } from '@/features/learning/canvas/canvasScene';
+import {
+  canvasTextOutline,
+  parseCanvasScene,
+  serializeCanvasSceneWith,
+  type ExcalidrawSerializeAsJson,
+} from '@/features/learning/canvas/canvasScene';
 
 import type { ExcalidrawElement , Theme } from '@excalidraw/excalidraw/element/types';
 import type { AppState, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawInitialDataState } from '@excalidraw/excalidraw/types';
@@ -102,6 +107,8 @@ declare global {
   interface Window { EXCALIDRAW_ASSET_PATH?: string }
 }
 
+let loadedSerializeAsJson: ExcalidrawSerializeAsJson | null = null;
+
 const loadEditor = async () => {
   let stylesReady: Promise<void> = Promise.resolve();
   if (typeof window !== 'undefined') {
@@ -124,6 +131,7 @@ const loadEditor = async () => {
     });
   }
   const [module] = await Promise.all([import('@excalidraw/excalidraw'), stylesReady]);
+  loadedSerializeAsJson = module.serializeAsJSON;
   return { default: module.Excalidraw };
 };
 const LazyExcalidraw = lazy(loadEditor);
@@ -165,7 +173,9 @@ const CanvasSurface = forwardRef<CanvasSurfaceHandle, Props>(({ sceneJson, theme
     if (!pending) return null;
     pendingSnapshotRef.current = null;
     try {
-      const nextScene = serializeCanvasScene(pending.elements, pending.appState, {});
+      // The editor that reported this drawing set it. Never save a blank scene in its place.
+      if (!loadedSerializeAsJson) throw new Error('This drawing could not be saved.');
+      const nextScene = serializeCanvasSceneWith(pending.elements, pending.appState, {}, loadedSerializeAsJson);
       const safeElements = pending.elements.filter((element) => !element.isDeleted);
       const change: SceneChange = {
         sceneJson: nextScene,
@@ -198,7 +208,8 @@ const CanvasSurface = forwardRef<CanvasSurfaceHandle, Props>(({ sceneJson, theme
   useImperativeHandle(ref, () => ({
     flush: flushPending,
     async exportScene(kind) {
-      const { exportToBlob, exportToSvg } = await import('@excalidraw/excalidraw');
+      const { exportToBlob, exportToSvg, serializeAsJSON } = await import('@excalidraw/excalidraw');
+      loadedSerializeAsJson = serializeAsJSON;
       const api = apiRef.current;
       if (!api) throw new Error('The drawing surface is still opening. Try again in a moment.');
       const elements = api.getSceneElements();
@@ -206,7 +217,7 @@ const CanvasSurface = forwardRef<CanvasSurfaceHandle, Props>(({ sceneJson, theme
       const files = api.getFiles();
       if (Object.keys(files).length || elements.some((element) => element.type === 'image')) throw new Error('Images cannot be exported from this canvas yet.');
       const state = api.getAppState();
-      if (kind === 'json') return new Blob([serializeCanvasScene(elements, state, {})], { type: 'application/json' });
+      if (kind === 'json') return new Blob([serializeCanvasSceneWith(elements, state, {}, serializeAsJSON)], { type: 'application/json' });
       if (kind === 'svg') {
         const svg = await exportToSvg({ elements, appState: state, files: {}, exportPadding: 24 });
         return new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' });

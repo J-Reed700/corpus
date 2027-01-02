@@ -122,6 +122,26 @@ export function buildDiffEditors(input: BuildDiffEditorsInput): BuiltDiffEditors
   const expanded: Array<Set<number>> = [];
   // Only the head can be typed in, and only where there is a head: the round's text is what its lines are numbered by.
   const editing = input.edit && head !== null ? headEditing(head, input.edit, base !== null) : null;
+  let activeEditors: BuiltDiffEditors['editors'] = [];
+  let pendingMovedFrame: number | null = null;
+  const hasActiveSelection = (): boolean =>
+    activeEditors.some(
+      ({ view }) =>
+        selectedLines(view.state) !== null
+        || (view.state.field(removedLines, false) ?? null) !== null,
+    );
+  const scheduleMoved = () => {
+    if (!hasActiveSelection()) return;
+    if (typeof requestAnimationFrame !== 'function') {
+      input.moved(false);
+      return;
+    }
+    if (pendingMovedFrame !== null) return;
+    pendingMovedFrame = requestAnimationFrame(() => {
+      pendingMovedFrame = null;
+      if (hasActiveSelection()) input.moved(false);
+    });
+  };
 
   const extensions = (side: Side, label: string): Extension[] => {
     const opened = new Set<number>();
@@ -145,7 +165,7 @@ export function buildDiffEditors(input: BuildDiffEditorsInput): BuiltDiffEditors
         for (const transaction of update.transactions) {
           for (const effect of transaction.effects) if (effect.is(uncollapseUnchanged)) opened.add(effect.value);
         }
-        if (update.docChanged || update.geometryChanged || update.viewportChanged || update.heightChanged) input.moved(false);
+        if (update.docChanged || update.geometryChanged || update.viewportChanged || update.heightChanged) scheduleMoved();
       }),
       textPicking((range) => input.pick(side, range)),
     ];
@@ -158,6 +178,7 @@ export function buildDiffEditors(input: BuildDiffEditorsInput): BuiltDiffEditors
     stop: () => void,
     fold: (whole: boolean) => void = () => undefined,
   ): BuiltDiffEditors => {
+    activeEditors = editors;
     let top = 0;
     const tracking = new AbortController();
     primary.scrollDOM.addEventListener(
@@ -195,6 +216,10 @@ export function buildDiffEditors(input: BuildDiffEditorsInput): BuiltDiffEditors
       },
       editing,
       destroy: () => {
+        if (pendingMovedFrame !== null && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(pendingMovedFrame);
+          pendingMovedFrame = null;
+        }
         tracking.abort();
         stop();
         input.blockHost.destroy();

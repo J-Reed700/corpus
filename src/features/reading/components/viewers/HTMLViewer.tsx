@@ -78,7 +78,7 @@ export function HTMLViewer(props: HTMLViewerProps) {
     const { article } = props;
     return (
       <ReadingPage
-        readPath={article.pagePath ?? article.textPath}
+        readPath={`article:${article.pagePath ?? ''}:${article.textPath}`}
         load={() => loadSavedArticle(article, api)}
         title={article.title}
         showTitle={props.showTitle}
@@ -89,8 +89,8 @@ export function HTMLViewer(props: HTMLViewerProps) {
   }
   const { htmlPath, corpusRef } = props;
   const readKey = corpusRef
-    ? `${corpusRef.sourceId}:${corpusRef.entryPath}`
-    : htmlPath;
+    ? `corpus:${corpusRef.sourceId}:${corpusRef.entryPath}`
+    : `file:${htmlPath}`;
   return (
     <ReadingPage
       readPath={readKey}
@@ -119,6 +119,7 @@ function ReadingPage({ readPath, load, title, showTitle = false, originalUrl, li
     queryKey: readingKeys.archivedPage(readPath),
     queryFn: load,
     retry: false,
+    // The cached copy shows at once; the file is still read again, since it may have changed on disk.
     staleTime: 0,
   });
   const page = pageQuery.data;

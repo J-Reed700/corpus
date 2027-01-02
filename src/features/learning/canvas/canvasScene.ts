@@ -1,5 +1,3 @@
-import { serializeAsJSON } from '@excalidraw/excalidraw';
-
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { AppState, BinaryFiles } from '@excalidraw/excalidraw/types';
 
@@ -12,27 +10,91 @@ export type CanvasScene = {
   files: Record<string, never>;
 };
 
-const PERSISTED_APP_STATE = ['viewBackgroundColor', 'theme', 'gridSize'] as const;
+export type ExcalidrawSerializeAsJson = (
+  elements: readonly ExcalidrawElement[],
+  appState: Partial<AppState>,
+  files: BinaryFiles,
+  type: 'local' | 'database',
+) => string;
 
-/** Keep Excalidraw's supported element serialization while dropping view and selection state. */
-export function serializeCanvasScene(elements: readonly ExcalidrawElement[], appState: Partial<AppState>, files: BinaryFiles): string {
+const PERSISTED_APP_STATE = ['viewBackgroundColor', 'theme', 'gridSize'] as const;
+const SCENE_SOURCE = 'Sourcework Learning Studio';
+const EMPTY_SCENE_VERSION = 2;
+
+function validateCanvasElements(elements: readonly ExcalidrawElement[], files: BinaryFiles): void {
   if (Object.keys(files).length > 0 || elements.some((element) => element.type === 'image')) {
     throw new Error('Images cannot be added to this canvas yet. You can still draw shapes, lines, and text.');
   }
   if (elements.some((element) => element.type === 'embeddable' || element.type === 'iframe')) {
     throw new Error('External embeds aren’t available on Canvas. You can still draw shapes, lines, and text.');
   }
-  const official = JSON.parse(serializeAsJSON(elements, appState, {}, 'database')) as CanvasScene;
-  const stableState = Object.fromEntries(PERSISTED_APP_STATE.flatMap((key) => appState[key] === undefined ? [] : [[key, appState[key]]]));
+}
+
+function stableAppState(appState: Partial<AppState>): Record<string, unknown> {
+  return Object.fromEntries(
+    PERSISTED_APP_STATE.flatMap((key) => (appState[key] === undefined ? [] : [[key, appState[key]]])),
+  );
+}
+
+/**
+ * Pure empty scene literal so creating a blank canvas never eagerly loads
+ * Excalidraw before the drawing surface opens.
+ */
+export function createEmptyCanvasScene(appState: Partial<AppState> = {}): CanvasScene {
+  return {
+    type: 'excalidraw',
+    version: EMPTY_SCENE_VERSION,
+    source: SCENE_SOURCE,
+    elements: [],
+    appState: stableAppState(appState),
+    files: {},
+  };
+}
+
+export function createEmptyCanvasSceneJson(appState: Partial<AppState> = {}): string {
+  return JSON.stringify(createEmptyCanvasScene(appState));
+}
+
+/**
+ * Keep Excalidraw's supported element serialization while dropping view and
+ * selection state, using a caller-supplied `serializeAsJSON` so callers that
+ * already loaded Excalidraw can flush synchronously without a top-level import.
+ */
+export function serializeCanvasSceneWith(
+  elements: readonly ExcalidrawElement[],
+  appState: Partial<AppState>,
+  files: BinaryFiles,
+  serializeAsJson: ExcalidrawSerializeAsJson,
+): string {
+  validateCanvasElements(elements, files);
+  const official = JSON.parse(serializeAsJson(elements, appState, {}, 'database')) as CanvasScene;
   const scene: CanvasScene = {
     type: 'excalidraw',
     version: official.version,
-    source: 'Sourcework Learning Studio',
+    source: SCENE_SOURCE,
     elements: official.elements.filter((element) => !element.isDeleted),
-    appState: stableState,
+    appState: stableAppState(appState),
     files: {},
   };
   return JSON.stringify(scene);
+}
+
+/**
+ * Keep Excalidraw's supported element serialization while dropping view and
+ * selection state. Dynamically imports Excalidraw only for non-empty scenes so
+ * this module stays out of the eager Canvas tab bundle.
+ */
+export async function serializeCanvasScene(
+  elements: readonly ExcalidrawElement[],
+  appState: Partial<AppState>,
+  files: BinaryFiles,
+): Promise<string> {
+  validateCanvasElements(elements, files);
+  if (elements.length === 0) {
+    return createEmptyCanvasSceneJson(appState);
+  }
+  const { serializeAsJSON } = await import('@excalidraw/excalidraw');
+  return serializeCanvasSceneWith(elements, appState, files, serializeAsJSON);
 }
 
 export function parseCanvasScene(sceneJson: string): CanvasScene {
@@ -57,7 +119,7 @@ export function parseCanvasScene(sceneJson: string): CanvasScene {
   return {
     type: 'excalidraw',
     version: candidate.version as number,
-    source: typeof candidate.source === 'string' ? candidate.source : 'Sourcework Learning Studio',
+    source: typeof candidate.source === 'string' ? candidate.source : SCENE_SOURCE,
     elements,
     appState: candidate.appState,
     files: {},
