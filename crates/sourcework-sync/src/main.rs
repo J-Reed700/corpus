@@ -30,13 +30,11 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let event_hub = Arc::new(SyncEventHub::new());
-    let sync_repo = Arc::new(
-        PgSyncRepository::new(database.clone()).with_instance_id(event_hub.instance_id()),
-    );
-    let sync_service = Arc::new(SyncServiceImpl::with_event_hub(
-        sync_repo,
-        Arc::clone(&event_hub),
-    ));
+    let mut sync_repo = PgSyncRepository::new(database.clone());
+    sync_repo = sync_repo.with_instance_id(event_hub.instance_id());
+    let sync_repo = Arc::new(sync_repo);
+    let hub_for_service = Arc::clone(&event_hub);
+    let sync_service = Arc::new(SyncServiceImpl::with_event_hub(sync_repo, hub_for_service));
     let notify_bridge = if config.enable_pg_notify_bridge {
         Some(spawn_pg_notify_bridge(database.clone(), event_hub))
     } else {

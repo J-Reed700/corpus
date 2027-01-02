@@ -334,7 +334,8 @@ async fn stream_deltas(
         .sync_service
         .get_high_watermark(principal.user_id)
         .await?;
-    let pending_catch_up_seq = (current_watermark > effective_since_seq).then_some(current_watermark);
+    let pending_catch_up_seq =
+        (current_watermark > effective_since_seq).then_some(current_watermark);
 
     let initial_state = SseStreamState {
         rx,

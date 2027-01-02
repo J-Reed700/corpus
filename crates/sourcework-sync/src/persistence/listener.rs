@@ -18,6 +18,7 @@ use crate::sync::events::{PG_NOTIFY_CHANNEL, PgNotifyEnvelope, SyncEventHub};
 /// hub.instance_id()`) are ignored because the service already publishes them
 /// directly in-process on commit.
 pub fn spawn_pg_notify_bridge(database: Database, hub: Arc<SyncEventHub>) -> JoinHandle<()> {
+    // raw-spawn: long-lived PostgreSQL LISTEN/NOTIFY bridge owned and aborted by main.rs on shutdown
     tokio::spawn(async move {
         let mut backoff = Duration::from_millis(250);
         let max_backoff = Duration::from_secs(10);

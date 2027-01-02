@@ -380,8 +380,8 @@ mod tests {
     fn test_app(repo: Arc<InMemoryRepo>) -> (axum::Router, Arc<SyncEventHub>) {
         let hub = Arc::new(SyncEventHub::new());
         let service = Arc::new(SyncServiceImpl::with_event_hub(repo, Arc::clone(&hub)));
-        let db = Database::connect_lazy("postgres://postgres:postgres@127.0.0.1:5432/unused")
-            .unwrap();
+        let url = "postgres://postgres:postgres@127.0.0.1:5432/unused";
+        let db = Database::connect_lazy(url).unwrap();
         let state = AppState::new(
             db,
             service,

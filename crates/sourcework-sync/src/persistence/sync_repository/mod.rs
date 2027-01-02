@@ -161,10 +161,7 @@ impl<'a> EnvelopeColumns<'a> {
                 nonce: Some(env.nonce.as_slice()),
                 key_epoch: Some(env.key_epoch),
                 aad_version: Some(env.aad_version),
-                chunk_refs: env
-                    .chunk_refs
-                    .as_deref()
-                    .map(sqlx::types::Json),
+                chunk_refs: env.chunk_refs.as_deref().map(sqlx::types::Json),
             },
             None => Self {
                 ciphertext: None,
@@ -381,18 +378,22 @@ impl PgSyncRepository {
         let limit_usize = usize::try_from(bounded_limit).unwrap_or(1);
 
         let mut rows = match cursor {
-            Some(after) => sqlx::query_as::<_, ConflictRow>(PENDING_CONFLICTS_AFTER_CURSOR_SQL)
-                .bind(user_id)
-                .bind(after.created_at)
-                .bind(after.id)
-                .bind(fetch_limit)
-                .fetch_all(tx.as_mut())
-                .await?,
-            None => sqlx::query_as::<_, ConflictRow>(PENDING_CONFLICTS_FIRST_PAGE_SQL)
-                .bind(user_id)
-                .bind(fetch_limit)
-                .fetch_all(tx.as_mut())
-                .await?,
+            Some(after) => {
+                sqlx::query_as::<_, ConflictRow>(PENDING_CONFLICTS_AFTER_CURSOR_SQL)
+                    .bind(user_id)
+                    .bind(after.created_at)
+                    .bind(after.id)
+                    .bind(fetch_limit)
+                    .fetch_all(tx.as_mut())
+                    .await?
+            }
+            None => {
+                sqlx::query_as::<_, ConflictRow>(PENDING_CONFLICTS_FIRST_PAGE_SQL)
+                    .bind(user_id)
+                    .bind(fetch_limit)
+                    .fetch_all(tx.as_mut())
+                    .await?
+            }
         };
 
         let has_more = rows.len() > limit_usize;
@@ -585,7 +586,10 @@ impl SyncRepository for PgSyncRepository {
         let next_seq = if changes.len() < usize::try_from(params.limit).unwrap_or(0) {
             params.since_seq.max(high_watermark)
         } else {
-            changes.last().map(|item| item.seq).unwrap_or(params.since_seq)
+            changes
+                .last()
+                .map(|item| item.seq)
+                .unwrap_or(params.since_seq)
         };
 
         let _ = sqlx::query(

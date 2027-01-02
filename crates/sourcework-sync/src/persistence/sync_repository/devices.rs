@@ -119,9 +119,7 @@ impl PgSyncRepository {
 
         match result {
             Ok(_) => Ok(()),
-            Err(sqlx::Error::Database(db_err))
-                if db_err.code().as_deref() == Some("23505") =>
-            {
+            Err(sqlx::Error::Database(db_err)) if db_err.code().as_deref() == Some("23505") => {
                 Err(AppError::Conflict(
                     "device token hash is already registered".to_string(),
                 ))

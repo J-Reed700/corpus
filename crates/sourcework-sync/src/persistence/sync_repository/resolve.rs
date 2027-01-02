@@ -360,7 +360,7 @@ impl PgSyncRepository {
             incoming_op.chunk_refs,
         )?;
 
-        let head = Self::lock_reviewed_head(tx, ctx.user_id, ctx.conflict, ctx.head_version).await?;
+        let head = Self::lock_reviewed_head(tx, ctx).await?;
         let prev_version = head.as_ref().map(|item| item.version).unwrap_or(0);
 
         let (applied_version, op_action, op_title, op_content, op_hash, op_envelope) =
@@ -470,7 +470,7 @@ impl PgSyncRepository {
         ctx: &ResolveContext<'_>,
         merge_payload: &ValidatedMergePayload,
     ) -> AppResult<i64> {
-        let head = Self::lock_reviewed_head(tx, ctx.user_id, ctx.conflict, ctx.head_version).await?;
+        let head = Self::lock_reviewed_head(tx, ctx).await?;
         let prev_version = head.as_ref().map(|item| item.version).unwrap_or(0);
 
         let (effective_title, merged_text, merged_hash, merged_envelope) = match merge_payload {
@@ -652,9 +652,7 @@ impl PgSyncRepository {
     /// version 0, as it is for pushes.
     async fn lock_reviewed_head(
         tx: &mut Transaction<'_, Postgres>,
-        user_id: i64,
-        conflict: &LockedConflictRow,
-        head_version: Option<i64>,
+        ctx: &ResolveContext<'_>,
     ) -> AppResult<Option<HeadSnapshotRow>> {
         let head = sqlx::query_as::<_, HeadSnapshotRow>(
             r#"
@@ -664,16 +662,19 @@ impl PgSyncRepository {
             FOR UPDATE
             "#,
         )
-        .bind(user_id)
-        .bind(&conflict.path)
+        .bind(ctx.user_id)
+        .bind(&ctx.conflict.path)
         .fetch_optional(tx.as_mut())
         .await?;
         let current = head.as_ref().map_or(0, |head| head.version);
-        let reviewed = head_version.or(conflict.server_version).unwrap_or(0);
+        let reviewed = ctx
+            .head_version
+            .or(ctx.conflict.server_version)
+            .unwrap_or(0);
         if current != reviewed {
             return Err(AppError::Conflict(format!(
                 "{} is now at version {current}, not {reviewed}; pull it and resolve again with head_version {current}",
-                conflict.path
+                ctx.conflict.path
             )));
         }
         Ok(head)
