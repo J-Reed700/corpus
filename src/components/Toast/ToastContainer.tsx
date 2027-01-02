@@ -16,33 +16,49 @@ import { ToastItem } from './ToastItem';
 import { useToastStore } from '../../stores/toastStore';
 import './toast.css';
 
+const ACTIVE_OVERLAY_SELECTOR = [
+  '[role="dialog"]',
+  '[role="alertdialog"]',
+  '[role="menu"]',
+  '[role="listbox"]',
+  '[data-radix-popper-content-wrapper]',
+  '[cmdk-dialog]',
+].join(',');
+
 export const ToastContainer: React.FC = () => {
   const toasts = useToastStore(state => state.toasts);
   const config = useToastStore(state => state.config);
   const dismissAll = useToastStore(state => state.dismissAll);
   const dismissToast = useToastStore(state => state.dismissToast);
 
-  // Global keyboard shortcut: Esc to dismiss all toasts
+  // Scoped Escape shortcut: dismiss toasts only when no modal/dialog/popover/
+  // palette owns Escape, OR when focus is explicitly inside the toast region.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && toasts.length > 0) {
-        dismissAll();
+      if (e.key !== 'Escape' || e.defaultPrevented || toasts.length === 0) {
+        return;
       }
+      const target = e.target instanceof Element ? e.target : document.activeElement;
+      const inToastRegion = target instanceof Element && target.closest('[data-toast-region]') !== null;
+      if (!inToastRegion && document.querySelector(ACTIVE_OVERLAY_SELECTOR) !== null) {
+        return;
+      }
+      dismissAll();
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [toasts.length, dismissAll]);
 
+  const isBottom = config.position.startsWith('bottom');
+
   const getPositionStyles = (): React.CSSProperties => {
     const baseStyles: React.CSSProperties = {
       position: 'fixed',
-      zIndex: 9999,
       pointerEvents: 'none',
       padding: '16px',
       display: 'flex',
       flexDirection: 'column',
-      gap: '0px',
       maxHeight: '100vh',
       overflowY: 'auto',
     };
@@ -114,6 +130,7 @@ export const ToastContainer: React.FC = () => {
       style={getPositionStyles()}
       className="toast-stack"
       data-stacked={toasts.length > 1 ? 'true' : 'false'}
+      data-anchor={isBottom ? 'bottom' : 'top'}
       aria-live="polite"
       aria-atomic="false"
       role="region"

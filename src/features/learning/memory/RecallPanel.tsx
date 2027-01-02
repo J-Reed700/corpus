@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 
-import { Check, LoaderCircle, Pause, PencilLine, Play, RotateCcw, Save, Shuffle, Sparkles, Trash2 } from 'lucide-react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { Check, Layers, LoaderCircle, Pause, PencilLine, Play, RotateCcw, Save, Shuffle, Trash2 } from 'lucide-react';
 import { useInRouterContext } from 'react-router';
 
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -136,6 +137,86 @@ function AcceptedCardEditor({
   </Editable>;
 }
 
+const VIRTUALIZE_ACCEPTED_THRESHOLD = 30;
+
+function AcceptedCardsList({
+  items,
+  busy,
+  onToggleSuspended,
+  onRequestReset,
+  onRequestDelete,
+}: {
+  items: Array<{ card: StudyCardDto; origin: LearningCardOriginDto }>;
+  busy: boolean;
+  onToggleSuspended: (card: StudyCardDto) => void;
+  onRequestReset: (card: StudyCardDto) => void;
+  onRequestDelete: (card: StudyCardDto) => void;
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 116,
+    getItemKey: (index) => items[index]?.card.id ?? index,
+    initialRect: { width: 720, height: 520 },
+    useAnimationFrameWithResizeObserver: true,
+    overscan: 6,
+  });
+
+  if (items.length < VIRTUALIZE_ACCEPTED_THRESHOLD) {
+    return (
+      <div className="mt-3 space-y-2.5">
+        {items.map(({ card, origin }) => (
+          <AcceptedCardEditor
+            key={card.id}
+            card={card}
+            origin={origin}
+            busy={busy}
+            onToggleSuspended={onToggleSuspended}
+            onRequestReset={onRequestReset}
+            onRequestDelete={onRequestDelete}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div ref={scrollRef} className="mt-3 max-h-[55vh] overflow-y-auto pr-1">
+      <div style={{ height: `${virtualizer.getTotalSize()}px`, position: 'relative', width: '100%' }}>
+        {virtualizer.getVirtualItems().map((virtualRow) => {
+          const entry = items[virtualRow.index];
+          if (!entry) return null;
+          return (
+            <div
+              key={virtualRow.key}
+              data-index={virtualRow.index}
+              ref={virtualizer.measureElement}
+              className="pb-2.5"
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                transform: `translateY(${virtualRow.start}px)`,
+              }}
+            >
+              <AcceptedCardEditor
+                card={entry.card}
+                origin={entry.origin}
+                busy={busy}
+                onToggleSuspended={onToggleSuspended}
+                onRequestReset={onRequestReset}
+                onRequestDelete={onRequestDelete}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 /** Opens the program's deck in Studio's full study session, which needs the app's router. */
 function FullSessionLink({ deckId }: { deckId: string }) {
   return useInRouterContext() ? <FullSessionButton deckId={deckId} /> : null;
@@ -223,14 +304,33 @@ export function RecallPanel({ program, lessonId, memory, memoryLoading, memoryEr
     return ids.size;
   }, [allDueCards, cardLessonMap]);
 
+  const cardById = useMemo(
+    () => new Map((memory?.studyDeck?.cards ?? []).map((card) => [card.id, card])),
+    [memory?.studyDeck?.cards],
+  );
+  const originByCardId = useMemo(
+    () => new Map((memory?.acceptedCards ?? []).map((origin) => [origin.cardId, origin])),
+    [memory?.acceptedCards],
+  );
+  const lessonById = useMemo(
+    () => new Map(program.modules.flatMap((module) => module.lessons).map((lesson) => [lesson.id, lesson])),
+    [program.modules],
+  );
+
   const relearnItem = relearn.find((item) => item.readyAfter <= reviewsDone) ?? (dueCards.length ? undefined : relearn[0]);
   const currentCard = relearnItem?.card ?? dueCards[0];
-  const currentCardOrigin = memory?.acceptedCards?.find((o) => o.cardId === currentCard?.id);
-  const currentCardLesson = currentCardOrigin?.lessonId
-    ? program.modules.flatMap((module) => module.lessons).find((item) => item.id === currentCardOrigin.lessonId)
-    : undefined;
-  const selectedLesson = program.modules.flatMap((module) => module.lessons).find((lesson) => lesson.id === lessonId);
-  const origins = memory?.acceptedCards?.filter((origin) => origin.lessonId === lessonId) ?? [];
+  const currentCardOrigin = currentCard ? originByCardId.get(currentCard.id) : undefined;
+  const currentCardLesson = currentCardOrigin?.lessonId ? lessonById.get(currentCardOrigin.lessonId) : undefined;
+  const selectedLesson = lessonId ? lessonById.get(lessonId) : undefined;
+  const acceptedLessonCards = useMemo(() => {
+    const lessonOrigins = (memory?.acceptedCards ?? []).filter((origin) => origin.lessonId === lessonId);
+    const resolved: Array<{ card: StudyCardDto; origin: LearningCardOriginDto }> = [];
+    for (const origin of lessonOrigins) {
+      const card = cardById.get(origin.cardId);
+      if (card) resolved.push({ card, origin });
+    }
+    return resolved;
+  }, [cardById, lessonId, memory?.acceptedCards]);
   const draftActionError = acceptDraft.error?.message || discardDraft.error?.message;
   const draftPending = saveDraft.isPending || acceptDraft.isPending || discardDraft.isPending;
   const generatingDrafts = generation.isPending;
@@ -302,7 +402,7 @@ export function RecallPanel({ program, lessonId, memory, memoryLoading, memoryEr
             ))}
           </SelectContent>
         </Select>
-        <Button type="button" disabled={generatingDrafts || program.summary.status !== 'active' || selectedLesson?.preparation !== 'ready'} onClick={runGeneration}><Sparkles size={14} />{generatingDrafts ? 'Generating…' : 'Generate drafts'}</Button>
+        <Button type="button" disabled={generatingDrafts || program.summary.status !== 'active' || selectedLesson?.preparation !== 'ready'} onClick={runGeneration}><Layers size={14} aria-hidden="true" />{generatingDrafts ? 'Generating…' : 'Generate drafts'}</Button>
         <Button type="button" variant="outline" disabled={program.summary.status !== 'active' || selectedLesson?.preparation !== 'ready'} onClick={() => setManualOpen((value) => !value)}><PencilLine size={13} />{manualOpen ? 'Close manual draft' : 'Create manually'}</Button>
       </div>
       {program.summary.status === 'draft' && <p className="mt-3 text-xs text-text-muted">Accept the program before generating cards.</p>}
@@ -374,7 +474,7 @@ export function RecallPanel({ program, lessonId, memory, memoryLoading, memoryEr
           )}
         </div>
         {relearnItem && !revealed && <p className="mt-3 text-xs text-text-muted">Back again: you missed this earlier in this review. Answer it from memory once more.</p>}<CardText className="mt-3 font-serif text-xl leading-7 text-text-primary" text={currentCard.question} />{!revealed ? <div className="mt-5"><Textarea label="Your answer · commit to one before you look" value={attempt} onChange={(event) => setAttempt(event.target.value)} rows={3} placeholder="Type what you remember…" /><Button type="button" disabled={review.isPending} onClick={() => setRevealed(true)} className="mt-3">{attempt.trim() ? 'Check my answer' : "I don't know yet: show me"}</Button></div> : <div className="mt-5 border-t border-border-subtle pt-5">{attempt.trim() && <div className="mb-4 rounded-lg bg-surface p-3"><div className="text-xs font-semibold uppercase tracking-[.12em] text-text-muted">Your answer</div><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-text-secondary">{attempt.trim()}</p></div>}<div className="text-xs font-semibold uppercase tracking-[.12em] text-accent">Answer</div><CardText className="mt-2 text-base font-medium leading-6 text-text-primary" text={currentCard.answer} />{currentCard.explanation && <CardText className="mt-2 text-sm leading-6 text-text-secondary" text={currentCard.explanation} />}<CardSources sourceIds={memory?.acceptedCards?.find((origin) => origin.cardId === currentCard.id)?.sourceIds ?? []} program={program} /><div className="mt-5"><div className="mb-2 text-xs text-text-muted">How did recall feel?</div><div className="flex flex-wrap gap-2">{(['again', 'hard', 'good', 'easy'] as const).map((rating) => <Button key={rating} type="button" variant="outline" size="sm" disabled={review.isPending} onClick={() => rateCard(rating)} className="capitalize">{review.isPending ? 'Saving…' : rating}</Button>)}</div></div></div>}</article> : <div className="mt-5 rounded-xl border border-dashed border-border-default p-6 text-center"><h4 className="font-sans text-lg font-semibold tracking-tight text-text-primary">{memory?.studyDeck?.cards.length ? 'You are caught up' : 'No accepted cards yet'}</h4><p className="mt-1.5 text-sm leading-6 text-text-secondary">{memory?.studyDeck?.cards.length ? 'There are no due cards in this program right now.' : 'Accepted cards will appear here when their scheduled review is due.'}</p></div>}
-      {memory?.acceptedCards?.length ? <div className="mt-6 border-t border-border-subtle pt-5"><h4 className="font-sans text-base font-semibold tracking-tight text-text-primary">Accepted cards for this lesson</h4>{toggleSuspended.isError && <p role="alert" className="mt-2 text-xs text-danger-fg">{toggleSuspended.error.message}</p>}<div className="mt-3 space-y-2.5">{origins.map((origin) => { const card = memory.studyDeck?.cards.find((item) => item.id === origin.cardId); return card ? <AcceptedCardEditor key={card.id} card={card} origin={origin} busy={toggleSuspended.isPending} onToggleSuspended={(target) => toggleSuspended.mutate({ cardId: target.id, suspended: !target.suspended })} onRequestReset={(target) => setResetTarget({ id: target.id, prompt: target.question })} onRequestDelete={(target) => setDeleteTarget({ id: target.id, prompt: target.question })} /> : null; })}</div>{origins.length === 0 && <p className="mt-2 text-xs text-text-muted">No accepted cards yet for this lesson.</p>}</div> : null}
+      {memory?.acceptedCards?.length ? <div className="mt-6 border-t border-border-subtle pt-5"><h4 className="font-sans text-base font-semibold tracking-tight text-text-primary">Accepted cards for this lesson</h4>{toggleSuspended.isError && <p role="alert" className="mt-2 text-xs text-danger-fg">{toggleSuspended.error.message}</p>}{acceptedLessonCards.length > 0 ? <AcceptedCardsList items={acceptedLessonCards} busy={toggleSuspended.isPending} onToggleSuspended={(target) => toggleSuspended.mutate({ cardId: target.id, suspended: !target.suspended })} onRequestReset={(target) => setResetTarget({ id: target.id, prompt: target.question })} onRequestDelete={(target) => setDeleteTarget({ id: target.id, prompt: target.question })} /> : <p className="mt-2 text-xs text-text-muted">No accepted cards yet for this lesson.</p>}</div> : null}
     </section>
 
     <CardLifecycleDialogs

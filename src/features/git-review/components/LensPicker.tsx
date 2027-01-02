@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { Check, ChevronDown, Pencil, Plus, Sparkles } from 'lucide-react';
+import { Check, ChevronDown, Pencil, Plus, SlidersHorizontal } from 'lucide-react';
 
 import { Button } from '@/components/ui/primitives/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
@@ -82,7 +82,7 @@ export function LensPicker({
               className,
             )}
           >
-            <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span className="truncate">{nonAuto ? label : 'Lens: Auto'}</span>
             <ChevronDown className="h-3.5 w-3.5 shrink-0 text-text-muted" aria-hidden="true" />
           </Button>

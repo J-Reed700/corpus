@@ -15,6 +15,12 @@ describe('filterSlashItems', () => {
       'To-do list',
       'Table',
       'Code block',
+      'Blockquote',
+      'Callout',
+      'Divider',
+      'Mermaid diagram',
+      'Math block',
+      'Date stamp',
       'Link to a note',
     ]);
   });
@@ -26,6 +32,12 @@ describe('filterSlashItems', () => {
   it('matches a keyword', () => {
     expect(labels('h1')).toEqual(['Heading 1']);
     expect(labels('todo')).toEqual(['To-do list']);
+    expect(labels('alert')).toEqual(['Callout']);
+    expect(labels('flowchart')).toEqual(['Mermaid diagram']);
+    expect(labels('latex')).toEqual(['Math block']);
+    expect(labels('today')).toEqual(['Date stamp']);
+    expect(labels('hr')).toEqual(['Divider']);
+    expect(labels('quote')).toEqual(['Blockquote']);
   });
 
   it('puts prefix matches before substring matches', () => {

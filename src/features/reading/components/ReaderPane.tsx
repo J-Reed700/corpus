@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 
+import { Pin, PinOff } from 'lucide-react';
+
 import { useSplitDrag } from '@/components/ui/layout/useSplitDrag';
 import { FilePreviewModal } from '@/features/reading/components/FilePreviewModal';
 import { SourceReaderBody } from '@/features/reading/components/SourceReaderBody';
@@ -56,16 +58,27 @@ export function ReaderPane({ rowWidth, availableWidth, resetKey, onFocusChange }
   const showCitations = useCitationDisplayStore((state) => state.visible);
 
   const [isFocused, setIsFocused] = useState(false);
+  const [isPinned, setIsPinned] = useState(false);
+  const isPinnedRef = useRef(isPinned);
+  const prevResetKeyRef = useRef(resetKey);
   const paneRef = useRef<HTMLElement | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
 
   const source = session ? session.citations[session.index] ?? null : null;
   const isOpen = Boolean(source);
 
-  // A reader left open across a switch would be showing a source for text that
-  // is no longer on screen.
   useEffect(() => {
-    close();
+    isPinnedRef.current = isPinned;
+  }, [isPinned]);
+
+  // A reader left open across a switch closes by default unless the user
+  // explicitly pinned it to keep a reference document beside multiple threads.
+  useEffect(() => {
+    if (prevResetKeyRef.current === resetKey) return;
+    prevResetKeyRef.current = resetKey;
+    if (!isPinnedRef.current) {
+      close();
+    }
   }, [resetKey, close]);
 
   // Leaving the surface closes it too: the pane is the only thing that draws it, and
@@ -80,7 +93,10 @@ export function ReaderPane({ rowWidth, availableWidth, resetKey, onFocusChange }
   }, [showCitations, session, close]);
 
   useEffect(() => {
-    if (!isOpen) setIsFocused(false);
+    if (!isOpen) {
+      setIsFocused(false);
+      setIsPinned(false);
+    }
   }, [isOpen]);
 
   useEffect(() => {
@@ -222,6 +238,35 @@ export function ReaderPane({ rowWidth, availableWidth, resetKey, onFocusChange }
         onDoubleClick={() => applyWidth(READER_DEFAULT_WIDTH)}
         onKeyDown={handleHandleKeyDown}
       />
+      <div className="flex shrink-0 items-center justify-between border-b border-border-subtle bg-surface-sunken/50 px-3 py-1">
+        <span className="text-xxs font-medium text-text-muted">
+          {isPinned ? 'Pinned across conversations' : 'Reference reader'}
+        </span>
+        <button
+          type="button"
+          aria-label={isPinned ? 'Unpin reader' : 'Pin reader'}
+          aria-pressed={isPinned}
+          title={isPinned ? 'Unpin reader so switching conversations closes it' : 'Pin reader across conversation switches'}
+          onClick={() => setIsPinned((pinned) => !pinned)}
+          className={`inline-flex h-6 items-center gap-1 rounded-md px-2 text-xxs font-medium transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring ${
+            isPinned
+              ? 'bg-accent-muted text-accent'
+              : 'text-text-secondary hover:bg-surface-raised hover:text-text-primary'
+          }`}
+        >
+          {isPinned ? (
+            <>
+              <PinOff className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+              Pinned
+            </>
+          ) : (
+            <>
+              <Pin className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+              Pin
+            </>
+          )}
+        </button>
+      </div>
       <SourceReaderBody
         presentation="docked"
         source={source}

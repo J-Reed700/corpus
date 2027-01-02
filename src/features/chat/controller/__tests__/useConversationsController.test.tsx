@@ -333,8 +333,8 @@ describe('useConversationsController optimistic cleanup', () => {
     expect(steps()).toHaveLength(0);
 
     send({ status: 'step', step: retryStep });
+    await waitFor(() => expect(steps()).toEqual([expect.objectContaining({ id: 's3', kind: 'retry' })]));
     expect(draft()).toBe('Partial answer. ');
-    expect(steps()).toEqual([expect.objectContaining({ id: 's3', kind: 'retry' })]);
 
     send({ content: 'Recovered ' });
     send({ content: 'answer' });
@@ -546,9 +546,11 @@ describe('useConversationsController optimistic cleanup', () => {
     send({ status: 'step', step: { id: 's1', kind: 'search_documents', label: 'Searching your documents', state: 'running', startedAtMs: 800 } });
     send({ status: 'step', step: { id: 's0', kind: 'plan', label: 'Planning what to search for', state: 'done', startedAtMs: 0, durationMs: 780 } });
 
-    const steps = result.current.liveSteps.get('conversation-1') ?? [];
-    expect(steps.map(step => step.id)).toEqual(['s0', 's1']);
-    expect(steps[0]).toMatchObject({ state: 'done', durationMs: 780 });
+    await waitFor(() => {
+      const steps = result.current.liveSteps.get('conversation-1') ?? [];
+      expect(steps.map(step => step.id)).toEqual(['s0', 's1']);
+      expect(steps[0]).toMatchObject({ state: 'done', durationMs: 780 });
+    });
 
     // Cleared exactly where the live retrieval trace is cleared.
     await act(async () => { resolveChat?.({ ok: false, error: 'fixture finished' }); await sending; });

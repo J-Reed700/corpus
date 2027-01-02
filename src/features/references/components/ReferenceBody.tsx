@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 
+import { Loader2 } from 'lucide-react';
+
 import { TiptapViewer } from '@/components/TiptapEditor';
 import {
   CitationHoverCard,
@@ -15,6 +17,7 @@ import { drawReply, replyOf } from '@/utils/chat/replyPieces';
 interface ReferenceBodyProps {
   bookmark: ConversationMessageBookmarkDto;
   payload: BookmarkPayload | null;
+  isResolving?: boolean;
   resolutionFailed: boolean;
   onViewSource: (source: SourceWithMetadata, occurrence?: number | null) => void;
 }
@@ -25,7 +28,13 @@ interface ReferenceBodyProps {
  * preview string while the full payload resolves.
  * Spec §5.3.
  */
-export function ReferenceBody({ bookmark, payload, resolutionFailed, onViewSource }: ReferenceBodyProps) {
+export function ReferenceBody({
+  bookmark,
+  payload,
+  isResolving = false,
+  resolutionFailed,
+  onViewSource,
+}: ReferenceBodyProps) {
   const showCitations = useCitationDisplayStore((state) => state.visible);
   const resolvedLocations = useReaderStore((state) => state.resolvedLocations);
   const sources = payload?.sources ?? [];
@@ -74,6 +83,15 @@ export function ReferenceBody({ bookmark, payload, resolutionFailed, onViewSourc
             showEvidence={showCitations}
           />
         </article>
+        {isResolving && !payload && (
+          <p
+            role="status"
+            className="mt-3 inline-flex items-center gap-1.5 text-xs text-[hsl(var(--text-muted))]"
+          >
+            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            Loading full message…
+          </p>
+        )}
         {resolutionFailed && (
           <p className="mt-3 text-xs text-[hsl(var(--text-muted))]">
             Full message content couldn't load — showing preview.
@@ -109,6 +127,15 @@ export function ReferenceBody({ bookmark, payload, resolutionFailed, onViewSourc
           showEvidence={showCitations}
         />
       </article>
+      {isResolving && !payload && (
+        <p
+          role="status"
+          className="mt-3 inline-flex items-center gap-1.5 text-xs text-[hsl(var(--text-muted))]"
+        >
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          Loading full message…
+        </p>
+      )}
       {resolutionFailed && (
         <p className="mt-3 text-xs text-[hsl(var(--text-muted))]">
           Full message content couldn't load — showing preview.

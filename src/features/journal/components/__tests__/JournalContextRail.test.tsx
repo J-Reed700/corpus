@@ -28,4 +28,29 @@ describe('JournalContextRail sources tab', () => {
     expect(sourcesTab.getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('tabpanel', { name: 'Sources and citations' })).toHaveTextContent('Saved citation content');
   });
+
+  it('shows the Backlinks tab and renders backlink content on click', () => {
+    render(
+      <TooltipProvider>
+        <JournalContextRail
+          selectedEntryId="entry-1"
+          highlightCount={0}
+          sourceCount={0}
+          backlinkCount={2}
+          conversation={<div>Conversation content</div>}
+          highlights={<div>Highlight content</div>}
+          sources={<div>Saved citation content</div>}
+          backlinks={<div>Linked note alpha</div>}
+          onClose={vi.fn()}
+        />
+      </TooltipProvider>,
+    );
+
+    const backlinksTab = screen.getByRole('tab', { name: /Backlinks/ });
+    expect(backlinksTab.getAttribute('aria-selected')).toBe('false');
+    fireEvent.click(backlinksTab);
+
+    expect(backlinksTab.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tabpanel', { name: 'Backlinks' })).toHaveTextContent('Linked note alpha');
+  });
 });

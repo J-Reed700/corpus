@@ -138,7 +138,7 @@ export function LessonWarmUp({ programId }: { programId: string }) {
             </fieldset>
           )}
           {!revealed ? (
-            <Button variant="outline" type="button" disabled={card.format === 'multiple_choice' && choice === null} onClick={() => setRevealed(true)} className="studio-button studio-button-primary mt-4 disabled:opacity-50">
+            <Button type="button" disabled={card.format === 'multiple_choice' && choice === null} onClick={() => setRevealed(true)} className="mt-4">
               Reveal the answer
             </Button>
           ) : (
@@ -149,7 +149,7 @@ export function LessonWarmUp({ programId }: { programId: string }) {
               <div className="studio-lesson-prose mt-0"><MarkdownViewer content={card.content.answer} /></div>
               {card.content.explanation && <div className="studio-lesson-prose mt-2 text-sm"><MarkdownViewer content={card.content.explanation} /></div>}
               {card.format === 'multiple_choice' ? (
-                <Button variant="outline" type="button" disabled={review.isPending} onClick={() => void rate(choice === card.content.correctOptionIndex ? 'good' : 'again')} className="studio-button studio-button-primary mt-4">
+                <Button type="button" disabled={review.isPending} onClick={() => void rate(choice === card.content.correctOptionIndex ? 'good' : 'again')} className="mt-4">
                   {review.isPending ? 'Saving…' : 'Next'}
                 </Button>
               ) : (
@@ -157,7 +157,7 @@ export function LessonWarmUp({ programId }: { programId: string }) {
                   <p className="text-xs text-text-muted">How well did you recall it?</p>
                   <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="How well did you recall it?">
                     {RATINGS.map(({ rating, label }) => (
-                      <Button key={rating} variant="outline" type="button" disabled={review.isPending} onClick={() => void rate(rating)} className="studio-button disabled:opacity-50">{label}</Button>
+                      <Button key={rating} variant="outline" type="button" disabled={review.isPending} onClick={() => void rate(rating)}>{label}</Button>
                     ))}
                   </div>
                 </div>

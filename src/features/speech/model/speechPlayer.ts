@@ -35,12 +35,14 @@ export interface AudioOutput {
   readonly state: string;
   resume(): Promise<void>;
   suspend(): Promise<void>;
+  close?(): Promise<void>;
   createBuffer(channels: number, length: number, sampleRate: number): AudioBuffer;
   createBufferSource(): AudioBufferSourceNode;
   readonly destination: AudioNode;
 }
 
 const LEAD_SECONDS = 20;
+const DEFAULT_IDLE_CLOSE_MS = 30_000;
 const IDLE: SpeechSnapshot = { sourceId: null, status: 'idle', error: null };
 
 export function decodeClip(output: AudioOutput, clip: SpeechClip): AudioBuffer {
@@ -63,15 +65,21 @@ interface Session {
   allScheduled: boolean;
   /** The newest scheduled piece has finished playing, or none has been scheduled. */
   caughtUp: boolean;
+  /** Cancels any active lead-buffer wait immediately when `stop()` is called. */
+  wakeSleep: (() => void) | null;
 }
 
 export class SpeechPlayer {
   private output: AudioOutput | null = null;
   private session: Session | null = null;
   private snapshot: SpeechSnapshot = IDLE;
+  private idleCloseTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly listeners = new Set<() => void>();
 
-  constructor(private readonly createOutput: () => AudioOutput) {}
+  constructor(
+    private readonly createOutput: () => AudioOutput,
+    private readonly idleCloseMs = DEFAULT_IDLE_CLOSE_MS,
+  ) {}
 
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -85,13 +93,61 @@ export class SpeechPlayer {
     this.listeners.forEach((listener) => listener());
   }
 
+  private clearIdleCloseTimer() {
+    if (this.idleCloseTimer !== null) {
+      clearTimeout(this.idleCloseTimer);
+      this.idleCloseTimer = null;
+    }
+  }
+
+  /**
+   * Releases the underlying AudioContext after a quiet period so macOS
+   * CoreAudio does not keep an audio hardware stream open indefinitely.
+   */
+  private scheduleIdleClose() {
+    this.clearIdleCloseTimer();
+    if (!this.output || typeof this.output.close !== 'function' || this.idleCloseMs <= 0) return;
+    this.idleCloseTimer = setTimeout(() => {
+      this.idleCloseTimer = null;
+      if (this.session || !this.output) return;
+      const idleOutput = this.output;
+      this.output = null;
+      void idleOutput.close?.().catch(() => {});
+    }, this.idleCloseMs);
+  }
+
+  private abortableSleep(session: Session, ms: number): Promise<void> {
+    if (session.cancelled) return Promise.resolve();
+    return new Promise((resolve) => {
+      const finish = () => {
+        if (session.wakeSleep === cancel) session.wakeSleep = null;
+        resolve();
+      };
+      const timer = setTimeout(finish, ms);
+      const cancel = () => {
+        clearTimeout(timer);
+        finish();
+      };
+      session.wakeSleep = cancel;
+    });
+  }
+
   /** Speaks `pieces` as `sourceId`, stopping whatever was speaking. */
   async play(sourceId: string, pieces: SpeechPieces, synthesize: Synthesize): Promise<void> {
     this.stop();
+    this.clearIdleCloseTimer();
     if ('length' in pieces && pieces.length === 0) return;
     this.output ??= this.createOutput();
     const output = this.output;
-    const session: Session = { sourceId, cancelled: false, nodes: [], endsAt: 0, allScheduled: false, caughtUp: true };
+    const session: Session = {
+      sourceId,
+      cancelled: false,
+      nodes: [],
+      endsAt: 0,
+      allScheduled: false,
+      caughtUp: true,
+      wakeSleep: null,
+    };
     this.session = session;
     this.publish({ sourceId, status: 'loading', error: null });
 
@@ -100,7 +156,7 @@ export class SpeechPlayer {
       if (session.cancelled) return;
       for await (const piece of pieces) {
         while (!session.cancelled && session.endsAt - output.currentTime > LEAD_SECONDS) {
-          await new Promise((resolve) => setTimeout(resolve, 500));
+          await this.abortableSleep(session, 500);
         }
         if (session.cancelled) return;
         const clip = await synthesize(piece);
@@ -121,6 +177,7 @@ export class SpeechPlayer {
     this.session = null;
     if (this.output) {
       void this.output.suspend();
+      this.scheduleIdleClose();
     }
     this.publish(IDLE);
   }
@@ -158,6 +215,7 @@ export class SpeechPlayer {
 
   resume() {
     if (!this.session || !this.output || this.snapshot.status !== 'paused') return;
+    this.clearIdleCloseTimer();
     void this.output.resume();
     this.publish({ ...this.snapshot, status: 'playing' });
   }
@@ -179,6 +237,7 @@ export class SpeechPlayer {
     const session = this.session;
     if (!session || (sourceId !== undefined && session.sourceId !== sourceId)) return;
     session.cancelled = true;
+    session.wakeSleep?.();
     for (const node of session.nodes) {
       node.onended = null;
       try {
@@ -197,6 +256,7 @@ export class SpeechPlayer {
     this.session = null;
     if (this.output) {
       void this.output.suspend();
+      this.scheduleIdleClose();
     }
     this.publish(IDLE);
   }

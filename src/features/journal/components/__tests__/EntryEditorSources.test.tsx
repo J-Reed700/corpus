@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -349,5 +350,72 @@ describe('EntryEditor source citations', () => {
     expect(reader).toHaveAttribute('data-relation', 'cites');
     expect(reader).toHaveAttribute('data-anchor-exact', 'Main excerpt');
     expect(reader).toHaveAttribute('data-occurrence', '');
+  });
+
+  it('populates Backlinks from cached workspace notes and navigates when clicked', async () => {
+    const onOpenPage = vi.fn();
+    const listWorkspaceNotes = vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        notes: [
+          {
+            id: 'page-1',
+            revision: 0,
+            title: 'Research',
+            journalId: 'journal-1',
+            content: 'Active note body.',
+            linkedDocumentIds: [],
+            linkedConversationIds: [],
+            highlights: [],
+            stickyNotes: [],
+            conversationSnapshots: [],
+            sources: [],
+            citations: [],
+            createdAt: '',
+            updatedAt: '',
+          },
+          {
+            id: 'page-backlink',
+            revision: 0,
+            title: 'Synthesis Notes',
+            journalId: 'journal-1',
+            content: 'Builds directly on [[Research]] with additional observations.',
+            linkedDocumentIds: [],
+            linkedConversationIds: [],
+            highlights: [],
+            stickyNotes: [],
+            conversationSnapshots: [],
+            sources: [],
+            citations: [],
+            createdAt: '',
+            updatedAt: '',
+          },
+        ],
+      },
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const contextValue = buildContext([source], { onOpenPage });
+    render(
+      <QueryClientProvider client={client}>
+        <ApiProvider client={createTestApi({ listWorkspaceNotes })}>
+          <MemoryRouter>
+            <TooltipProvider>
+              <JournalEditorProvider value={contextValue}>
+                <EntryEditor />
+              </JournalEditorProvider>
+            </TooltipProvider>
+          </MemoryRouter>
+        </ApiProvider>
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show conversation and highlights' }));
+    const backlinksTab = await screen.findByRole('tab', { name: /Backlinks/ });
+    fireEvent.click(backlinksTab);
+
+    const mention = await screen.findByRole('button', { name: /Synthesis Notes/ });
+    expect(mention).toHaveTextContent('[[Research]]');
+    fireEvent.click(mention);
+    expect(onOpenPage).toHaveBeenCalledWith('page-backlink');
   });
 });

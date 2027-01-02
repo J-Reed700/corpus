@@ -73,7 +73,7 @@ it('searches the library once typing settles and lists the matches', async () =>
   });
   await openPalette();
   fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), { target: { value: 'canopy' } });
-  expect(await screen.findByText('canopy.md')).toBeInTheDocument();
+  expect(await screen.findByRole('option', { name: /canopy\.md/ })).toBeInTheDocument();
   expect(api.searchDocuments).toHaveBeenCalledTimes(1);
   expect(api.searchDocuments).toHaveBeenCalledWith({ query: 'canopy', limit: 10, searchMode: 'hybrid' });
 });
@@ -172,4 +172,104 @@ it('shows hybrid matches relative to the best one, as the Search page does', asy
   await searchForCanopy();
   expect(screen.getByLabelText('Result preview')).toHaveTextContent('100% relevance');
   expect(screen.getByText('0.50')).toBeInTheDocument();
+});
+
+it('keeps commands fuzzy-ranked alongside document search results when typing 2+ characters', async () => {
+  api.searchDocuments = vi.fn().mockResolvedValue({
+    ok: true,
+    data: [
+      {
+        id: 'doc-settings',
+        documentId: 'doc-settings',
+        title: 'Settings migration guide',
+        path: '/vault/settings-guide.md',
+        score: 0.88,
+        content: 'How app settings work.',
+        metadata: { filename: 'settings-guide.md' },
+      },
+    ],
+  });
+  await openPalette();
+  fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), {
+    target: { value: 'settings' },
+  });
+  expect(await screen.findByRole('option', { name: /settings-guide\.md/ })).toBeInTheDocument();
+  expect(screen.getByText('Settings')).toBeInTheDocument();
+});
+
+it('supports >, @, and # prefix modes without firing document search in command or reference modes', async () => {
+  api.searchDocuments = vi.fn().mockResolvedValue({ ok: true, data: [] });
+  api.listConversationSpaces = vi.fn().mockResolvedValue({
+    ok: true,
+    data: [
+      {
+        id: 'space-1',
+        name: 'Botany Notes',
+        description: 'Field observations',
+        icon: null,
+        accentColor: null,
+        spacePrompt: null,
+        toolPreferencesJson: null,
+        isArchived: false,
+        sortOrder: 0,
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    ],
+  });
+  api.listPassageReferences = vi.fn().mockResolvedValue({
+    ok: true,
+    data: [
+      {
+        id: 'ref-1',
+        documentId: 'doc-1',
+        chunkId: null,
+        filePath: '/vault/canopy.md',
+        fileName: 'canopy.md',
+        locator: 'p. 4',
+        text: 'Old-growth cedars',
+        title: 'Cedar moisture note',
+        note: null,
+        createdAt: '2026-01-01T00:00:00Z',
+      },
+    ],
+  });
+  api.listMessageBookmarks = vi.fn().mockResolvedValue({ ok: true, data: { bookmarks: [] } });
+
+  await openPalette();
+  const input = screen.getByPlaceholderText('Search, or type a command');
+
+  fireEvent.change(input, { target: { value: '> clear' } });
+  expect(await screen.findByText('Clear search cache')).toBeInTheDocument();
+  expect(api.searchDocuments).not.toHaveBeenCalled();
+
+  fireEvent.change(input, { target: { value: '@ bot' } });
+  expect(await screen.findByText('Botany Notes')).toBeInTheDocument();
+
+  fireEvent.change(input, { target: { value: '# cedar' } });
+  expect(await screen.findByText('Cedar moisture note')).toBeInTheDocument();
+});
+
+it('renders document preview titles without redundant "Preview ·" prefix', async () => {
+  api.searchDocuments = vi.fn().mockResolvedValue({
+    ok: true,
+    data: [
+      {
+        id: 'doc-plain',
+        documentId: 'doc-plain',
+        title: 'canopy.md',
+        path: '/vault/canopy.md',
+        score: 0.9,
+        content: 'Cedar notes.',
+        metadata: { filename: 'canopy.md' },
+      },
+    ],
+  });
+  await openPalette();
+  fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), {
+    target: { value: 'canopy' },
+  });
+  const preview = await screen.findByLabelText('Result preview');
+  expect(preview).toHaveTextContent('canopy.md');
+  expect(preview).not.toHaveTextContent('Preview ·');
 });

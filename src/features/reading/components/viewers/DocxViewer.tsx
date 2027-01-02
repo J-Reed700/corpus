@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircle, Loader2 } from 'lucide-react';
 
@@ -68,9 +70,13 @@ export function DocxViewer({ filePath, corpusRef, title, loadBytes }: DocxViewer
       : readingKeys.docxHtml(filePath),
     queryFn: () => loadDocxHtml(filePath, api, corpusRef, loadBytes),
     retry: false,
-    staleTime: 0,
+    staleTime: 5 * 60_000,
   });
   const htmlContent = docxQuery.data ?? '';
+  const themedSrcDoc = useMemo(
+    () => (htmlContent ? htmlContent.replace('<style>', `<style>:root { color-scheme: ${theme}; }`) : ''),
+    [htmlContent, theme],
+  );
   const isLoading = docxQuery.isPending;
   const error = docxQuery.isError
     ? docxQuery.error instanceof Error ? docxQuery.error.message : 'Failed to load DOCX'
@@ -104,7 +110,7 @@ export function DocxViewer({ filePath, corpusRef, title, loadBytes }: DocxViewer
         </div>
       )}
       <iframe
-        srcDoc={htmlContent.replace('<style>', `<style>:root { color-scheme: ${theme}; }`)}
+        srcDoc={themedSrcDoc}
         className="flex-1 w-full border-0"
         sandbox=""
         referrerPolicy="no-referrer"

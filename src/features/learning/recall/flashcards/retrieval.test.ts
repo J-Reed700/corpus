@@ -3,11 +3,15 @@ import { describe, expect, it } from 'vitest';
 import {
   answer,
   answerSeconds,
+  formatIntervalLabel,
+  formatSessionDuration,
   fromNow,
+  fsrsRetrievability,
   interleaveByTopic,
   keyPoints,
   MAX_ATTEMPTS,
   prepPlan,
+  previewFsrsIntervals,
   RELEARN_GAP,
   startQueue,
   suggestedRating,
@@ -112,5 +116,48 @@ describe('prep plan', () => {
     const target = new Date(2026, 9, 27, 10, 0).getTime();
     const nineAtNight = new Date(2026, 9, 26, 21, 0).getTime();
     expect(prepPlan(now, target, nineAtNight).map(step => step.title)).toEqual(['First pass, now', 'Before you sleep', 'Warm-up', 'Target']);
+  });
+});
+
+describe('FSRS retrievability and live interval previews', () => {
+  it('computes R(t) = (1 + (19/81) * t / S)^-0.5 monotonically', () => {
+    expect(fsrsRetrievability(0, 10)).toBeCloseTo(1, 6);
+    // At t = S, FSRS-6 R(S) = (1 + 19/81)^-0.5 = 0.9 exactly.
+    expect(fsrsRetrievability(10, 10)).toBeCloseTo(0.9, 5);
+    expect(fsrsRetrievability(30, 10)).toBeLessThan(fsrsRetrievability(10, 10));
+    expect(fsrsRetrievability(10, 0)).toBe(0);
+  });
+
+  it('formats interval labels and session durations cleanly', () => {
+    expect(formatIntervalLabel(0.0005)).toBe('<1m');
+    expect(formatIntervalLabel(10 / 1440)).toBe('10m');
+    expect(formatIntervalLabel(4)).toBe('4d');
+    expect(formatIntervalLabel(45)).toBe('2mo');
+    expect(formatIntervalLabel(400)).toBe('1.1y');
+    expect(formatSessionDuration(42_000)).toBe('42s');
+    expect(formatSessionDuration(134_000)).toBe('2m 14s');
+  });
+
+  it('computes ordered FSRS next-interval previews for new, reviewed, and target-bound cards', () => {
+    const fresh = previewFsrsIntervals(card('new'));
+    expect(fresh.again.label).toBe('<1m');
+    expect(fresh.hard.label).toBe('10m');
+    expect(fresh.good.days).toBeGreaterThanOrEqual(3);
+    expect(fresh.easy.days).toBeGreaterThan(fresh.good.days);
+
+    const now = 1_790_000_000_000;
+    const reviewed = previewFsrsIntervals(
+      card('rev', 'Topic', { reviewCount: 3, intervalDays: 6, dueAt: now, lapses: 0 }),
+      { now },
+    );
+    expect(reviewed.hard.days).toBeGreaterThanOrEqual(1);
+    expect(reviewed.good.days).toBeGreaterThan(reviewed.hard.days);
+    expect(reviewed.easy.days).toBeGreaterThan(reviewed.good.days);
+
+    const compressed = previewFsrsIntervals(
+      card('rev', 'Topic', { reviewCount: 3, intervalDays: 6, dueAt: now, lapses: 0 }),
+      { now, targetAt: now + 12 * 3_600_000 },
+    );
+    expect(compressed.good.days).toBeLessThan(1);
   });
 });

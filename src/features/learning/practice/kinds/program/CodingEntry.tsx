@@ -91,7 +91,7 @@ export function CodingEntry({ programId, choice, onReady, onCancel }: CodingEntr
         aria-valuetext={`Step ${Math.min(current + 1, STEPS.length)} of ${STEPS.length}`}
         className="h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken"
       >
-        <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${(current / STEPS.length) * 100}%` }} />
+        <div className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-200 ease-out motion-reduce:transition-none" style={{ transform: `scaleX(${Math.min(1, current / STEPS.length)})` }} />
       </div>
 
       <ol className="m-0 flex list-none flex-col gap-2.5 p-0">

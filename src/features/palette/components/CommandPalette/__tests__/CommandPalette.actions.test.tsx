@@ -46,7 +46,7 @@ async function open() {
 
 const location = () => screen.getByRole('status', { name: 'location' }).textContent;
 const toasts = () => useToastStore.getState().toasts.map(({ type, title, message }) => ({ type, title, message }));
-const choose = (label: string) => fireEvent.click(screen.getByText(label));
+const choose = (label: string) => fireEvent.click(within(screen.getByRole('listbox')).getByText(label));
 
 beforeEach(() => {
   useToastStore.setState({ toasts: [] });
@@ -198,12 +198,12 @@ describe('CommandPalette actions', () => {
     renderPalette();
     await open();
     fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), { target: { value: 'saffron' } });
-    choose(await screen.findByText('Saffron').then((node) => node.textContent!));
+    choose(await within(screen.getByRole('listbox')).findByText('Saffron').then((node) => node.textContent!));
     await waitFor(() => expect(logger.error).toHaveBeenCalledWith('Failed to open file:', { error: 'moved' }));
 
     await open();
     fireEvent.change(screen.getByPlaceholderText('Search, or type a command'), { target: { value: 'pathless' } });
-    choose(await screen.findByText('Pathless').then((node) => node.textContent!));
+    choose(await within(screen.getByRole('listbox')).findByText('Pathless').then((node) => node.textContent!));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(api.openFile).toHaveBeenCalledTimes(1);
   });

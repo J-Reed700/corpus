@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, type RefObject, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, type RefObject, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { ArrowUpRight, Bookmark, Check, Copy, Cpu, GitBranch, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 
@@ -78,6 +78,42 @@ const FOLD_ORDER: readonly PrimaryVerbId[] = ['regenerate', 'reference', 'edit']
 
 const MORE_WIDTH_ESTIMATE = 64;
 
+/**
+ * Single shared ResizeObserver pool across all mounted `MessageActions` rows
+ * so a 100-message thread allocates 1 observer instead of 100.
+ */
+let sharedResizeObserver: ResizeObserver | null = null;
+let sharedResizeObserverCtor: typeof ResizeObserver | null = null;
+const observedActionRows = new Map<Element, () => void>();
+
+function observeActionRow(element: Element, onResize: () => void): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => {};
+  if (!sharedResizeObserver || sharedResizeObserverCtor !== ResizeObserver) {
+    sharedResizeObserver?.disconnect();
+    sharedResizeObserverCtor = ResizeObserver;
+    sharedResizeObserver = new ResizeObserver((entries) => {
+      if (!entries || entries.length === 0) {
+        for (const callback of observedActionRows.values()) callback();
+        return;
+      }
+      for (const entry of entries) {
+        observedActionRows.get(entry.target)?.();
+      }
+    });
+  }
+  observedActionRows.set(element, onResize);
+  sharedResizeObserver.observe(element);
+  return () => {
+    observedActionRows.delete(element);
+    sharedResizeObserver?.unobserve?.(element);
+    if (observedActionRows.size === 0 && sharedResizeObserver) {
+      sharedResizeObserver.disconnect();
+      sharedResizeObserver = null;
+      sharedResizeObserverCtor = null;
+    }
+  };
+}
+
 function useFoldCount(
   rowRef: RefObject<HTMLDivElement | null>,
   present: readonly PrimaryVerbId[],
@@ -93,6 +129,10 @@ function useFoldCount(
     if (!row || typeof ResizeObserver === 'undefined') return;
     const verbs = presentKey.split(',') as PrimaryVerbId[];
     const order = FOLD_ORDER.filter((id) => verbs.includes(id));
+    if (order.length === 0) {
+      setFolded(0);
+      return;
+    }
 
     const fit = () => {
       const available = row.clientWidth;
@@ -116,13 +156,11 @@ function useFoldCount(
       };
       let count = 0;
       while (count < order.length && required(count) > available + 0.5) count += 1;
-      setFolded(count);
+      setFolded((prev) => (prev === count ? prev : count));
     };
 
     fit();
-    const observer = new ResizeObserver(fit);
-    observer.observe(row);
-    return () => observer.disconnect();
+    return observeActionRow(row, fit);
   }, [rowRef, presentKey, hasSecondary, labelKey]);
 
   return folded;
@@ -174,14 +212,28 @@ export function MessageActions({
   const [answerMenuOpen, setAnswerMenuOpen] = useState(false);
   const rowRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Set while the menu hands focus to an anchored popover (model picker or
   // answer actions), so closing "More" does not steal focus back.
   const handingOffRef = useRef(false);
 
+  useEffect(() => () => {
+    if (copiedTimerRef.current !== null) {
+      clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = null;
+    }
+  }, []);
+
   const handleCopy = async () => {
     await onCopy();
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copiedTimerRef.current !== null) {
+      clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = setTimeout(() => {
+      copiedTimerRef.current = null;
+      setCopied(false);
+    }, 2000);
   };
 
   const isUser = role === 'user';
@@ -408,7 +460,7 @@ export function MessageActions({
   return (
     <div
       ref={rowRef}
-      className={`-mx-2 mt-2 flex flex-wrap items-center gap-0.5 text-xs ${isUser ? 'justify-end' : ''}`}
+      className={`@container -mx-2 mt-2 flex flex-wrap items-center gap-0.5 text-xs ${isUser ? 'justify-end' : ''}`}
     >
       <span data-verb="copy" className="inline-flex shrink-0">
         <button

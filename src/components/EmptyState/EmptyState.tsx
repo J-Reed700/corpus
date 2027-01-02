@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
 
+import { Button } from '@/components/ui/primitives/button';
 import { cn } from '@/lib/dom/utils';
 
 /**
@@ -40,16 +41,17 @@ export const EmptyState = ({ icon, title, description, action, asPageHeading = f
       <Title className="font-sans text-base font-semibold tracking-[-0.015em] text-text-primary">{title}</Title>
       {description ? <p className="mt-1.5 max-w-sm text-ui leading-relaxed text-text-muted">{description}</p> : null}
       {action ? (
-        <button
+        <Button
           type="button"
+          variant="outline"
           onClick={action.onClick}
           disabled={action.disabled}
           aria-label={action.ariaLabel}
-          className="pressable mt-5 inline-flex h-8 items-center gap-2 rounded-md border border-border-default bg-surface px-3 text-ui font-medium text-text-primary shadow-control transition-[background-color,border-color,scale] duration-fast hover:border-border-strong hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-5 gap-2"
         >
           {action.label}
           {action.shortcut ? <kbd className="kbd">{action.shortcut}</kbd> : null}
-        </button>
+        </Button>
       ) : null}
       {children}
     </div>

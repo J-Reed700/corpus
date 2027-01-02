@@ -34,7 +34,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "overlay-fade fixed inset-0 z-50 bg-[hsl(var(--overlay))]",
+      "overlay-fade fixed inset-0 z-[var(--z-modal)] bg-[hsl(var(--overlay))]",
       className
     )}
     {...props}
@@ -74,7 +74,7 @@ const DialogContent = React.forwardRef<
         forceMount={forceMount}
         data-modal={modal || undefined}
         className={unstyled ? className : cn(
-          "surface-pop fixed left-1/2 top-1/2 z-50 grid w-[calc(100%-32px)] max-w-lg grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl bg-surface-overlay p-6 shadow-lg outline-hidden [translate:-50%_-50%]",
+          "surface-pop fixed left-1/2 top-1/2 z-[var(--z-modal)] grid w-[calc(100%-32px)] max-w-lg grid-cols-[minmax(0,1fr)] gap-4 rounded-2xl bg-surface-overlay p-6 shadow-lg outline-hidden [translate:-50%_-50%]",
           className
         )}
         onOpenAutoFocus={(event) => {
@@ -98,7 +98,7 @@ const DialogContent = React.forwardRef<
         {hideClose ? children : (
           <>
             {children}
-            <DialogPrimitive.Close className="absolute right-3.5 top-3.5 inline-flex h-7 w-7 items-center justify-center rounded-lg text-text-tertiary transition-colors duration-fast hover:bg-[hsl(var(--text-primary)/0.06)] hover:text-text-primary focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none">
+            <DialogPrimitive.Close className="absolute right-3.5 top-3.5 inline-flex h-7 w-7 items-center justify-center rounded-lg text-text-tertiary transition-colors duration-fast hover:bg-[hsl(var(--text-primary)/0.06)] hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none">
               <X className="h-4 w-4" strokeWidth={1.75} />
               <span className="sr-only">Close</span>
             </DialogPrimitive.Close>

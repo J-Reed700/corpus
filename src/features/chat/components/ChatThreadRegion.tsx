@@ -1,6 +1,6 @@
-import { useCallback, type RefObject } from 'react';
+import { useCallback, useEffect, useState, type RefObject } from 'react';
 
-import { motion } from 'framer-motion';
+import { ArrowDown } from 'lucide-react';
 
 import { ChatEmptyStateIngestDelta } from '@/features/chat/components/ChatEmptyStateIngestDelta';
 import { ChatStarters } from '@/features/chat/components/ChatStarters';
@@ -80,6 +80,12 @@ export function ChatThreadRegion({
   onMoveToGeneral,
   resolveEffectiveToolPreferences,
 }: ChatThreadRegionProps) {
+  const [isAtBottom, setIsAtBottom] = useState(true);
+
+  useEffect(() => {
+    setIsAtBottom(true);
+  }, [activeConversationId]);
+
   const renderMessageItem = useCallback(
     (message: ThreadMessage, index: number) => {
       const key = getMessageKey(message);
@@ -139,7 +145,9 @@ export function ChatThreadRegion({
           const container = event.currentTarget;
           const distanceFromBottom =
             container.scrollHeight - container.scrollTop - container.clientHeight;
-          shouldAutoScrollRef.current = distanceFromBottom <= 96;
+          const atBottom = distanceFromBottom <= 96;
+          shouldAutoScrollRef.current = atBottom;
+          setIsAtBottom((prev) => (prev === atBottom ? prev : atBottom));
         }}
       >
         <div className="chat-column chat-thread-column mx-auto w-full">
@@ -157,11 +165,9 @@ export function ChatThreadRegion({
               </div>
             </div>
           ) : (
-            <motion.div
+            <div
               key={activeConversationId}
-              initial={prefersReducedMotion ? false : { opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              className={prefersReducedMotion ? undefined : 'animate-in fade-in-0 duration-150'}
             >
               <VirtualizedMessageList
                 ref={messageListRef}
@@ -172,7 +178,7 @@ export function ChatThreadRegion({
                 onVisibleIndexChange={onVisibleIndexChange}
                 renderItem={renderMessageItem}
               />
-            </motion.div>
+            </div>
           )}
 
           {/* Where a /compact stands: running, then what it did or why not. */}
@@ -195,6 +201,23 @@ export function ChatThreadRegion({
           </div>
         </div>
       </div>
+
+      {!isAtBottom && messages.length > 0 && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex justify-center">
+          <button
+            type="button"
+            onClick={() => {
+              setIsAtBottom(true);
+              onNavigateToLatest();
+            }}
+            aria-label="Jump to latest"
+            className="pressable pointer-events-auto inline-flex h-8 items-center gap-1.5 rounded-full border border-border-default bg-surface-overlay px-3 text-xs font-medium text-text-primary shadow-md transition-[background-color,border-color,scale] duration-fast hover:border-border-strong hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <ArrowDown className="h-3.5 w-3.5 text-accent" strokeWidth={2} aria-hidden="true" />
+            <span>Latest</span>
+          </button>
+        </div>
+      )}
 
       <ConversationNavigator
         key={activeConversationId}

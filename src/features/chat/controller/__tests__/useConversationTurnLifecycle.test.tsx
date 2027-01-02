@@ -217,4 +217,57 @@ describe('useConversationTurnLifecycle finally path', () => {
     expect(readDraft(conversationDraftKey(CHAT))).toBe('User already started typing');
     clearDraft(conversationDraftKey(CHAT));
   });
+
+  it('multiplexes concurrent turns through one singleton llm-stream listener', async () => {
+    vi.mocked(listen).mockClear();
+    let finishOne: (value: unknown) => void = () => {};
+    let finishTwo: (value: unknown) => void = () => {};
+    let callCount = 0;
+    api.chatWithConversation = vi.fn(() => new Promise(resolve => {
+      callCount += 1;
+      if (callCount === 1) finishOne = resolve;
+      else finishTwo = resolve;
+    }));
+    const result = render();
+
+    let firstTurn: Promise<unknown> = Promise.resolve();
+    let secondTurn: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      firstTurn = result.current.sendMessage('Question one', 'chat-a');
+      secondTurn = result.current.sendMessage('Question two', 'chat-b');
+      await Promise.resolve();
+    });
+    await vi.waitFor(() => expect(api.chatWithConversation).toHaveBeenCalledTimes(2));
+
+    // Only one shared window listener should be attached for both concurrent turns.
+    expect(vi.mocked(listen)).toHaveBeenCalledTimes(1);
+    expect(unlisten).not.toHaveBeenCalled();
+
+    const completedAnswer = (conversationId: string) => ({
+      ok: true,
+      data: {
+        conversationId,
+        message: 'Done',
+        messages: [{
+          id: `ans-${conversationId}`,
+          conversationId,
+          role: 'assistant',
+          content: 'Done',
+          tokens: 1,
+          status: 'completed',
+          createdAt: '2026-12-01T00:00:00.000Z',
+          metadata: null,
+        }],
+        contextUsed: 0,
+        sources: [],
+        timingMetrics: null,
+      },
+    });
+
+    await act(async () => { finishOne(completedAnswer('chat-a')); await firstTurn; });
+    expect(unlisten).not.toHaveBeenCalled();
+
+    await act(async () => { finishTwo(completedAnswer('chat-b')); await secondTurn; });
+    expect(unlisten).toHaveBeenCalledTimes(1);
+  });
 });

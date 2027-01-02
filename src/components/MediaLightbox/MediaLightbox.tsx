@@ -29,14 +29,15 @@ export function MediaLightbox({ open, onOpenChange, title, children, caption, ac
         unstyled
         hideClose
         aria-describedby={undefined}
-        className="media-lightbox surface-pop fixed left-1/2 top-1/2 z-50 flex max-h-[90vh] w-[90vw] flex-col gap-3 rounded-xl border border-[hsl(var(--border-subtle))] bg-[hsl(var(--surface-overlay))] p-4 shadow-lg outline-hidden [translate:-50%_-50%]"
+        overlayClassName="overlay-fade fixed inset-0 z-[var(--z-modal)] bg-overlay"
+        className="media-lightbox surface-pop fixed left-1/2 top-1/2 z-[var(--z-modal)] flex max-h-[90vh] w-[90vw] flex-col gap-3 rounded-xl border border-border-subtle bg-surface-overlay p-4 shadow-lg outline-hidden [translate:-50%_-50%]"
       >
         <div className="flex items-center gap-3">
-          <DialogTitle className="min-w-0 flex-1 truncate text-sm font-medium text-[hsl(var(--text-secondary))]">
+          <DialogTitle className="min-w-0 flex-1 truncate text-sm font-medium text-text-secondary">
             {title}
           </DialogTitle>
           {actions && <div className="flex items-center gap-2 text-sm">{actions}</div>}
-          <DialogClose className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[hsl(var(--text-tertiary))] transition-colors duration-fast hover:bg-[hsl(var(--text-primary)/0.06)] hover:text-[hsl(var(--text-primary))] focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))]">
+          <DialogClose className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-tertiary transition-colors duration-fast hover:bg-[hsl(var(--text-primary)/0.06)] hover:text-text-primary focus:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             <X className="h-4 w-4" strokeWidth={1.75} />
             <span className="sr-only">Close</span>
           </DialogClose>
@@ -44,7 +45,7 @@ export function MediaLightbox({ open, onOpenChange, title, children, caption, ac
         <div className="media-lightbox-body grid min-h-0 flex-1 place-items-center overflow-auto">
           {children}
         </div>
-        {caption && <div className="text-sm leading-relaxed text-[hsl(var(--text-secondary))]">{caption}</div>}
+        {caption && <div className="text-sm leading-relaxed text-text-secondary">{caption}</div>}
       </DialogContent>
     </Dialog>
   );

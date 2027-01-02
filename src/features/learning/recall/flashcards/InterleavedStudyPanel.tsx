@@ -5,7 +5,6 @@ import {
   Layers,
   Play,
   Shuffle,
-  Sparkles,
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/primitives/button';
@@ -328,7 +327,7 @@ export function InterleavedStudyPanel({ decks }: InterleavedStudyPanelProps) {
             <div className="flex items-center gap-2">
               {selectedDeckIds.length >= 2 ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-muted px-3 py-1 text-xs font-medium text-accent">
-                  <Sparkles size={12} />
+                  <Layers size={12} aria-hidden="true" />
                   <span>
                     {interleavedCards.length} {sessionMode === 'quiz' ? 'quiz questions' : 'cards'} across {distinctTopicsCount} {distinctTopicsCount === 1 ? 'topic' : 'topics'} ready to interleave
                   </span>

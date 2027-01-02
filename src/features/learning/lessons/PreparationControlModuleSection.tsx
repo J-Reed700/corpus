@@ -278,9 +278,9 @@ export function PreparationControlModuleSection({
                                 className="h-1 flex-1 overflow-hidden rounded-full bg-surface-sunken"
                               >
                                 <div
-                                  className="h-full rounded-full bg-accent transition-[width] motion-reduce:transition-none"
+                                  className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-200 ease-out motion-reduce:transition-none"
                                   style={{
-                                    width: `${Math.min(100, (row.checksCompleted / row.checksTotal) * 100)}%`,
+                                    transform: `scaleX(${Math.min(1, Math.max(0, row.checksCompleted / row.checksTotal))})`,
                                   }}
                                 />
                               </div>

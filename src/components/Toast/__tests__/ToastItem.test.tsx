@@ -73,9 +73,11 @@ describe('ToastItem', () => {
     fireEvent.mouseLeave(screen.getByRole('status'));
   });
 
-  it('stays until dismissed when it has no duration', () => {
+  it('stays until dismissed when it has no duration and uses alert role for errors', () => {
     const onDismiss = vi.fn();
     render(<ToastItem toast={toast({ type: 'error', duration: 0 })} onDismiss={onDismiss} pauseOnHover index={0} />);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveAttribute('aria-live', 'assertive');
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     advance(10_000);
     expect(onDismiss).not.toHaveBeenCalled();

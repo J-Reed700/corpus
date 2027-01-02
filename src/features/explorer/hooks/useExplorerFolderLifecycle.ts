@@ -99,46 +99,63 @@ export function useExplorerFolderLifecycle(rootPath: string | null) {
   const linkedRoot = searchParams.get('root');
   const linkedPath = searchParams.get('path');
   const linkedLine = searchParams.get('line');
+  const linkedEndLine = searchParams.get('endLine');
   const followedLink = useRef<string | null>(null);
 
-  const followLink = useEffectEvent(async (target: string, path: string | null, line: number | null) => {
-    setSearchParams(
-      (params) => {
-        params.delete('root');
-        params.delete('path');
-        params.delete('line');
-        return params;
-      },
-      { replace: true },
-    );
-    const opened = useExplorerStore.getState().root?.root === target || (await tryOpenRoot(target));
-    // Its folder is not opening, so a chat or tangent asked for there must not pop up later.
-    if (!opened) {
-      conversationUiStore.setState((state) => {
-        if (state.requestedThread?.scope !== target) return state;
-        return {
-          requestedThread: null,
-          ...(state.requestedTangent?.parentId === state.requestedThread.id ? { requestedTangent: null } : {}),
-        };
-      });
-    }
-    if (!opened || !path) return;
-    // Lights up the line and scrolls to it, as a line reference in an answer does.
-    if (line) useExplorerStore.getState().reveal(path, { startLine: line, endLine: line });
-    else useExplorerStore.getState().showFile(path);
-  });
+  const followLink = useEffectEvent(
+    async (target: string, path: string | null, line: number | null, endLine: number | null) => {
+      setSearchParams(
+        (params) => {
+          params.delete('root');
+          params.delete('path');
+          params.delete('line');
+          params.delete('endLine');
+          return params;
+        },
+        { replace: true },
+      );
+      const opened = useExplorerStore.getState().root?.root === target || (await tryOpenRoot(target));
+      // Its folder is not opening, so a chat or tangent asked for there must not pop up later.
+      if (!opened) {
+        conversationUiStore.setState((state) => {
+          if (state.requestedThread?.scope !== target) return state;
+          return {
+            requestedThread: null,
+            ...(state.requestedTangent?.parentId === state.requestedThread.id ? { requestedTangent: null } : {}),
+          };
+        });
+      }
+      if (!opened || !path) return;
+      // Lights up the full line range and scrolls to it, preserving multi-line hand-offs from Reviewer.
+      if (line) {
+        const range = { startLine: line, endLine: endLine && endLine >= line ? endLine : line };
+        useExplorerStore.getState().reveal(path, range);
+        if (range.endLine > range.startLine) {
+          useExplorerStore.getState().setSelection(range);
+        }
+      } else {
+        useExplorerStore.getState().showFile(path);
+      }
+    },
+  );
 
   useEffect(() => {
     if (!linkedRoot) {
       followedLink.current = null;
       return;
     }
-    const link = `${linkedRoot}\n${linkedPath ?? ''}\n${linkedLine ?? ''}`;
+    const link = `${linkedRoot}\n${linkedPath ?? ''}\n${linkedLine ?? ''}\n${linkedEndLine ?? ''}`;
     if (followedLink.current === link) return;
     followedLink.current = link;
     const line = Number(linkedLine);
-    void followLink(linkedRoot, linkedPath, Number.isInteger(line) && line >= 1 ? line : null);
-  }, [linkedRoot, linkedPath, linkedLine]);
+    const endLine = Number(linkedEndLine);
+    void followLink(
+      linkedRoot,
+      linkedPath,
+      Number.isInteger(line) && line >= 1 ? line : null,
+      Number.isInteger(endLine) && endLine >= 1 ? endLine : null,
+    );
+  }, [linkedRoot, linkedPath, linkedLine, linkedEndLine]);
 
   // Closing waits for the batch in flight and a save, so it says so.
   const closeFolder = async () => {

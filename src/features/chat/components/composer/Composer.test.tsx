@@ -236,7 +236,7 @@ describe('Composer', () => {
     expect(handleSubmit).not.toHaveBeenCalled();
   });
 
-  it('disables editing and offers a clickable Cancel attaching files button while staged files import', () => {
+  it('keeps the textarea focused and editable while staged files import, with Cancel attaching files', () => {
     const cancelImport = vi.fn();
     renderComposer({
       composer: { input: 'Why?', isImportingAttachments: true },
@@ -244,7 +244,8 @@ describe('Composer', () => {
     });
 
     expect(screen.getByText('Attaching files…')).toBeInTheDocument();
-    expect(textarea()).toBeDisabled();
+    expect(textarea()).not.toBeDisabled();
+    expect(textarea()).toHaveAttribute('aria-busy', 'true');
     const cancel = screen.getByRole('button', { name: 'Cancel attaching files' });
     expect(cancel).toBeEnabled();
     expect(cancel).toHaveAttribute('aria-busy', 'true');
@@ -279,5 +280,34 @@ describe('Composer', () => {
     renderComposer({ composer: { input: 'Draft question' } });
     const hint = screen.getByText('↵ send · ⇧↵ new line').parentElement!;
     expect(hint.className).toContain('hidden @lg:inline-flex');
+  });
+
+  it('shows queued follow-up chips with cancel controls and offers a Queue submit button while streaming', () => {
+    const removeQueuedMessage = vi.fn();
+    const clearQueuedMessages = vi.fn();
+    const handlePaste = vi.fn();
+    renderComposer({
+      isSending: true,
+      composer: {
+        input: 'Follow-up question',
+        queuedMessages: [
+          { id: 'q1', text: 'Check the second source too' },
+          { id: 'q2', text: 'Summarize both' },
+        ],
+        removeQueuedMessage,
+        clearQueuedMessages,
+        handlePaste,
+      },
+    });
+
+    expect(screen.getByText('2 queued follow-ups')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Queue follow-up message' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel queued message: Check the second source too' }));
+    expect(removeQueuedMessage).toHaveBeenCalledWith('q1');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(clearQueuedMessages).toHaveBeenCalledOnce();
+
+    fireEvent.paste(textarea());
+    expect(handlePaste).toHaveBeenCalledOnce();
   });
 });

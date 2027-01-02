@@ -7,27 +7,36 @@ import {
   type DocumentMetadata,
 } from '@/types/domain/fileBrowser';
 
+const documentCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
 export const sortLibraryDocuments = (
   documents: DocumentMetadata[],
   sortField: SortField,
   sortOrder: SortOrder
 ): DocumentMetadata[] => {
   const direction = sortOrder === 'asc' ? 1 : -1;
-  const toComparable = (doc: DocumentMetadata): string | number => {
-    if (sortField === 'name') {
-      return doc.fileName.toLowerCase();
-    }
-    if (sortField === 'size') {
-      return doc.wordCount;
-    }
-    if (sortField === 'modified') {
-      return new Date(doc.modifiedAt).getTime();
-    }
-    return doc.fileType.toLowerCase();
-  };
+
+  if (sortField === 'name' || sortField === 'type') {
+    return documents
+      .map((doc, index) => ({
+        doc,
+        index,
+        value: sortField === 'name' ? doc.fileName : doc.fileType,
+      }))
+      .sort((a, b) => {
+        const cmp = documentCollator.compare(a.value, b.value);
+        if (cmp !== 0) return cmp * direction;
+        return a.index - b.index;
+      })
+      .map(({ doc }) => doc);
+  }
 
   return documents
-    .map((doc, index) => ({ doc, index, value: toComparable(doc) }))
+    .map((doc, index) => ({
+      doc,
+      index,
+      value: sortField === 'size' ? doc.wordCount : Date.parse(doc.modifiedAt),
+    }))
     .sort((a, b) => {
       if (a.value < b.value) return -1 * direction;
       if (a.value > b.value) return 1 * direction;

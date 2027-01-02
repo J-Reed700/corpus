@@ -1,4 +1,8 @@
+const CRLF_REGEX = /\r\n?/g;
 const ZERO_WIDTH_REGEX = /[\u200B-\u200D\uFEFF]/g;
+const NBSP_REGEX = /\u00A0/g;
+const TRAILING_WS_REGEX = /[ \t]+$/;
+const MULTI_NEWLINE_REGEX = /\n{3,}/g;
 const BULLET_MARKER_REGEX = /^(\s{0,3})[•◦▪●○■□▸▹►‣⁃∙·]\s+/u;
 const DASH_MARKER_REGEX = /^(\s{0,3})[–—−]\s+/u;
 const PAREN_NUMBERED_LIST_REGEX = /^(\s*)(\d+)[)\uFF09]\s*/u;
@@ -17,9 +21,18 @@ function togglesFence(line: string): boolean {
  * anything that would treat that last code block as finished (a diagram).
  */
 export function hasUnclosedFence(content: string): boolean {
+  if (!content.includes('```')) return false;
   let inCodeFence = false;
-  for (const line of content.split('\n')) {
-    if (togglesFence(line)) inCodeFence = !inCodeFence;
+  let start = 0;
+  const len = content.length;
+  while (start <= len) {
+    const nl = content.indexOf('\n', start);
+    const end = nl === -1 ? len : nl;
+    if (end - start >= 3 && togglesFence(content.slice(start, end))) {
+      inCodeFence = !inCodeFence;
+    }
+    if (nl === -1) break;
+    start = nl + 1;
   }
   return inCodeFence;
 }
@@ -33,34 +46,45 @@ export function hasUnclosedFence(content: string): boolean {
 export function normalizeAssistantMarkdown(content: string): string {
   if (!content) return content;
 
-  const normalized = content
-    .replace(/\r\n?/g, '\n')
-    .replace(ZERO_WIDTH_REGEX, '')
-    .replace(/\u00A0/g, ' ');
+  let normalized = content;
+  if (normalized.includes('\r')) normalized = normalized.replace(CRLF_REGEX, '\n');
+  if (ZERO_WIDTH_REGEX.test(normalized)) {
+    ZERO_WIDTH_REGEX.lastIndex = 0;
+    normalized = normalized.replace(ZERO_WIDTH_REGEX, '');
+  }
+  if (normalized.includes('\u00A0')) normalized = normalized.replace(NBSP_REGEX, ' ');
 
   const lines = normalized.split('\n');
   let inCodeFence = false;
 
-  const transformed = lines.map((rawLine) => {
-    const line = rawLine.replace(/[ \t]+$/g, '');
+  for (let i = 0; i < lines.length; i += 1) {
+    let line = lines[i]!;
+    if (line.length > 0) {
+      const last = line.charCodeAt(line.length - 1);
+      if (last === 32 || last === 9) {
+        line = line.replace(TRAILING_WS_REGEX, '');
+      }
+    }
 
-    if (togglesFence(line)) {
+    if (line.length >= 3 && togglesFence(line)) {
       inCodeFence = !inCodeFence;
-      return line;
+      lines[i] = line;
+      continue;
     }
 
     if (inCodeFence) {
-      return line;
+      lines[i] = line;
+      continue;
     }
 
-    return line
+    lines[i] = line
       .replace(BULLET_MARKER_REGEX, '$1- ')
       .replace(DASH_MARKER_REGEX, '$1- ')
       .replace(PAREN_NUMBERED_LIST_REGEX, '$1$2. ');
-  });
+  }
 
-  return transformed
+  return lines
     .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
+    .replace(MULTI_NEWLINE_REGEX, '\n\n')
     .trimEnd();
 }

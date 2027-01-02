@@ -4,7 +4,17 @@ import * as TooltipPrimitive from "@radix-ui/react-tooltip"
 
 import { cn } from "@/lib/dom/utils"
 
-const TooltipProvider = TooltipPrimitive.Provider
+const TooltipProvider = ({
+  delayDuration = 300,
+  skipDelayDuration = 300,
+  ...props
+}: TooltipPrimitive.TooltipProviderProps) => (
+  <TooltipPrimitive.Provider
+    delayDuration={delayDuration}
+    skipDelayDuration={skipDelayDuration}
+    {...props}
+  />
+)
 
 const Tooltip = TooltipPrimitive.Root
 
@@ -19,7 +29,7 @@ const TooltipContent = React.forwardRef<
       ref={ref}
       sideOffset={sideOffset}
       className={cn(
-        "surface-pop pointer-events-none z-50 select-none overflow-hidden rounded-md bg-surface-overlay px-2 py-1 text-xs font-medium text-text-primary shadow-lg",
+        "surface-pop pointer-events-none z-[var(--z-tooltip)] select-none overflow-hidden rounded-md bg-surface-overlay px-2 py-1 text-xs font-medium text-text-primary shadow-lg",
         className
       )}
       {...props}

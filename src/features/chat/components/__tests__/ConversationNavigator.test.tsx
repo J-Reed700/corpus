@@ -135,4 +135,17 @@ describe('ConversationNavigator', () => {
 
     expect(list.scrollTop).toBe(900);
   });
+
+  it('filters long threads and navigates to the original message index', () => {
+    const onNavigate = vi.fn();
+    useChatNavigationStore.setState({ expanded: true });
+    render(<ConversationNavigator messages={messages} activeIndex={0} getKey={getKey} onNavigate={onNavigate} onLatest={vi.fn()} />);
+
+    const filterInput = screen.getByLabelText('Filter messages');
+    fireEvent.change(filterInput, { target: { value: 'Topic 25' } });
+
+    const match = screen.getByRole('button', { name: 'Message 25, You: Topic 25' });
+    fireEvent.click(match);
+    expect(onNavigate).toHaveBeenCalledWith(24);
+  });
 });

@@ -73,10 +73,15 @@ export function CommandPalettePreview({
             </div>
             <div>
               <div className="text-sm font-semibold text-text-primary">
-                {activeSearchResult.title && activeSearchResult.metadata.filename && activeSearchResult.title !== activeSearchResult.metadata.filename
-                  ? activeSearchResult.title
-                  : `Preview · ${activeSearchResult.title || activeSearchResult.metadata.filename || 'Untitled document'}`}
+                {activeSearchResult.title || activeSearchResult.metadata.filename || 'Untitled document'}
               </div>
+              {activeSearchResult.title &&
+                activeSearchResult.metadata.filename &&
+                activeSearchResult.title !== activeSearchResult.metadata.filename && (
+                  <p className="mt-0.5 truncate font-mono text-xxs text-text-tertiary">
+                    {activeSearchResult.metadata.filename}
+                  </p>
+                )}
               {(activeSearchResult.path ?? (typeof activeSearchResult.metadata.path === 'string' ? activeSearchResult.metadata.path : '')) && (
                 <p className="mt-0.5 break-all font-mono text-xxs text-text-muted">
                   {activeSearchResult.path ?? String(activeSearchResult.metadata.path)}

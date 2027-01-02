@@ -1,12 +1,18 @@
 import {
+  Calendar,
   CheckSquare,
   Code,
+  GitBranch,
   Heading1,
   Heading2,
   Heading3,
+  Info,
   Link2,
   List,
   ListOrdered,
+  Minus,
+  Quote,
+  Sigma,
   Table as TableIcon,
 } from 'lucide-react';
 
@@ -92,6 +98,78 @@ export const SLASH_ITEMS: SlashItem[] = [
     keywords: ['code', 'snippet', 'pre'],
     icon: Code,
     run: (editor, range) => editor.chain().focus().deleteRange(range).toggleCodeBlock().run(),
+  },
+  {
+    id: 'blockquote',
+    label: 'Blockquote',
+    keywords: ['quote', 'blockquote', '>'],
+    icon: Quote,
+    run: (editor, range) => editor.chain().focus().deleteRange(range).toggleBlockquote().run(),
+  },
+  {
+    id: 'callout',
+    label: 'Callout',
+    keywords: ['callout', 'alert', 'info', 'tip', 'note'],
+    icon: Info,
+    run: (editor, range) =>
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .insertContent({
+          type: 'blockquote',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text: '[!NOTE] ' }] }],
+        })
+        .run(),
+  },
+  {
+    id: 'divider',
+    label: 'Divider',
+    keywords: ['divider', 'hr', 'rule', 'line', 'separator'],
+    icon: Minus,
+    run: (editor, range) => editor.chain().focus().deleteRange(range).setHorizontalRule().run(),
+  },
+  {
+    id: 'mermaid',
+    label: 'Mermaid diagram',
+    keywords: ['mermaid', 'diagram', 'flowchart', 'chart', 'graph'],
+    icon: GitBranch,
+    run: (editor, range) =>
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .setCodeBlock({ language: 'mermaid' })
+        .insertContent('flowchart TD\n  A[Start] --> B[End]')
+        .run(),
+  },
+  {
+    id: 'mathBlock',
+    label: 'Math block',
+    keywords: ['math', 'latex', 'equation', 'formula', 'katex'],
+    icon: Sigma,
+    run: (editor, range) =>
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .insertContent('$$\n\n$$')
+        .setTextSelection(range.from + 3)
+        .run(),
+  },
+  {
+    id: 'dateStamp',
+    label: 'Date stamp',
+    keywords: ['date', 'today', 'stamp', 'time', 'now'],
+    icon: Calendar,
+    run: (editor, range) => {
+      const formatted = new Intl.DateTimeFormat(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      }).format(new Date());
+      editor.chain().focus().deleteRange(range).insertContent(formatted).run();
+    },
   },
   {
     id: 'wikilink',

@@ -11,6 +11,8 @@
 
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react';
 
+import { isTauri } from '@tauri-apps/api/core';
+
 import { hasWindowMaterial } from '@/lib/dom/windowMaterial';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import { useAppearanceStore } from '@/stores/appearanceStore';
@@ -44,6 +46,7 @@ function subscribeSystemTheme(onChange: () => void): () => void {
 
 export function useApplyTheme() {
   const { data } = useSettingsQuery();
+  const themePreference = data ? normalizeTheme(data.ui.theme) : cachedTheme();
   const theme = useEffectiveTheme();
   const preset = useAppearanceStore((state) => state.preset);
   const vibrancy = useAppearanceStore((state) => state.vibrancy);
@@ -81,6 +84,82 @@ export function useApplyTheme() {
       }
     }
   }, [data, theme, preset, vibrancy]);
+
+  // Sync native OS window chrome (macOS vibrancy material & titlebar appearance)
+  // with the active theme preference.
+  useEffect(() => {
+    if (!isTauri()) return;
+    let cancelled = false;
+    const nativeTheme = themePreference === 'system' ? null : themePreference;
+    void import('@tauri-apps/api/window')
+      .then(({ getCurrentWindow }) => {
+        if (cancelled) return;
+        return getCurrentWindow().setTheme(nativeTheme);
+      })
+      .catch(() => {
+        // Unsupported platform or test runtime; DOM theme still applies.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [themePreference]);
+
+  // Track macOS/desktop fullscreen state so `[data-platform="macos"][data-fullscreen="true"]`
+  // collapses `--titlebar-inset` to 0px when traffic lights slide away.
+  useEffect(() => {
+    const root = document.documentElement;
+    const setFullscreenAttr = (fullscreen: boolean) => {
+      root.setAttribute('data-fullscreen', fullscreen ? 'true' : 'false');
+    };
+
+    const onDomFullscreenChange = () => {
+      setFullscreenAttr(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', onDomFullscreenChange);
+
+    if (!isTauri()) {
+      onDomFullscreenChange();
+      return () => {
+        document.removeEventListener('fullscreenchange', onDomFullscreenChange);
+      };
+    }
+
+    let disposed = false;
+    let unlistenResize: (() => void) | undefined;
+
+    void import('@tauri-apps/api/window')
+      .then(async ({ getCurrentWindow }) => {
+        if (disposed) return;
+        const win = getCurrentWindow();
+        const syncNativeFullscreen = async () => {
+          try {
+            const isFs = await win.isFullscreen();
+            if (!disposed) setFullscreenAttr(isFs);
+          } catch {
+            // Ignore when window handle is unavailable.
+          }
+        };
+        await syncNativeFullscreen();
+        if (disposed) return;
+        const unlisten = await win.onResized(() => {
+          void syncNativeFullscreen();
+        });
+        if (disposed) {
+          unlisten();
+        } else {
+          unlistenResize = unlisten;
+        }
+      })
+      .catch(() => {
+        // Ignore in non-Tauri environments.
+      });
+
+    return () => {
+      disposed = true;
+      unlistenResize?.();
+      document.removeEventListener('fullscreenchange', onDomFullscreenChange);
+    };
+  }, []);
 
   // Native desktop polish: subtly quiet sidebar chrome when the window moves to the background.
   useEffect(() => {

@@ -41,7 +41,7 @@ function IndexBar({ status }: { status: IndexingStatus }) {
   return (
     <div role="progressbar" aria-label="Passages embedded" aria-valuemin={0} aria-valuemax={status.total} aria-valuenow={Math.min(status.embedded, status.total)} aria-valuetext={describeIndexCounts(status) ?? undefined}
       className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-sunken">
-      <div className="h-full rounded-full bg-accent transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${percent}%` }} />
+      <div className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-300 ease-out motion-reduce:transition-none" style={{ transform: `scaleX(${Math.max(0, Math.min(1, percent / 100))})` }} />
     </div>
   );
 }

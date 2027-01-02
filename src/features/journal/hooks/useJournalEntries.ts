@@ -18,6 +18,7 @@ import type { ConversationMessage as ChatConversationMessage } from '@/types/dom
 export interface JournalEntrySummary {
   id: string;
   title: string;
+  createdAt?: string;
   updatedAt: string;
   messageCount: number;
 }
@@ -51,9 +52,14 @@ function normalizeConversation(raw: ConversationDto | Record<string, unknown>): 
     source.updatedAt ?? source.updated_at ?? source.createdAt ?? source.created_at,
     nowIso(),
   );
+  const createdAt = asString(
+    source.createdAt ?? source.created_at ?? source.updatedAt ?? source.updated_at,
+    updatedAt,
+  );
   return {
     id: asString(source.id, makeId('conversation')),
     title: asString(source.title, 'Untitled entry'),
+    createdAt,
     updatedAt,
     messageCount: asNumber(source.messageCount ?? source.message_count, 0),
   };

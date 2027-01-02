@@ -20,9 +20,11 @@ vi.mock('@tiptap/react/menus', () => ({
 interface FakeEditor {
   isEditable: boolean;
   active: Set<string>;
+  attributes: Record<string, Record<string, unknown>>;
   calls: string[][];
   listeners: Map<string, () => void>;
   isActive: (name: string) => boolean;
+  getAttributes: (name: string) => Record<string, unknown>;
   chain: () => Record<string, (...args: unknown[]) => unknown>;
   on: (event: string, listener: () => void) => void;
   off: (event: string, listener: () => void) => void;
@@ -33,9 +35,11 @@ function fakeEditor(selected = '  The Nile floods each summer.  '): FakeEditor {
   const editor: FakeEditor = {
     isEditable: true,
     active: new Set(),
+    attributes: {},
     calls: [],
     listeners: new Map(),
     isActive: (name) => editor.active.has(name),
+    getAttributes: (name) => editor.attributes[name] ?? {},
     chain: () => {
       const steps: string[] = [];
       const chain = new Proxy({} as Record<string, (...args: unknown[]) => unknown>, {
@@ -91,23 +95,51 @@ describe('BubbleMenuBar', () => {
     expect(shouldShow({ editor, from: 1, to: 5 })).toBe(false);
   });
 
-  it('toggles the marks and shows which are on', () => {
+  it('toggles formatting marks including inline code, strikethrough, and clear formatting', () => {
     editor.active.add('italic');
     renderBar(editor);
     expect(screen.getByRole('button', { name: 'Italic' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'false');
     press('Bold');
     press('Italic');
+    press('Strikethrough');
+    press('Inline code');
     press('Highlight');
-    expect(editor.calls).toEqual([['focus', 'toggleBold'], ['focus', 'toggleItalic'], ['focus', 'toggleHighlight']]);
+    press('Clear formatting');
+    expect(editor.calls).toEqual([
+      ['focus', 'toggleBold'],
+      ['focus', 'toggleItalic'],
+      ['focus', 'toggleStrike'],
+      ['focus', 'toggleCode'],
+      ['focus', 'toggleHighlight'],
+      ['focus', 'unsetAllMarks', 'clearNodes'],
+    ]);
   });
 
-  it('removes an existing link in one step', () => {
+  it('opens an edit/open/remove popover when clicking Link on already-linked text', () => {
+    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     editor.active.add('link');
+    editor.attributes.link = { href: 'https://example.org/original' };
     renderBar(editor);
+
+    press('Edit link');
+    const input = screen.getByRole('textbox', { name: 'Edit link' });
+    expect(input).toHaveValue('https://example.org/original');
+
+    // Open link opens in a new tab without deleting the link.
+    press('Open link');
+    expect(openSpy).toHaveBeenCalledWith(
+      'https://example.org/original',
+      '_blank',
+      'noopener,noreferrer',
+    );
+    expect(editor.calls).toEqual([]);
+
+    // Remove link explicitly unsets it.
     press('Remove link');
-    expect(editor.calls).toEqual([['focus', 'unsetLink']]);
-    expect(screen.queryByRole('textbox', { name: 'Paste a link' })).not.toBeInTheDocument();
+    expect(editor.calls).toEqual([['focus', 'extendMarkRange:"link"', 'unsetLink']]);
+    expect(screen.queryByRole('textbox', { name: 'Edit link' })).not.toBeInTheDocument();
+    openSpy.mockRestore();
   });
 
   it('links the selection to a pasted web address', () => {

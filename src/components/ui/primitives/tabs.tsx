@@ -73,7 +73,7 @@ const TabsTrigger = React.forwardRef<
       ref={ref}
       data-variant={variant}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-ui font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-ui font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50",
         variant === "underline"
           ? "relative -mb-px h-9 rounded-none border-b-2 border-transparent px-0.5 pb-2 pt-1.5 transition-colors duration-fast hover:text-text-primary focus-visible:rounded-sm data-[state=active]:border-accent data-[state=active]:text-text-primary"
           : "h-full rounded-md px-3 transition-[background-color,color,box-shadow] duration-fast hover:text-text-primary data-[state=active]:bg-surface data-[state=active]:text-text-primary data-[state=active]:shadow-sm data-[state=active]:ring-1 data-[state=active]:ring-border-subtle",
@@ -92,7 +92,7 @@ const TabsContent = React.forwardRef<
   <TabsPrimitive.Content
     ref={ref}
     className={cn(
-      "mt-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg",
+      "mt-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
       className
     )}
     {...props}

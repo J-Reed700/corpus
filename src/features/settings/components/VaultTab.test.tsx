@@ -1,6 +1,8 @@
 import { open } from '@tauri-apps/plugin-dialog';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { VaultAPI } from '@/lib/api/api';
 
 import { VaultTab } from './VaultTab';
 
@@ -107,11 +109,25 @@ describe('VaultTab', () => {
     expect(h.toast.success).toHaveBeenCalledWith('Vault export enabled — backfilling existing notes');
   });
 
-  it('toggles watching for external edits', () => {
+  it('toggles watching for external edits and shows an inline restart notice badge', () => {
     render(<VaultTab />);
+    expect(screen.queryByText('Takes effect after restart')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('switch', { name: 'Watch for external edits' }));
     expect(h.mutation.mutate.mock.calls[0][0]).toEqual({ category: 'vault', updates: { watchExternalChanges: true } });
-    lastCallbacks().onError?.(new Error('watcher limit'));
+    expect(screen.getByText('Takes effect after restart')).toBeInTheDocument();
+    act(() => {
+      lastCallbacks().onError?.(new Error('watcher limit'));
+    });
     expect(h.toast.error).toHaveBeenCalledWith("Couldn't toggle external watcher", { message: 'watcher limit' });
+    expect(screen.queryByText('Takes effect after restart')).not.toBeInTheDocument();
+  });
+
+  it('reveals the vault folder in Finder / Explorer', async () => {
+    const showInFolder = vi.fn().mockResolvedValue({ ok: true, data: null });
+    (VaultAPI as unknown as Record<string, unknown>).showInFolder = showInFolder;
+    render(<VaultTab />);
+    const revealBtn = screen.getByRole('button', { name: /Reveal in Finder|Open folder/ });
+    fireEvent.click(revealBtn);
+    await waitFor(() => expect(showInFolder).toHaveBeenCalledWith('/Users/ada/Garden'));
   });
 });

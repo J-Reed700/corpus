@@ -42,9 +42,12 @@ export function SlashMenu({ editor, handlersRef }: SlashMenuProps) {
     [state],
   );
   const itemsRef = useRef(items);
-  itemsRef.current = items;
-  stateRef.current = state;
-  activeIndexRef.current = activeIndex;
+
+  useLayoutEffect(() => {
+    itemsRef.current = items;
+    stateRef.current = state;
+    activeIndexRef.current = activeIndex;
+  }, [activeIndex, items, state]);
 
   useEffect(() => {
     setActiveIndex(0);

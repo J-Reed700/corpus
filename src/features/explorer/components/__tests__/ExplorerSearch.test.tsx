@@ -119,4 +119,39 @@ describe('ExplorerSearch', () => {
     fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' });
     expect(screen.getByRole('searchbox')).toHaveValue('');
   });
+
+  it('steps through results with ArrowDown/Enter and filters by Aa toggle and glob chips', async () => {
+    api.explorerSearch.mockResolvedValue({
+      ok: true,
+      data: {
+        matches: [
+          { path: 'src/a.ts', line: 3, column: 1, preview: 'const Proof = 1;' },
+          { path: 'src/a.test.ts', line: 9, column: 1, preview: 'const proof = 2;' },
+        ],
+        filesScanned: 10,
+        truncated: false,
+      },
+    });
+    renderSearch();
+    await type('Proof');
+
+    // Enable Match case (Aa) -> filters out lowercase `proof` match.
+    fireEvent.click(screen.getByRole('button', { name: 'Match case' }));
+    expect(screen.getByText('src/a.ts:3')).toBeInTheDocument();
+    expect(screen.queryByText('src/a.test.ts:9')).not.toBeInTheDocument();
+
+    // Disable Match case, add exclude glob chip `!*.test.ts`.
+    fireEvent.click(screen.getByRole('button', { name: 'Match case' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filter files by path glob' }));
+    const globInput = screen.getByLabelText('Path glob filter');
+    fireEvent.change(globInput, { target: { value: '!*.test.ts' } });
+    fireEvent.keyDown(globInput, { key: 'Enter' });
+    expect(screen.queryByText('src/a.test.ts:9')).not.toBeInTheDocument();
+
+    // Step with ArrowDown and open with Enter.
+    const box = screen.getByRole('searchbox', { name: 'Search in folder' });
+    fireEvent.keyDown(box, { key: 'ArrowDown' });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(reveal).toHaveBeenCalledWith('src/a.ts', { startLine: 3, endLine: 3 });
+  });
 });

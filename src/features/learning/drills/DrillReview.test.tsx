@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CodeReviewDrillDto } from '@/lib/bindings';
@@ -123,5 +123,41 @@ describe('DrillReview', () => {
 
     render(<DrillReview drill={drillOf(sessionOf())} back={back} />);
     expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+  });
+
+  it('supports j/k finding navigation, c to focus composer, and Cmd+Enter to submit', () => {
+    const drill = drillOf(sessionOf());
+    const findings = [
+      { id: 'f1', text: 'First issue', severity: 'major' as const, span: { path: 'limiter.py', start: 1, end: 1 } },
+      { id: 'f2', text: 'Second issue', severity: 'minor' as const, span: { path: 'limiter.py', start: 2, end: 2 } },
+    ];
+    (drill.review as unknown as { findings: typeof findings }).findings = findings;
+    render(<DrillReview drill={drill} back={back} />);
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true }));
+    });
+    expect(screen.getByLabelText('Comment 1')).toHaveAttribute('aria-current', 'true');
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true, cancelable: true }));
+    });
+    expect(screen.getByLabelText('Comment 2')).toHaveAttribute('aria-current', 'true');
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true, cancelable: true }));
+    });
+    expect(screen.getByLabelText('Comment 1')).toHaveAttribute('aria-current', 'true');
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', bubbles: true, cancelable: true }));
+    });
+    expect(screen.getByLabelText('What is wrong, why it matters and what to do')).toHaveFocus();
+
+    (document.activeElement as HTMLElement | null)?.blur();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true }));
+    });
+    expect(drill.review.submit).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,25 +1,27 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import { bracketMatching, codeFolding, foldGutter, foldKeymap } from '@codemirror/language';
+import { bracketMatching } from '@codemirror/language';
 import { openSearchPanel } from '@codemirror/search';
 import { Compartment, EditorState, type Extension, type Text } from '@codemirror/state';
-import { EditorView, keymap } from '@codemirror/view';
+import { EditorView } from '@codemirror/view';
 import { createPortal } from 'react-dom';
 
 import type { ExplorerLineRange } from '@/features/explorer/stores/explorerStore';
 import { readOnlyExtension } from '@/features/file-edit';
 import { findPanel } from '@/lib/code/findPanel';
+import { gotoLinePanel } from '@/lib/code/gotoLine';
 import { gutterMarks, setGutterMarks, type GutterMark } from '@/lib/code/gutterMarks';
 import { codeHighlighting } from '@/lib/code/highlight';
-import { icon, icons } from '@/lib/code/icons';
+import { icons } from '@/lib/code/icons';
 import { inlineBlocks, setInlineBlocks, type InlineBlock } from '@/lib/code/inlineBlocks';
 import { resolveLanguage } from '@/lib/code/languages';
 import { fillLanguageSlot, languageSlot } from '@/lib/code/languageSlot';
 import { lineSelection, selectedLines, setLineSelection } from '@/lib/code/lineSelection';
 import { lineTooltip, setTooltipLine } from '@/lib/code/lineTooltip';
 import { rangeHighlight, rangeHighlightField, revealLines, setRangeHighlight } from '@/lib/code/rangeHighlight';
+import { scopeBreadcrumb } from '@/lib/code/scopeBreadcrumb';
 import { activeTextSelection, textPicking } from '@/lib/code/textPicking';
-import { viewerTheme } from '@/lib/code/viewerTheme';
+import { codeFoldingExtension, ligaturesExtension, viewerTheme } from '@/lib/code/viewerTheme';
 
 import './explorer.css';
 
@@ -63,20 +65,8 @@ export interface CodeViewerProps {
   wrap?: boolean;
 }
 
-function foldMarker(open: boolean): HTMLElement {
-  const marker = document.createElement('span');
-  marker.className = open ? 'cm-fold-marker' : 'cm-fold-marker cm-fold-marker-closed';
-  marker.title = open ? 'Fold' : 'Unfold';
-  marker.append(icon(open ? icons.chevronDown : icons.chevronRight, 12, 2.25));
-  return marker;
-}
-
 /** Folding by the language's structure, with chevrons beside the numbers. */
-const folding: Extension = [
-  codeFolding(),
-  foldGutter({ markerDOM: foldMarker }),
-  keymap.of(foldKeymap),
-];
+const folding: Extension = codeFoldingExtension();
 
 /** The part of the editor that is editable or not, swapped without rebuilding the view. */
 const editableSlot = new Compartment();
@@ -268,6 +258,9 @@ export function CodeViewer({
           codeHighlighting,
           bracketMatching(),
           findPanel(),
+          gotoLinePanel(),
+          scopeBreadcrumb(),
+          ligaturesExtension(true),
           viewerTheme,
           rangeHighlight({ className: 'cm-explorer-highlight' }),
           inlineBlocks({ onHost: hostBlock }),

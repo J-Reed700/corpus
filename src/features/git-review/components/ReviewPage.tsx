@@ -37,7 +37,13 @@ export function ReviewPage() {
       {reviewId ? (
         <ReviewWorkspace key={reviewId} reviewId={reviewId} />
       ) : root !== null && flipPath !== null ? (
-        <FlipIn key={`${root}:${flipPath}`} root={root} path={flipPath} line={params.get('line')} />
+        <FlipIn
+          key={`${root}:${flipPath}`}
+          root={root}
+          path={flipPath}
+          line={params.get('line')}
+          endLine={params.get('endLine')}
+        />
       ) : (
         <ReviewStart root={root} />
       )}

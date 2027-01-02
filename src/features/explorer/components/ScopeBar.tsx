@@ -42,7 +42,9 @@ export function ScopeBar({
   onToggleTree,
 }: ScopeBarProps) {
   const openPath = useExplorerStore((state) => state.openPath);
-  const line = useExplorerStore((state) => state.selection?.startLine ?? null);
+  const selection = useExplorerStore((state) => state.selection);
+  const line = selection?.startLine ?? null;
+  const endLine = selection && selection.endLine > selection.startLine ? selection.endLine : null;
   const divider = <span aria-hidden="true" className="h-4 w-px shrink-0 bg-border-subtle" />;
   return (
     // A container, so a narrow bar keeps its controls in reach: the folder's name gives way, the index
@@ -97,7 +99,7 @@ export function ScopeBar({
         <span className="@max-2xl:sr-only">{closing ? 'Closing…' : 'Close folder'}</span>
       </Button>
       {divider}
-      <SurfaceSwitch current="explorer" target={{ root: root.root, path: openPath, line }} />
+      <SurfaceSwitch current="explorer" target={{ root: root.root, path: openPath, line, endLine }} />
     </div>
   );
 }

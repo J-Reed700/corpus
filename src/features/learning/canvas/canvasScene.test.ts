@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { hasUnsupportedCanvasImage } from '@/features/learning/canvas/canvasPaste';
-import { canvasTextOutline, parseCanvasScene, serializeCanvasScene } from '@/features/learning/canvas/canvasScene';
+import {
+  canvasTextOutline,
+  createEmptyCanvasScene,
+  parseCanvasScene,
+  serializeCanvasScene,
+} from '@/features/learning/canvas/canvasScene';
 
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { AppState } from '@excalidraw/excalidraw/types';
@@ -20,8 +25,14 @@ beforeEach(() => {
 });
 
 describe('Learning Studio canvas scene adapter', () => {
-  it('uses Excalidraw serialization but strips transient state and deleted elements', () => {
-    const serialized = serializeCanvasScene([rectangle, removed], { theme: 'dark', viewBackgroundColor: '#fff', selectedElementIds: { 'rect-1': true }, scrollX: 48 } as unknown as Partial<AppState>, {});
+  it('creates an empty scene synchronously without eagerly invoking Excalidraw', () => {
+    const empty = JSON.parse(createEmptyCanvasScene());
+    expect(empty).toMatchObject({ type: 'excalidraw', version: 2, source: 'Sourcework Learning Studio', elements: [], appState: {}, files: {} });
+    expect(serializer).not.toHaveBeenCalled();
+  });
+
+  it('uses Excalidraw serialization lazily and strips transient state and deleted elements', async () => {
+    const serialized = await serializeCanvasScene([rectangle, removed], { theme: 'dark', viewBackgroundColor: '#fff', selectedElementIds: { 'rect-1': true }, scrollX: 48 } as unknown as Partial<AppState>, {});
     const scene = JSON.parse(serialized);
     expect(serializer).toHaveBeenCalledWith([rectangle, removed], expect.any(Object), {}, 'database');
     expect(scene).toMatchObject({ type: 'excalidraw', source: 'Sourcework Learning Studio', elements: [rectangle], appState: { theme: 'dark', viewBackgroundColor: '#fff' }, files: {} });
@@ -29,15 +40,15 @@ describe('Learning Studio canvas scene adapter', () => {
     expect(scene.appState).not.toHaveProperty('scrollX');
   });
 
-  it('rejects embedded images and external embeds with actionable messages', () => {
-    expect(() => serializeCanvasScene([image], {}, {})).toThrow(/Images cannot be added/);
-    expect(() => serializeCanvasScene([{ ...rectangle, type: 'embeddable' } as ExcalidrawElement], {}, {})).toThrow(/External embeds/);
+  it('rejects embedded images and external embeds with actionable messages', async () => {
+    await expect(serializeCanvasScene([image], {}, {})).rejects.toThrow(/Images cannot be added/);
+    await expect(serializeCanvasScene([{ ...rectangle, type: 'embeddable' } as ExcalidrawElement], {}, {})).rejects.toThrow(/External embeds/);
     expect(serializer).not.toHaveBeenCalled();
   });
 
-  it('surfaces non-image serialization failures without relabeling them as images', () => {
+  it('surfaces non-image serialization failures without relabeling them as images', async () => {
     serializer.mockImplementation(() => { throw new Error('Scene serializer failed'); });
-    expect(() => serializeCanvasScene([rectangle], {}, {})).toThrow('Scene serializer failed');
+    await expect(serializeCanvasScene([rectangle], {}, {})).rejects.toThrow('Scene serializer failed');
   });
 
   it('parses valid scenes defensively and reports invalid data', () => {

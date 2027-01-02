@@ -2,6 +2,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 
 import { ArrowLeft, Check, Clock3, CloudOff, LoaderCircle } from 'lucide-react';
 
+import { Button } from '@/components/ui/primitives/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/primitives/dialog';
 import { isAnswered, type FormItem, type ItemDraft } from '@/features/learning/quizzes/items/itemResponse';
 import { moveRoving } from '@/features/learning/quizzes/items/roving';
@@ -58,8 +59,8 @@ export function ConfirmDialog({ open, title, body, confirmLabel, pending, onConf
       <DialogTitle asChild><h3 className="font-sans text-base font-semibold tracking-tight text-text-primary">{title}</h3></DialogTitle>
       <DialogDescription asChild><p className="mt-2 text-sm leading-6 text-text-secondary">{body}</p></DialogDescription>
       <div className="mt-5 flex justify-end gap-2">
-        <button type="button" autoFocus onClick={onCancel} className={quietPill}>Keep working</button>
-        <button type="button" disabled={pending} onClick={onConfirm} className={primaryPill}>{pending ? 'Saving…' : confirmLabel}</button>
+        <Button type="button" variant="outline" size="sm" autoFocus onClick={onCancel}>Keep working</Button>
+        <Button type="button" size="sm" disabled={pending} onClick={onConfirm}>{pending ? 'Saving…' : confirmLabel}</Button>
       </div>
     </DialogContent>}
   </Dialog>;

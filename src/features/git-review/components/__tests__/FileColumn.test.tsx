@@ -212,7 +212,7 @@ describe('FileColumn’s header', () => {
     state.query = { data: undefined, isPending: true, isError: false, error: null, refetch: state.refetch };
     const { unmount } = column({ file: fileFixture('src/a.rs', { added: 9, removed: 2 }) });
     expect(screen.getByText(lineStats(9, 2))).toBeInTheDocument();
-    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading diff' })).toBeInTheDocument();
     unmount();
     column({ file: fileFixture('src/a.rs', { added: null, removed: null }) });
     expect(screen.queryByText(/^\+/)).toBeNull();
@@ -343,10 +343,23 @@ describe('FileColumn’s body', () => {
     expect(state.refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('shows a binary file as sizes and blobs, not as text', () => {
+  it('shows a non-image binary file as sizes and blobs, not as text', () => {
+    loaded({ base: side({ text: null, binary: true, size: 2048 }), head: side({ text: null, binary: true, size: 4096 }) });
+    column({ file: fileFixture('archive.bin', { binary: true, oldBlob: 'a'.repeat(40), newBlob: 'b'.repeat(40) }) });
+    expect(screen.getByText('Binary file')).toBeInTheDocument();
+    expect(screen.getByText(`Old: 2 KB · ${'a'.repeat(10)}`)).toBeInTheDocument();
+    expect(screen.getByText(`New: 4 KB · ${'b'.repeat(10)}`)).toBeInTheDocument();
+    expect(screen.queryByTestId('diff')).toBeNull();
+    expect(screen.getByText('Binary')).toBeInTheDocument();
+  });
+
+  it('shows a binary image file in the image diff viewer with side-by-side, swipe, and onion-skin modes', () => {
     loaded({ base: side({ text: null, binary: true, size: 2048 }), head: side({ text: null, binary: true, size: 4096 }) });
     column({ file: fileFixture('logo.png', { binary: true, oldBlob: 'a'.repeat(40), newBlob: 'b'.repeat(40) }) });
-    expect(screen.getByText('Binary file')).toBeInTheDocument();
+    expect(screen.getByTestId('binary-image-diff')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Side-by-side' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Swipe' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Onion-skin' })).toBeInTheDocument();
     expect(screen.getByText(`Old: 2 KB · ${'a'.repeat(10)}`)).toBeInTheDocument();
     expect(screen.getByText(`New: 4 KB · ${'b'.repeat(10)}`)).toBeInTheDocument();
     expect(screen.queryByTestId('diff')).toBeNull();

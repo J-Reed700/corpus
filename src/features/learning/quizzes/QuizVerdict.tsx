@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import { Check, Circle, CircleDot, CirclePause, LoaderCircle, Sparkles, TriangleAlert, UserCheck, X } from 'lucide-react';
+import { Check, CheckCircle2, Circle, CircleDot, CirclePause, LoaderCircle, TriangleAlert, UserCheck, X } from 'lucide-react';
 
 import type { Tone, Words } from '@/features/learning/quizzes/quizCopy';
 
@@ -8,7 +8,7 @@ const toneStyle: Record<Tone, { icon: ReactNode; chip: string; text: string }> =
   passed: { icon: <Check size={14} strokeWidth={2.5} />, chip: 'bg-success-muted text-success-fg', text: 'text-success-fg' },
   notPassed: { icon: <X size={14} strokeWidth={2.5} />, chip: 'bg-danger-muted text-danger-fg', text: 'text-danger-fg' },
   partial: { icon: <CircleDot size={14} />, chip: 'bg-warning-muted text-warning-fg', text: 'text-warning-fg' },
-  provisional: { icon: <Sparkles size={14} />, chip: 'bg-accent-muted text-accent', text: 'text-accent' },
+  provisional: { icon: <CheckCircle2 size={14} />, chip: 'bg-accent-muted text-accent', text: 'text-accent' },
   pending: { icon: <LoaderCircle size={14} className="animate-spin motion-reduce:animate-none" />, chip: 'bg-accent-muted text-accent', text: 'text-accent' },
   paused: { icon: <CirclePause size={14} />, chip: 'bg-accent-muted text-accent', text: 'text-accent' },
   warning: { icon: <TriangleAlert size={14} />, chip: 'bg-warning-muted text-warning-fg', text: 'text-warning-fg' },

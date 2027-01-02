@@ -71,7 +71,7 @@ export function SearchPreviewPane({
         />
       </div>
 
-      <h2 className="mt-3.5 font-serif text-[21px] font-medium leading-[1.22] tracking-[-0.02em] text-text-primary [font-optical-sizing:auto] [font-variation-settings:'opsz'_28]">
+      <h2 className="mt-3.5 font-sans text-lg font-semibold leading-snug tracking-[-0.015em] text-text-primary">
         {meta.displayTitle}
       </h2>
 

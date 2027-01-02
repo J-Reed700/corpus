@@ -100,7 +100,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
                 htmlFor={checkboxId}
                 className={cn(
                   'flex h-4 w-4 items-center justify-center rounded-sm border transition-[background-color,border-color,box-shadow] duration-fast',
-                  'peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-bg',
+                  'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring',
                   isFilled
                     ? 'border-accent bg-accent text-accent-fg shadow-none'
                     : hasError

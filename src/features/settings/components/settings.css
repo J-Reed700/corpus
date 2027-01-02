@@ -79,10 +79,10 @@
   border-radius: var(--radius-md);
 }
 
-/* A miniature of the app (sidebar + warm canvas + elevated card).
-   Light depicts Sourcework warm stone (#efeae2 / #ffffff) + copper (#9b4431);
-   Dark depicts Sourcework warm obsidian (#141210 / #24211e) + copper (#d98c6c).
-   The System card stacks both and clips the dark one to the right half. */
+/* A miniature of the app (sidebar + canvas + elevated card) driven purely by
+   semantic CSS custom properties so it tracks the active preset without
+   hardcoded hex drift. The System card stacks light and dark scenes and clips
+   the dark half to the right. */
 .theme-preview {
   position: relative;
   display: block;
@@ -93,30 +93,45 @@
   isolation: isolate;
 }
 .theme-preview-scene {
+  --preview-ink: 30 12% 18%;
+  --preview-shadow: 30 43% 11%;
+  --preview-bevel: 0 0% 100%;
   position: absolute;
   inset: 0;
   display: flex;
-  background: #faf7f2;
+  background: hsl(var(--bg));
+}
+[data-preset='obsidian'] .theme-preview-scene {
+  --preview-ink: 232 18% 18%;
+  --preview-shadow: 234 26% 10%;
+}
+[data-preset='nordic'] .theme-preview-scene {
+  --preview-ink: 206 20% 18%;
+  --preview-shadow: 206 30% 10%;
+}
+[data-preset='rosewood'] .theme-preview-scene {
+  --preview-ink: 352 16% 18%;
+  --preview-shadow: 352 24% 11%;
 }
 .theme-preview-sidebar {
   width: 28%;
   padding: 0.55rem 0.32rem;
-  background: #efeae2;
-  border-right: 1px solid rgb(40 28 16 / 0.09);
+  background: hsl(var(--chrome));
+  border-right: 1px solid hsl(var(--preview-ink) / 0.1);
 }
 .theme-preview-sidebar > span {
   display: block;
   height: 4px;
   margin-bottom: 6px;
   border-radius: 2px;
-  background: rgb(72 64 56 / 0.22);
+  background: hsl(var(--preview-ink) / 0.22);
 }
 .theme-preview-sidebar > span:first-child {
   height: 7px;
   margin-bottom: 7px;
   border-radius: 3px;
-  background: #ffffff;
-  box-shadow: 0 1px 2px rgb(40 28 16 / 0.08), 0 0 0 1px rgb(40 28 16 / 0.08);
+  background: hsl(var(--surface));
+  box-shadow: 0 1px 2px hsl(var(--preview-shadow) / 0.08), 0 0 0 1px hsl(var(--preview-ink) / 0.08);
 }
 .theme-preview-page {
   flex: 1;
@@ -130,52 +145,60 @@
   display: block;
   padding: 0.5rem 0.5rem 0.4rem;
   border-radius: 6px;
-  background: #ffffff;
-  border: 1px solid rgb(40 28 16 / 0.08);
-  box-shadow: 0 1px 2px rgb(40 28 16 / 0.05);
+  background: hsl(var(--surface));
+  border: 1px solid hsl(var(--preview-ink) / 0.08);
+  box-shadow: 0 1px 2px hsl(var(--preview-shadow) / 0.05);
 }
 .theme-preview-card > span {
   display: block;
   height: 4px;
   margin-bottom: 6px;
   border-radius: 2px;
-  background: rgb(72 64 56 / 0.16);
+  background: hsl(var(--preview-ink) / 0.16);
 }
 .theme-preview-card > span:first-child {
   width: 56%;
   height: 6px;
   margin-bottom: 10px;
   border-radius: 3px;
-  background: #9b4431;
+  background: hsl(var(--accent));
 }
 .theme-preview-card > span:last-child {
   width: 74%;
   margin-bottom: 0;
 }
 .theme-preview-scene[data-scene='dark'] {
-  background: #1c1917;
+  --preview-ink: 36 24% 92%;
+  --preview-shadow: 0 0% 0%;
+  --preview-bevel: 36 100% 95%;
+}
+[data-preset='obsidian'] .theme-preview-scene[data-scene='dark'] {
+  --preview-ink: 230 22% 93%;
+  --preview-bevel: 232 65% 96%;
+}
+[data-preset='nordic'] .theme-preview-scene[data-scene='dark'] {
+  --preview-ink: 200 24% 92%;
+  --preview-bevel: 200 70% 96%;
+}
+[data-preset='rosewood'] .theme-preview-scene[data-scene='dark'] {
+  --preview-ink: 352 20% 92%;
+  --preview-bevel: 354 60% 96%;
 }
 .theme-preview-scene[data-scene='dark'] .theme-preview-sidebar {
-  background: #141210;
-  border-right-color: rgb(245 239 230 / 0.08);
+  border-right-color: hsl(var(--preview-ink) / 0.09);
 }
 .theme-preview-scene[data-scene='dark'] .theme-preview-sidebar > span {
-  background: rgb(196 188 178 / 0.22);
+  background: hsl(var(--preview-ink) / 0.22);
 }
 .theme-preview-scene[data-scene='dark'] .theme-preview-sidebar > span:first-child {
-  background: #24211e;
-  box-shadow: inset 0 1px 0 rgb(255 245 230 / 0.08), 0 0 0 1px rgb(245 239 230 / 0.1);
+  box-shadow: inset 0 1px 0 hsl(var(--preview-bevel) / 0.08), 0 0 0 1px hsl(var(--preview-ink) / 0.1);
 }
 .theme-preview-scene[data-scene='dark'] .theme-preview-card {
-  background: #24211e;
-  border-color: rgb(245 239 230 / 0.08);
-  box-shadow: inset 0 1px 0 rgb(255 245 230 / 0.05), 0 4px 10px -4px rgb(0 0 0 / 0.6);
+  border-color: hsl(var(--preview-ink) / 0.09);
+  box-shadow: inset 0 1px 0 hsl(var(--preview-bevel) / 0.05), 0 4px 10px -4px hsl(var(--preview-shadow) / 0.6);
 }
 .theme-preview-scene[data-scene='dark'] .theme-preview-card > span {
-  background: rgb(245 239 230 / 0.16);
-}
-.theme-preview-scene[data-scene='dark'] .theme-preview-card > span:first-child {
-  background: #d98c6c;
+  background: hsl(var(--preview-ink) / 0.16);
 }
 /* Each half is clipped to its side (the light one 1px past the seam, under the
    dark) so neither scene's antialiased edge bleeds around the other. */

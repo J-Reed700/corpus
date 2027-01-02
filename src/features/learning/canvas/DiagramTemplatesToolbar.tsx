@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 
-import { Brain, Check, ChevronDown, Columns2, Copy, FileText, GitCompare, GitFork, Network, Sparkles, X } from 'lucide-react';
+import { Brain, Check, CheckCircle2, ChevronDown, Columns2, Copy, FileText, GitCompare, GitFork, Network, X } from 'lucide-react';
 
 import { MermaidFigure } from '@/components/TiptapEditor/mermaid/MermaidFigure';
 import { canvasTextOutline, type CanvasScene } from '@/features/learning/canvas/canvasScene';
@@ -72,8 +72,8 @@ export function DiagramTemplatesToolbar({
       source: 'Sourcework Learning Studio',
       elements: [...elements],
       appState: {
-        // Excalidraw inverts the canvas in dark mode, so a dark colour here would come out light.
-        viewBackgroundColor: '#ffffff',
+        // Inherit Sourcework's bridged `--default-bg-color` surface token cleanly in both light & dark themes.
+        viewBackgroundColor: 'transparent',
         theme: resolvedTheme,
       },
       files: {},
@@ -132,7 +132,7 @@ export function DiagramTemplatesToolbar({
 
           {appliedTemplate && (
             <span role="status" className="inline-flex items-center gap-1 text-xxs font-medium text-success-fg">
-              <Sparkles size={12} /> Applied {appliedTemplate} to canvas
+              <CheckCircle2 size={12} aria-hidden="true" /> Applied {appliedTemplate} to canvas
             </span>
           )}
         </div>

@@ -180,7 +180,7 @@ describe('DiagramTemplatesToolbar component', () => {
     expect(screen.getByText(/Applied Concept Map to canvas/)).toBeVisible();
   });
 
-  it('keeps a white canvas in dark mode, where Excalidraw inverts it', async () => {
+  it('uses a transparent canvas background so the semantic theme bridge paints light and dark surfaces', async () => {
     const user = userEvent.setup();
     render(
       <DiagramTemplatesToolbar
@@ -194,7 +194,7 @@ describe('DiagramTemplatesToolbar component', () => {
     await user.click(screen.getByRole('button', { name: /Concept Map/ }));
 
     const [sceneJson] = onApplyTemplate.mock.calls[0] as [string, string[], number];
-    expect(parseCanvasScene(sceneJson).appState.viewBackgroundColor).toBe('#ffffff');
+    expect(parseCanvasScene(sceneJson).appState.viewBackgroundColor).toBe('transparent');
   });
 
   it('toggles side-by-side reference drawer and displays lesson text and objective', async () => {

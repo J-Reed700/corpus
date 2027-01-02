@@ -62,11 +62,22 @@ export interface ExplorerHighlight {
   nonce: number;
 }
 
+/** An open file tab in Explorer's tab bar. */
+export interface ExplorerTab {
+  path: string;
+  /** Pinned tabs stay leftmost and keep their close affordance behind unpin. */
+  pinned: boolean;
+  /** Preview tabs render in italics and are replaced when another preview file opens. */
+  preview: boolean;
+}
+
 export interface ExplorerState {
   root: ExplorerRoot | null;
   /** Directories open in the tree, as scope-relative paths. */
   expanded: ReadonlySet<string>;
   openPath: string | null;
+  /** Open tabs for the current folder. */
+  openTabs: readonly ExplorerTab[];
   /** Files opened before the one on screen, the most recent last. */
   back: readonly string[];
   /** Files left by going back, the next one last. */
@@ -96,9 +107,14 @@ export interface ExplorerState {
   syncRootName: (_rootPath: string, _name: string) => void;
   toggleExpanded: (_path: string) => void;
   setExpanded: (_path: string, _open: boolean) => void;
-  openFile: (_path: string) => void;
+  openFile: (_path: string, _options?: { preview?: boolean }) => void;
   /** Open a file with the folders above it expanded, as a link from another page does. */
   showFile: (_path: string) => void;
+  /** Promotes a preview tab to permanent or toggles pinned status. */
+  pinTab: (_path: string) => void;
+  togglePinTab: (_path: string) => void;
+  /** Closes an open tab (confirming unsaved changes if active/dirty). */
+  closeTab: (_path: string) => void;
   /** Reopen the file before this one, as a browser's Back does. */
   goBack: () => void;
   /** Reopen the file Back left, until another file is opened. */
@@ -268,10 +284,36 @@ function afterUnsaved(state: ExplorerState, change: () => void, leaves: 'file' |
   );
 }
 
+/** Inserts or promotes a file in `openTabs`, keeping pinned tabs grouped on the left. */
+function upsertTab(tabs: readonly ExplorerTab[], path: string, preview: boolean): readonly ExplorerTab[] {
+  const existingIdx = tabs.findIndex((tab) => tab.path === path);
+  if (existingIdx >= 0) {
+    const existing = tabs[existingIdx]!;
+    if (!preview && existing.preview) {
+      return tabs.map((tab, idx) => (idx === existingIdx ? { ...tab, preview: false } : tab));
+    }
+    return tabs;
+  }
+  if (preview) {
+    const previewIdx = tabs.findIndex((tab) => tab.preview && !tab.pinned);
+    if (previewIdx >= 0) {
+      return tabs.map((tab, idx) => (idx === previewIdx ? { path, pinned: false, preview: true } : tab));
+    }
+  }
+  return [...tabs, { path, pinned: false, preview }];
+}
+
+function orderTabs(tabs: readonly ExplorerTab[]): ExplorerTab[] {
+  const pinned = tabs.filter((tab) => tab.pinned);
+  const rest = tabs.filter((tab) => !tab.pinned);
+  return [...pinned, ...rest];
+}
+
 export const useExplorerStore = create<ExplorerState>((set, get) => ({
   root: readStoredRoot(),
   expanded: new Set<string>(),
   openPath: null,
+  openTabs: [],
   back: [],
   forward: [],
   selection: null,
@@ -291,7 +333,18 @@ export const useExplorerStore = create<ExplorerState>((set, get) => ({
       () => {
         write(ROOT_KEY, root ? root.root : null);
         // Paths are relative to the root, so nothing about the old view carries over.
-        set({ root, expanded: new Set(), openPath: null, back: [], forward: [], selection: null, highlight: null, aliases: {}, editing: false });
+        set({
+          root,
+          expanded: new Set(),
+          openPath: null,
+          openTabs: [],
+          back: [],
+          forward: [],
+          selection: null,
+          highlight: null,
+          aliases: {},
+          editing: false,
+        });
       },
       'folder',
     );
@@ -318,34 +371,106 @@ export const useExplorerStore = create<ExplorerState>((set, get) => ({
     set({ expanded });
   },
 
-  openFile: (cited) => {
+  openFile: (cited, options) => {
     const path = get().aliases[cited] ?? cited;
-    if (get().openPath === path) return;
-    void afterUnsaved(get(), () => set({ ...leaving(get()), openPath: path, selection: null, highlight: null }));
-  },
-
-  showFile: (cited) => {
-    const path = get().aliases[cited] ?? cited;
-    const expanded = withAncestors(get().expanded, path);
+    const preview = options?.preview ?? false;
     if (get().openPath === path) {
-      if (expanded !== get().expanded) set({ expanded });
+      if (!preview) {
+        const currentTabs = get().openTabs;
+        const nextTabs = upsertTab(currentTabs, path, false);
+        if (nextTabs !== currentTabs) set({ openTabs: nextTabs });
+      }
       return;
     }
     void afterUnsaved(get(), () =>
-      set({ ...leaving(get()), expanded: withAncestors(get().expanded, path), openPath: path, selection: null, highlight: null }),
+      set((state) => ({
+        ...leaving(state),
+        openPath: path,
+        openTabs: upsertTab(state.openTabs, path, preview),
+        selection: null,
+        highlight: null,
+      })),
     );
+  },
+
+  showFile: (cited) => {
+    const state = get();
+    const path = state.aliases[cited] ?? cited;
+    const expanded = withAncestors(state.expanded, path);
+    if (state.openPath === path) {
+      const nextTabs = upsertTab(state.openTabs, path, false);
+      if (expanded !== state.expanded || nextTabs !== state.openTabs) {
+        set({ expanded, openTabs: nextTabs });
+      }
+      return;
+    }
+    void afterUnsaved(get(), () =>
+      set((current) => ({
+        ...leaving(current),
+        expanded: withAncestors(current.expanded, path),
+        openPath: path,
+        openTabs: upsertTab(current.openTabs, path, false),
+        selection: null,
+        highlight: null,
+      })),
+    );
+  },
+
+  pinTab: (path) => {
+    set((state) => ({
+      openTabs: state.openTabs.map((tab) => (tab.path === path ? { ...tab, preview: false } : tab)),
+    }));
+  },
+
+  togglePinTab: (path) => {
+    set((state) => ({
+      openTabs: orderTabs(
+        state.openTabs.map((tab) =>
+          tab.path === path ? { ...tab, pinned: !tab.pinned, preview: false } : tab,
+        ),
+      ),
+    }));
+  },
+
+  closeTab: (path) => {
+    const state = get();
+    const index = state.openTabs.findIndex((tab) => tab.path === path);
+    if (index < 0) return;
+    const doClose = () => {
+      set((current) => {
+        const idx = current.openTabs.findIndex((tab) => tab.path === path);
+        if (idx < 0) return current;
+        const remaining = current.openTabs.filter((tab) => tab.path !== path);
+        if (current.openPath !== path) {
+          return { openTabs: remaining };
+        }
+        const nextOpen = remaining[Math.min(idx, remaining.length - 1)]?.path ?? null;
+        return {
+          openTabs: remaining,
+          openPath: nextOpen,
+          selection: null,
+          highlight: null,
+        };
+      });
+    };
+    if (state.openPath === path) {
+      void afterUnsaved(state, doClose, 'file');
+    } else {
+      doClose();
+    }
   },
 
   goBack: () => {
     if (!get().back[get().back.length - 1]) return;
     void afterUnsaved(get(), () => {
-      const { back, forward, openPath, expanded } = get();
+      const { back, forward, openPath, expanded, openTabs } = get();
       const path = back[back.length - 1];
       if (!path) return;
       set({
         back: back.slice(0, -1),
         forward: openPath ? [...forward, openPath] : forward,
         openPath: path,
+        openTabs: upsertTab(openTabs, path, false),
         expanded: withAncestors(expanded, path),
         selection: null,
         highlight: null,
@@ -356,13 +481,14 @@ export const useExplorerStore = create<ExplorerState>((set, get) => ({
   goForward: () => {
     if (!get().forward[get().forward.length - 1]) return;
     void afterUnsaved(get(), () => {
-      const { back, forward, openPath, expanded } = get();
+      const { back, forward, openPath, expanded, openTabs } = get();
       const path = forward[forward.length - 1];
       if (!path) return;
       set({
         back: openPath ? [...back, openPath] : back,
         forward: forward.slice(0, -1),
         openPath: path,
+        openTabs: upsertTab(openTabs, path, false),
         expanded: withAncestors(expanded, path),
         selection: null,
         highlight: null,
@@ -371,14 +497,19 @@ export const useExplorerStore = create<ExplorerState>((set, get) => ({
   },
 
   retarget: (from, to) => {
-    const { openPath, highlight, expanded, aliases } = get();
+    const { openPath, openTabs, highlight, expanded, aliases } = get();
     if (openPath !== from || from === to) return;
     // A remembered file that has since gone points its citers at the new one.
     const remembered = Object.fromEntries(
       Object.entries(aliases).map(([cited, file]) => [cited, file === from ? to : file]),
     );
+    const hasTo = openTabs.some((tab) => tab.path === to);
+    const nextTabs = hasTo
+      ? openTabs.filter((tab) => tab.path !== from)
+      : openTabs.map((tab) => (tab.path === from ? { ...tab, path: to } : tab));
     set({
       openPath: to,
+      openTabs: nextTabs,
       expanded: withAncestors(expanded, to),
       highlight: highlight?.path === from ? { ...highlight, path: to } : highlight,
       aliases: { ...remembered, [from]: to },
@@ -387,7 +518,14 @@ export const useExplorerStore = create<ExplorerState>((set, get) => ({
 
   setSelection: (selection) => set({ selection }),
 
-  setEditing: (editing) => set({ editing }),
+  setEditing: (editing) =>
+    set((state) => ({
+      editing,
+      openTabs:
+        editing && state.openPath
+          ? state.openTabs.map((tab) => (tab.path === state.openPath ? { ...tab, preview: false } : tab))
+          : state.openTabs,
+    })),
 
   toggleWrap: () => {
     const wrap = !get().wrap;
@@ -403,6 +541,7 @@ export const useExplorerStore = create<ExplorerState>((set, get) => ({
       nonce += 1;
       set({
         expanded,
+        openTabs: upsertTab(get().openTabs, path, false),
         // A selection belongs to the file it was made in.
         ...(get().openPath === path ? {} : { ...leaving(get()), openPath: path, selection: null }),
         highlight: { path, range, nonce },

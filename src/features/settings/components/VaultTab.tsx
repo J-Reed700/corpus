@@ -2,7 +2,13 @@
  * Vault settings — the plain-markdown mirror of your notes on disk.
  */
 
-import { Button, PageHeader, SettingsRow, SettingsSection, Switch } from '@/components/ui';
+import { useState } from 'react';
+
+import { FolderOpen } from 'lucide-react';
+
+import { Badge, Button, PageHeader, SettingsRow, SettingsSection, Switch } from '@/components/ui';
+import { isMacOS } from '@/config/shortcuts';
+import { useApi } from '@/contexts/ApiContext';
 import {
   useSettingsQuery,
   useUpdateSettingsMutation,
@@ -15,9 +21,11 @@ import { SWITCH_CLASS } from './settingsStyles';
 import { usePickDirectoryDialog } from '../hooks/usePickDirectoryDialog';
 
 export function VaultTab() {
+  const api = useApi();
   const { data: settings, isLoading } = useSettingsQuery();
   const updateSettingsMutation = useUpdateSettingsMutation();
   const { isPicking, pickDirectory } = usePickDirectoryDialog();
+  const [watchRestartNotice, setWatchRestartNotice] = useState(false);
 
   const vault = settings?.vault;
   const vaultPath = vault?.vaultPath ?? '';
@@ -26,6 +34,21 @@ export function VaultTab() {
 
   const isSyncing = isLoading;
   const isSaving = updateSettingsMutation.isPending;
+  const revealLabel = isMacOS() ? 'Reveal in Finder' : 'Open folder';
+
+  const handleRevealFolder = async () => {
+    const targetPath = vaultPath || '~/Sourcework';
+    try {
+      const result = await api.showInFolder(targetPath);
+      if (!result.ok) {
+        toast.error("Couldn't open vault folder", { message: result.error });
+      }
+    } catch (error) {
+      toast.error("Couldn't open vault folder", {
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
+  };
 
   const handlePickFolder = async () => {
     const selected = await pickDirectory('Select Vault Folder');
@@ -75,10 +98,12 @@ export function VaultTab() {
   };
 
   const handleWatchChange = (next: boolean) => {
+    setWatchRestartNotice(true);
     updateSettingsMutation.mutate(
       { category: 'vault', updates: { watchExternalChanges: next } },
       {
         onError: (error) => {
+          setWatchRestartNotice(false);
           toast.error("Couldn't toggle external watcher", { message: error.message });
         },
       },
@@ -94,10 +119,20 @@ export function VaultTab() {
 
       <SettingsSection title="Folder">
         <SettingsRow label="Path" stacked>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="min-w-0 flex-1 truncate font-mono text-xs text-text-primary">
               {vaultPath || '~/Sourcework'}
             </span>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleAsyncEvent(handleRevealFolder)}
+              disabled={isSyncing}
+              className="gap-1.5"
+            >
+              <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
+              {revealLabel}
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -138,13 +173,18 @@ export function VaultTab() {
           label="Watch for external edits"
           hint="Takes effect on next launch."
         >
-          <Switch
-            className={SWITCH_CLASS}
-            checked={watchExternal}
-            disabled={isSaving || isSyncing}
-            onCheckedChange={handleWatchChange}
-            aria-label="Watch for external edits"
-          />
+          <div className="flex items-center gap-2.5">
+            {watchRestartNotice ? (
+              <Badge variant="warning">Takes effect after restart</Badge>
+            ) : null}
+            <Switch
+              className={SWITCH_CLASS}
+              checked={watchExternal}
+              disabled={isSaving || isSyncing}
+              onCheckedChange={handleWatchChange}
+              aria-label="Watch for external edits"
+            />
+          </div>
         </SettingsRow>
       </SettingsSection>
 

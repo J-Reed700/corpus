@@ -198,4 +198,33 @@ describe('ReferenceInbox selection', () => {
     ).toHaveTextContent('Second reference');
     expect(screen.getByTestId('search')).toHaveTextContent('referenceId=bm_2');
   });
+
+  it('supports j/k and ArrowDown/ArrowUp keyboard triage across references', async () => {
+    renderInbox();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent('referenceId=bm_1'),
+    );
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent('referenceId=bm_2'),
+    );
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent('referenceId=bm_1'),
+    );
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    });
+    await waitFor(() =>
+      expect(screen.getByTestId('search')).toHaveTextContent('referenceId=bm_2'),
+    );
+  });
 });

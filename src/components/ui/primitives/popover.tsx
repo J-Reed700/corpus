@@ -11,10 +11,15 @@ const PopoverTrigger = PopoverPrimitive.Trigger
 const PopoverAnchor = PopoverPrimitive.Anchor
 
 const surfaceTokens = [
-  '--bg', '--surface', '--surface-raised', '--surface-sunken', '--surface-overlay',
-  '--border-subtle', '--border-default', '--border-strong', '--text-primary',
-  '--text-secondary', '--text-tertiary', '--text-muted', '--accent', '--accent-hover',
-  '--accent-muted', '--accent-fg', '--ring',
+  '--chrome', '--chrome-glass', '--bg', '--surface', '--surface-raised',
+  '--surface-sunken', '--surface-overlay', '--border-subtle', '--border-default',
+  '--border-strong', '--text-primary', '--text-secondary', '--text-tertiary',
+  '--text-muted', '--text-disabled', '--accent', '--accent-hover',
+  '--accent-muted', '--accent-fg', '--action', '--action-hover', '--action-fg',
+  '--success', '--success-muted', '--success-fg', '--success-on-solid',
+  '--warning', '--warning-muted', '--warning-fg', '--warning-on-solid',
+  '--danger', '--danger-muted', '--danger-fg', '--danger-on-solid',
+  '--ring', '--overlay', '--highlight', '--shadow-tint', '--bevel-tint',
 ]
 
 const PopoverContent = React.forwardRef<
@@ -28,15 +33,19 @@ const PopoverContent = React.forwardRef<
 >(({ className, align = "center", sideOffset = 6, portalContainer, inheritThemeFrom, style, ...props }, ref) => {
   const [tokens, setTokens] = React.useState<React.CSSProperties>({})
   React.useLayoutEffect(() => {
-    if (!inheritThemeFrom) return
+    if (!inheritThemeFrom) {
+      setTokens({})
+      return
+    }
     const update = () => {
       const computed = getComputedStyle(inheritThemeFrom)
       setTokens(Object.fromEntries(surfaceTokens.map((token) => [token, computed.getPropertyValue(token)])) as React.CSSProperties)
     }
     update()
     const observer = new MutationObserver(update)
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] })
-    observer.observe(inheritThemeFrom, { attributes: true, attributeFilter: ['class', 'data-theme', 'style'] })
+    const attrs = ['class', 'data-theme', 'data-preset', 'style']
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: attrs })
+    observer.observe(inheritThemeFrom, { attributes: true, attributeFilter: attrs })
     return () => observer.disconnect()
   }, [inheritThemeFrom])
   return (
@@ -47,7 +56,7 @@ const PopoverContent = React.forwardRef<
         sideOffset={sideOffset}
         style={{ ...tokens, ...style }}
         className={cn(
-          "surface-pop z-50 w-72 rounded-xl bg-surface-overlay p-4 text-sm text-text-primary shadow-lg outline-hidden",
+          "surface-pop z-[var(--z-popover)] w-72 rounded-xl bg-surface-overlay p-4 text-sm text-text-primary shadow-lg outline-hidden",
           className
         )}
         {...props}

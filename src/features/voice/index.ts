@@ -1,2 +1,2 @@
-export { VOICE_STATUS, VoiceButton } from './components/VoiceButton';
+export { VOICE_STATUS, VoiceButton, VoiceTranscriptPill, VoiceWaveform } from './components/VoiceButton';
 export { useVoiceConversation } from './hooks/useVoiceConversation';

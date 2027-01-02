@@ -1,9 +1,9 @@
-/* The code palette, shared by every CodeMirror view in the app (the Explorer
-   file view, the Studio lab editor). A view sets only what its surface needs,
-   e.g. its own `--code-bg`, on its wrapper. Contrast is at least 4.5:1 on the
-   page and on a referenced line. */
+/* The code palette, shared by every CodeMirror view in the app (Explorer,
+   Git Review diffs, Learning Studio, Merge Compare). Single source of truth:
+   every token clears >= 4.5:1 contrast on both the base surface and diff tints. */
 :root {
   --code-bg: hsl(var(--bg));
+  --code-gutter-bg: var(--code-bg);
   --code-fg: hsl(var(--text-primary));
   --code-panel: hsl(var(--surface-raised));
   --code-control: hsl(var(--surface));
@@ -17,25 +17,25 @@
   --code-match-fg: hsl(var(--text-primary));
 
   --code-identifier: hsl(var(--text-primary));
-  --code-keyword: #7241b8;
+  --code-keyword: #7140b6;
   --code-keyword-weight: 400;
   --code-function: #165d9c;
-  --code-type: #15735b;
-  --code-property: #0b6576;
-  --code-tag: #a62d5e;
-  --code-string: #a34822;
-  --code-number: #91438a;
-  --code-regexp: #b0302a;
-  --code-escape: #0b6576;
-  --code-meta: #6e6200;
-  --code-comment: hsl(var(--text-muted));
-  --code-punctuation: #56657a;
+  --code-type: #136751;
+  --code-property: #0b6374;
+  --code-tag: #a42d5d;
+  --code-string: #95421f;
+  --code-number: #893f82;
+  --code-regexp: #a92e28;
+  --code-escape: #0b6374;
+  --code-meta: #665b00;
+  --code-comment: #5f5a56;
+  --code-punctuation: #4e5c6f;
   --code-heading: #165d9c;
-  --code-link: #0b6576;
-  --code-inserted: hsl(var(--success-fg));
+  --code-link: #0b6374;
+  --code-inserted: hsl(152 62% 24%);
   --code-deleted: hsl(var(--danger-fg));
   --code-changed: hsl(var(--warning-fg));
-  --code-invalid: #b42318;
+  --code-invalid: #ab2016;
 }
 
 .dark,
@@ -50,22 +50,40 @@
   --code-regexp: #ff9e8f;
   --code-escape: #74c7d8;
   --code-meta: #d6c86a;
+  --code-comment: #b2aeaa;
   --code-punctuation: #a5b4c3;
   --code-heading: #8fc5ff;
   --code-link: #74c7d8;
-  --code-invalid: #ff8a84;
+  --code-inserted: hsl(var(--success-fg));
+  --code-deleted: hsl(0 78% 77%);
+  --code-invalid: #ff918b;
 }
 
-/* The find bar of a read-only view (findPanel.ts): one row, app controls. */
+/* The find & replace bar (findPanel.ts): compact stacked rows, app controls. */
 .cm-find {
   display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 36px;
-  padding: 0 6px 0 10px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 6px 5px 8px;
   font-family: var(--font-sans);
   font-size: var(--text-xs);
   color: hsl(var(--text-secondary));
+}
+
+.cm-find-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 26px;
+}
+
+.cm-find-replace-row {
+  padding-left: 26px;
+}
+
+.cm-find-replace-row[hidden],
+.cm-find-toggle[hidden] {
+  display: none;
 }
 
 .cm-find-field {
@@ -81,12 +99,13 @@
   border-radius: var(--radius-sm);
   background: hsl(var(--surface));
   box-shadow: var(--shadow-control);
-  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
 
 .cm-find-field:focus-within {
-  border-color: hsl(var(--accent) / 0.6);
-  box-shadow: 0 0 0 3px hsl(var(--accent) / 0.14);
+  border-color: hsl(var(--ring));
+  outline: 1px solid hsl(var(--ring));
+  outline-offset: -1px;
 }
 
 .cm-find-field[data-invalid] {
@@ -138,6 +157,7 @@
   height: 24px;
   border-radius: var(--radius-sm);
   color: hsl(var(--text-tertiary));
+  cursor: pointer;
   transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
 
@@ -148,6 +168,7 @@
 
 .cm-find-button:disabled {
   opacity: 0.4;
+  cursor: default;
 }
 
 .cm-find-button[aria-pressed='true'] {
@@ -156,7 +177,41 @@
 }
 
 .cm-find-button:focus-visible {
-  outline: 2px solid hsl(var(--ring));
+  outline: 1px solid hsl(var(--ring));
+  outline-offset: 1px;
+}
+
+.cm-find-action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid hsl(var(--border-default));
+  border-radius: var(--radius-sm);
+  background: hsl(var(--surface));
+  color: hsl(var(--text-secondary));
+  font-family: var(--font-sans);
+  font-size: var(--text-xxs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out);
+}
+
+.cm-find-action:hover:not(:disabled) {
+  border-color: hsl(var(--border-strong));
+  color: hsl(var(--text-primary));
+  background: hsl(var(--text-primary) / 0.05);
+}
+
+.cm-find-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.cm-find-action:focus-visible {
+  outline: 1px solid hsl(var(--ring));
   outline-offset: 1px;
 }
 
@@ -168,9 +223,103 @@
   background: hsl(var(--border-default));
 }
 
+/* Go-to-Line bar (gotoLine.ts): compact inline jump prompt (⌘G). */
+.cm-goto-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 6px 0 10px;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  color: hsl(var(--text-secondary));
+}
+
+.cm-goto-line-field {
+  flex: 0 1 220px;
+}
+
+.cm-goto-line-hint {
+  color: hsl(var(--text-muted));
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Sticky scope breadcrumb (scopeBreadcrumb.ts): Lezer AST ancestor trail. */
+.cm-scope-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 24px;
+  padding: 0 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  background: var(--code-bg);
+  color: hsl(var(--text-muted));
+  font-family: var(--font-mono);
+  font-size: var(--text-xxs);
+  line-height: 24px;
+  white-space: nowrap;
+}
+
+.cm-scope-breadcrumb::-webkit-scrollbar {
+  display: none;
+}
+
+.cm-scope-breadcrumb[data-empty='true'] {
+  display: none;
+}
+
+.cm-scope-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  border-radius: var(--radius-xs);
+  color: hsl(var(--text-secondary));
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out);
+}
+
+.cm-scope-crumb:hover {
+  background: hsl(var(--text-primary) / 0.06);
+  color: hsl(var(--text-primary));
+}
+
+.cm-scope-crumb:focus-visible {
+  outline: 1px solid hsl(var(--ring));
+  outline-offset: -1px;
+}
+
+.cm-scope-crumb:last-child {
+  color: hsl(var(--text-primary));
+  font-weight: 500;
+}
+
+.cm-scope-sep {
+  color: hsl(var(--text-muted));
+  opacity: 0.6;
+  user-select: none;
+}
+
+/* Optional contextual font ligatures for JetBrains Mono. */
+.cm-ligatures .cm-content {
+  font-variant-ligatures: contextual;
+  font-feature-settings: 'calt' 1, 'liga' 1;
+}
+
+.cm-no-ligatures .cm-content {
+  font-variant-ligatures: none;
+  font-feature-settings: 'calt' 0, 'liga' 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cm-find-field,
-  .cm-find-button {
+  .cm-find-button,
+  .cm-find-action,
+  .cm-scope-crumb {
     transition: none;
   }
 }

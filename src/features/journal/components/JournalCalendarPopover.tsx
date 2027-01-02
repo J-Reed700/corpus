@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 
-import { CalendarDays } from 'lucide-react';
+import { format } from 'date-fns';
+import { CalendarDays, Plus } from 'lucide-react';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import type { JournalEntrySummary } from '@/features/journal/hooks/useJournalEntries';
@@ -10,6 +11,7 @@ const DayPicker = lazy(() => import('react-day-picker').then((module) => ({ defa
 interface JournalCalendarPopoverProps {
   entries: JournalEntrySummary[];
   onJumpToEntry: (entryId: string) => void;
+  onCreateEntry?: (date: Date) => void;
 }
 
 function startOfDay(date: Date): Date {
@@ -18,26 +20,36 @@ function startOfDay(date: Date): Date {
   return d;
 }
 
+function entryDateIso(entry: JournalEntrySummary): string {
+  return entry.createdAt || entry.updatedAt;
+}
+
 /**
  * Small calendar popover anchored to an icon in the sidebar top rail.
- * Dates with at least one entry are marked; clicking jumps to the first
- * entry from that date.
+ * Dates with at least one entry are marked by `createdAt`; clicking a date
+ * with an entry jumps directly to it, and clicking an empty date offers to
+ * create an entry instead of silently jumping to another day.
  * Spec §7.
  */
-export function JournalCalendarPopover({ entries, onJumpToEntry }: JournalCalendarPopoverProps) {
+export function JournalCalendarPopover({
+  entries,
+  onJumpToEntry,
+  onCreateEntry,
+}: JournalCalendarPopoverProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [emptyDate, setEmptyDate] = useState<Date | null>(null);
 
   const entryDateMap = useMemo(() => {
     const map = new Map<number, string>();
-    // Iterate from oldest to newest so the *first* entry of a day wins.
+    // Iterate from oldest to newest so the *first* entry created on a day wins.
     const sorted = [...entries].sort((a, b) => {
-      const aT = new Date(a.updatedAt).getTime();
-      const bT = new Date(b.updatedAt).getTime();
+      const aT = new Date(entryDateIso(a)).getTime();
+      const bT = new Date(entryDateIso(b)).getTime();
       if (Number.isNaN(aT) || Number.isNaN(bT)) return 0;
       return aT - bT;
     });
     for (const entry of sorted) {
-      const d = new Date(entry.updatedAt);
+      const d = new Date(entryDateIso(entry));
       if (Number.isNaN(d.getTime())) continue;
       const key = startOfDay(d).getTime();
       if (!map.has(key)) map.set(key, entry.id);
@@ -47,28 +59,28 @@ export function JournalCalendarPopover({ entries, onJumpToEntry }: JournalCalend
 
   const datesWithEntries = useMemo(() => [...entryDateMap.keys()].map((ts) => new Date(ts)), [entryDateMap]);
 
+  const handleOpenChange = (open: boolean) => {
+    setIsOpen(open);
+    if (!open) {
+      setEmptyDate(null);
+    }
+  };
+
   const handleSelect = (date: Date | undefined) => {
     if (!date) return;
     const key = startOfDay(date).getTime();
     const direct = entryDateMap.get(key);
     if (direct) {
+      setEmptyDate(null);
       onJumpToEntry(direct);
       setIsOpen(false);
       return;
     }
-    let best: { id: string; diff: number } | null = null;
-    for (const [ts, id] of entryDateMap.entries()) {
-      const diff = Math.abs(ts - key);
-      if (!best || diff < best.diff) best = { id, diff };
-    }
-    if (best) {
-      onJumpToEntry(best.id);
-      setIsOpen(false);
-    }
+    setEmptyDate(date);
   };
 
   return (
-    <Popover open={isOpen} onOpenChange={setIsOpen}>
+    <Popover open={isOpen} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -82,6 +94,7 @@ export function JournalCalendarPopover({ entries, onJumpToEntry }: JournalCalend
       <PopoverContent align="start" className="w-auto rounded-xl p-3">
         {isOpen && <Suspense fallback={<div className="h-[280px] w-[280px]" aria-label="Loading calendar" />}><DayPicker
           mode="single"
+          selected={emptyDate ?? undefined}
           onSelect={handleSelect}
           modifiers={{ hasEntry: datesWithEntries }}
           modifiersClassNames={{
@@ -117,6 +130,28 @@ export function JournalCalendarPopover({ entries, onJumpToEntry }: JournalCalend
             hidden: 'invisible',
           }}
         /></Suspense>}
+        {emptyDate ? (
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-border-subtle pt-2.5 text-xs">
+            <span className="text-text-secondary">
+              No entry for {format(emptyDate, 'MMM d, yyyy')}
+            </span>
+            {onCreateEntry ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const chosen = emptyDate;
+                  setEmptyDate(null);
+                  setIsOpen(false);
+                  onCreateEntry(chosen);
+                }}
+                className="inline-flex shrink-0 items-center gap-1 rounded-md bg-accent-muted px-2 py-1 font-medium text-accent transition-colors duration-fast hover:bg-accent/20 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Plus className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                Create entry
+              </button>
+            ) : null}
+          </div>
+        ) : null}
         <style>{`
           .journal-day-has-entry {
             position: relative;

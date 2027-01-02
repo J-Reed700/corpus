@@ -11,7 +11,7 @@ import type {
   ConversationsState,
 } from '@/shared/conversations/conversationsStore.types';
 import { fetchMemberships } from '@/shared/conversations/memberships';
-import type { Conversation } from '@/types/domain/conversation';
+import type { Conversation, OptimisticMessage, RetrievalTrace, TurnModel, TurnStep } from '@/types/domain/conversation';
 
 import { createConversationLifecycleRegistry } from './lifecycleRegistry';
 import { deriveMessageMetadata } from './messageMetadata';
@@ -22,6 +22,15 @@ import { fetchBookmarks, fetchConversationDetail, fetchConversationList, fetchLi
 
 export { conversationKeys } from '@/shared/conversations/conversationKeys';
 export { MAX_OBSERVED_CONVERSATIONS, MAX_OBSERVED_MEMBERSHIPS } from './useConversationActions';
+
+// ConversationsProvider overlays live streaming slices (`optimisticMessages`,
+// `liveRetrieval`, `liveSteps`, `liveModel`) directly onto the snapshot store
+// so the root controller stays pure and never reads external mutable state
+// inside `useMemo`.
+const EMPTY_OPTIMISTIC_MESSAGES = new Map<string, OptimisticMessage>();
+const EMPTY_LIVE_RETRIEVAL = new Map<string, RetrievalTrace>();
+const EMPTY_LIVE_STEPS = new Map<string, TurnStep[]>();
+const EMPTY_LIVE_MODEL = new Map<string, TurnModel>();
 
 export function useConversationsController(): ConversationsState {
   const api = useApi();
@@ -214,12 +223,7 @@ export function useConversationsController(): ConversationsState {
     }
   }, [clearError, queryError]);
 
-  return useMemo<ConversationsState>(() => {
-    const liveUi = conversationUiStore.getState();
-    const optimisticMessages = activeId && messagesQuery.data
-      ? reconcilePersistedMessages(liveUi.optimisticMessages, activeId, messagesQuery.data)
-      : liveUi.optimisticMessages;
-    return {
+  return useMemo<ConversationsState>(() => ({
       spaces: spacesQuery.data ?? [],
       selectedSpaceId: ui.selectedSpaceId,
       filterMode: ui.filterMode,
@@ -234,14 +238,14 @@ export function useConversationsController(): ConversationsState {
       isLoadingBookmarks: bookmarksQuery.isLoading,
       inFlightGenerations: ui.inFlightGenerations,
       error: ui.error ?? visibleQueryError?.message ?? null,
-      optimisticMessages,
+      optimisticMessages: EMPTY_OPTIMISTIC_MESSAGES,
       lastMessageSources: messageMetadata.sources,
       messageVerification: messageMetadata.verification,
       messageRetrieval: messageMetadata.retrieval,
       messageTurn: messageMetadata.turn,
-      liveRetrieval: liveUi.liveRetrieval,
-      liveSteps: liveUi.liveSteps,
-      liveModel: liveUi.liveModel,
+      liveRetrieval: EMPTY_LIVE_RETRIEVAL,
+      liveSteps: EMPTY_LIVE_STEPS,
+      liveModel: EMPTY_LIVE_MODEL,
       composerDraft: ui.composerDraft,
       linkedDocumentsByConversationId,
       webSourcesByConversationId,
@@ -284,9 +288,8 @@ export function useConversationsController(): ConversationsState {
       deleteConversation,
       dismissFailedMessage,
       clearError: clearVisibleError,
-    };
-  }, [
-    activeId, addConversationWebSource, bookmarkMessage, bookmarksQuery.isLoading, cancelCompaction, cancelGeneration,
+  }), [
+    addConversationWebSource, bookmarkMessage, bookmarksQuery.isLoading, cancelCompaction, cancelGeneration,
     clearVisibleError, compactConversation, continueInNewConversation, conversations, conversationsById,
     conversationsQuery.isLoading, conversationsUnavailable,
     createConversation, deleteConversation, dismissFailedMessage, setConversationModelChoice,
@@ -294,7 +297,7 @@ export function useConversationsController(): ConversationsState {
     loadConversationLinkedDocuments, loadConversationWebSources, loadConversations,
     loadDocumentSpaceMemberships, loadMessageBookmarks, loadSpaces, messageBookmarkMap,
     messageBookmarks, messageMetadata.retrieval, messageMetadata.sources,
-    messageMetadata.turn, messageMetadata.verification, messagesQuery.data, messagesQuery.isLoading,
+    messageMetadata.turn, messageMetadata.verification, messagesQuery.isLoading,
     moveConversationToSpace, visibleQueryError?.message, regenerateResponse, retryFailedMessage,
     removeConversationLinkedDocument,
     removeConversationWebSource, renameConversation, selectConversation, sendMessage,

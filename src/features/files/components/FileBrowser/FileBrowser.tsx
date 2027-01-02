@@ -8,6 +8,8 @@
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 
+import { Upload } from 'lucide-react';
+
 import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { FileBrowserSkeleton } from '@/components/Skeleton';
 import { PageHeader } from '@/components/ui/layout/PageHeader';
@@ -28,6 +30,7 @@ import {
   useLibraryDocumentActions,
 } from '@/features/files/hooks/useLibraryDocumentActions';
 import { useLibraryDocumentsQuery } from '@/features/files/hooks/useLibraryDocumentsQuery';
+import { useNativeFileDrop } from '@/features/files/hooks/useNativeFileDrop';
 import { useFileBrowserStore } from '@/features/files/stores/fileBrowserStore';
 import { fromCorpusEntry, fromDocumentMetadata } from '@/features/reading';
 import { FilePreviewModal } from '@/features/reading/viewers';
@@ -36,6 +39,7 @@ import { toast } from '@/stores/toastStore';
 import type { PassageLocator, SourceWithMetadata } from '@/types/domain/conversation';
 import { type DocumentMetadata, type SortField, type SortOrder } from '@/types/domain/fileBrowser';
 import { isSupportedFileType } from '@/utils/files/fileTypeDetector';
+import { filterIndexablePaths } from '@/utils/files/indexingFileValidation';
 import { isHttpUrl } from '@/utils/files/sourcePreview';
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
@@ -103,6 +107,7 @@ export function FileBrowser() {
   const toggleNeighborhood = useFileBrowserStore(state => state.toggleNeighborhood);
 
   const [isRailOpen, setIsRailOpen] = useState(true);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
   const [previewSource, setPreviewSource] = useState<SourceWithMetadata | null>(null);
   const [previewLocator, setPreviewLocator] = useState<PassageLocator | null>(null);
   const [renameDocument, setRenameDocument] = useState<DocumentMetadata | null>(null);
@@ -152,6 +157,57 @@ export function FileBrowser() {
       );
     });
   }, [corpusLoadErrorMessage, corpusScopeId, corpusSourcesFetching, refetchCorpusSources]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        (event.metaKey || event.ctrlKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        (event.key === '\\' || event.code === 'Backslash')
+      ) {
+        event.preventDefault();
+        setIsRailOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const handleNativePathsDropped = useCallback(
+    (paths: string[]) => {
+      const { accepted, rejected } = filterIndexablePaths(paths);
+      if (rejected.length > 0) {
+        const rejectedNames = rejected
+          .map(({ path }) => path.split(/[\\/]/).pop() || path)
+          .slice(0, 3);
+        const summary =
+          rejected.length > 3
+            ? `${rejectedNames.join(', ')} and ${rejected.length - 3} more`
+            : rejectedNames.join(', ');
+        toast.warning('Unsupported file type', { message: summary });
+      }
+      if (accepted.length === 0) return;
+
+      void api.batchFileImport(accepted).then((result) => {
+        if (!result.ok) {
+          toast.error('Failed to import files', { message: result.error });
+          return;
+        }
+        toast.success(
+          accepted.length === 1 ? 'Importing 1 file' : `Importing ${accepted.length} files`,
+          { message: 'Files will appear in your Library as indexing completes.' },
+        );
+        void refreshFiles();
+      });
+    },
+    [api, refreshFiles],
+  );
+
+  useNativeFileDrop({
+    onDraggingChange: setIsDraggingFiles,
+    onPathsDropped: handleNativePathsDropped,
+  });
 
   useEffect(() => {
     if (
@@ -404,7 +460,29 @@ export function FileBrowser() {
     !isCorpusScope && isNeighborhoodOpen && Boolean(focusedDoc);
 
   return (
-    <main className="flex h-full overflow-hidden bg-bg">
+    <main className="relative flex h-full overflow-hidden bg-bg">
+      {isDraggingFiles ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none absolute inset-3 z-40 flex items-center justify-center rounded-2xl border border-dashed border-accent/60 bg-bg/90 shadow-md"
+        >
+          <div className="flex items-center gap-3 rounded-xl border border-border-subtle bg-surface px-5 py-3.5 shadow-sm">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-muted text-accent">
+              <Upload className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            </span>
+            <div>
+              <p className="font-sans text-sm font-semibold tracking-[-0.01em] text-text-primary">
+                Drop files to add to Library
+              </p>
+              <p className="text-xs text-text-secondary">
+                Supported documents will be indexed automatically.
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {isRailOpen ? (
         <LibraryRail
           scope={scope}

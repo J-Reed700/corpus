@@ -98,8 +98,13 @@ interface TreeItemSkeletonProps {
   isFolder?: boolean;
 }
 
+const TREE_WIDTHS = ['72%', '86%', '64%', '78%', '90%', '68%'] as const;
+const LIST_WIDTHS = ['58%', '74%', '66%', '79%', '62%'] as const;
+const COMPACT_WIDTHS = ['62%', '74%', '56%', '78%', '68%', '64%', '72%'] as const;
+
 const TreeItemSkeleton: React.FC<TreeItemSkeletonProps> = memo(({ depth, isFolder = false }) => {
   const paddingLeft = depth * 20 + 8;
+  const width = TREE_WIDTHS[(depth * 2 + (isFolder ? 1 : 0)) % TREE_WIDTHS.length];
 
   return (
     <div
@@ -116,12 +121,12 @@ const TreeItemSkeleton: React.FC<TreeItemSkeletonProps> = memo(({ depth, isFolde
       {/* File name */}
       <Skeleton
         height="0.875rem"
-        width={`${60 + Math.random() * 40}%`}
+        width={width}
         className="flex-1 max-w-xs"
       />
 
       {/* Optional badge/indicator */}
-      {Math.random() > 0.7 && <Skeleton width={8} height={8} circle />}
+      {!isFolder && depth >= 2 && <Skeleton width={8} height={8} circle />}
     </div>
   );
 });
@@ -137,7 +142,7 @@ const FileBrowserListSkeleton: React.FC<{ count: number; className: string }> = 
 }) => (
     <div className={`space-y-1 ${className}`} role="status" aria-label="Loading file list">
       {Array.from({ length: count }).map((_, index) => (
-        <ListItemSkeleton key={index} />
+        <ListItemSkeleton key={index} index={index} />
       ))}
       <span className="sr-only">Loading file list...</span>
     </div>
@@ -148,9 +153,9 @@ FileBrowserListSkeleton.displayName = 'FileBrowserListSkeleton';
 /**
  * Individual list item skeleton
  */
-const ListItemSkeleton: React.FC = memo(() => (
+const ListItemSkeleton: React.FC<{ index: number }> = memo(({ index }) => (
     <div
-      className="flex items-center gap-3 px-4 py-3 hover:bg-[hsl(var(--surface-raised))]/50 rounded-lg transition-colors"
+      className="flex items-center gap-3 px-4 py-3 hover:bg-surface-raised/50 rounded-lg transition-colors"
       aria-hidden="true"
     >
       {/* Icon */}
@@ -158,7 +163,7 @@ const ListItemSkeleton: React.FC = memo(() => (
 
       {/* File info */}
       <div className="flex-1 min-w-0 space-y-1">
-        <Skeleton height="1rem" width={`${50 + Math.random() * 30}%`} />
+        <Skeleton height="1rem" width={LIST_WIDTHS[index % LIST_WIDTHS.length]} />
         <Skeleton height="0.75rem" width="120px" />
       </div>
 
@@ -225,7 +230,7 @@ export const FileBrowserSkeletonCompact: React.FC = memo(() => (
           aria-hidden="true"
         >
           <Skeleton width={14} height={14} />
-          <Skeleton height="0.75rem" width={`${50 + Math.random() * 30}%`} />
+          <Skeleton height="0.75rem" width={COMPACT_WIDTHS[index % COMPACT_WIDTHS.length]} />
         </div>
       ))}
       <span className="sr-only">Loading files...</span>

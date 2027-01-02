@@ -203,13 +203,22 @@ export function ModelCatalogBrowser({ routerModelId, onSetRouterModel }: ModelCa
     <div className="space-y-4">
       <RecommendedSection recommendations={recommendations ?? []} models={compatibleModels} onSelect={selectModel} />
       <details className="catalog-computer group rounded-lg border border-border-subtle bg-surface">
-        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-xs text-text-secondary">
-          <Monitor className="h-4 w-4 text-accent" aria-hidden="true" />
+        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2.5 gap-y-1 px-3.5 py-2 text-xs text-text-secondary">
+          <Monitor className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
           <span className="font-medium text-text-primary">This computer</span>
-          {systemCapabilities ? <span className="tabular-nums">{Math.round(systemCapabilities.total_ram_gb)} GB memory · {systemCapabilities.gpu_acceleration.toLowerCase() === 'none' ? 'no GPU acceleration' : systemCapabilities.gpu_acceleration}</span> : <span>Hardware and available memory</span>}
+          {systemCapabilities ? (
+            <span className="tabular-nums">
+              {Math.round(systemCapabilities.total_ram_gb)} GB memory ·{' '}
+              {systemCapabilities.gpu_acceleration.toLowerCase() === 'none'
+                ? 'no GPU acceleration'
+                : systemCapabilities.gpu_acceleration}
+            </span>
+          ) : (
+            <span>Hardware and available memory</span>
+          )}
           <ChevronDown className="ml-auto h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
-        <div className="px-4 pb-2"><SystemCapabilitiesCard /></div>
+        <div className="px-3.5"><SystemCapabilitiesCard /></div>
       </details>
       <div className="space-y-4 rounded-xl border border-border-default bg-surface p-4 shadow-sm">
         <ModelSearchBar />

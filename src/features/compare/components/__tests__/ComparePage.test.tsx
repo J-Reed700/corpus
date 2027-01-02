@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useNavigate } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -11,6 +11,7 @@ import { ComparePage } from '../ComparePage';
 
 const compareDocuments = vi.fn();
 const quickCapture = vi.fn();
+const listAllDocuments = vi.fn();
 const toastSuccess = vi.fn();
 const toastError = vi.fn();
 
@@ -19,6 +20,7 @@ vi.mock('@/lib/api/api', () => {
     compareDocuments: (...args: unknown[]) => compareDocuments(...args),
     cancelCompareDocuments: async () => ({ ok: true, data: false }),
     quickCapture: (...args: unknown[]) => quickCapture(...args),
+    listAllDocuments: () => listAllDocuments(),
   };
   return { VaultAPI: api, default: api };
 });
@@ -93,6 +95,7 @@ function renderPage(entry: string) {
 describe('ComparePage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    listAllDocuments.mockResolvedValue({ ok: true, data: [] });
     compareDocuments.mockResolvedValue({ ok: true, data: table });
     quickCapture.mockResolvedValue({
       ok: true,
@@ -112,7 +115,9 @@ describe('ComparePage', () => {
   it('runs the columns from the URL and renders the table', async () => {
     renderPage('/compare?ids=doc_1,doc_2&columns=method');
 
-    await waitFor(() => expect(screen.getByText('trial.pdf')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(within(screen.getByRole('table')).getByText('trial.pdf')).toBeInTheDocument(),
+    );
     expect(compareDocuments).toHaveBeenCalledWith(
       { documentIds: ['doc_1', 'doc_2'], columns: ['method'] },
       expect.any(String),
@@ -136,7 +141,9 @@ describe('ComparePage', () => {
     const user = userEvent.setup();
     renderPage('/compare?ids=doc_1,doc_2&columns=method');
 
-    await waitFor(() => expect(screen.getByText('trial.pdf')).toBeInTheDocument());
+    await waitFor(() =>
+      expect(within(screen.getByRole('table')).getByText('trial.pdf')).toBeInTheDocument(),
+    );
     await user.click(screen.getByRole('button', { name: 'Save to journal' }));
 
     await waitFor(() => expect(quickCapture).toHaveBeenCalledTimes(1));
@@ -239,5 +246,69 @@ describe('ComparePage', () => {
       expect(screen.getByLabelText('Columns')).toHaveValue('');
     });
     expect(compareDocuments).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders an inline document picker when library has documents and allows adding/removing docs', async () => {
+    const user = userEvent.setup();
+    listAllDocuments.mockResolvedValue({
+      ok: true,
+      data: [
+        {
+          id: 'doc_1',
+          fileName: 'trial.pdf',
+          filePath: '/vault/trial.pdf',
+          fileType: 'pdf',
+          category: 'document',
+          modifiedAt: '2026-09-06T00:00:00Z',
+          indexedAt: '2026-09-06T00:00:00Z',
+          wordCount: 500,
+          web: false,
+          typeBucket: 'PDF',
+        },
+        {
+          id: 'doc_2',
+          fileName: 'review.pdf',
+          filePath: '/vault/review.pdf',
+          fileType: 'pdf',
+          category: 'document',
+          modifiedAt: '2026-09-06T00:00:00Z',
+          indexedAt: '2026-09-06T00:00:00Z',
+          wordCount: 700,
+          web: false,
+          typeBucket: 'PDF',
+        },
+        {
+          id: 'doc_3',
+          fileName: 'cohort.pdf',
+          filePath: '/vault/cohort.pdf',
+          fileType: 'pdf',
+          category: 'document',
+          modifiedAt: '2026-09-06T00:00:00Z',
+          indexedAt: '2026-09-06T00:00:00Z',
+          wordCount: 900,
+          web: false,
+          typeBucket: 'PDF',
+        },
+      ],
+    });
+
+    renderPage('/compare');
+
+    await screen.findByText('trial.pdf');
+    await user.click(screen.getByRole('checkbox', { name: /trial\.pdf/i }));
+    await user.click(screen.getByRole('checkbox', { name: /review\.pdf/i }));
+    await user.click(screen.getByRole('button', { name: /Compare \(2\)/ }));
+
+    expect(await screen.findByLabelText('Columns')).toBeInTheDocument();
+    expect(screen.getByText('2 documents')).toBeInTheDocument();
+
+    // Add a third document from the comparison header.
+    await user.click(screen.getByRole('button', { name: 'Add document' }));
+    await user.click(screen.getByRole('button', { name: 'cohort.pdf' }));
+    expect(await screen.findByText('3 documents')).toBeInTheDocument();
+
+    // Remove a document via its chip button.
+    await user.click(screen.getByRole('button', { name: 'Remove cohort.pdf from comparison' }));
+    expect(await screen.findByText('2 documents')).toBeInTheDocument();
   });
 });

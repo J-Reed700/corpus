@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useReducedMotion } from 'framer-motion';
 
@@ -25,7 +25,6 @@ import type { PaletteCommand } from '@/shared/commands/paletteCommandsStore';
 import { useRegisterPaletteCommands } from '@/shared/commands/useRegisterPaletteCommands';
 import { isBoundChat } from '@/shared/conversations/boundChats';
 import { useConversationsStore, useThreadStartsAfter } from '@/shared/conversations/conversationsStore';
-import type { ConversationsState } from '@/shared/conversations/conversationsStore.types';
 import { toast } from '@/stores/toastStore';
 import type { OptimisticMessage } from '@/types/domain/conversation';
 import { isUnavailableChatModel } from '@/utils/chat/chatModelSelection';
@@ -55,36 +54,19 @@ export function ChatPanel({
   const isSending = useConversationsStore((state) =>
     Boolean(state.activeConversationId && state.inFlightGenerations.has(state.activeConversationId)),
   );
-  const scopedOptimisticRef = useRef<readonly OptimisticMessage[]>(EMPTY_OPTIMISTIC);
-  const selectScopedOptimistic = useCallback(
-    (state: ConversationsState): readonly OptimisticMessage[] => {
-      const targetId = state.activeConversationId;
-      const prev = scopedOptimisticRef.current;
-      if (!targetId || !state.optimisticMessages) {
-        if (prev.length === 0) return prev;
-        scopedOptimisticRef.current = EMPTY_OPTIMISTIC;
-        return EMPTY_OPTIMISTIC;
+  const optimisticMap = useConversationsStore((state) => state.optimisticMessages);
+  const optimisticMessages = useMemo<readonly OptimisticMessage[]>(() => {
+    if (!activeConversationId || !optimisticMap || optimisticMap.size === 0) {
+      return EMPTY_OPTIMISTIC;
+    }
+    const next: OptimisticMessage[] = [];
+    for (const message of optimisticMap.values()) {
+      if (message.conversationId === activeConversationId || message.conversationId === 'temp') {
+        next.push(message);
       }
-      const next: OptimisticMessage[] = [];
-      for (const message of state.optimisticMessages.values()) {
-        if (message.conversationId === targetId || message.conversationId === 'temp') {
-          next.push(message);
-        }
-      }
-      if (next.length === 0) {
-        if (prev.length === 0) return prev;
-        scopedOptimisticRef.current = EMPTY_OPTIMISTIC;
-        return EMPTY_OPTIMISTIC;
-      }
-      if (next.length === prev.length && next.every((item, index) => item === prev[index])) {
-        return prev;
-      }
-      scopedOptimisticRef.current = next;
-      return next;
-    },
-    [],
-  );
-  const optimisticMessages = useConversationsStore(selectScopedOptimistic);
+    }
+    return next.length > 0 ? next : EMPTY_OPTIMISTIC;
+  }, [activeConversationId, optimisticMap]);
   const pinnedModel = useConversationsStore((state) =>
     state.activeConversationId && state.inFlightGenerations.has(state.activeConversationId)
       ? state.liveModel?.get(state.activeConversationId)
@@ -107,6 +89,7 @@ export function ChatPanel({
   const [isMemoryOpen, setIsMemoryOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const modelLabelRef = useRef<HTMLButtonElement>(null);
+  const spaceTriggerRef = useRef<HTMLButtonElement>(null);
   const prefersReducedMotion = useReducedMotion();
 
   const { messages, messageContentById, getMessageKey, getPersistedMessageId } = useThreadMessages(
@@ -218,6 +201,11 @@ export function ChatPanel({
     isChatUnavailable,
     canCompact: Boolean(activeConversationId) && !isCompacting && messages.length > 0,
     onCompact: (conversationId) => void handleCompact(conversationId),
+    onNewConversation: () => void handleCreateEmptyStateConversation(),
+    onOpenModelPicker: () => modelLabelRef.current?.click(),
+    onOpenSpacePicker: () => spaceTriggerRef.current?.click(),
+    canSwitchModel: chatModelOptions.length > 0,
+    canSwitchSpace: showSpacePicker,
     attachments,
   });
   const { applyFocusDocuments, resolveEffectiveToolPreferences } = composer;
@@ -399,6 +387,7 @@ export function ChatPanel({
         notice={composerNotice}
         chips={composerChips}
         space={showSpacePicker ? { id: conversationSpaceId, name: conversationSpaceName, onChange: handleAsyncEvent(handleChangeSpace) } : null}
+        spaceTriggerRef={spaceTriggerRef}
         model={{
           choice: modelChoice,
           effective: effectiveModel,

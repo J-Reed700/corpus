@@ -184,7 +184,7 @@ export const SkeletonButton: React.FC<SkeletonButtonProps> = ({
  */
 export const SkeletonCard: React.FC<{ className?: string }> = ({ className = '' }) => (
     <div
-      className={`bg-[hsl(var(--surface-raised))] rounded-lg border border-[hsl(var(--border-subtle))] p-6 ${className}`}
+      className={`rounded-lg border border-border-subtle bg-surface p-6 ${className}`}
       aria-hidden="true"
     >
       <div className="space-y-4">

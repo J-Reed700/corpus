@@ -33,7 +33,7 @@ export function SearchEmptyState({ hasSearched, query, isSearching, onPickRecent
           <Search className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </span>
         <div>
-          <h2 className="font-serif text-xl font-medium tracking-[-0.02em] text-text-primary [font-optical-sizing:auto] [font-variation-settings:'opsz'_28]">
+          <h2 className="font-sans text-lg font-semibold leading-snug tracking-[-0.015em] text-text-primary">
             Search across your sources
           </h2>
           <p className="mt-1.5 max-w-[48ch] text-sm leading-relaxed text-text-secondary">

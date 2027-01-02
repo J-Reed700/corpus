@@ -27,11 +27,13 @@ interface TreeViewProps {
 
 const FOLDER_ROW_HEIGHT = 34;
 const INDENT_PX = 14;
+const folderNameCollator = new Intl.Collator(undefined, { sensitivity: 'variant' });
 
 interface FolderNode {
   path: string;
   name: string;
   folders: Map<string, FolderNode>;
+  sortedFolders: FolderNode[];
   docs: DocumentMetadata[];
   count: number;
 }
@@ -44,6 +46,7 @@ const makeFolder = (path: string, name: string): FolderNode => ({
   path,
   name,
   folders: new Map(),
+  sortedFolders: [],
   docs: [],
   count: 0,
 });
@@ -65,7 +68,7 @@ const documentGroup = (doc: DocumentMetadata): { path: string; name: string } | 
   return null;
 };
 
-/** Collapse chains of single-child folders so the tree starts where it branches. */
+/** Collapse chains of single-child folders and pre-sort child folders once. */
 const compress = (node: FolderNode): FolderNode => {
   let current = node;
   while (current.docs.length === 0 && current.folders.size === 1) {
@@ -73,10 +76,14 @@ const compress = (node: FolderNode): FolderNode => {
     current = { ...only, name: `${current.name}/${only.name}` };
   }
   const folders = new Map<string, FolderNode>();
+  const sortedFolders: FolderNode[] = [];
   for (const [key, child] of current.folders) {
-    folders.set(key, compress(child));
+    const compressed = compress(child);
+    folders.set(key, compressed);
+    sortedFolders.push(compressed);
   }
-  return { ...current, folders };
+  sortedFolders.sort((a, b) => folderNameCollator.compare(a.name, b.name));
+  return { ...current, folders, sortedFolders };
 };
 
 const buildTree = (documents: DocumentMetadata[]): FolderNode[] => {
@@ -119,22 +126,21 @@ const buildTree = (documents: DocumentMetadata[]): FolderNode[] => {
 
   return Array.from(roots.values())
     .map((root) => compress(root))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => folderNameCollator.compare(a.name, b.name));
 };
 
 const flatten = (
   nodes: FolderNode[],
-  expanded: Set<string>,
+  collapsed: Set<string>,
   depth: number,
   rows: TreeRow[]
 ): void => {
   for (const node of nodes) {
     rows.push({ kind: 'folder', node, depth });
-    if (!expanded.has(node.path)) {
+    if (collapsed.has(node.path)) {
       continue;
     }
-    const children = Array.from(node.folders.values()).sort((a, b) => a.name.localeCompare(b.name));
-    flatten(children, expanded, depth + 1, rows);
+    flatten(node.sortedFolders, collapsed, depth + 1, rows);
     for (const doc of node.docs) {
       rows.push({ kind: 'doc', doc, depth: depth + 1 });
     }
@@ -161,30 +167,24 @@ export const TreeView = ({
   const tree = useMemo(() => buildTree(filteredDocuments), [filteredDocuments]);
 
   const rows = useMemo(() => {
-    const allPaths = new Set<string>();
-    const walk = (nodes: FolderNode[]) => {
-      for (const node of nodes) {
-        allPaths.add(node.path);
-        walk(Array.from(node.folders.values()));
-      }
-    };
-    walk(tree);
-
-    const expanded = new Set<string>();
-    for (const path of allPaths) {
-      if (!collapsed.has(path)) {
-        expanded.add(path);
-      }
-    }
-
     const result: TreeRow[] = [];
-    flatten(tree, expanded, 0, result);
+    flatten(tree, collapsed, 0, result);
     return result;
   }, [collapsed, tree]);
+
+  const getItemKey = useCallback(
+    (index: number) => {
+      const row = rows[index];
+      if (!row) return index;
+      return row.kind === 'folder' ? `folder:${row.node.path}` : `doc:${row.doc.id}`;
+    },
+    [rows],
+  );
 
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => parentRef.current,
+    getItemKey,
     estimateSize: (index) => (rows[index]?.kind === 'folder' ? FOLDER_ROW_HEIGHT : ROW_HEIGHT),
     overscan: 10,
   });

@@ -42,10 +42,7 @@ export function ChatStarters({ onPick, spaceId = null }: ChatStartersProps) {
       >
         <AppMark />
       </span>
-      <p
-        className="font-serif text-[22px] font-medium leading-[1.25] tracking-[-0.018em] text-text-primary"
-        style={{ fontOpticalSizing: 'auto', fontVariationSettings: "'opsz' 36" }}
-      >
+      <p className="font-sans text-xl font-semibold tracking-[-0.015em] text-text-primary">
         {lead}
       </p>
     </div>

@@ -1,6 +1,7 @@
 import { AlertTriangle, LoaderCircle, Play } from 'lucide-react';
 
-import { LearningCodeEditor } from '@/features/learning/practice/practical/LearningCodeEditor';
+import { LearningCodeEditor, type LearningCodeEditorJumpTarget } from '@/features/learning/practice/practical/LearningCodeEditor';
+import type { CodeDiagnostic } from '@/features/learning/practice/practical/stderrDiagnostics';
 import type { useLearningLabDraft } from '@/features/learning/practice/practical/useLearningLabDraft';
 import { FileTabs } from '@/features/learning/practice/shared/FileTabs';
 import type {
@@ -24,6 +25,8 @@ export function ArtifactEditor({
   beginRun,
   builtinRuntime,
   capability,
+  diagnostics,
+  jumpToLine,
 }: {
   activeActivity: LearningPracticalActivityDto;
   draft: ReturnType<typeof useLearningLabDraft>;
@@ -37,6 +40,8 @@ export function ArtifactEditor({
   beginRun: () => Promise<void>;
   builtinRuntime: LearningBuiltinRuntimeCapability | undefined;
   capability: LearningLabRuntimeCapability | undefined;
+  diagnostics?: readonly CodeDiagnostic[];
+  jumpToLine?: LearningCodeEditorJumpTarget | null;
 }) {
   const isEdited = (file: LearningLabFile) => {
     const starter = activeActivity.files.find((candidate) => candidate.path === file.path);
@@ -162,6 +167,8 @@ export function ArtifactEditor({
               readOnly={draft.loadState !== 'ready'}
               onChange={(content) => draft.setFileContent(file.path, content)}
               onRunShortcut={() => void beginRun()}
+              diagnostics={diagnostics}
+              jumpToLine={selectedFile?.path === file.path ? jumpToLine : null}
             />
           </div>
         ))}

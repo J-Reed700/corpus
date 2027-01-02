@@ -13,7 +13,10 @@ vi.mock('@/features/model/components/Downloads/HeaderDownloadsIndicator', () => 
 }));
 vi.mock('@/features/model/components/RailEnginePill', () => ({ RailEnginePill: () => null }));
 vi.mock('@/features/files/components/IndexingStatus/IndexingStatusRail', () => ({ IndexingStatusRail: () => null }));
-vi.mock('@/features/iris', () => ({ Iris: () => null }));
+vi.mock('@/features/iris', () => ({
+  Iris: () => null,
+  useIrisStore: (selector: (s: { enabled: boolean }) => unknown) => selector({ enabled: true }),
+}));
 vi.mock('../RailSpacesSection', () => ({ RailSpacesSection: () => null }));
 
 // The rail renders `null` under the mock above (and on a real idle vault), so
@@ -42,21 +45,33 @@ describe('Layout', () => {
     localStorage.clear();
   });
 
-  it('collapses the labeled rail on a wide window and remembers it', async () => {
+  it('collapses the labeled rail at any desktop width and remembers it', async () => {
     const { unmount } = renderLayout();
     const rail = () => screen.getByRole('navigation', { name: 'Main navigation' }).closest('aside')!;
-    expect(rail()).toHaveClass('xl:w-[212px]');
+    expect(rail()).toHaveClass('w-[212px]');
 
     await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
-    expect(rail()).not.toHaveClass('xl:w-[212px]');
+    expect(rail()).not.toHaveClass('w-[212px]');
     expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeInTheDocument();
     expect(localStorage.getItem('layout.railCompact')).toBe('1');
 
     unmount();
     renderLayout();
-    expect(rail()).not.toHaveClass('xl:w-[212px]');
+    expect(rail()).not.toHaveClass('w-[212px]');
     await user.click(screen.getByRole('button', { name: 'Expand sidebar' }));
-    expect(rail()).toHaveClass('xl:w-[212px]');
+    expect(rail()).toHaveClass('w-[212px]');
+  });
+
+  it('provides subtle Back and Forward history navigation affordances in the chrome', async () => {
+    renderLayout('/home');
+    await user.click(screen.getByLabelText('Library'));
+    expect(screen.getByLabelText('Library')).toHaveAttribute('aria-current', 'page');
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByLabelText('Home')).toHaveAttribute('aria-current', 'page');
+
+    await user.click(screen.getByRole('button', { name: 'Forward' }));
+    expect(screen.getByLabelText('Library')).toHaveAttribute('aria-current', 'page');
   });
 
   it('renders every navigation item once, in rail order', () => {

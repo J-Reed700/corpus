@@ -190,7 +190,7 @@ export function LessonSection({
       {listsRubric && <SectionRubric criteria={rubric} />}
       {block.kind === 'guided_practice' && guidedWorkbench}
       {block.kind === 'independent_practice' && (
-        <Button variant="outline" type="button" onClick={onPractice} className="studio-button studio-button-primary mt-5">
+        <Button type="button" onClick={onPractice} className="mt-5">
           Work on this assignment <ArrowRight size={15} />
         </Button>
       )}

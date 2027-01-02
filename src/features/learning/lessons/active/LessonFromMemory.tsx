@@ -28,7 +28,7 @@ export function LessonFromMemory() {
       />
       {!compared && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
-          <Button variant="outline" type="button" disabled={!text.trim()} onClick={compare} className="studio-button studio-button-primary disabled:opacity-50">
+          <Button type="button" disabled={!text.trim()} onClick={compare}>
             Compare with the key takeaways
           </Button>
           <button type="button" onClick={compare} className="text-xs text-text-secondary underline underline-offset-2 hover:text-text-primary">

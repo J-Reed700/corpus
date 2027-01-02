@@ -13,6 +13,7 @@
     "core:window:allow-set-minimizable",
     "core:window:allow-set-closable",
     "core:window:allow-set-title",
+    "core:window:allow-set-theme",
     "core:window:allow-maximize",
     "core:window:allow-unmaximize",
     "core:window:allow-minimize",

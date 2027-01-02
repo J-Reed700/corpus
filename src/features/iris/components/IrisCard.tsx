@@ -1,3 +1,4 @@
+import { ProgressBar } from '@/components/ui';
 import {
   activitySummary,
   canOpenActivity,
@@ -47,17 +48,13 @@ function WorkRow({ item, now, onOpen }: { item: ActivityEntryDto; now: number; o
           {stateLine(item, now)}
         </span>
         {measured && (
-          <span
-            role="progressbar"
-            aria-label={`${item.title} progress`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={measured.percent}
-            aria-valuetext={measured.text}
-            className="iris-bar mt-1.5"
-          >
-            <span style={{ width: `${measured.percent}%` }} />
-          </span>
+          <ProgressBar
+            value={measured.percent}
+            size="xs"
+            ariaLabel={`${item.title} progress`}
+            ariaValueText={measured.text}
+            className="mt-1.5"
+          />
         )}
         {facts.length > 0 && (
           <span className="mt-1 flex flex-wrap gap-x-2 text-xxs font-normal text-text-muted">

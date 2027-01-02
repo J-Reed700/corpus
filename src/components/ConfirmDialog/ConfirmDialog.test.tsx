@@ -76,3 +76,27 @@ it('stops Escape keydown from bubbling to a parent dock or card', () => {
   expect(onCancel).toHaveBeenCalledOnce();
   expect(onParentEscape).not.toHaveBeenCalled();
 });
+
+it('renders as an accessible alertdialog with warning CTA ink and confirmation Input', () => {
+  const onConfirm = vi.fn();
+  render(
+    <ConfirmDialog
+      isOpen
+      variant="warning"
+      title="Clear cache?"
+      message="This will remove cached items."
+      confirmLabel="Clear"
+      requireConfirmation="CLEAR"
+      onConfirm={onConfirm}
+      onCancel={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole('alertdialog', { name: 'Clear cache?' })).toBeInTheDocument();
+  const confirmBtn = screen.getByRole('button', { name: 'Clear' });
+  expect(confirmBtn).toBeDisabled();
+  expect(confirmBtn.className).toContain('bg-warning');
+  expect(confirmBtn.className).toContain('text-warning-on-solid');
+
+  fireEvent.change(screen.getByPlaceholderText('CLEAR'), { target: { value: 'CLEAR' } });
+  expect(confirmBtn).toBeEnabled();
+});

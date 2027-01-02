@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react';
 
 import { FileText } from 'lucide-react';
 
+import { useApi } from '@/contexts/ApiContext';
 import type { SuggestItem } from '@/features/chat/components/composer/ComposerSuggest';
 import { describeFocus } from '@/features/chat/components/composer/FocusChips';
 import type { ModeChipId } from '@/features/chat/components/composer/ModeChips';
@@ -14,15 +15,57 @@ import { useRefocusAfterTurn } from '@/features/chat/components/composer/useRefo
 import type { AttachmentImport } from '@/features/chat/hooks/useAttachmentImport';
 import { useComposerToolPreferences } from '@/features/chat/hooks/useComposerToolPreferences';
 import { useSpaceDocuments } from '@/features/chat/hooks/useSpaceDocuments';
-import { useStagedPicturesStore } from '@/features/chat/images/stagedPictures';
+import { attachPictures, isPicturePath, useStagedPicturesStore } from '@/features/chat/images/stagedPictures';
 import { useModelWarmupStore } from '@/features/model';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 import type { GenerationOutcome } from '@/shared/conversations/conversationsStore.types';
 import { conversationDraftKey, useDraft } from '@/shared/drafts/drafts';
 import { useSettingsQuery } from '@/shared/settings/useSettingsQuery';
 import type { CustomToolSettings } from '@/types';
+import type { ChatImage } from '@/types/domain/conversation';
 import { voidAsync } from '@/utils/ui/promiseHandlers';
 
+export interface QueuedFollowUp {
+  id: string;
+  text: string;
+}
+
+const MIME_TO_EXT: Record<string, 'png' | 'jpg' | 'gif' | 'webp'> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/gif': 'gif',
+  'image/webp': 'webp',
+};
+
+let pastedImageCounter = 0;
+
+function makeHexId(): string {
+  const bytes = new Uint8Array(16);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    const seed = Date.now() + ++pastedImageCounter;
+    for (let i = 0; i < bytes.length; i += 1) {
+      bytes[i] = (seed + i * 31) & 0xff;
+    }
+  }
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function readImageDimensions(file: File): Promise<{ width: number; height: number }> {
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file);
+      const dims = { width: Math.max(1, bitmap.width), height: Math.max(1, bitmap.height) };
+      bitmap.close?.();
+      return dims;
+    } catch {
+      // Fallback for headless/test environments.
+    }
+  }
+  return { width: 800, height: 600 };
+}
 
 interface ComposerOptions {
   conversationId: string | null;
@@ -35,6 +78,12 @@ interface ComposerOptions {
   /** Whether `/compact` has anything to fold. */
   canCompact: boolean;
   onCompact: (_conversationId: string) => void;
+  /** Optional quick-command callbacks for `/new`, `/model`, `/space`. */
+  onNewConversation?: () => void;
+  onOpenModelPicker?: () => void;
+  onOpenSpacePicker?: () => void;
+  canSwitchModel?: boolean;
+  canSwitchSpace?: boolean;
   attachments: Pick<AttachmentImport, 'staged' | 'importStaged' | 'takePictures'> &
     Partial<Pick<AttachmentImport, 'isImporting' | 'cancelImport'>>;
 }
@@ -53,8 +102,14 @@ export function useComposer({
   isChatUnavailable,
   canCompact,
   onCompact,
+  onNewConversation,
+  onOpenModelPicker,
+  onOpenSpacePicker,
+  canSwitchModel = true,
+  canSwitchSpace = true,
   attachments,
 }: ComposerOptions) {
+  const api = useApi();
   const conversations = useConversationsStore((state) => state.conversations);
   const spaces = useConversationsStore((state) => state.spaces);
   const composerDraft = useConversationsStore((state) => state.composerDraft);
@@ -72,7 +127,9 @@ export function useComposer({
   const [input, setInput] = useDraft(conversationId ? conversationDraftKey(conversationId) : null);
   const [isControlsOpen, setIsControlsOpen] = useState(false);
   const [isImportingAttachments, setIsImportingAttachments] = useState(false);
+  const [queuedMessages, setQueuedMessages] = useState<QueuedFollowUp[]>([]);
   const importingAttachmentsRef = useRef(false);
+  const dispatchingQueueRef = useRef(false);
   const importAttemptRef = useRef(0);
   const conversationIdRef = useRef(conversationId);
   conversationIdRef.current = conversationId;
@@ -82,7 +139,9 @@ export function useComposer({
   useEffect(() => {
     importAttemptRef.current += 1;
     importingAttachmentsRef.current = false;
+    dispatchingQueueRef.current = false;
     setIsImportingAttachments(false);
+    setQueuedMessages([]);
   }, [conversationId]);
   // Typing is never blocked during a turn (a turn can run for many minutes);
   // only submitting is, in handleSubmit.
@@ -122,6 +181,8 @@ export function useComposer({
     wikipedia: wikipediaEnabled,
     deepResearch: Boolean(toolPreferences.deepResearchMode),
     canCompact,
+    canSwitchModel: canSwitchModel && Boolean(onOpenModelPicker),
+    canSwitchSpace: canSwitchSpace && Boolean(onOpenSpacePicker),
   };
 
   /** A command flips exactly what its twin in the gear popover flips. */
@@ -153,6 +214,15 @@ export function useComposer({
         break;
       case 'compact':
         if (conversationId) onCompact(conversationId);
+        break;
+      case 'new':
+        onNewConversation?.();
+        break;
+      case 'model':
+        onOpenModelPicker?.();
+        break;
+      case 'space':
+        onOpenSpacePicker?.();
         break;
     }
   };
@@ -244,11 +314,130 @@ export function useComposer({
     }
   };
 
+  const removeQueuedMessage = useCallback((id: string) => {
+    setQueuedMessages((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const clearQueuedMessages = useCallback(() => {
+    setQueuedMessages([]);
+  }, []);
+
+  /**
+   * Auto-dispatch the next queued follow-up message as soon as the active
+   * stream settles and the composer is ready.
+   */
+  const sendTurnRef = useRef(sendTurn);
+  sendTurnRef.current = sendTurn;
+  useEffect(() => {
+    if (
+      isSending ||
+      isCompacting ||
+      isChatUnavailable ||
+      isImportingAttachments ||
+      attachments.isImporting ||
+      !conversationId ||
+      queuedMessages.length === 0 ||
+      dispatchingQueueRef.current
+    ) {
+      return;
+    }
+    const [next, ...rest] = queuedMessages;
+    if (!next) return;
+    dispatchingQueueRef.current = true;
+    setQueuedMessages(rest);
+    void sendTurnRef.current(next.text)
+      .catch(() => {
+        // Store handles error reporting; leave remaining queue intact.
+      })
+      .finally(() => {
+        dispatchingQueueRef.current = false;
+      });
+  }, [
+    attachments.isImporting,
+    conversationId,
+    isChatUnavailable,
+    isCompacting,
+    isImportingAttachments,
+    isSending,
+    queuedMessages,
+  ]);
+
+  const handlePaste = useCallback(
+    (event: ClipboardEvent<HTMLTextAreaElement>) => {
+      if (!conversationId) return;
+      const clipboard = event.clipboardData;
+      if (!clipboard) return;
+
+      const imageFiles: File[] = [];
+      if (clipboard.items && clipboard.items.length > 0) {
+        for (const item of Array.from(clipboard.items)) {
+          if (item.kind === 'file' && item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) imageFiles.push(file);
+          }
+        }
+      } else if (clipboard.files && clipboard.files.length > 0) {
+        for (const file of Array.from(clipboard.files)) {
+          if (file.type.startsWith('image/')) imageFiles.push(file);
+        }
+      }
+
+      if (imageFiles.length === 0) return;
+      event.preventDefault();
+
+      const localPaths: string[] = [];
+      const blobFiles: File[] = [];
+      for (const file of imageFiles) {
+        const nativePath = (file as File & { path?: string }).path;
+        if (typeof nativePath === 'string' && isPicturePath(nativePath)) {
+          localPaths.push(nativePath);
+        } else {
+          blobFiles.push(file);
+        }
+      }
+
+      if (localPaths.length > 0) {
+        void attachPictures(conversationId, localPaths, api);
+      }
+
+      if (blobFiles.length > 0) {
+        const targetId = conversationId;
+        void Promise.all(
+          blobFiles.map(async (file): Promise<ChatImage> => {
+            const ext = MIME_TO_EXT[file.type.toLowerCase()] ?? 'png';
+            const id = makeHexId();
+            const dims = await readImageDimensions(file);
+            const name = file.name?.trim() ? file.name : `Screenshot.${ext}`;
+            return {
+              id,
+              ref: `att-${++pastedImageCounter}`,
+              fileName: `${id}.${ext}`,
+              mime: file.type || `image/${ext}`,
+              width: dims.width,
+              height: dims.height,
+              byteSize: file.size,
+              caption: name,
+              sourceUrl: null,
+              sourceTitle: null,
+              origin: 'attachment',
+              license: null,
+              attribution: null,
+              originalName: name,
+            };
+          }),
+        ).then((staged) => {
+          if (conversationIdRef.current !== targetId) return;
+          useStagedPicturesStore.getState().add(targetId, staged);
+        });
+      }
+    },
+    [api, conversationId],
+  );
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (
       !input.trim() ||
-      isSending ||
       isImportingAttachments ||
       importingAttachmentsRef.current ||
       attachments.isImporting ||
@@ -268,6 +457,7 @@ export function useComposer({
     // same door, typed or picked.
     const typedCommand = parseSlashSubmission(message);
     if (typedCommand) {
+      if (isSending && typedCommand === 'compact') return;
       setInput('');
       if (textareaRef.current) {
         textareaRef.current.style.height = 'auto';
@@ -278,6 +468,21 @@ export function useComposer({
     // Compacting rewrites the context the next turn reads; the draft keeps
     // until it is done.
     if (isCompacting) return;
+
+    // While a response is streaming, queue the follow-up so the user can keep
+    // thinking and have it dispatch automatically as soon as the stream ends.
+    if (isSending) {
+      const id =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `queued-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setQueuedMessages((prev) => [...prev, { id, text: message }]);
+      setInput('');
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto';
+      }
+      return;
+    }
 
     await sendTurn(message, () => {
       setInput('');
@@ -342,12 +547,30 @@ export function useComposer({
   };
 
   const handleAcceptSuggestion = (item: SuggestItem, trigger: SuggestTrigger) => {
-    // The token was the way in, not part of the question.
-    const next = replaceTrigger(input, trigger, '');
+    if (trigger.kind === 'slash') {
+      // The slash token was the way in, not part of the question.
+      const next = replaceTrigger(input, trigger, '');
+      setInput(next.value);
+      const textarea = textareaRef.current;
+      if (textarea) {
+        requestAnimationFrame(() => {
+          textarea.focus();
+          textarea.setSelectionRange(next.caret, next.caret);
+          suggest.syncCaret(textarea);
+        });
+      }
+      runSlashCommand(item.id as SlashCommandId);
+      return;
+    }
+
+    const picked = mentionDocuments.find((document) => document.documentId === item.id);
+    // Preserve an inline `@Title ` reference token in the prompt while also
+    // pinning the document in FocusChips so both human and model see it clearly.
+    const replacement = picked ? `@${picked.fileName} ` : '';
+    const next = replaceTrigger(input, trigger, replacement);
     setInput(next.value);
     const textarea = textareaRef.current;
     if (textarea) {
-      // The caret can only be placed once React has written the new value.
       requestAnimationFrame(() => {
         textarea.focus();
         textarea.setSelectionRange(next.caret, next.caret);
@@ -355,12 +578,6 @@ export function useComposer({
       });
     }
 
-    if (trigger.kind === 'slash') {
-      runSlashCommand(item.id as SlashCommandId);
-      return;
-    }
-
-    const picked = mentionDocuments.find((document) => document.documentId === item.id);
     if (picked && !focusedIds.has(picked.documentId)) {
       applyFocusDocuments([...focusDocuments, picked]);
     }
@@ -452,6 +669,10 @@ export function useComposer({
     removeMode,
     suggest,
     isImportingAttachments,
+    queuedMessages,
+    removeQueuedMessage,
+    clearQueuedMessages,
+    handlePaste,
     handleKeyDown,
     handleSubmit,
     sendSpoken,

@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog/ConfirmDialog';
 import { Button } from '@/components/ui/primitives/button';
 import type { ExplorerLineRange } from '@/features/explorer';
 import { ElapsedClock } from '@/features/learning/practice/shared/ElapsedClock';
 import type { CodeReviewSeverity } from '@/lib/bindings';
+import { coveringModal } from '@/lib/dom/modalDialog';
 
 import { DrillFailure } from './DrillFailure';
 import { drillMeta, kindOf } from './drillMaterial';
@@ -44,8 +45,79 @@ export function DrillReview({ drill, back }: { drill: CodeReviewDrill; back: Rea
   const [picked, setPicked] = useState<Picked | null>(null);
   const [highlight, setHighlight] = useState<{ path: string; range: ExplorerLineRange; nonce: number } | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [activeFindingId, setActiveFindingId] = useState<string | null>(null);
   const [writingFix, setWritingFix] = useState(false);
   const [confirmEmpty, setConfirmEmpty] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
+
+  const show = (finding: DraftFinding) => {
+    const { span } = finding;
+    if (!span) return;
+    setWritingFix(false);
+    setActivePath(span.path);
+    setHighlight((previous) => ({
+      path: span.path,
+      range: { startLine: span.start, endLine: span.end },
+      nonce: (previous?.nonce ?? 0) + 1,
+    }));
+  };
+
+  const handIn = () => {
+    if (review.findings.length === 0) setConfirmEmpty(true);
+    else review.submit();
+  };
+
+  const showFindingRef = useRef(show);
+  const handInRef = useRef(handIn);
+  useLayoutEffect(() => {
+    showFindingRef.current = show;
+    handInRef.current = handIn;
+  });
+
+  useEffect(() => {
+    if (!session) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || confirmEmpty) return;
+      if (coveringModal(rootRef.current)) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const typing = Boolean(target?.closest('textarea, select, [contenteditable="true"], .cm-editor, input:not([type="checkbox"]):not([type="radio"]):not([type="button"])'));
+
+      // Cmd/Ctrl+Enter outside the comment textarea submits the drill review.
+      if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !typing) {
+        event.preventDefault();
+        handInRef.current();
+        return;
+      }
+      if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+
+      const lower = event.key.toLowerCase();
+      if (lower === 'c') {
+        event.preventDefault();
+        composerRef.current?.focus();
+        return;
+      }
+      if (lower === 'j' || lower === 'k') {
+        const list = review.findings;
+        if (list.length === 0) return;
+        event.preventDefault();
+        const currentIndex = activeFindingId ? list.findIndex((item) => item.id === activeFindingId) : -1;
+        const delta = lower === 'j' ? 1 : -1;
+        const nextIndex = currentIndex === -1
+          ? (delta > 0 ? 0 : list.length - 1)
+          : Math.max(0, Math.min(list.length - 1, currentIndex + delta));
+        const nextFinding = list[nextIndex];
+        if (nextFinding) {
+          setActiveFindingId(nextFinding.id);
+          showFindingRef.current(nextFinding);
+          const node = rootRef.current?.querySelector<HTMLElement>(`[data-finding-id="${nextFinding.id}"]`);
+          node?.scrollIntoView?.({ block: 'nearest' });
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeFindingId, confirmEmpty, review.findings, session]);
 
   if (!session) return null;
   const { files } = session.drill;
@@ -78,18 +150,6 @@ export function DrillReview({ drill, back }: { drill: CodeReviewDrill; back: Rea
     finish();
   };
 
-  const show = (finding: DraftFinding) => {
-    const { span } = finding;
-    if (!span) return;
-    setWritingFix(false);
-    setActivePath(span.path);
-    setHighlight((previous) => ({
-      path: span.path,
-      range: { startLine: span.start, endLine: span.end },
-      nonce: (previous?.nonce ?? 0) + 1,
-    }));
-  };
-
   const edit = (finding: DraftFinding) => {
     setEditingId(finding.id);
     const { span } = finding;
@@ -105,15 +165,10 @@ export function DrillReview({ drill, back }: { drill: CodeReviewDrill; back: Rea
     review.remove(finding.id);
   };
 
-  const handIn = () => {
-    if (review.findings.length === 0) setConfirmEmpty(true);
-    else review.submit();
-  };
-
   const changed = review.changedPaths.length;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div ref={rootRef} className="flex h-full min-h-0 flex-col">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border-subtle px-4 py-2.5 sm:px-5">
         <div className="min-w-0">
           <h2 className="truncate font-sans text-base font-semibold tracking-tight text-text-primary">{session.drill.title}</h2>
@@ -150,6 +205,7 @@ export function DrillReview({ drill, back }: { drill: CodeReviewDrill; back: Rea
         <div className="flex min-h-0 flex-col gap-3.5 lg:overflow-y-auto lg:pr-1">
           <ReviewComposer
             key={editing?.id ?? 'new'}
+            inputRef={composerRef}
             material={kind}
             selection={spanOfPicked ? describeSpan(spanOfPicked, kind) : null}
             onClearSelection={() => setPicked(null)}
@@ -162,7 +218,11 @@ export function DrillReview({ drill, back }: { drill: CodeReviewDrill; back: Rea
             findings={review.findings}
             material={kind}
             editingId={editingId}
-            onShow={show}
+            activeId={activeFindingId}
+            onShow={(finding) => {
+              setActiveFindingId(finding.id);
+              show(finding);
+            }}
             onEdit={edit}
             onRemove={remove}
             onMove={(finding, delta) => review.move(finding.id, delta)}
@@ -192,8 +252,9 @@ export function DrillReview({ drill, back }: { drill: CodeReviewDrill; back: Rea
 
           <div className="sticky bottom-0 mt-auto space-y-2.5 border-t border-border-subtle bg-surface pb-1 pt-3">
             {failure && <DrillFailure failure={failure} onRetry={retry} />}
-            <Button type="button" className="w-full" disabled={review.submitting} onClick={handIn}>
-              {review.submitting ? 'Submitting…' : 'Submit review'}
+            <Button type="button" className="w-full" disabled={review.submitting} onClick={handIn} aria-label={review.submitting ? 'Submitting…' : 'Submit review'}>
+              <span>{review.submitting ? 'Submitting…' : 'Submit review'}</span>
+              {!review.submitting && <kbd aria-hidden="true" className="ml-1.5 rounded border border-current/20 px-1 font-mono text-xxs opacity-70">⌘↵</kbd>}
             </Button>
           </div>
         </div>

@@ -1,11 +1,13 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 
+import { surfaceHrefWithRange } from '@/components/SurfaceSwitch/SurfaceSwitch';
 import { SplitHandle } from '@/components/ui/layout/SplitHandle';
 import { useRequestedTangentHost, useRequestedThread } from '@/features/chat';
 import { useCodeTangentSurface } from '@/features/code-tangents';
-import { useExplorerStore } from '@/features/explorer/stores/explorerStore';
+import { useExplorerStore, type ExplorerLineRange } from '@/features/explorer/stores/explorerStore';
 import { useDownloadedModels } from '@/features/model';
 import { ReaderPane } from '@/features/reading/viewers';
+import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
 
 import { ExplorerChat } from './ExplorerChat';
@@ -15,6 +17,7 @@ import { ExplorerSearch } from './ExplorerSearch';
 import { ExplorerStart } from './ExplorerStart';
 import { ExplorerTree } from './ExplorerTree';
 import { FolderSettingsDialog } from './FolderSettingsDialog';
+import { QuickOpenModal } from './QuickOpenModal';
 import { ScopeBar } from './ScopeBar';
 import { useExplorerFolderLifecycle } from '../hooks/useExplorerFolderLifecycle';
 import { useExplorerLayout } from '../hooks/useExplorerLayout';
@@ -33,8 +36,38 @@ export function ExplorerPage() {
   const rootPath = root?.root ?? null;
   const loadSpaces = useConversationsStore((state) => state.loadSpaces);
   const { fetchDownloadedModels } = useDownloadedModels();
+  const navigate = useAppNavigate();
   const [searching, setSearching] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
   const chatRef = useRef<HTMLElement>(null);
+
+  // ⌘P / Ctrl+P opens Quick Open anywhere inside Explorer.
+  useEffect(() => {
+    if (!rootPath) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.shiftKey) return;
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'p') return;
+      event.preventDefault();
+      setQuickOpen((open) => !open);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [rootPath]);
+
+  const openInReviewer = useCallback(
+    (path: string, range: ExplorerLineRange) => {
+      if (!rootPath) return;
+      navigate(
+        surfaceHrefWithRange('reviewer', {
+          root: rootPath,
+          path,
+          line: range.startLine,
+          endLine: range.endLine,
+        }),
+      );
+    },
+    [navigate, rootPath],
+  );
 
   const lifecycle = useExplorerFolderLifecycle(rootPath);
   const layout = useExplorerLayout(rootPath);
@@ -110,7 +143,7 @@ export function ExplorerPage() {
                 />
               )}
               <main aria-label="File" className="h-full min-w-0 flex-1">
-                <ExplorerFileView root={root.root} onAskInChat={askInChat} />
+                <ExplorerFileView root={root.root} onAskInChat={askInChat} onOpenInReviewer={openInReviewer} />
               </main>
             </div>
           </div>
@@ -153,6 +186,7 @@ export function ExplorerPage() {
               }
             />
           )}
+          <QuickOpenModal root={root.root} open={quickOpen} onClose={() => setQuickOpen(false)} />
         </div>
       ) : (
         <ExplorerStart

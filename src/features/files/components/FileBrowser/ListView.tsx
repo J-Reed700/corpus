@@ -82,22 +82,41 @@ export const ListView = memo(({
     return result;
   }, [filteredDocuments, groupByDate]);
 
+  const { docIds, docIndexById } = useMemo(() => {
+    const ids: string[] = [];
+    const indexMap = new Map<string, number>();
+    for (const item of items) {
+      if (item.type === 'doc') {
+        indexMap.set(item.data.id, ids.length);
+        ids.push(item.data.id);
+      }
+    }
+    return { docIds: ids, docIndexById: indexMap };
+  }, [items]);
+
   const [lastSelectedIndex, setLastSelectedIndex] = useState<number>(-1);
   const parentRef = useRef<HTMLDivElement>(null);
+
+  const getItemKey = useCallback(
+    (index: number) => {
+      const item = items[index];
+      if (!item) return index;
+      return item.type === 'header' ? `header:${item.label}` : `doc:${item.data.id}`;
+    },
+    [items],
+  );
 
   const rowVirtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => parentRef.current,
+    getItemKey,
     estimateSize: (index) => (items[index]?.type === 'header' ? HEADER_HEIGHT : ROW_HEIGHT),
     overscan: 10,
   });
 
   const handleRowClick = useCallback(
     (doc: DocumentMetadata, event: React.MouseEvent) => {
-      const docItems = items.filter(
-        (item): item is Extract<ListItem, { type: 'doc' }> => item.type === 'doc'
-      );
-      const docIndex = docItems.findIndex(item => item.data.id === doc.id);
+      const docIndex = docIndexById.get(doc.id) ?? -1;
 
       // The last row clicked is what the neighborhood panel is about, on every
       // branch — including the modifier branches.
@@ -106,18 +125,21 @@ export const ListView = memo(({
       if (event.metaKey || event.ctrlKey) {
         toggleSelection(doc.id);
         setLastSelectedIndex(docIndex);
-      } else if (event.shiftKey && lastSelectedIndex !== -1) {
+      } else if (event.shiftKey && lastSelectedIndex !== -1 && docIndex !== -1) {
         clearSelection();
         const start = Math.min(lastSelectedIndex, docIndex);
         const end = Math.max(lastSelectedIndex, docIndex);
-        docItems.slice(start, end + 1).forEach((item) => selectFile(item.data.id));
+        for (let i = start; i <= end; i += 1) {
+          const id = docIds[i];
+          if (id) selectFile(id);
+        }
       } else {
         clearSelection();
         selectFile(doc.id);
         setLastSelectedIndex(docIndex);
       }
     },
-    [toggleSelection, selectFile, clearSelection, items, lastSelectedIndex, setFocusedDocument]
+    [toggleSelection, selectFile, clearSelection, docIds, docIndexById, lastSelectedIndex, setFocusedDocument]
   );
 
   if (isLoading) {

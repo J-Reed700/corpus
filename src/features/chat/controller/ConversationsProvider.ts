@@ -34,15 +34,26 @@ export function ConversationsProvider({ children }: { children: ReactNode }) {
   const getLiveOverlay = useCallback(() => readLiveOverlay(queryClient), [queryClient]);
   const subscribeLive = useCallback((store: StoreApi<ConversationsState>) => (
     conversationUiStore.subscribe((next, prev) => {
-      if (
-        next.optimisticMessages === prev.optimisticMessages &&
-        next.liveRetrieval === prev.liveRetrieval &&
-        next.liveSteps === prev.liveSteps &&
-        next.liveModel === prev.liveModel
-      ) {
+      const optimisticChanged = next.optimisticMessages !== prev.optimisticMessages;
+      const retrievalChanged = next.liveRetrieval !== prev.liveRetrieval;
+      const stepsChanged = next.liveSteps !== prev.liveSteps;
+      const modelChanged = next.liveModel !== prev.liveModel;
+      if (!optimisticChanged && !retrievalChanged && !stepsChanged && !modelChanged) {
         return;
       }
-      store.setState(readLiveOverlay(queryClient));
+      const patch: Partial<ConversationsState> = {};
+      if (optimisticChanged) {
+        const persisted = next.activeConversationId
+          ? queryClient.getQueryData<ConversationMessage[]>(conversationKeys.messages(next.activeConversationId))
+          : undefined;
+        patch.optimisticMessages = next.activeConversationId && persisted
+          ? reconcilePersistedMessages(next.optimisticMessages, next.activeConversationId, persisted)
+          : next.optimisticMessages;
+      }
+      if (retrievalChanged) patch.liveRetrieval = next.liveRetrieval;
+      if (stepsChanged) patch.liveSteps = next.liveSteps;
+      if (modelChanged) patch.liveModel = next.liveModel;
+      store.setState(patch);
     })
   ), [queryClient]);
   return createElement(

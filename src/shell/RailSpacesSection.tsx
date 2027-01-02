@@ -11,6 +11,7 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
+import { useLocation } from 'react-router';
 
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/primitives/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/primitives/tooltip';
@@ -19,6 +20,7 @@ import { openSpacesInOrder, SpaceGlyph, useCreateSpace, useSpacesQuery } from '@
 import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { cn } from '@/lib/dom/utils';
 import { useConversationsStore } from '@/shared/conversations/conversationsStore';
+import { toast } from '@/stores/toastStore';
 import type { ConversationSpaceDto } from '@/types';
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
@@ -42,10 +44,17 @@ export interface RailSpacesSectionProps {
  * Displays at most 5 spaces directly in the rail, synced with `conversationUiStore`,
  * with a Popover for searching all spaces, pinning/unpinning up to 5, and quick creation.
  */
+/** Routes where picking a Space scopes the current workspace lens instead of navigating away. */
+const SPACE_SCOPED_SEGMENTS = new Set(['files', 'search', 'journals', 'daily', 'references', 'chat']);
+
 export function RailSpacesSection({ compact, isOnChat }: RailSpacesSectionProps) {
   const navigate = useAppNavigate();
+  const location = useLocation();
   const { data: spacesData } = useSpacesQuery();
   const { createSpace, isCreatingSpace } = useCreateSpace();
+
+  const routeSegment = location.pathname.split('/').filter(Boolean)[0] ?? 'home';
+  const scopesInPlace = isOnChat || SPACE_SCOPED_SEGMENTS.has(routeSegment);
 
   const selectedSpaceId = useConversationUiStore((state) => state.selectedSpaceId);
   const setSelectedSpace = useConversationsStore((state) => state.setSelectedSpace);
@@ -94,35 +103,40 @@ export function RailSpacesSection({ compact, isOnChat }: RailSpacesSectionProps)
     }
   }, [isCreatingFormOpen]);
 
-  const wide = (classes: string) => (compact ? null : classes);
-
   const applySpaceSelection = useCallback(
-    (spaceId: string | null) => {
+    (spaceId: string | null, spaceName?: string | null) => {
       setSelectedSpace(spaceId);
       if (isOnChat) {
         void loadConversations({ spaceId });
-      } else {
-        navigate('/chat');
+        if (spaceId === null) {
+          toast.info('Showing all spaces');
+        }
+        return;
       }
+      if (scopesInPlace) {
+        toast.info(spaceId ? `Scoped to ${spaceName ?? 'space'}` : 'Showing all spaces');
+        return;
+      }
+      navigate('/chat');
     },
-    [isOnChat, loadConversations, navigate, setSelectedSpace],
+    [isOnChat, loadConversations, navigate, scopesInPlace, setSelectedSpace],
   );
 
   const handleRailSpaceClick = useCallback(
     (space: ConversationSpaceDto) => {
-      if (isOnChat && selectedSpaceId === space.id) {
+      if (scopesInPlace && selectedSpaceId === space.id) {
         applySpaceSelection(null);
       } else {
-        applySpaceSelection(space.id);
+        applySpaceSelection(space.id, space.name);
       }
     },
-    [applySpaceSelection, isOnChat, selectedSpaceId],
+    [applySpaceSelection, scopesInPlace, selectedSpaceId],
   );
 
   const handlePopoverSpaceSelect = useCallback(
-    (spaceId: string | null) => {
+    (spaceId: string | null, spaceName?: string | null) => {
       setPopoverOpen(false);
-      applySpaceSelection(spaceId);
+      applySpaceSelection(spaceId, spaceName);
     },
     [applySpaceSelection],
   );
@@ -159,7 +173,7 @@ export function RailSpacesSection({ compact, isOnChat }: RailSpacesSectionProps)
     setNewSpaceName('');
     setIsCreatingFormOpen(false);
     setPopoverOpen(false);
-    applySpaceSelection(created.id);
+    applySpaceSelection(created.id, created.name);
   }, [applySpaceSelection, createSpace, isCreatingSpace, newSpaceName, pinnedIds]);
 
   const atPinCap = resolved.visibleIds.size >= MAX_RAIL_SPACES;
@@ -272,7 +286,7 @@ export function RailSpacesSection({ compact, isOnChat }: RailSpacesSectionProps)
                 >
                   <button
                     type="button"
-                    onClick={() => handlePopoverSpaceSelect(space.id)}
+                    onClick={() => handlePopoverSpaceSelect(space.id, space.name)}
                     className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <SpaceGlyph space={space} isActive={isSelected} />
@@ -390,39 +404,36 @@ export function RailSpacesSection({ compact, isOnChat }: RailSpacesSectionProps)
       <PopoverAnchor asChild>
         <section aria-label="Spaces" className="flex w-full flex-col gap-px">
           {/* Expanded header row */}
-          <div
-            className={cn(
-              'mb-1 hidden items-center justify-between px-2.5',
-              wide('xl:flex'),
-            )}
-          >
-            <span className="text-xxs font-medium tracking-[0.03em] text-text-muted">
-              Spaces
-            </span>
-            <div className="flex items-center gap-1">
-              {selectedSpaceId ? (
+          {!compact ? (
+            <div className="mb-1 flex items-center justify-between px-2.5">
+              <span className="text-xxs font-medium tracking-[0.03em] text-text-muted">
+                Spaces
+              </span>
+              <div className="flex items-center gap-1">
+                {selectedSpaceId ? (
+                  <button
+                    type="button"
+                    onClick={() => applySpaceSelection(null)}
+                    aria-label="Show all spaces"
+                    className="rounded px-1.5 py-0.5 text-xxs text-accent transition-colors duration-fast hover:bg-accent-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    All
+                  </button>
+                ) : null}
                 <button
                   type="button"
-                  onClick={() => applySpaceSelection(null)}
-                  aria-label="Show all spaces"
-                  className="rounded px-1.5 py-0.5 text-xxs text-accent transition-colors duration-fast hover:bg-accent-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  onClick={() => setPopoverOpen((open) => !open)}
+                  aria-label="Manage spaces"
+                  aria-expanded={popoverOpen}
+                  aria-haspopup="dialog"
+                  title="Manage spaces"
+                  className="flex h-6 w-6 items-center justify-center rounded-md text-text-muted transition-colors duration-fast hover:bg-[hsl(var(--text-primary)/0.07)] hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  All
+                  <SlidersHorizontal className="h-3 w-3" strokeWidth={1.7} />
                 </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={() => setPopoverOpen((open) => !open)}
-                aria-label="Manage sidebar spaces"
-                aria-expanded={popoverOpen}
-                aria-haspopup="dialog"
-                title="Manage spaces"
-                className="flex h-6 w-6 items-center justify-center rounded-md text-text-muted transition-colors duration-fast hover:bg-[hsl(var(--text-primary)/0.07)] hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <SlidersHorizontal className="h-3 w-3" strokeWidth={1.7} />
-              </button>
+              </div>
             </div>
-          </div>
+          ) : null}
 
           {/* Empty state */}
           {openSpaces.length === 0 ? (
@@ -438,18 +449,20 @@ export function RailSpacesSection({ compact, isOnChat }: RailSpacesSectionProps)
                   aria-expanded={popoverOpen}
                   aria-haspopup="dialog"
                   className={cn(
-                    'group relative flex h-8 w-full items-center justify-center gap-2.5 rounded-lg px-2.5 text-text-muted transition-colors duration-fast hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-                    wide('xl:justify-start'),
+                    'group relative flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-text-muted transition-colors duration-fast hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                    compact ? 'justify-center' : 'justify-start',
                   )}
                 >
                   <span aria-hidden="true" className="row-hover absolute inset-0 rounded-lg" />
                   <Plus className="relative h-3.5 w-3.5 shrink-0" strokeWidth={1.6} />
-                  <span className={cn('relative hidden text-ui', wide('xl:block'))}>New space</span>
+                  {!compact ? <span className="relative text-ui">New space</span> : null}
                 </button>
               </TooltipTrigger>
-              <TooltipContent side="right" sideOffset={10} className={compact ? undefined : 'xl:hidden'}>
-                New space
-              </TooltipContent>
+              {compact ? (
+                <TooltipContent side="right" sideOffset={10}>
+                  New space
+                </TooltipContent>
+              ) : null}
             </Tooltip>
           ) : (
             <>
@@ -465,9 +478,14 @@ export function RailSpacesSection({ compact, isOnChat }: RailSpacesSectionProps)
                         onClick={() => handleRailSpaceClick(space)}
                         aria-label={`Space: ${space.name}`}
                         aria-pressed={isSelected}
+                        title={
+                          isSelected && scopesInPlace
+                            ? `${space.name} (active — click to show all spaces)`
+                            : space.name
+                        }
                         className={cn(
-                          'group relative flex h-8 w-full items-center justify-center gap-2.5 rounded-lg px-2.5 transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-                          wide('xl:justify-start'),
+                          'group relative flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                          compact ? 'justify-center' : 'justify-start',
                           isActivePill
                             ? 'bg-[hsl(var(--text-primary)/0.07)] text-text-primary'
                             : isSelected
@@ -481,39 +499,44 @@ export function RailSpacesSection({ compact, isOnChat }: RailSpacesSectionProps)
                         <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
                           <SpaceGlyph space={space} isActive={isSelected} />
                         </span>
-                        <span
-                          className={cn(
-                            'relative hidden min-w-0 flex-1 truncate text-left text-ui',
-                            wide('xl:block'),
-                            isSelected && 'font-medium',
-                          )}
-                        >
-                          {space.name}
-                        </span>
-                        {isActivePill ? (
-                          <Check
-                            aria-hidden="true"
-                            className={cn('relative hidden h-3 w-3 shrink-0 text-accent', wide('xl:block'))}
-                            strokeWidth={2}
-                          />
-                        ) : isSelected ? (
-                          <span
-                            aria-hidden="true"
-                            className={cn('relative hidden h-1.5 w-1.5 shrink-0 rounded-full bg-accent/65', wide('xl:block'))}
-                          />
+                        {!compact ? (
+                          <>
+                            <span
+                              className={cn(
+                                'relative min-w-0 flex-1 truncate text-left text-ui',
+                                isSelected && 'font-medium',
+                              )}
+                            >
+                              {space.name}
+                            </span>
+                            {isActivePill ? (
+                              <Check
+                                aria-hidden="true"
+                                className="relative h-3 w-3 shrink-0 text-accent"
+                                strokeWidth={2}
+                              />
+                            ) : isSelected ? (
+                              <span
+                                aria-hidden="true"
+                                className="relative h-1.5 w-1.5 shrink-0 rounded-full bg-accent/65"
+                              />
+                            ) : null}
+                          </>
                         ) : null}
                       </button>
                     </TooltipTrigger>
-                    <TooltipContent side="right" sideOffset={10} className={compact ? undefined : 'xl:hidden'}>
-                      <span className="flex items-center gap-1.5">
-                        <span>{space.name}</span>
-                        {isActivePill ? (
-                          <span className="text-xxs text-accent">Active</span>
-                        ) : isSelected ? (
-                          <span className="text-xxs text-text-muted">Chat filter</span>
-                        ) : null}
-                      </span>
-                    </TooltipContent>
+                    {compact ? (
+                      <TooltipContent side="right" sideOffset={10}>
+                        <span className="flex items-center gap-1.5">
+                          <span>{space.name}</span>
+                          {isActivePill ? (
+                            <span className="text-xxs text-accent">Active · click to clear</span>
+                          ) : isSelected ? (
+                            <span className="text-xxs text-text-muted">Scoped</span>
+                          ) : null}
+                        </span>
+                      </TooltipContent>
+                    ) : null}
                   </Tooltip>
                 );
               })}
@@ -529,33 +552,35 @@ export function RailSpacesSection({ compact, isOnChat }: RailSpacesSectionProps)
                       aria-expanded={popoverOpen}
                       aria-haspopup="dialog"
                       className={cn(
-                        'group relative flex h-8 w-full items-center justify-center gap-2.5 rounded-lg px-2 text-text-muted transition-colors duration-fast hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-                        wide('xl:justify-start xl:px-2.5'),
+                        'group relative flex h-8 w-full items-center gap-2.5 rounded-lg text-text-muted transition-colors duration-fast hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                        compact ? 'justify-center px-2' : 'justify-start px-2.5',
                       )}
                     >
                       <span aria-hidden="true" className="row-hover absolute inset-0 rounded-lg" />
-                      <span className={cn('relative text-xxs font-medium tabular-nums', wide('xl:hidden'))}>
-                        +{resolved.hiddenCount}
-                      </span>
-                      <Ellipsis className={cn('relative hidden h-4 w-4 shrink-0', wide('xl:block'))} strokeWidth={1.6} />
-                      <span className={cn('relative hidden flex-1 truncate text-left text-ui', wide('xl:block'))}>
-                        More spaces
-                      </span>
-                      <span
-                        className={cn(
-                          'relative hidden rounded-md bg-[hsl(var(--text-primary)/0.06)] px-1.5 py-0.5 text-xxs font-medium tabular-nums text-text-tertiary',
-                          wide('xl:inline-block'),
-                        )}
-                      >
-                        +{resolved.hiddenCount}
-                      </span>
+                      {compact ? (
+                        <span className="relative text-xxs font-medium tabular-nums">
+                          +{resolved.hiddenCount}
+                        </span>
+                      ) : (
+                        <>
+                          <Ellipsis className="relative h-4 w-4 shrink-0" strokeWidth={1.6} />
+                          <span className="relative flex-1 truncate text-left text-ui">
+                            More spaces
+                          </span>
+                          <span className="relative inline-block rounded-md bg-[hsl(var(--text-primary)/0.06)] px-1.5 py-0.5 text-xxs font-medium tabular-nums text-text-tertiary">
+                            +{resolved.hiddenCount}
+                          </span>
+                        </>
+                      )}
                     </button>
                   </TooltipTrigger>
-                  <TooltipContent side="right" sideOffset={10} className={compact ? undefined : 'xl:hidden'}>
-                    {resolved.hiddenCount} more spaces — manage
-                  </TooltipContent>
+                  {compact ? (
+                    <TooltipContent side="right" sideOffset={10}>
+                      {resolved.hiddenCount} more spaces — manage
+                    </TooltipContent>
+                  ) : null}
                 </Tooltip>
-              ) : (
+              ) : compact ? (
                 <Tooltip delayDuration={500}>
                   <TooltipTrigger asChild>
                     <button
@@ -564,10 +589,7 @@ export function RailSpacesSection({ compact, isOnChat }: RailSpacesSectionProps)
                       aria-label="Manage spaces"
                       aria-expanded={popoverOpen}
                       aria-haspopup="dialog"
-                      className={cn(
-                        'group relative flex h-8 w-full items-center justify-center rounded-lg px-2 text-text-muted transition-colors duration-fast hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
-                        wide('xl:hidden'),
-                      )}
+                      className="group relative flex h-8 w-full items-center justify-center rounded-lg px-2 text-text-muted transition-colors duration-fast hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <span aria-hidden="true" className="row-hover absolute inset-0 rounded-lg" />
                       <SlidersHorizontal className="relative h-3.5 w-3.5" strokeWidth={1.6} />
@@ -577,7 +599,7 @@ export function RailSpacesSection({ compact, isOnChat }: RailSpacesSectionProps)
                     Manage spaces
                   </TooltipContent>
                 </Tooltip>
-              )}
+              ) : null}
             </>
           )}
         </section>

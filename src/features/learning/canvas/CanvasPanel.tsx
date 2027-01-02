@@ -1,9 +1,25 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { AlertCircle, ArrowDownToLine, Check, Clock3, FileJson2, ImageDown, LoaderCircle, Plus, Sparkles } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowDownToLine,
+  Check,
+  ChevronDown,
+  Clock3,
+  Download,
+  FileJson2,
+  FileText,
+  ImageDown,
+  LayoutTemplate,
+  LoaderCircle,
+  PenLine,
+  Plus,
+} from 'lucide-react';
 
+import { Button } from '@/components/ui/primitives/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/primitives/popover';
 import { CanvasRestoreDialog } from '@/features/learning/canvas/CanvasRestoreDialog';
-import { serializeCanvasScene } from '@/features/learning/canvas/canvasScene';
+import { createEmptyCanvasScene } from '@/features/learning/canvas/canvasScene';
 import { CanvasSidebar, formatCanvasTimestamp } from '@/features/learning/canvas/CanvasSidebar';
 import type { CanvasSurfaceHandle } from '@/features/learning/canvas/CanvasSurface';
 import DiagramTemplatesToolbar from '@/features/learning/canvas/DiagramTemplatesToolbar';
@@ -17,6 +33,7 @@ import type {
   LearningLessonDto,
   RestoreLearningCanvasSnapshotRequestDto,
 } from '@/lib/bindings';
+import { cn } from '@/lib/dom/utils';
 
 import type { Theme } from '@excalidraw/excalidraw/element/types';
 
@@ -24,6 +41,26 @@ const LazyCanvasSurface = lazy(() => import('@/features/learning/canvas/CanvasSu
 
 function makeId() {
   return crypto.randomUUID();
+}
+
+function CanvasLoadingSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Opening drawing tools…"
+      className="flex h-[calc(100dvh-11rem)] min-h-[540px] flex-col rounded-xl border border-border-subtle bg-surface p-4"
+    >
+      <div className="mx-auto flex h-9 w-72 items-center justify-center gap-2 rounded-lg border border-border-subtle bg-surface-raised px-3">
+        <span className="h-4 w-4 rounded bg-surface-sunken" />
+        <span className="h-4 w-4 rounded bg-surface-sunken" />
+        <span className="h-4 w-4 rounded bg-surface-sunken" />
+        <span className="h-4 w-4 rounded bg-surface-sunken" />
+      </div>
+      <div className="mt-4 grid flex-1 place-items-center rounded-lg border border-dashed border-border-subtle bg-surface-sunken/35">
+        <span className="text-xs text-text-muted">Opening drawing tools…</span>
+      </div>
+    </div>
+  );
 }
 
 export default function CanvasPanel({
@@ -55,6 +92,10 @@ export default function CanvasPanel({
   const [createTitle, setCreateTitle] = useState('');
   const [createDescription, setCreateDescription] = useState('');
   const [creationOpen, setCreationOpen] = useState(false);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [imageBlocked, setImageBlocked] = useState(false);
   const [checkpointName, setCheckpointName] = useState('');
   const [confirmRestore, setConfirmRestore] = useState<LearningCanvasSnapshotDto | null>(null);
@@ -115,7 +156,7 @@ export default function CanvasPanel({
     if (selectedId && !await flush()) return;
     const title = createTitle.trim();
     if (!title) { setError('Give this canvas a title before creating it.'); return; }
-    const sceneJson = serializeCanvasScene([], {}, {});
+    const sceneJson = createEmptyCanvasScene();
     const request = createRetry.current ?? {
       operationId: makeId(), canvasId: makeId(), programId, lessonId: lessonId ?? null,
       title, description: createDescription.trim(), sceneJson: JSON.parse(sceneJson) as JsonValue,
@@ -130,9 +171,9 @@ export default function CanvasPanel({
   };
 
   const switchCanvas = async (id: string) => {
-    if (id === selectedId) return;
+    if (id === selectedId) { setSwitcherOpen(false); return; }
     if (!await flush()) return;
-    setSelectedId(id); setError(null); setImageBlocked(false); setExportError(null);
+    setSelectedId(id); setSwitcherOpen(false); setError(null); setImageBlocked(false); setExportError(null);
   };
 
   const reloadLatest = async () => {
@@ -193,6 +234,7 @@ export default function CanvasPanel({
       anchor.download = `${(draft?.title || 'learning-canvas').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase()}.${kind === 'json' ? 'excalidraw' : kind}`;
       anchor.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setExportOpen(false);
     } catch (failure) {
       setExportError(failure instanceof Error ? failure.message : 'This canvas could not be exported.');
     }
@@ -204,53 +246,296 @@ export default function CanvasPanel({
   const creationError = create.isError ? create.error.message : null;
 
   if (query.isLoading) return <section className="rounded-xl border border-border-subtle bg-surface p-6"><p role="status" className="flex items-center gap-2 text-sm text-text-muted"><LoaderCircle size={16} className="animate-spin" /> Loading your canvases…</p></section>;
-  if (query.isError) return <section className="rounded-xl border border-border-subtle bg-surface p-6"><h3 className="font-sans text-lg font-semibold tracking-tight text-text-primary">Canvas could not load</h3><p className="mt-2 text-sm text-text-secondary">{query.error.message}</p><button type="button" onClick={() => void query.refetch()} className="mt-4 inline-flex h-8 items-center rounded-lg bg-action px-3.5 text-xs font-medium text-action-fg shadow-action transition-colors hover:bg-action-hover">Retry</button></section>;
+  if (query.isError) return <section className="rounded-xl border border-border-subtle bg-surface p-6"><h3 className="font-sans text-lg font-semibold tracking-tight text-text-primary">Canvas could not load</h3><p className="mt-2 text-sm text-text-secondary">{query.error.message}</p><Button type="button" size="sm" onClick={() => void query.refetch()} className="mt-4">Retry</Button></section>;
+
+  const saveLabel = saveState === 'dirty'
+    ? 'Unsaved changes'
+    : saveState === 'saving'
+      ? 'Saving'
+      : saveState === 'error'
+        ? 'Not saved'
+        : 'Saved';
+  const saveDotClass = saveState === 'dirty'
+    ? 'bg-warning'
+    : saveState === 'saving'
+      ? 'bg-accent animate-pulse'
+      : saveState === 'error'
+        ? 'bg-danger'
+        : 'bg-success';
 
   return <section aria-label="Learning canvas workspace" className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm">
-    <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border-subtle bg-surface px-5 py-4 sm:px-6"><div><div className="flex items-center gap-2 text-xxs font-semibold uppercase tracking-[.16em] text-accent"><Sparkles size={13} /> Studio Canvas</div><h2 className="mt-0.5 font-sans text-xl font-semibold tracking-tight text-text-primary">Learning canvas</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-text-secondary">Sketch ideas alongside {lessonTitle}. Shapes, connectors, and text are saved privately with this program.</p></div><button type="button" onClick={() => { setCreationOpen((open) => !open); setError(null); }} className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-action px-3.5 text-xs font-medium text-action-fg shadow-action transition-colors hover:bg-action-hover"><Plus size={14} /> Create canvas</button></header>
-    {error && <div role="alert" className="mx-5 mt-4 flex items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger-muted p-3 text-sm text-danger-fg sm:mx-6"><span>{error}</span>{!conflict && <button type="button" onClick={() => { if (createRetry.current) void doCreate(); else if (checkpointRetry.current) void makeCheckpoint(); else if (restoreRetry.current) void restoreSnapshot(); else void flush(); }} className="inline-flex h-7 shrink-0 items-center rounded-lg border border-border-default bg-surface px-3 text-xs font-medium text-text-primary shadow-control hover:bg-surface-raised">Retry</button>}</div>}
-    {creationOpen && <div className="grid gap-3 border-b border-border-subtle bg-surface-sunken/50 p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-end"><label className="grid gap-1.5 text-xs font-medium text-text-secondary">Canvas title<input autoFocus aria-label="Canvas title" value={createTitle} onChange={(e) => { if (createRetry.current && e.target.value.trim() !== createRetry.current.title) createRetry.current = null; setCreateTitle(e.target.value); }} placeholder="e.g. A map of the argument" className="h-9 rounded-lg border border-border-default bg-surface px-3 text-sm text-text-primary shadow-control outline-hidden focus:border-accent" /></label><label className="grid gap-1.5 text-xs font-medium text-text-secondary">Describe your drawing or its meaning<textarea aria-label="Describe your drawing or its meaning" rows={2} value={createDescription} onChange={(e) => { if (createRetry.current && e.target.value.trim() !== createRetry.current.description) createRetry.current = null; setCreateDescription(e.target.value); }} placeholder="A written alternative that explains what this canvas shows" className="resize-y rounded-lg border border-border-default bg-surface px-3 py-2 text-sm text-text-primary shadow-control outline-hidden focus:border-accent" /></label><button type="button" disabled={create.isPending || !createTitle.trim()} onClick={() => void doCreate()} className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-action px-4 text-xs font-medium text-action-fg shadow-action transition-colors hover:bg-action-hover disabled:opacity-45">{create.isPending ? <LoaderCircle size={14} className="animate-spin" /> : <Plus size={14} />} Create</button>{creationError && <p role="alert" className="text-xs text-danger-fg sm:col-span-3">{creationError} Use Retry to safely repeat this creation.</p>}</div>}
+    {/* Single slim 40px top bar: switcher, inline title edit, save-state dot, templates popover, description toggle, export menu, new canvas */}
+    <header className="flex min-h-10 flex-wrap items-center gap-1.5 border-b border-border-subtle bg-surface px-3 py-1">
+      {canvases.length > 0 ? (
+        <Popover open={switcherOpen} onOpenChange={setSwitcherOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label="Switch canvas"
+              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <PenLine size={13} className="text-accent" aria-hidden="true" />
+              <span className="hidden sm:inline">{canvases.length} {canvases.length === 1 ? 'canvas' : 'canvases'}</span>
+              <ChevronDown size={12} aria-hidden="true" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-64 p-1.5">
+            <div className="max-h-60 space-y-0.5 overflow-y-auto" aria-label="Canvases">
+              {canvases.map((canvas) => (
+                <button
+                  key={canvas.id}
+                  type="button"
+                  aria-pressed={canvas.id === selectedId}
+                  onClick={() => void switchCanvas(canvas.id)}
+                  className={cn(
+                    'flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition-colors',
+                    canvas.id === selectedId
+                      ? 'bg-accent-muted font-medium text-accent'
+                      : 'text-text-secondary hover:bg-surface-raised hover:text-text-primary',
+                  )}
+                >
+                  <span className="truncate">Canvas: {canvas.title}</span>
+                  {canvas.id === selectedId && <Check size={12} className="shrink-0" aria-hidden="true" />}
+                </button>
+              ))}
+            </div>
+            <div className="mt-1 border-t border-border-subtle pt-1">
+              <button
+                type="button"
+                onClick={() => { setSwitcherOpen(false); setCreationOpen(true); setError(null); }}
+                className="flex w-full items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary"
+              >
+                <Plus size={12} aria-hidden="true" />
+                <span>New canvas</span>
+              </button>
+            </div>
+          </PopoverContent>
+        </Popover>
+      ) : (
+        <span className="inline-flex h-7 items-center gap-1.5 px-1 text-xs font-medium text-text-primary">
+          <PenLine size={13} className="text-accent" aria-hidden="true" />
+          <span>Canvas</span>
+        </span>
+      )}
 
-    {canvases.length === 0 ? <div className="grid min-h-64 place-items-center px-6 py-12 text-center"><div className="max-w-md"><div className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-accent-muted text-accent"><PenToolIcon /></div><h3 className="mt-4 font-sans text-lg font-semibold tracking-tight text-text-primary">A visual page for your thinking</h3><p className="mt-1.5 text-sm leading-6 text-text-secondary">Start a canvas to connect ideas, sketch a process, or make a written visual note for this lesson.</p><button type="button" onClick={() => setCreationOpen(true)} className="mt-4 inline-flex h-8 items-center rounded-lg bg-action px-4 text-xs font-medium text-action-fg shadow-action transition-colors hover:bg-action-hover">Create your first canvas</button></div></div> : <>
-      <div className="flex gap-1.5 overflow-x-auto border-b border-border-subtle px-4 py-2.5" aria-label="Canvases">{canvases.map((canvas) => <button type="button" key={canvas.id} aria-pressed={canvas.id === selectedId} onClick={() => void switchCanvas(canvas.id)} className={`inline-flex h-7 max-w-[230px] shrink-0 items-center truncate rounded-lg border px-3 text-xs transition-colors ${canvas.id === selectedId ? 'border-accent/50 bg-accent-muted/45 font-medium text-accent' : 'border-border-subtle bg-surface text-text-secondary hover:border-border-default hover:text-text-primary'}`}>Canvas: {canvas.title}</button>)}</div>
-      {selected && draft && <div className="p-4 sm:p-5">
-        <div className="mb-4 grid gap-3 sm:grid-cols-[minmax(180px,.75fr)_minmax(240px,1.5fr)_auto] sm:items-start"><label className="grid gap-1 text-xxs font-semibold uppercase tracking-[.12em] text-text-muted">Title<input aria-label="Canvas title" value={draft.title} onChange={(e) => saveDraft({ title: e.target.value })} className="h-9 rounded-lg border border-border-default bg-surface px-3 text-sm font-medium normal-case tracking-normal text-text-primary shadow-control outline-hidden focus:border-accent" /></label><label className="grid gap-1 text-xxs font-semibold uppercase tracking-[.12em] text-text-muted">Written description<textarea aria-label="Describe your drawing or its meaning" rows={2} value={draft.description} onChange={(e) => saveDraft({ description: e.target.value })} placeholder="Explain this drawing in words for someone who cannot see it" className="resize-y rounded-lg border border-border-default bg-surface px-3 py-2 text-sm font-normal normal-case leading-5 tracking-normal text-text-primary shadow-control outline-hidden focus:border-accent" /></label><div className="flex items-center gap-2 pt-1 text-xs text-text-muted" aria-live="polite">{saveState === 'dirty' ? <><Clock3 size={14} /> Unsaved changes</> : saveState === 'saving' ? <><LoaderCircle size={14} className="animate-spin" /> Saving</> : saveState === 'error' ? <><AlertCircle size={14} className="text-danger-fg" /> Not saved</> : <><Check size={14} className="text-success-fg" /> Saved</>}</div></div>
-        <div className="mb-4">
-          <DiagramTemplatesToolbar
-            lessonTitle={effectiveLessonTitle}
-            lessonObjective={lesson?.objective}
-            lessonBlocks={lessonBlocks}
-            theme={theme}
-            onApplyTemplate={(sceneJson, nextOutline, elementCount) => {
-              handleSceneChange({ sceneJson, outline: nextOutline, elementCount });
-              bumpSurfaceVersion();
-            }}
+      {selected && draft && (
+        <>
+          <span aria-hidden="true" className="h-4 w-px bg-border-subtle" />
+          <input
+            aria-label="Canvas title"
+            value={draft.title}
+            onChange={(e) => saveDraft({ title: e.target.value })}
+            placeholder="Untitled canvas"
+            className="h-7 min-w-[8rem] max-w-[16rem] flex-1 rounded-md border border-transparent bg-transparent px-2 text-xs font-semibold text-text-primary outline-hidden transition-colors hover:border-border-subtle focus:border-accent focus:bg-surface"
           />
-        </div>
-        {sceneError && <div role="alert" className="mb-3 rounded-lg border border-warning/30 bg-warning-muted/40 p-3 text-xs text-warning-fg">{sceneError} Saving is paused until the scene is simplified or corrected.</div>}
-        {imageBlocked && <p role="status" className="mb-3 rounded-lg bg-accent-muted/50 px-3 py-2 text-xs text-text-secondary">Image attachments aren’t available on Canvas yet. You can still draw shapes, lines, and text.</p>}
-        {conflict && <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-muted/40 p-3 text-xs text-text-secondary"><span>This canvas changed elsewhere. Reload the latest version to continue; unsaved local edits will be replaced.</span><button type="button" onClick={() => void reloadLatest()} className="inline-flex h-8 items-center rounded-lg border border-border-default bg-surface px-3 font-medium text-text-primary shadow-control hover:bg-surface-raised">Reload latest</button></div>}
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_270px]"><div className="relative z-10 min-w-0"><Suspense fallback={<div role="status" className="grid min-h-[460px] place-items-center rounded-xl border border-border-subtle bg-bg text-sm text-text-muted">Opening drawing tools…</div>}><LazyCanvasSurface key={`${selected.id}:${surfaceVersion}`} ref={surfaceRef} sceneJson={draft.sceneJson} theme={theme} onSceneChange={handleSceneChange} onImageBlocked={handleImageBlocked} onSceneError={reportSceneError} /></Suspense>
-          <div className="relative z-20 mt-3 flex flex-wrap items-center gap-2"><span className="mr-1 text-xxs text-text-muted">Export a copy</span><button type="button" disabled={emptyScene} onClick={() => void exportFile('json')} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border-default bg-surface px-2.5 text-xxs font-medium text-text-secondary shadow-control transition-colors hover:border-border-strong hover:bg-surface-raised hover:text-text-primary disabled:opacity-40"><FileJson2 size={12} /> .excalidraw</button><button type="button" disabled={emptyScene} onClick={() => void exportFile('svg')} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border-default bg-surface px-2.5 text-xxs font-medium text-text-secondary shadow-control transition-colors hover:border-border-strong hover:bg-surface-raised hover:text-text-primary disabled:opacity-40"><ArrowDownToLine size={12} /> SVG</button><button type="button" disabled={emptyScene} onClick={() => void exportFile('png')} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-border-default bg-surface px-2.5 text-xxs font-medium text-text-secondary shadow-control transition-colors hover:border-border-strong hover:bg-surface-raised hover:text-text-primary disabled:opacity-40"><ImageDown size={12} /> PNG</button><span className="basis-full text-left text-xxs text-text-muted sm:ml-auto sm:basis-auto sm:text-right">{emptyScene ? 'Add an element to enable export' : `${draft.elementCount} ${draft.elementCount === 1 ? 'element' : 'elements'}`}</span></div>{exportError && <p role="alert" className="mt-2 text-xs text-danger-fg">{exportError}</p>}</div>
-          <CanvasSidebar
-            outline={outline}
-            outlineOpen={outlineOpen}
-            onToggleOutline={() => setOutlineOpen((open) => !open)}
-            checkpointName={checkpointName}
-            onCheckpointNameChange={(value) => {
-              if (checkpointRetry.current && value.trim() !== checkpointRetry.current.name) checkpointRetry.current = null;
-              setCheckpointName(value);
-            }}
-            checkpointPending={checkpoint.isPending}
-            saveState={saveState}
-            checkpoints={checkpointItems}
-            onCreateCheckpoint={() => void makeCheckpoint()}
-            onRequestRestore={(item) => { restoreRetry.current = null; setConfirmRestore(item); }}
+          <span
+            aria-live="polite"
+            title={saveLabel}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-xxs text-text-muted"
+          >
+            <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full', saveDotClass)} />
+            <span>{saveLabel}</span>
+          </span>
+        </>
+      )}
+
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        {selected && draft && (
+          <>
+            <Popover open={templatesOpen} onOpenChange={setTemplatesOpen}>
+              <PopoverTrigger asChild>
+                <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs">
+                  <LayoutTemplate size={13} aria-hidden="true" />
+                  <span className="hidden md:inline">Templates</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-[min(42rem,calc(100vw-2rem))] p-3">
+                <DiagramTemplatesToolbar
+                  lessonTitle={effectiveLessonTitle}
+                  lessonObjective={lesson?.objective}
+                  lessonBlocks={lessonBlocks}
+                  theme={theme}
+                  onApplyTemplate={(sceneJson, nextOutline, elementCount) => {
+                    handleSceneChange({ sceneJson, outline: nextOutline, elementCount });
+                    bumpSurfaceVersion();
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={descriptionOpen}
+              onClick={() => setDescriptionOpen((open) => !open)}
+              className={cn('h-7 gap-1 px-2 text-xs', descriptionOpen && 'bg-accent-muted text-accent')}
+            >
+              <FileText size={13} aria-hidden="true" />
+              <span className="hidden md:inline">Description</span>
+            </Button>
+
+            <Popover open={exportOpen} onOpenChange={setExportOpen}>
+              <PopoverTrigger asChild>
+                <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" aria-label="Export canvas">
+                  <Download size={13} aria-hidden="true" />
+                  <span className="hidden sm:inline">Export</span>
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-52 p-1.5">
+                <div className="px-2 py-1 text-xxs text-text-muted">
+                  {emptyScene ? 'Add an element to enable export' : `${draft.elementCount} ${draft.elementCount === 1 ? 'element' : 'elements'}`}
+                </div>
+                <div className="mt-1 space-y-0.5">
+                  <button
+                    type="button"
+                    disabled={emptyScene}
+                    onClick={() => void exportFile('json')}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary disabled:opacity-40"
+                  >
+                    <FileJson2 size={13} aria-hidden="true" /> .excalidraw
+                  </button>
+                  <button
+                    type="button"
+                    disabled={emptyScene}
+                    onClick={() => void exportFile('svg')}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary disabled:opacity-40"
+                  >
+                    <ArrowDownToLine size={13} aria-hidden="true" /> SVG
+                  </button>
+                  <button
+                    type="button"
+                    disabled={emptyScene}
+                    onClick={() => void exportFile('png')}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-text-secondary transition-colors hover:bg-surface-raised hover:text-text-primary disabled:opacity-40"
+                  >
+                    <ImageDown size={13} aria-hidden="true" /> PNG
+                  </button>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </>
+        )}
+
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => { setCreationOpen((open) => !open); setError(null); }}
+          className="h-7 gap-1 px-2.5 text-xs"
+        >
+          <Plus size={13} aria-hidden="true" /> Create canvas
+        </Button>
+      </div>
+    </header>
+
+    {error && <div role="alert" className="mx-3 mt-2.5 flex items-center justify-between gap-3 rounded-lg border border-danger/30 bg-danger-muted px-3 py-2 text-xs text-danger-fg"><span>{error}</span>{!conflict && <Button type="button" variant="outline" size="sm" onClick={() => { if (createRetry.current) void doCreate(); else if (checkpointRetry.current) void makeCheckpoint(); else if (restoreRetry.current) void restoreSnapshot(); else void flush(); }} className="h-7 shrink-0 text-xs">Retry</Button>}</div>}
+
+    {creationOpen && (
+      <div className="grid gap-3 border-b border-border-subtle bg-surface-sunken/50 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <label className="grid gap-1 text-xs font-medium text-text-secondary">
+          Canvas title
+          <input
+            autoFocus
+            aria-label="New canvas title"
+            value={createTitle}
+            onChange={(e) => { if (createRetry.current && e.target.value.trim() !== createRetry.current.title) createRetry.current = null; setCreateTitle(e.target.value); }}
+            placeholder="e.g. A map of the argument"
+            className="h-8 rounded-lg border border-border-default bg-surface px-3 text-xs text-text-primary shadow-control outline-hidden focus:border-accent"
           />
+        </label>
+        <label className="grid gap-1 text-xs font-medium text-text-secondary">
+          Describe your drawing or its meaning
+          <textarea
+            aria-label="New canvas description"
+            rows={1}
+            value={createDescription}
+            onChange={(e) => { if (createRetry.current && e.target.value.trim() !== createRetry.current.description) createRetry.current = null; setCreateDescription(e.target.value); }}
+            placeholder="A written alternative that explains what this canvas shows"
+            className="resize-y rounded-lg border border-border-default bg-surface px-3 py-1.5 text-xs text-text-primary shadow-control outline-hidden focus:border-accent"
+          />
+        </label>
+        <Button type="button" size="sm" disabled={create.isPending || !createTitle.trim()} onClick={() => void doCreate()} className="h-8 gap-1.5">
+          {create.isPending ? <LoaderCircle size={13} className="animate-spin" /> : <Plus size={13} />} Create
+        </Button>
+        {creationError && <p role="alert" className="text-xs text-danger-fg sm:col-span-3">{creationError} Use Retry to safely repeat this creation.</p>}
+      </div>
+    )}
+
+    {canvases.length === 0 ? (
+      <div className="grid min-h-64 place-items-center px-6 py-12 text-center">
+        <div className="max-w-md">
+          <div className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-accent-muted text-accent">
+            <PenLine size={20} aria-hidden="true" />
+          </div>
+          <h3 className="mt-4 font-sans text-lg font-semibold tracking-tight text-text-primary">A visual page for your thinking</h3>
+          <p className="mt-1.5 text-sm leading-6 text-text-secondary">Start a canvas to connect ideas, sketch a process, or make a written visual note for {lessonTitle}.</p>
+          <Button type="button" size="sm" onClick={() => setCreationOpen(true)} className="mt-4">Create your first canvas</Button>
         </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-border-subtle pt-3 text-xxs text-text-muted"><span>Updated {formatCanvasTimestamp(selected.updatedAt)} · Revision {revision}</span><span className="text-left sm:text-right">Private to this learning program</span></div>
-      </div>}
-    </>}
+      </div>
+    ) : (
+      selected && draft && (
+        <div className="p-2.5 sm:p-3">
+          {descriptionOpen && (
+            <div className="mb-2.5 rounded-lg border border-border-subtle bg-surface-sunken/40 p-2.5">
+              <label className="grid gap-1 text-xxs font-semibold uppercase tracking-[.12em] text-text-muted">
+                Written description
+                <textarea
+                  aria-label="Describe your drawing or its meaning"
+                  rows={2}
+                  value={draft.description}
+                  onChange={(e) => saveDraft({ description: e.target.value })}
+                  placeholder="Explain this drawing in words for someone who cannot see it"
+                  className="resize-y rounded-lg border border-border-default bg-surface px-2.5 py-1.5 text-xs font-normal normal-case leading-5 tracking-normal text-text-primary shadow-control outline-hidden focus:border-accent"
+                />
+              </label>
+            </div>
+          )}
+
+          {sceneError && <div role="alert" className="mb-2.5 rounded-lg border border-warning/30 bg-warning-muted/40 p-2.5 text-xs text-warning-fg">{sceneError} Saving is paused until the scene is simplified or corrected.</div>}
+          {imageBlocked && <p role="status" className="mb-2.5 rounded-lg bg-accent-muted/50 px-3 py-1.5 text-xs text-text-secondary">Image attachments aren’t available on Canvas yet. You can still draw shapes, lines, and text.</p>}
+          {conflict && <div role="alert" className="mb-2.5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/30 bg-warning-muted/40 p-2.5 text-xs text-text-secondary"><span>This canvas changed elsewhere. Reload the latest version to continue; unsaved local edits will be replaced.</span><Button type="button" variant="outline" size="sm" onClick={() => void reloadLatest()}>Reload latest</Button></div>}
+          {exportError && <p role="alert" className="mb-2.5 rounded-lg border border-danger/30 bg-danger-muted px-3 py-2 text-xs text-danger-fg">{exportError}</p>}
+
+          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_256px]">
+            <div className="relative z-10 min-w-0">
+              <Suspense fallback={<CanvasLoadingSkeleton />}>
+                <LazyCanvasSurface
+                  key={`${selected.id}:${surfaceVersion}`}
+                  ref={surfaceRef}
+                  sceneJson={draft.sceneJson}
+                  theme={theme}
+                  onSceneChange={handleSceneChange}
+                  onImageBlocked={handleImageBlocked}
+                  onSceneError={reportSceneError}
+                />
+              </Suspense>
+            </div>
+            <CanvasSidebar
+              outline={outline}
+              outlineOpen={outlineOpen}
+              onToggleOutline={() => setOutlineOpen((open) => !open)}
+              checkpointName={checkpointName}
+              onCheckpointNameChange={(value) => {
+                if (checkpointRetry.current && value.trim() !== checkpointRetry.current.name) checkpointRetry.current = null;
+                setCheckpointName(value);
+              }}
+              checkpointPending={checkpoint.isPending}
+              saveState={saveState}
+              checkpoints={checkpointItems}
+              onCreateCheckpoint={() => void makeCheckpoint()}
+              onRequestRestore={(item) => { restoreRetry.current = null; setConfirmRestore(item); }}
+            />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-xxs text-text-muted">
+            <span className="inline-flex items-center gap-1.5">
+              {saveState === 'dirty' ? <Clock3 size={11} aria-hidden="true" /> : saveState === 'error' ? <AlertCircle size={11} className="text-danger-fg" aria-hidden="true" /> : null}
+              Updated {formatCanvasTimestamp(selected.updatedAt)} · Revision {revision}
+            </span>
+            <span>Private to this learning program</span>
+          </div>
+        </div>
+      )
+    )}
     <CanvasRestoreDialog
       snapshot={confirmRestore}
       pending={restore.isPending}
@@ -258,8 +543,4 @@ export default function CanvasPanel({
       onConfirm={() => void restoreSnapshot()}
     />
   </section>;
-}
-
-function PenToolIcon() {
-  return <span aria-hidden="true" className="font-serif text-2xl leading-none">✎</span>;
 }

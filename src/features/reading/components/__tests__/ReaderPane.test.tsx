@@ -178,6 +178,24 @@ describe('closing the reader', () => {
     expect(useReaderStore.getState().session).toBeNull();
   });
 
+  it('stays open across conversation switches when pinned, and closes once unpinned', () => {
+    const { rerender } = render(<ReaderPane {...WIDE} />);
+    openReader();
+    expect(screen.getByTestId('reader-body')).toBeInTheDocument();
+
+    const pinButton = screen.getByRole('button', { name: 'Pin reader' });
+    fireEvent.click(pinButton);
+    expect(screen.getByRole('button', { name: 'Unpin reader' })).toHaveAttribute('aria-pressed', 'true');
+
+    rerender(<ReaderPane {...WIDE} resetKey="conversation-2" />);
+    expect(screen.getByTestId('reader-body')).toBeInTheDocument();
+    expect(useReaderStore.getState().session).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unpin reader' }));
+    rerender(<ReaderPane {...WIDE} resetKey="conversation-3" />);
+    expect(useReaderStore.getState().session).toBeNull();
+  });
+
   it('locates the clicked excerptChunkId when a source carries multiple excerpts and threads conversationId', () => {
     readerBodySpy.mockClear();
     const multiExcerptSource: SourceWithMetadata = {

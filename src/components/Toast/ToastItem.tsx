@@ -34,6 +34,7 @@ export const ToastItem: React.FC<ToastItemProps> = ({
 }) => {
   const [isExiting, setIsExiting] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
+  const [progressPercent, setProgressPercent] = useState(100);
   const dismissTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const remainingTimeRef = useRef<number>(toast.duration || 0);
   const isPausedRef = useRef(false);
@@ -43,44 +44,38 @@ export const ToastItem: React.FC<ToastItemProps> = ({
     switch (toast.type) {
       case 'success':
         return {
-          bg: 'hsl(var(--success-muted))',
           border: 'hsl(var(--success-fg))',
-          icon: <SuccessIcon className="text-[hsl(var(--success-fg))]" />,
-          iconBg: 'hsl(var(--success-muted))',
+          icon: <SuccessIcon className="text-success-fg" />,
         };
       case 'error':
         return {
-          bg: 'hsl(var(--danger-muted))',
           border: 'hsl(var(--danger-fg))',
-          icon: <ErrorIcon className="text-[hsl(var(--danger-fg))]" />,
-          iconBg: 'hsl(var(--danger-muted))',
+          icon: <ErrorIcon className="text-danger-fg" />,
         };
       case 'warning':
         return {
-          bg: 'hsl(var(--warning-muted))',
           border: 'hsl(var(--warning-fg))',
-          icon: <WarningIcon className="text-[hsl(var(--warning-fg))]" />,
-          iconBg: 'hsl(var(--warning-muted))',
+          icon: <WarningIcon className="text-warning-fg" />,
         };
       case 'info':
         return {
-          bg: 'hsl(var(--accent-muted))',
           border: 'hsl(var(--accent))',
-          icon: <InfoIcon className="text-[hsl(var(--accent))]" />,
-          iconBg: 'hsl(var(--accent-muted))',
+          icon: <InfoIcon className="text-accent" />,
         };
     }
   };
 
   const styles = getTypeStyles();
+  const isError = toast.type === 'error';
 
   const handleDismiss = useCallback(() => {
     if (dismissTimerRef.current !== null) return;
     useToastStore.getState().pauseToast?.(toast.id);
+    setProgressPercent(0);
     setIsExiting(true);
     dismissTimerRef.current = setTimeout(() => {
       onDismiss(toast.id);
-    }, 300); // Match animation duration
+    }, 300); // Match exit animation duration
   }, [onDismiss, toast.id]);
 
   useEffect(() => () => {
@@ -119,7 +114,11 @@ export const ToastItem: React.FC<ToastItemProps> = ({
 
     return () => {
       clearTimeout(expiryTimer);
-      remainingTimeRef.current = Math.max(0, initialRemaining - (Date.now() - startedAt));
+      const nextRemaining = Math.max(0, initialRemaining - (Date.now() - startedAt));
+      remainingTimeRef.current = nextRemaining;
+      if (toast.duration) {
+        setProgressPercent(Math.round((nextRemaining / toast.duration) * 100));
+      }
     };
   }, [isPaused, isExiting, toast.duration, handleDismiss]);
 
@@ -140,14 +139,15 @@ export const ToastItem: React.FC<ToastItemProps> = ({
 
   return (
     <div
-      role="status"
-      aria-live="polite"
+      role={isError ? 'alert' : 'status'}
+      aria-live={isError ? 'assertive' : 'polite'}
       aria-atomic="true"
+      data-exiting={isExiting ? 'true' : undefined}
       className={`
-        relative w-full max-w-sm overflow-hidden
+        toast-item relative w-full max-w-sm overflow-hidden
         rounded-xl border border-border-subtle bg-surface-overlay shadow-lg
-        transition-opacity duration-base ease-out
-        ${isExiting ? 'opacity-0' : 'opacity-100'}
+        transition-[opacity,transform] duration-base ease-out
+        ${isExiting ? 'opacity-0 translate-y-1 scale-[0.98]' : 'opacity-100 translate-y-0 scale-100'}
         ${index > 0 ? 'mt-2' : ''}
       `}
       onMouseEnter={handleMouseEnter}
@@ -167,7 +167,7 @@ export const ToastItem: React.FC<ToastItemProps> = ({
             <button
               type="button"
               onClick={handleAction}
-              className="mt-2 inline-flex h-6 items-center rounded-md px-2 -ml-2 text-xs font-medium text-accent transition-colors duration-fast hover:bg-accent-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className="mt-2 inline-flex h-6 items-center rounded-md px-2 -ml-2 text-xs font-medium text-accent transition-colors duration-fast hover:bg-accent-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {toast.action.label}
             </button>
@@ -178,7 +178,7 @@ export const ToastItem: React.FC<ToastItemProps> = ({
           <button
             type="button"
             onClick={handleDismiss}
-            className="-mr-1 -mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors duration-fast hover:bg-surface-raised hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            className="-mr-1 -mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-text-muted transition-colors duration-fast hover:bg-surface-raised hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             aria-label="Dismiss notification"
           >
             <CloseIcon className="h-3.5 w-3.5" />
@@ -197,6 +197,7 @@ export const ToastItem: React.FC<ToastItemProps> = ({
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
+          aria-valuenow={progressPercent}
           aria-label="Time remaining"
         />
       )}

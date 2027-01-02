@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 
+import { bracketMatching } from '@codemirror/language';
 import { MergeView, uncollapseUnchanged, unifiedMergeView } from '@codemirror/merge';
 import { Compartment, EditorState, Text, type Extension } from '@codemirror/state';
 import { EditorView, highlightActiveLine } from '@codemirror/view';
@@ -7,11 +8,12 @@ import { EditorView, highlightActiveLine } from '@codemirror/view';
 import { readOnlyExtension } from '@/features/file-edit';
 import type * as Wire from '@/lib/bindings';
 import { findPanel } from '@/lib/code/findPanel';
+import { gotoLinePanel } from '@/lib/code/gotoLine';
 import { codeHighlighting } from '@/lib/code/highlight';
 import { resolveLanguage } from '@/lib/code/languages';
 import { fillLanguageSlot, languageSlot } from '@/lib/code/languageSlot';
 import { lineSelection, selectedLines, setLineSelection, type LineRange } from '@/lib/code/lineSelection';
-import { viewerTheme } from '@/lib/code/viewerTheme';
+import { codeFoldingExtension, viewerTheme } from '@/lib/code/viewerTheme';
 
 import {
   lastLineOf,
@@ -131,8 +133,11 @@ export function buildDiffEditors(input: BuildDiffEditorsInput): BuiltDiffEditors
       inlineBlocks(side, input.blockHost),
       viewerTheme,
       codeHighlighting,
+      codeFoldingExtension(),
+      bracketMatching(),
       languageSlot(codeLanguage),
       findPanel(),
+      gotoLinePanel(),
       lineSelection({ onSelect: (range) => input.pick(side, range), className: SELECTED }),
       highlightActiveLine(),
       wrapSlot.of(wrapping(wrap)),

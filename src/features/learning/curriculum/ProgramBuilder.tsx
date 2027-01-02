@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from 'react';
 
-import { ArrowLeft, ArrowRight, BookOpen, Check, Clock3, Layers3, Link2, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, Clock3, Layers3, Link2 } from 'lucide-react';
 
 import { PlainError } from '@/components/PlainError/PlainError';
 import { Button } from '@/components/ui/primitives/button';
@@ -73,7 +73,7 @@ export function ProgramBuilder({ pending, error, onDismissError, activeDepth, on
 
   return <div className="mx-auto max-w-[1360px]">
     <Button type="button" variant="ghost" size="sm" onClick={onCancel} className="mb-5 -ml-2 gap-1.5 text-text-muted hover:text-text-primary"><ArrowLeft size={16} aria-hidden="true" /> All programs</Button>
-    <div className="mb-7 max-w-3xl"><div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-accent"><Sparkles size={15} /> Your personal classroom</div><h1 className="mt-2.5 font-sans text-2xl font-semibold leading-tight tracking-[-0.025em] text-text-primary sm:text-3xl">What would you like to learn?</h1><p className="mt-2.5 text-sm leading-6 text-text-secondary">Build a course around your goal and materials.</p></div>
+    <div className="mb-7 max-w-3xl"><div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-accent"><Layers3 size={15} aria-hidden="true" /> Your personal classroom</div><h1 className="mt-2.5 font-sans text-2xl font-semibold leading-tight tracking-[-0.025em] text-text-primary sm:text-3xl">What would you like to learn?</h1><p className="mt-2.5 text-sm leading-6 text-text-secondary">Build a course around your goal and materials.</p></div>
     <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <form onSubmit={submit} className="min-w-0 rounded-xl border border-border-subtle bg-surface p-6 sm:p-7">
         {pending && <OutlineGenerationProgress className="mb-6" onOpenDraft={onOpenDraft} progress={progress} cancelling={cancelling} onCancel={onStop} cancelError={cancelError} deepDive={resolvedDepth === 'deep_dive'} />}

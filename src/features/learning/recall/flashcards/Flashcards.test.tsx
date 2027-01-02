@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes, useSearchParams } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -431,5 +431,107 @@ describe('Flashcards', () => {
     ask(false);
     press('1');
     expect(screen.getByRole('button', { name: /Again/ })).toBeInTheDocument();
+  });
+
+  it('supports full keyboard loop: Space reveal, Enter past confident miss, A-D quiz keys, and Z undo', async () => {
+    const recall: StudyCardDto = { ...card, id: 'c1', format: 'question_answer', options: [] };
+    const second: StudyCardDto = { ...recall, id: 'c2', question: 'Second question?', answer: 'Second answer' };
+    mocks.review.mockImplementation((request: { cardId: string; rating: string }) =>
+      Promise.resolve({ ok: true, data: { ...(request.cardId === 'c1' ? recall : second), reviewCount: 1, intervalDays: request.rating === 'again' ? 0 : 4 } }),
+    );
+    show(<FlashcardSession cards={[recall, second]} mode="flashcard" title="Biology" onClose={vi.fn()} />);
+
+    // Space reveals the flashcard
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    });
+    expect(screen.getByRole('button', { name: 'Good' })).toBeInTheDocument();
+    // Rating buttons include live FSRS interval preview text
+    expect(screen.getByRole('button', { name: 'Good' }).textContent).toMatch(/\d+d/);
+
+    // Press 3 to rate Good and advance to second card
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true, cancelable: true }));
+    });
+    await screen.findByText('Second question?');
+
+    // Press Z to undo the rating and restore the first card
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', bubbles: true, cancelable: true }));
+    });
+    expect(await screen.findByText(/Undid last rating/)).toBeVisible();
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(recall.question);
+
+    // Trigger confident miss (3 = Sure, then 1 = Again) and verify Enter advances past it
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '3', bubbles: true, cancelable: true }));
+    });
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true, cancelable: true }));
+    });
+    expect(await screen.findByRole('note')).toHaveTextContent('You were sure, and it was wrong.');
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    expect(await screen.findByText('Second question?')).toBeVisible();
+  });
+
+  it('selects quiz options with A-D keys and offers one-click Re-review missed on the debrief', async () => {
+    const user = userEvent.setup();
+    mocks.review.mockResolvedValue({ ok: true, data: { ...card, reviewCount: 1, lapses: 1, intervalDays: 1 } });
+    show(<FlashcardSession cards={[card]} mode="quiz" title="Biology" onClose={vi.fn()} />);
+
+    // Press B to select Water (wrong answer)
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true, cancelable: true }));
+    });
+    expect(screen.getByRole('radio', { name: /B\..*Water/ })).toBeChecked();
+
+    // Press Space to check, then Enter to record & advance to relearning
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true }));
+    });
+    expect(await screen.findByText('Review this answer')).toBeVisible();
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    expect(await screen.findByText(/relearning/)).toBeVisible();
+
+    // End early to verify debrief metrics and Re-review 1 missed CTA
+    await user.click(screen.getByRole('button', { name: 'End session' }));
+    expect(await screen.findByText('Practice complete')).toBeVisible();
+    expect(screen.getByText(/0% retention/)).toBeVisible();
+    const reReview = screen.getByRole('button', { name: /Re-review 1 missed/ });
+    await user.click(reReview);
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(card.question);
+  });
+
+  it('filters deck cards by search query and status chips in FlashcardDeckView', async () => {
+    const user = userEvent.setup();
+    const dueCard: StudyCardDto = { ...card, id: 'due-1', question: 'Due card question', dueAt: 0, reviewCount: 1, lapses: 0 };
+    const weakCard: StudyCardDto = { ...card, id: 'weak-1', question: 'Weak card question', dueAt: Date.now() + 86_400_000, reviewCount: 2, lapses: 2 };
+    const pausedCard: StudyCardDto = { ...card, id: 'paused-1', question: 'Paused card question', suspended: true };
+    mocks.deck.mockResolvedValue({
+      ok: true,
+      data: { id: 'deck', title: 'Biology', focus: '', studyGoal: '', modelName: 'manual', createdAt: 0, cards: [dueCard, weakCard, pausedCard] },
+    });
+
+    show(<MemoryRouter initialEntries={['/studio?deck=deck']}><StudioFlashcards /></MemoryRouter>);
+    expect(await screen.findByText('Due card question')).toBeVisible();
+    expect(screen.getByLabelText('Study consistency')).toBeInTheDocument();
+
+    const filterGroup = screen.getByRole('group', { name: 'Filter cards by status' });
+    await user.click(within(filterGroup).getByRole('button', { name: /Weak/ }));
+    expect(screen.getByText('Weak card question')).toBeVisible();
+    expect(screen.queryByText('Due card question')).not.toBeInTheDocument();
+
+    await user.click(within(filterGroup).getByRole('button', { name: /Paused/ }));
+    expect(screen.getByText('Paused card question')).toBeVisible();
+    expect(screen.queryByText('Weak card question')).not.toBeInTheDocument();
+
+    await user.click(within(filterGroup).getByRole('button', { name: /All/ }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search cards' }), 'Due card');
+    expect(screen.getByText('Due card question')).toBeVisible();
+    expect(screen.queryByText('Weak card question')).not.toBeInTheDocument();
   });
 });

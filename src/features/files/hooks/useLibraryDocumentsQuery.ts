@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useDeferredValue, useMemo } from 'react';
 
 import { useQuery } from '@tanstack/react-query';
 
@@ -51,20 +51,26 @@ export function useLibraryDocumentsQuery() {
   const folderQuery = useFolderDocumentsQuery(scope.kind === 'folder' ? scope.path : null);
   const folderDocumentIds = folderQuery.data;
 
+  const deferredSortField = useDeferredValue(sortField);
+  const deferredSortOrder = useDeferredValue(sortOrder);
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+  const deferredFilterByType = useDeferredValue(filterByType);
+  const deferredFilterBySource = useDeferredValue(filterBySource);
+
   const documents = useMemo(
-    () => sortLibraryDocuments(query.data ?? [], sortField, sortOrder),
-    [query.data, sortField, sortOrder]
+    () => sortLibraryDocuments(query.data ?? [], deferredSortField, deferredSortOrder),
+    [query.data, deferredSortField, deferredSortOrder]
   );
   const { contentSearchMatches } = useLibraryContentSearch(
     documents,
-    scope.kind === 'corpus' ? '' : searchQuery,
-    filterByType,
+    scope.kind === 'corpus' ? '' : deferredSearchQuery,
+    deferredFilterByType,
   );
   const filteredDocuments = useMemo(
     () => filterLibraryDocuments(documents, {
-      searchQuery,
-      filterByType,
-      filterBySource,
+      searchQuery: deferredSearchQuery,
+      filterByType: deferredFilterByType,
+      filterBySource: deferredFilterBySource,
       contentSearchMatches,
       customCollections,
       themes,
@@ -74,12 +80,12 @@ export function useLibraryDocumentsQuery() {
     [
       contentSearchMatches,
       customCollections,
+      deferredFilterBySource,
+      deferredFilterByType,
+      deferredSearchQuery,
       documents,
-      filterBySource,
-      filterByType,
       folderDocumentIds,
       scope,
-      searchQuery,
       themes,
     ]
   );

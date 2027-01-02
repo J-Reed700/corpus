@@ -88,7 +88,7 @@ export function TutorPanel({ program, lesson, onActiveChatChange, expanded, onTo
       className={
         isExpanded
           ? 'flex min-h-0 flex-1 flex-col'
-          : 'mt-3 grid h-[calc(100dvh-13.5rem)] min-h-[26rem] grid-cols-[14rem_minmax(0,1fr)] gap-3'
+          : 'mt-3 grid min-h-0 flex-1 grid-cols-[14rem_minmax(0,1fr)] gap-3'
       }
     >
       {/* Hidden, not unmounted, in wide screen so scroll position and dialogs stay intact. */}

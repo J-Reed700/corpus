@@ -237,16 +237,16 @@ describe('ActiveRecallBrainDump', () => {
     // Cancelled confirmation
     await user.click(clearButton);
     expect(nativeConfirm).not.toHaveBeenCalled();
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('alertdialog');
     expect(within(dialog).getByText('Clear brain dump?')).toBeInTheDocument();
     expect(within(dialog).getByText('Clear your brain dump for this lesson?')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.getByDisplayValue('Some text to be cleared.')).toBeInTheDocument();
 
     // Accepted confirmation
     await user.click(clearButton);
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Clear/ }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Clear/ }));
     expect(nativeConfirm).not.toHaveBeenCalled();
     expect(screen.queryByDisplayValue('Some text to be cleared.')).not.toBeInTheDocument();
   });
@@ -396,13 +396,11 @@ describe('SpacedRepetitionCurve', () => {
     { id: 'c5', dueAt: Date.now() + 86400000 * 20, intervalDays: 25, reviewCount: 5, stability: 25 },
   ];
 
-  it('explains spacing as FSRS schedules it and shows the learner’s cards by gap', () => {
+  it('computes real FSRS retrievability when stability exists and shows the learner’s cards by gap', () => {
     render(<SpacedRepetitionCurve cards={sampleCards} />);
 
-    expect(
-      screen.getByText(/FSRS sets each card’s next review from how you answered it/i),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/The curve is an illustration, not your data/i)).toBeInTheDocument();
+    expect(screen.getByText(/Computed directly from FSRS stability/i)).toBeInTheDocument();
+    expect(screen.getByText('30-Day Retention Forecast')).toBeInTheDocument();
 
     expect(screen.getByText('Initial (< 1 day)')).toBeInTheDocument();
     expect(screen.getByText('1–2 days')).toBeInTheDocument();
@@ -410,20 +408,22 @@ describe('SpacedRepetitionCurve', () => {
     expect(screen.getByText('1 week (7–13 days)')).toBeInTheDocument();
     expect(screen.getByText('2+ weeks (14+ days)')).toBeInTheDocument();
 
-    expect(screen.getByText('1 on gaps of two weeks or more')).toBeInTheDocument();
+    expect(screen.getByText('1 mature (14+ days)')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/mastered|48 ?h|Ebbinghaus/i);
   });
 
-  it('renders the illustration without invented figures', () => {
-    render(<SpacedRepetitionCurve cards={sampleCards} />);
+  it('plots the 30-day forecast axes and falls back to an illustration only when no card has stability', () => {
+    const { rerender } = render(<SpacedRepetitionCurve cards={sampleCards} />);
 
-    expect(screen.getByText('Day 1')).toBeInTheDocument();
-    expect(screen.getByText('Day 3')).toBeInTheDocument();
-    expect(screen.getByText('Day 7 (1 wk)')).toBeInTheDocument();
-    expect(screen.getByText('Day 14 (2 wks)')).toBeInTheDocument();
-    expect(screen.getByText('Day 30 (1 mo)')).toBeInTheDocument();
-    expect(screen.getByText('fades')).toBeInTheDocument();
-    expect(screen.getByText('each review lets the next gap grow')).toBeInTheDocument();
+    expect(screen.getByText('D1')).toBeInTheDocument();
+    expect(screen.getByText('D3')).toBeInTheDocument();
+    expect(screen.getByText('D7')).toBeInTheDocument();
+    expect(screen.getByText('D14')).toBeInTheDocument();
+    expect(screen.getByText('D30')).toBeInTheDocument();
+    expect(screen.getByText('Your deck mean R(t)')).toBeInTheDocument();
+
+    rerender(<SpacedRepetitionCurve cards={sampleCards.slice(0, 4)} />);
+    expect(screen.getByText('Retention vs. Time (Illustration)')).toBeInTheDocument();
   });
 
   it('renders correctly when cards array is empty or contains a single card', () => {

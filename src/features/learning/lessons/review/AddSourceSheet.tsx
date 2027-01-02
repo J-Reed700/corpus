@@ -279,7 +279,7 @@ export function AddSourceSheet({ programId, lessonId, revision, target, initial,
       {busy && <div role="status" className="mt-3 space-y-1.5">
         <p className="flex items-center gap-2 text-xs text-text-secondary"><LoaderCircle size={13} className="shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" /><span className="min-w-0 truncate" title={progress ? progressLine(progress) : undefined}>{progress ? progressLine(progress) : add.isPending ? 'Starting…' : 'Finishing the previous source check…'}</span></p>
         {checking && <div role="progressbar" aria-label="Statements checked" aria-valuemin={0} aria-valuemax={checking.total} aria-valuenow={checking.done} className="h-1.5 overflow-hidden rounded-full bg-surface-sunken">
-          <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${checking.total ? (checking.done / checking.total) * 100 : 0}%` }} />
+          <div className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-200 ease-out motion-reduce:transition-none" style={{ transform: `scaleX(${checking.total ? Math.min(1, Math.max(0, checking.done / checking.total)) : 0})` }} />
         </div>}
       </div>}
 

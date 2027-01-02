@@ -38,6 +38,8 @@ export interface MicHandlers {
   onFrame: (_frame: Float32Array) => void;
   /** The microphone went away: unplugged, or taken back in the system's settings. */
   onLost: () => void;
+  /** Optional normalized 0..1 audio level sampled from Web Audio AnalyserNode. */
+  onLevel?: (_level: number) => void;
 }
 
 export interface OpenMic {
@@ -57,7 +59,7 @@ const browser = (): MicEnvironment => ({
 });
 
 /** Opens the microphone, or throws a {@link MicError} saying why it can't. */
-export async function openMic({ onFrame, onLost }: MicHandlers, environment: MicEnvironment = browser()): Promise<OpenMic> {
+export async function openMic({ onFrame, onLost, onLevel }: MicHandlers, environment: MicEnvironment = browser()): Promise<OpenMic> {
   if (!environment.media) throw new MicError('unsupported');
   let stream: MediaStream;
   try {
@@ -68,7 +70,15 @@ export async function openMic({ onFrame, onLost }: MicHandlers, environment: Mic
 
   const tracks = stream.getAudioTracks();
   let context: AudioContext | null = null;
+  let meterRaf: number | null = null;
+  const stopMeter = () => {
+    if (meterRaf !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(meterRaf);
+      meterRaf = null;
+    }
+  };
   const release = () => {
+    stopMeter();
     for (const track of tracks) {
       track.onended = null;
       track.stop();
@@ -86,11 +96,40 @@ export async function openMic({ onFrame, onLost }: MicHandlers, environment: Mic
     source.connect(capture);
     // A node with nothing downstream is never pulled. It writes no output, so this is silent.
     capture.connect(context.destination);
+
+    // Optional live audio level meter via Web Audio AnalyserNode (graceful fallback in tests/headless).
+    let analyser: AnalyserNode | null = null;
+    if (onLevel && typeof context.createAnalyser === 'function' && typeof requestAnimationFrame === 'function') {
+      analyser = context.createAnalyser();
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.65;
+      source.connect(analyser);
+      const buffer = new Float32Array(analyser.fftSize);
+      const sample = () => {
+        if (!analyser) return;
+        analyser.getFloatTimeDomainData(buffer);
+        let sum = 0;
+        for (let i = 0; i < buffer.length; i += 1) {
+          sum += buffer[i] * buffer[i];
+        }
+        const rms = Math.sqrt(sum / buffer.length);
+        // Compress typical speech RMS (0.01..0.25) smoothly into 0..1.
+        onLevel(Math.min(1, rms * 5.5));
+        meterRaf = requestAnimationFrame(sample);
+      };
+      meterRaf = requestAnimationFrame(sample);
+    }
+
     for (const track of tracks) track.onended = onLost;
 
     return {
       stop: () => {
+        stopMeter();
         capture.port.onmessage = null;
+        if (analyser) {
+          analyser.disconnect();
+          analyser = null;
+        }
         source.disconnect();
         capture.disconnect();
         release();

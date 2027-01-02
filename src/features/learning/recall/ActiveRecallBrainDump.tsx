@@ -4,12 +4,12 @@ import {
   Brain,
   CheckCircle2,
   ExternalLink,
+  GitCompare,
   Lock,
   Pause,
   Play,
   PlusCircle,
   RotateCcw,
-  Sparkles,
   Unlock,
 } from 'lucide-react';
 
@@ -335,7 +335,7 @@ function BrainDump({
               }}
               className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-action px-3.5 text-xs font-medium text-action-fg shadow-action transition-colors hover:bg-action-hover disabled:opacity-50"
             >
-              <Sparkles size={13} /> Compare with Lesson &amp; Check Recall
+              <GitCompare size={13} aria-hidden="true" /> Compare with Lesson &amp; Check Recall
             </button>
           ) : (
             <button
@@ -394,8 +394,8 @@ function BrainDump({
             {/* Coverage Progress Bar */}
             <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-sunken">
               <div
-                className="h-full bg-accent transition-all duration-500"
-                style={{ width: `${evaluation.percent}%` }}
+                className="h-full w-full origin-left bg-accent transition-transform duration-300 ease-out motion-reduce:transition-none"
+                style={{ transform: `scaleX(${Math.max(0, Math.min(1, evaluation.percent / 100))})` }}
               />
             </div>
           </div>
@@ -491,7 +491,7 @@ function BrainDump({
                 </ul>
               ) : (
                 <div className="mt-3 rounded-lg border border-dashed border-border-default bg-surface p-4 text-center">
-                  <Sparkles size={16} className="mx-auto text-success-fg" />
+                  <CheckCircle2 size={16} className="mx-auto text-success-fg" aria-hidden="true" />
                   <p className="mt-1 text-xs font-medium text-text-primary">Complete Recall!</p>
                   <p className="text-xxs text-text-muted">
                     You recalled every key concept from memory alone.

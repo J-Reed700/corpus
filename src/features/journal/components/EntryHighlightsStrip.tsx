@@ -170,16 +170,14 @@ export function EntryHighlightsStrip({
             <ChevronRight className="h-4 w-4" strokeWidth={1.75} />
           )}
         </button>
-        <AnimatePresence initial={false}>
-          {(isExpanded || embedded) && (
-            <motion.div
-              key="highlights-body"
-              initial={prefersReducedMotion ? undefined : { height: 0, opacity: 0 }}
-              animate={prefersReducedMotion ? undefined : { height: 'auto', opacity: 1 }}
-              exit={prefersReducedMotion ? undefined : { height: 0, opacity: 0 }}
-              transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className="overflow-hidden"
-            >
+        <div
+          className={`grid transition-[grid-template-rows,opacity] duration-base ease-out motion-reduce:transition-none ${
+            isExpanded || embedded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+          }`}
+          aria-hidden={!(isExpanded || embedded)}
+        >
+          <div className="min-h-0 overflow-hidden">
+            {(isExpanded || embedded) && (
               <ul className={embedded ? 'space-y-4' : 'mt-4 space-y-5'}>
                 {ordered.map((highlight) => {
                   const isPinned = pinnedIds.has(highlight.id);
@@ -219,9 +217,9 @@ export function EntryHighlightsStrip({
                   );
                 })}
               </ul>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            )}
+          </div>
+        </div>
       </section>
       <FloatingToolbar
         state={toolbarState}

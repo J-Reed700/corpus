@@ -287,7 +287,7 @@ export function ProgramWorkspace({ program, destination, outlineGeneration, init
         });
       }}
     >
-      <div className={cn('studio-workspace', tab === 'tutor' || tab === 'canvas' ? 'pb-4' : 'pb-12', wideTutor && 'studio-workspace--wide')}>
+      <div className={cn('studio-workspace', tab === 'tutor' || tab === 'canvas' ? 'pb-4' : 'pb-12', activeProgram && tab === 'tutor' && 'flex h-full min-h-0 flex-col', wideTutor && 'studio-workspace--wide')}>
         <div className={wideTutor ? 'hidden' : undefined}>
           <WorkspaceHeader
           program={program}
@@ -356,14 +356,14 @@ export function ProgramWorkspace({ program, destination, outlineGeneration, init
         </WorkspaceHeader>
         </div>
 
-        <div className={cn('grid min-w-0 grid-cols-1 gap-2', wideTutor && 'flex min-h-0 flex-1 flex-col')}>
-          <main className={cn('min-w-0', wideTutor && 'flex min-h-0 flex-1 flex-col')}>
+        <div className={cn('grid min-w-0 grid-cols-1 gap-2', (wideTutor || (activeProgram && tab === 'tutor')) && 'flex min-h-0 flex-1 flex-col')}>
+          <main className={cn('min-w-0', (wideTutor || (activeProgram && tab === 'tutor')) && 'flex min-h-0 flex-1 flex-col')}>
             <section
               id={WORKSPACE_PANEL_ID}
               role="tabpanel"
               tabIndex={-1}
               {...panelNaming(tab, activeProgram)}
-              className={cn('studio-workspace-panel', wideTutor && 'flex min-h-0 flex-1 flex-col')}
+              className={cn('studio-workspace-panel', (wideTutor || (activeProgram && tab === 'tutor')) && 'flex min-h-0 flex-1 flex-col')}
             >
               {activeProgram && tab === 'starting_point' && (
                 <div className="mt-4">

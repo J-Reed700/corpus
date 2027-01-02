@@ -2,9 +2,13 @@ import { useState } from 'react';
 
 import { Check, Lightbulb } from 'lucide-react';
 
+import { Button } from '@/components/ui/primitives/button';
 import type * as Wire from '@/lib/bindings';
+import { cn } from '@/lib/dom/utils';
 
 import type { KindCopy, KindView } from './kind';
+
+const TOTAL_RUNGS = 4;
 
 export interface HintLadderProps {
   session: Wire.PracticeSessionDto;
@@ -19,12 +23,32 @@ export function HintLadder({ session, copy, HintMark, asking = false, onAsk }: H
   const [read, setRead] = useState<ReadonlySet<number>>(new Set());
   const latest = hints[hints.length - 1] as Wire.PracticeHintDto | undefined;
   const latestRead = latest === undefined || read.has(latest.ordinal);
+  const totalSteps = Math.max(TOTAL_RUNGS, hints.length);
+  const currentStep = Math.min(hints.length, totalSteps);
 
   return (
     <section aria-labelledby="practice-hints-heading" className="rounded-xl border border-border-subtle bg-surface p-4">
-      <h2 id="practice-hints-heading" className="m-0 font-sans text-base font-semibold tracking-tight text-text-primary">
-        Stuck?
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="practice-hints-heading" className="m-0 font-sans text-base font-semibold tracking-tight text-text-primary">
+          Stuck?
+        </h2>
+        <div className="flex items-center gap-2" aria-label={`Hint ${currentStep} of ${totalSteps}`}>
+          <span className="font-mono text-xxs tabular-nums text-text-muted">
+            Hint {currentStep} of {totalSteps}
+          </span>
+          <span className="flex items-center gap-1" aria-hidden="true">
+            {Array.from({ length: totalSteps }, (_, index) => (
+              <span
+                key={index}
+                className={cn(
+                  'h-1.5 w-1.5 rounded-full transition-colors duration-150',
+                  index < currentStep ? 'bg-accent' : 'bg-border-default',
+                )}
+              />
+            ))}
+          </span>
+        </div>
+      </div>
       <p className="m-0 mt-1 text-xs text-text-secondary">One hint at a time. Every hint says why it helps.</p>
 
       {hints.length > 0 ? (
@@ -45,24 +69,26 @@ export function HintLadder({ session, copy, HintMark, asking = false, onAsk }: H
 
       <div className="mt-3 flex flex-col items-start gap-1.5">
         {latestRead ? (
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             disabled={asking}
             onClick={onAsk}
-            className="inline-flex h-8 cursor-pointer items-center rounded-lg border border-border-default bg-surface px-3 text-xs font-medium text-text-primary shadow-control hover:border-border-strong hover:bg-surface-raised disabled:cursor-not-allowed disabled:opacity-50"
           >
             {asking ? 'Getting a hint…' : copy.rung(nextRung).ask}
-          </button>
+          </Button>
         ) : (
           <>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => latest && setRead((current) => new Set(current).add(latest.ordinal))}
-              className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-border-default bg-surface px-3 text-xs font-medium text-text-primary shadow-control hover:border-border-strong hover:bg-surface-raised"
             >
               <Check className="h-3.5 w-3.5 text-success-fg" aria-hidden="true" />
               <span>I&apos;ve read this</span>
-            </button>
+            </Button>
             <span className="text-xs text-text-secondary">The next hint opens once you have read this one.</span>
           </>
         )}

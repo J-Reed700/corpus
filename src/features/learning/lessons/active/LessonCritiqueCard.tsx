@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, Compass, Sparkles } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Compass, LoaderCircle } from 'lucide-react';
 
 import { PlainError } from '@/components/PlainError/PlainError';
 import type { CritiqueCardState } from '@/features/learning/lessons/active/useLessonCritique';
@@ -61,7 +61,7 @@ export function LessonCritiqueCard({ critique, isPending, checking, error }: Cri
     <div className="mt-3 rounded-lg border border-border-subtle bg-surface p-3.5 text-sm shadow-2xs">
       {isPending && (
         <p className="flex items-center gap-2 text-xs text-text-secondary">
-          <Sparkles size={14} className="animate-pulse text-accent" aria-hidden="true" />
+          <LoaderCircle size={14} className="animate-spin text-accent motion-reduce:animate-none" aria-hidden="true" />
           {checking}
         </p>
       )}

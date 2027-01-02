@@ -104,10 +104,11 @@ describe('the composer suggestion popup', () => {
     await userEvent.type(textarea, 'w');
     const rows = screen.getAllByRole('option');
     // What the name starts with first, then anything else the name contains.
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(4);
     expect(rows[0]).toHaveTextContent('/web');
     expect(rows[1]).toHaveTextContent('/wiki');
     expect(rows[2]).toHaveTextContent('/followup');
+    expect(rows[3]).toHaveTextContent('/new');
   });
 
   it('says what each command does and where that switch stands', async () => {
@@ -122,18 +123,18 @@ describe('the composer suggestion popup', () => {
   it('moves the lit row with the arrow keys', async () => {
     const { textarea } = renderComposer();
     await userEvent.type(textarea, '/w');
-    expect(screen.getAllByRole('option')).toHaveLength(3);
+    expect(screen.getAllByRole('option')).toHaveLength(4);
     expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true');
 
-    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
-    expect(screen.getAllByRole('option')[2]).toHaveAttribute('aria-selected', 'true');
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(screen.getAllByRole('option')[3]).toHaveAttribute('aria-selected', 'true');
 
     // Down from the last row comes back to the first.
     await userEvent.keyboard('{ArrowDown}');
     expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true');
 
     await userEvent.keyboard('{ArrowUp}');
-    expect(screen.getAllByRole('option')[2]).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('option')[3]).toHaveAttribute('aria-selected', 'true');
   });
 
   it('accepts on Enter, takes the token back out, and does not send', async () => {

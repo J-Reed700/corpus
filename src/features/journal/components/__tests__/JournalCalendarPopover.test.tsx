@@ -20,7 +20,7 @@ describe('JournalCalendarPopover', () => {
     vi.useRealTimers();
   });
 
-  it('renders with react-day-picker v9 styling, marks dates with entries, and jumps on click', async () => {
+  it('renders with react-day-picker v9 styling, marks dates by createdAt, and jumps on click', async () => {
     const onJumpToEntry = vi.fn();
     render(
       <JournalCalendarPopover
@@ -28,7 +28,8 @@ describe('JournalCalendarPopover', () => {
           {
             id: 'entry-1',
             title: 'October 20 reflection',
-            updatedAt: new Date(2026, 9, 20, 14, 0).toISOString(),
+            createdAt: new Date(2026, 9, 20, 9, 0).toISOString(),
+            updatedAt: new Date(2026, 9, 23, 14, 0).toISOString(),
             messageCount: 2,
           },
         ]}
@@ -40,12 +41,45 @@ describe('JournalCalendarPopover', () => {
     fireEvent.click(trigger);
 
     const day20 = await screen.findByRole('button', { name: /October 20th, 2026/ }, { timeout: 5_000 });
-    // v9 month_grid class applied to the table and modifier class applied to the day cell.
+    const day23 = screen.getByRole('button', { name: /October 23rd, 2026/ });
+    // v9 month_grid class applied to the table and modifier class applied to createdAt day (not updatedAt).
     expect(day20.closest('table')).toHaveClass('border-collapse');
     expect(day20.closest('td')).toHaveClass('journal-day-has-entry');
+    expect(day23.closest('td')).not.toHaveClass('journal-day-has-entry');
 
     fireEvent.click(day20);
     expect(onJumpToEntry).toHaveBeenCalledWith('entry-1');
     await waitFor(() => expect(screen.queryByRole('button', { name: /October 20th, 2026/ })).not.toBeInTheDocument());
+  });
+
+  it('shows inline empty message and Create entry action when clicking a date with no entry', async () => {
+    const onJumpToEntry = vi.fn();
+    const onCreateEntry = vi.fn();
+    render(
+      <JournalCalendarPopover
+        entries={[
+          {
+            id: 'entry-1',
+            title: 'October 20 reflection',
+            createdAt: new Date(2026, 9, 20, 9, 0).toISOString(),
+            updatedAt: new Date(2026, 9, 20, 14, 0).toISOString(),
+            messageCount: 2,
+          },
+        ]}
+        onJumpToEntry={onJumpToEntry}
+        onCreateEntry={onCreateEntry}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open date picker' }));
+    const day22 = await screen.findByRole('button', { name: /October 22nd, 2026/ }, { timeout: 5_000 });
+    fireEvent.click(day22);
+
+    // Must NOT silently jump to Oct 20.
+    expect(onJumpToEntry).not.toHaveBeenCalled();
+    expect(screen.getByText('No entry for Oct 22, 2026')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Create entry' }));
+    expect(onCreateEntry).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PDFViewer } from '../PDFViewer';
@@ -11,7 +11,12 @@ const { items, proxy, readFileBytes, corpusReadEntryBytes, seenFiles } = vi.hois
       numPages: 2,
       getPage: vi.fn(async () => ({
         getTextContent: async () => ({ items: items.map(str => ({ str })) }),
+        getViewport: () => ({ width: 612, height: 792 }),
       })),
+      getOutline: vi.fn(async () => [
+        { title: 'Chapter 1', dest: [0] },
+        { title: 'Chapter 2', dest: [1] },
+      ]),
     },
     readFileBytes: vi.fn(async () => ({ ok: true as const, data: new Uint8Array([1]) })),
     corpusReadEntryBytes: vi.fn(async () => ({ ok: true as const, data: new Uint8Array([2, 3]) })),
@@ -103,5 +108,33 @@ describe('PDF citation navigation', () => {
       expect(seenFiles).toContainEqual({ data: corpusBytes });
     });
     expect(readFileBytes).not.toHaveBeenCalled();
+  });
+
+  it('supports editable page jump, outline navigation, keyboard navigation, and Cmd+F search', async () => {
+    render(<PDFViewer filePath="/test.pdf" />);
+    await waitFor(() => expect(screen.getByTestId('pdf-text')).toHaveAttribute('data-page', '1'));
+
+    // Editable page input jumps to page 2.
+    const pageInput = screen.getByRole('textbox', { name: 'Page number' });
+    fireEvent.focus(pageInput);
+    fireEvent.change(pageInput, { target: { value: '2' } });
+    fireEvent.keyDown(pageInput, { key: 'Enter' });
+    expect(screen.getByTestId('pdf-text')).toHaveAttribute('data-page', '2');
+
+    // Keyboard navigation (k / ArrowLeft returns to page 1).
+    fireEvent.keyDown(window, { key: 'k' });
+    expect(screen.getByTestId('pdf-text')).toHaveAttribute('data-page', '1');
+
+    // Outline drawer jumps to Chapter 2 (page 2).
+    fireEvent.click(screen.getByRole('button', { name: 'Toggle outline' }));
+    const chapter2 = await screen.findByRole('button', { name: 'Chapter 2' });
+    fireEvent.click(chapter2);
+    await waitFor(() => expect(screen.getByTestId('pdf-text')).toHaveAttribute('data-page', '2'));
+
+    // Cmd+F opens in-PDF search and highlights matches.
+    fireEvent.keyDown(window, { key: 'f', metaKey: true });
+    const searchInput = await screen.findByRole('textbox', { name: 'Find in PDF' });
+    fireEvent.change(searchInput, { target: { value: 'cited passage' } });
+    await waitFor(() => expect(screen.getByText('1 / 2')).toBeInTheDocument());
   });
 });

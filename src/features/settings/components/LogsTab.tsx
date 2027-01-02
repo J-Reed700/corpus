@@ -1,5 +1,6 @@
-import { useMemo, useState, useSyncExternalStore } from 'react';
+import { useDeferredValue, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 
+import { useVirtualizer } from '@tanstack/react-virtual';
 import { Search } from 'lucide-react';
 
 import {
@@ -16,6 +17,7 @@ import {
 import { cn } from '@/lib/dom/utils';
 import { describeFailure } from '@/lib/errors/errorHandling';
 import { diagnostics } from '@/utils/diagnostics/diagnostics';
+import { createObserveElementRect } from '@/utils/ui/virtualizerRect';
 
 import {
   exportLogEntries,
@@ -51,6 +53,18 @@ const SEVERITY_OPTIONS = [
   { value: 'debug', label: 'Debug' },
 ];
 
+const OBSERVE_LOGS_RECT = createObserveElementRect({ width: 800, height: 600 });
+
+const LOG_DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
+  dateStyle: 'short',
+  timeStyle: 'medium',
+});
+
+function formatLogTimestamp(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? iso : LOG_DATE_FORMAT.format(date);
+}
+
 export function LogsTab() {
   const appEntries = useSyncExternalStore(diagnostics.subscribe, diagnostics.getSnapshot);
   const backendLogs = useBackendLogsQuery();
@@ -61,26 +75,44 @@ export function LogsTab() {
     [appEntries, backendEntries],
   );
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [level, setLevel] = useState('all');
   const [origin, setOrigin] = useState('all');
   const [clearRequested, setClearRequested] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState('');
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
   const scoped = useMemo(
     () => entries.filter((entry) => origin === 'all' || entry.origin === origin),
     [entries, origin],
   );
-  const filtered = useMemo(
-    () =>
-      scoped.filter(
-        (entry) =>
-          (level === 'all' || entry.level === level) &&
-          `${entry.message} ${entry.source} ${entry.details}`
-            .toLowerCase()
-            .includes(search.toLowerCase()),
-      ),
-    [scoped, level, search],
-  );
+  const severityCounts = useMemo(() => {
+    const counts = { error: 0, warn: 0, info: 0 };
+    for (const entry of scoped) {
+      if (entry.level === 'error' || entry.level === 'warn' || entry.level === 'info') {
+        counts[entry.level] += entry.count;
+      }
+    }
+    return counts;
+  }, [scoped]);
+  const filtered = useMemo(() => {
+    const needle = deferredSearch.toLowerCase();
+    return scoped.filter(
+      (entry) =>
+        (level === 'all' || entry.level === level) &&
+        (!needle || `${entry.message} ${entry.source} ${entry.details}`.toLowerCase().includes(needle)),
+    );
+  }, [scoped, level, deferredSearch]);
+  const rowVirtualizer = useVirtualizer({
+    count: filtered.length,
+    getScrollElement: () => scrollContainerRef.current,
+    estimateSize: () => 68,
+    getItemKey: (index) => filtered[index]?.id ?? index,
+    initialRect: { width: 800, height: 600 },
+    observeElementRect: OBSERVE_LOGS_RECT,
+    overscan: 8,
+    useAnimationFrameWithResizeObserver: true,
+  });
 
   const exportLogs = async () => {
     setExporting(true);
@@ -147,9 +179,7 @@ export function LogsTab() {
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {(['error', 'warn', 'info'] as const).map((severity) => {
           const isSelected = level === severity;
-          const count = scoped
-            .filter((entry) => entry.level === severity)
-            .reduce((sum, entry) => sum + entry.count, 0);
+          const count = severityCounts[severity];
           return (
             <button
               type="button"
@@ -218,7 +248,10 @@ export function LogsTab() {
         {notice || summary}
       </p>
 
-      <div className="overflow-hidden border-t border-b border-border-subtle">
+      <div
+        ref={scrollContainerRef}
+        className="max-h-[60vh] overflow-y-auto border-t border-b border-border-subtle"
+      >
         {filtered.length === 0 ? (
           <div className="px-6 py-12 text-center">
             <p className="text-sm text-text-primary">
@@ -231,35 +264,61 @@ export function LogsTab() {
             </p>
           </div>
         ) : (
-          filtered.map((entry) => (
-            <details key={entry.id} className="border-b border-border-subtle last:border-b-0">
-              <summary className="cursor-pointer px-3 py-3 text-sm transition-colors duration-fast hover:bg-[hsl(var(--text-primary)/0.03)]">
-                <span
-                  className={`ml-1 mr-2 inline-block rounded px-1.5 py-0.5 text-xxs font-medium uppercase ${tones[entry.level]}`}
+          <div
+            style={{
+              height: `${rowVirtualizer.getTotalSize()}px`,
+              position: 'relative',
+              width: '100%',
+            }}
+          >
+            {rowVirtualizer.getVirtualItems().map((virtualRow) => {
+              const entry = filtered[virtualRow.index];
+              if (!entry) return null;
+              return (
+                <div
+                  key={virtualRow.key}
+                  data-index={virtualRow.index}
+                  ref={rowVirtualizer.measureElement}
+                  className="border-b border-border-subtle"
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    transform: `translateY(${virtualRow.start}px)`,
+                  }}
                 >
-                  {entry.level}
-                </span>
-                <span className="wrap-break-word text-text-primary">{entry.message}</span>
-                {entry.count > 1 && (
-                  <span className="ml-2 text-xs tabular-nums text-text-muted">×{entry.count}</span>
-                )}
-                <span className="mt-1 block pl-5 text-xs text-text-muted">
-                  {originLabels[entry.origin]} · {entry.source}
-                  {entry.lastSeen && ` · ${new Date(entry.lastSeen).toLocaleString()}`}
-                </span>
-              </summary>
-              <div className="border-t border-border-subtle bg-surface-sunken/60 px-4 py-3">
-                <p className="mb-2 text-xs text-text-muted">
-                  {entry.origin === 'app'
-                    ? `First seen ${new Date(entry.timestamp).toLocaleString()} · Event ${entry.id}`
-                    : `Backend log line · ${entry.timestamp || 'No timestamp'}`}
-                </p>
-                <pre className="max-h-80 overflow-auto whitespace-pre-wrap wrap-break-word font-mono text-xs leading-relaxed text-text-secondary">
-                  {entry.details || 'No additional details.'}
-                </pre>
-              </div>
-            </details>
-          ))
+                  <details>
+                    <summary className="cursor-pointer px-3 py-3 text-sm transition-colors duration-fast hover:bg-[hsl(var(--text-primary)/0.03)]">
+                      <span
+                        className={`ml-1 mr-2 inline-block rounded px-1.5 py-0.5 text-xxs font-medium uppercase ${tones[entry.level]}`}
+                      >
+                        {entry.level}
+                      </span>
+                      <span className="wrap-break-word text-text-primary">{entry.message}</span>
+                      {entry.count > 1 && (
+                        <span className="ml-2 text-xs tabular-nums text-text-muted">×{entry.count}</span>
+                      )}
+                      <span className="mt-1 block pl-5 text-xs text-text-muted">
+                        {originLabels[entry.origin]} · {entry.source}
+                        {entry.lastSeen && ` · ${formatLogTimestamp(entry.lastSeen)}`}
+                      </span>
+                    </summary>
+                    <div className="border-t border-border-subtle bg-surface-sunken/60 px-4 py-3">
+                      <p className="mb-2 text-xs text-text-muted">
+                        {entry.origin === 'app'
+                          ? `First seen ${formatLogTimestamp(entry.timestamp)} · Event ${entry.id}`
+                          : `Backend log line · ${entry.timestamp || 'No timestamp'}`}
+                      </p>
+                      <pre className="max-h-80 overflow-auto whitespace-pre-wrap wrap-break-word font-mono text-xs leading-relaxed text-text-secondary">
+                        {entry.details || 'No additional details.'}
+                      </pre>
+                    </div>
+                  </details>
+                </div>
+              );
+            })}
+          </div>
         )}
       </div>
 

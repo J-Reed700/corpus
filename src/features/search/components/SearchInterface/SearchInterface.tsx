@@ -316,6 +316,55 @@ function SearchInterfaceBody({
     setOpenError('Result has no document identifier');
   }, [api]);
 
+  useEffect(() => {
+    if (filteredResults.length === 0 || previewTarget !== null) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (
+        target &&
+        (target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          target.closest('[role="dialog"], [role="menu"], [role="listbox"]'))
+      ) {
+        return;
+      }
+
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const currentIndex = selectedResult
+          ? filteredResults.findIndex((item) => item.id === selectedResult.id)
+          : -1;
+        const nextIndex =
+          event.key === 'ArrowDown'
+            ? currentIndex < 0
+              ? 0
+              : Math.min(currentIndex + 1, filteredResults.length - 1)
+            : currentIndex <= 0
+              ? 0
+              : currentIndex - 1;
+        const nextItem = filteredResults[nextIndex];
+        if (nextItem) {
+          setSelectedResultId(nextItem.id);
+        }
+        return;
+      }
+
+      if (event.key === 'Enter' && !event.shiftKey && selectedResult) {
+        if (target && (target.tagName === 'BUTTON' || target.tagName === 'A')) {
+          return;
+        }
+        event.preventDefault();
+        void handleResultOpen(selectedResult);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [filteredResults, handleResultOpen, previewTarget, selectedResult]);
+
   const resultMetaLabel = useMemo(() => {
     if (groupedResults.length === 0) return undefined;
     if (hasActiveFilters) {
@@ -501,7 +550,7 @@ function SearchInterfaceBody({
                   <VirtualizedSearchResults
                     results={filteredResults}
                     query={debouncedQuery}
-                    selectedId={showTwoPane ? selectedResult?.id ?? null : null}
+                    selectedId={selectedResult?.id ?? null}
                     showQuickPreviewAction={showTwoPane}
                     onResultSelect={handleResultSelect}
                     onResultOpen={handleAsyncEvent(handleResultOpen)}

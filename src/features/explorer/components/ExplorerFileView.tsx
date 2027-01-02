@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, FileQuestion, GitBranch, WrapText, X } from 
 
 import { ContextualHint } from '@/components/Discoverability/ContextualHint';
 import { useExplorerFileQuery, useExplorerLocateQuery } from '@/features/explorer/api/queries';
-import { useExplorerStore } from '@/features/explorer/stores/explorerStore';
+import { useExplorerStore, type ExplorerLineRange } from '@/features/explorer/stores/explorerStore';
 import { EditToggle, whyNotEditable } from '@/features/file-edit';
 import { resolveLanguage } from '@/lib/code/languages';
 import { cn } from '@/lib/dom/utils';
@@ -13,6 +13,7 @@ import { toast } from '@/stores/toastStore';
 import { formatBytes } from '@/utils/formatting/formatters';
 
 import { ExplorerCode } from './ExplorerCode';
+import { ExplorerTabBar } from './ExplorerTabBar';
 import { useExplorerEditMode } from '../hooks/useExplorerEditMode';
 import { describeLines } from '../model/describeLines';
 import { binaryPreviewKind, joinExplorerPath, textPreviewKind } from '../model/previewKind';
@@ -94,7 +95,15 @@ const NAV_BUTTON =
  * The middle column: the open file, read-only until Edit mode (⌘E) turns it into an editor.
  * `onAskInChat` puts the cursor in the folder's chat.
  */
-export function ExplorerFileView({ root, onAskInChat }: { root: string; onAskInChat?: () => void }) {
+export function ExplorerFileView({
+  root,
+  onAskInChat,
+  onOpenInReviewer,
+}: {
+  root: string;
+  onAskInChat?: () => void;
+  onOpenInReviewer?: (_path: string, _range: ExplorerLineRange) => void;
+}) {
   const openPath = useExplorerStore((state) => state.openPath);
   const selection = useExplorerStore((state) => state.selection);
   const highlight = useExplorerStore((state) => state.highlight);
@@ -176,6 +185,7 @@ export function ExplorerFileView({ root, onAskInChat }: { root: string; onAskInC
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      <ExplorerTabBar root={root} />
       <div className="@container flex h-9 shrink-0 items-center gap-2 border-b border-border-subtle bg-surface/40 px-3">
         <div className="-ml-1.5 flex shrink-0 items-center">
           <button type="button" aria-label="Back" title={`Back (${MOD}[)`} disabled={!canGoBack} onClick={goBack} className={NAV_BUTTON}>
@@ -296,6 +306,7 @@ export function ExplorerFileView({ root, onAskInChat }: { root: string; onAskInC
             wrap={wrap}
             onCannotEdit={cannotEdit}
             onAskInChat={onAskInChat}
+            onOpenInReviewer={onOpenInReviewer ? (range) => onOpenInReviewer(openPath, range) : undefined}
           />
         ) : data && richPreview ? (
           <Suspense fallback={<p className="px-4 py-3 text-xs text-text-muted">Loading preview…</p>}>

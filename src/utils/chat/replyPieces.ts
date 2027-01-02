@@ -26,6 +26,12 @@ export const QUOTE_END = '\uE00F';
 export const MARK = /\uE000([\uE001-\uE00A]+)\uE00B/g;
 export const FILE_MARK = /\uE00C([\uE001-\uE00A]+)\uE00D/g;
 const ANY_MARK = /[\uE000-\uE00F]/g;
+const HAS_ANY_MARK = /[\uE000-\uE00F]/;
+const QUOTE_START_REGEX = /\uE00E/g;
+const QUOTE_END_REGEX = /\uE00F/g;
+const BACKTICK_RUN_REGEX = /`+/g;
+const LEADING_PUNCT_OR_WS_REGEX = /^[\s.,;:!?]/;
+const TRAILING_HWS_REGEX = /[ \t]+$/;
 
 function digitsOf(index: number): string {
   return Array.from(String(index), (digit) => String.fromCharCode(DIGIT_BASE + Number(digit))).join('');
@@ -88,7 +94,14 @@ export function revisionFromAttribute(text: string | undefined): RevisionTargetD
 }
 
 function inlineCode(text: string): string {
-  const fence = '`'.repeat(Math.max(0, ...Array.from(text.matchAll(/`+/g), (run) => run[0].length)) + 1);
+  if (!text.includes('`')) return `\`${text}\``;
+  let longest = 0;
+  BACKTICK_RUN_REGEX.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = BACKTICK_RUN_REGEX.exec(text)) !== null) {
+    if (match[0].length > longest) longest = match[0].length;
+  }
+  const fence = '`'.repeat(longest + 1);
   return `${fence}${text}${fence}`;
 }
 
@@ -179,14 +192,15 @@ export function findReplyMarks(text: string, numbers: readonly number[]): FoundM
 
 /** Text of a drawn reply with each source mark written as its number in brackets and each file mark dropped. */
 export function writeMarksAsNumbers(text: string, numbers: readonly number[]): string {
+  if (!HAS_ANY_MARK.test(text)) return text;
   return text
     .replace(MARK, (_mark, captured: string) => {
       const number = numbers[markIndex(captured)];
       return number === undefined ? '' : `[${number}]`;
     })
     .replace(FILE_MARK, '')
-    .replace(new RegExp(QUOTE_START, 'g'), '“')
-    .replace(new RegExp(QUOTE_END, 'g'), '”');
+    .replace(QUOTE_START_REGEX, '“')
+    .replace(QUOTE_END_REGEX, '”');
 }
 
 export interface DrawnReply {
@@ -226,7 +240,7 @@ export function replyPlainText(reply: readonly ReplyPiece[]): string {
       continue;
     }
     const text = writtenAsText(piece);
-    if (dropped && /^[\s.,;:!?]/.test(text)) out = out.replace(/[ \t]+$/, '');
+    if (dropped && LEADING_PUNCT_OR_WS_REGEX.test(text)) out = out.replace(TRAILING_HWS_REGEX, '');
     dropped = false;
     out += text;
   }

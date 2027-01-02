@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 
-import { CircleHelp, Sparkles, Unlock } from 'lucide-react';
+import { CircleHelp, PenLine, Unlock } from 'lucide-react';
 
 import { TiptapViewer } from '@/components/TiptapEditor';
 import { EmbeddedPracticeView } from '@/features/learning/practice/EmbeddedPracticeView';
@@ -136,7 +136,7 @@ export function PracticeWorkbenchPanel({
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 text-xxs font-semibold uppercase tracking-[.16em] text-accent">
-              <Sparkles size={14} aria-hidden="true" /> Grounded Practice Workbench
+              <PenLine size={14} aria-hidden="true" /> Grounded Practice Workbench
             </div>
             <h3 className="mt-1.5 font-sans text-xl font-semibold leading-tight tracking-tight text-text-primary">
               Make your thinking visible

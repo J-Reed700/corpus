@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { ArrowLeft, PencilLine, Plus } from 'lucide-react';
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { ArrowLeft, PencilLine, Plus, Search, X } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 
 import { PageHeader, SectionHeading } from '@/components/ui/layout/PageHeader';
@@ -21,10 +22,16 @@ import {
   useSetFlashcardSuspended,
 } from '@/features/learning/recall/flashcards/useFlashcards';
 import type { StudyCardDto } from '@/lib/bindings';
+import { cn } from '@/lib/dom/utils';
 import { Editable } from '@/shared/edits/Editable';
 import { openEditor } from '@/shared/edits/editorStore';
 
 interface Session { id: string; cards: StudyCardDto[]; mode: FlashcardMode }
+
+type CardStatusFilter = 'all' | 'due' | 'weak' | 'new' | 'paused';
+
+const DAY_MS = 86_400_000;
+const VIRTUALIZE_THRESHOLD = 40;
 
 function shuffled<T>(items: T[]): T[] {
   const result = [...items];
@@ -33,6 +40,155 @@ function shuffled<T>(items: T[]): T[] {
     [result[i], result[j]] = [result[j], result[i]];
   }
   return result;
+}
+
+/** Quiet 28-day monochrome study consistency & cadence strip derived from card review history. */
+function StudyConsistencyStrip({ cards, now }: { cards: StudyCardDto[]; now: number }) {
+  const days = useMemo(() => {
+    const todayStart = Math.floor(now / DAY_MS) * DAY_MS;
+    const buckets = Array.from({ length: 28 }, (_, offset) => {
+      const dayStart = todayStart - (27 - offset) * DAY_MS;
+      return { dayStart, count: 0 };
+    });
+    for (const card of cards) {
+      if (card.reviewCount <= 0) continue;
+      // Approximate last review timestamp from dueAt - intervalDays.
+      const lastReviewedAt = card.dueAt > 0
+        ? card.dueAt - Math.max(0, card.intervalDays) * DAY_MS
+        : now;
+      const diffDays = Math.floor((todayStart - Math.floor(lastReviewedAt / DAY_MS) * DAY_MS) / DAY_MS);
+      const bucketIndex = 27 - diffDays;
+      if (bucketIndex >= 0 && bucketIndex < 28) {
+        buckets[bucketIndex].count += 1;
+      }
+    }
+    const maxCount = Math.max(1, ...buckets.map((b) => b.count));
+    const activeDays = buckets.filter((b) => b.count > 0).length;
+    return { buckets, maxCount, activeDays };
+  }, [cards, now]);
+
+  const reviewedTotal = useMemo(
+    () => cards.reduce((sum, card) => sum + (card.reviewCount > 0 ? 1 : 0), 0),
+    [cards],
+  );
+
+  return (
+    <section aria-label="Study consistency" className="mb-8 rounded-xl border border-border-subtle bg-surface px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xxs font-semibold uppercase tracking-[.14em] text-text-muted">
+          28-day cadence
+        </span>
+        <span className="text-xxs tabular-nums text-text-muted">
+          {days.activeDays > 0
+            ? `${days.activeDays} active ${days.activeDays === 1 ? 'day' : 'days'} · ${reviewedTotal} of ${cards.length} reviewed`
+            : `${reviewedTotal} of ${cards.length} cards reviewed`}
+        </span>
+      </div>
+      <div className="mt-2.5 grid grid-cols-14 gap-1 sm:grid-cols-28" role="list" aria-label="Daily review cadence">
+        {days.buckets.map((bucket) => {
+          const ratio = bucket.count / days.maxCount;
+          const levelClass = bucket.count === 0
+            ? 'bg-text-primary/[0.06]'
+            : ratio >= 0.75
+              ? 'bg-text-primary/70'
+              : ratio >= 0.4
+                ? 'bg-text-primary/40'
+                : 'bg-text-primary/20';
+          const dateLabel = new Date(bucket.dayStart).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+          return (
+            <span
+              key={bucket.dayStart}
+              role="listitem"
+              title={`${dateLabel}: ${bucket.count} ${bucket.count === 1 ? 'card' : 'cards'} reviewed`}
+              className={cn('block h-3 rounded-[3px]', levelClass)}
+            />
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** Virtualized wrapper used when a deck has many cards so scroll stays 60fps+. */
+function VirtualizedDeckCards({
+  cards,
+  busy,
+  onSwitchFormat,
+  onToggleSuspended,
+  onRequestReset,
+  onRequestDelete,
+}: {
+  cards: StudyCardDto[];
+  busy: boolean;
+  onSwitchFormat: (card: StudyCardDto) => void;
+  onToggleSuspended: (card: StudyCardDto) => void;
+  onRequestReset: (card: StudyCardDto) => void;
+  onRequestDelete: (card: StudyCardDto) => void;
+}) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const virtualizer = useVirtualizer({
+    count: cards.length,
+    getScrollElement: () => scrollRef.current,
+    estimateSize: () => 56,
+    getItemKey: (index) => cards[index]?.id ?? index,
+    initialRect: { width: 760, height: 600 },
+    useAnimationFrameWithResizeObserver: true,
+    overscan: 8,
+  });
+
+  if (cards.length < VIRTUALIZE_THRESHOLD) {
+    return (
+      <div className="border-t border-border-subtle">
+        {cards.map((card, index) => (
+          <FlashcardCardRow
+            key={card.id}
+            card={card}
+            index={index}
+            busy={busy}
+            onSwitchFormat={onSwitchFormat}
+            onToggleSuspended={onToggleSuspended}
+            onRequestReset={onRequestReset}
+            onRequestDelete={onRequestDelete}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  return (
+    <div ref={scrollRef} className="max-h-[65vh] overflow-y-auto border-t border-border-subtle">
+      <div style={{ height: `${virtualizer.getTotalSize()}px`, position: 'relative', width: '100%' }}>
+        {virtualizer.getVirtualItems().map((virtualRow) => {
+          const card = cards[virtualRow.index];
+          if (!card) return null;
+          return (
+            <div
+              key={virtualRow.key}
+              data-index={virtualRow.index}
+              ref={virtualizer.measureElement}
+              style={{
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                width: '100%',
+                transform: `translateY(${virtualRow.start}px)`,
+              }}
+            >
+              <FlashcardCardRow
+                card={card}
+                index={virtualRow.index}
+                busy={busy}
+                onSwitchFormat={onSwitchFormat}
+                onToggleSuspended={onToggleSuspended}
+                onRequestReset={onRequestReset}
+                onRequestDelete={onRequestDelete}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -53,6 +209,8 @@ export function FlashcardDeckView() {
   const [formatCard, setFormatCard] = useState<StudyCardDto | null>(null);
   const [resetCard, setResetCard] = useState<CardTarget | null>(null);
   const [deleteCard, setDeleteCard] = useState<CardTarget | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<CardStatusFilter>('all');
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
@@ -61,13 +219,40 @@ export function FlashcardDeckView() {
   }, []);
 
   const current = deck.data;
-  const activeCards = current?.cards.filter(isCardActive) ?? [];
-  const pausedCount = (current?.cards.length ?? 0) - activeCards.length;
-  const due = activeCards.filter((card) => isCardDue(card, now)).sort((a, b) => a.dueAt - b.dueAt);
-  const quizCards = activeCards.filter(supportsQuiz);
-  const weakCards = activeCards.filter((card) => card.lapses > 0).sort((a, b) => b.lapses - a.lapses);
-  const weakQuizCards = weakCards.filter(supportsQuiz);
-  const weakTopics = [...new Set(weakCards.map((card) => card.topic).filter(Boolean))].slice(0, 5);
+  const allCards = useMemo(() => current?.cards ?? [], [current?.cards]);
+  const activeCards = useMemo(() => allCards.filter(isCardActive), [allCards]);
+  const pausedCount = allCards.length - activeCards.length;
+  const due = useMemo(() => activeCards.filter((card) => isCardDue(card, now)).sort((a, b) => a.dueAt - b.dueAt), [activeCards, now]);
+  const quizCards = useMemo(() => activeCards.filter(supportsQuiz), [activeCards]);
+  const weakCards = useMemo(() => activeCards.filter((card) => card.lapses > 0).sort((a, b) => b.lapses - a.lapses), [activeCards]);
+  const newCardsCount = useMemo(() => activeCards.filter((card) => card.reviewCount === 0).length, [activeCards]);
+  const weakQuizCards = useMemo(() => weakCards.filter(supportsQuiz), [weakCards]);
+  const weakTopics = useMemo(() => [...new Set(weakCards.map((card) => card.topic).filter(Boolean))].slice(0, 5), [weakCards]);
+
+  const filteredCards = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+    return allCards.filter((card) => {
+      if (statusFilter === 'due' && (!isCardActive(card) || !isCardDue(card, now))) return false;
+      if (statusFilter === 'weak' && (!isCardActive(card) || card.lapses === 0)) return false;
+      if (statusFilter === 'new' && (!isCardActive(card) || card.reviewCount > 0)) return false;
+      if (statusFilter === 'paused' && !card.suspended) return false;
+      if (!query) return true;
+      return (
+        card.question.toLocaleLowerCase().includes(query)
+        || card.answer.toLocaleLowerCase().includes(query)
+        || card.topic.toLocaleLowerCase().includes(query)
+      );
+    });
+  }, [allCards, now, searchQuery, statusFilter]);
+
+  const filterChips: Array<{ id: CardStatusFilter; label: string; count: number }> = [
+    { id: 'all', label: 'All', count: allCards.length },
+    { id: 'due', label: 'Due', count: due.length },
+    { id: 'weak', label: 'Weak', count: weakCards.length },
+    { id: 'new', label: 'New', count: newCardsCount },
+    { id: 'paused', label: 'Paused', count: pausedCount },
+  ];
+
   const start = (cards: StudyCardDto[], mode: FlashcardMode) => setSession({ id: crypto.randomUUID(), cards, mode });
   const back = () => { setSession(null); setParams({}); };
   const backButton = <Button variant="ghost" className="mb-5 -ml-3 gap-2" onClick={back}><ArrowLeft className="h-4 w-4" />Studio</Button>;
@@ -114,6 +299,7 @@ export function FlashcardDeckView() {
           <Button variant="ghost" disabled={!activeCards.length} onClick={() => start(interleaveByTopic(activeCards), 'flashcard')}>Study all</Button>
         </div>
         <DeckTarget deck={current} now={now} />
+        {allCards.length > 0 && <StudyConsistencyStrip cards={allCards} now={now} />}
         {due.length === 0 && activeCards.length > 0 && (
           <p className="mb-8 text-sm text-text-muted">
             Next review {new Date(Math.min(...activeCards.map((card) => card.dueAt))).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.
@@ -136,24 +322,71 @@ export function FlashcardDeckView() {
             Add card
           </Button>
         </div>
-        {cardMutationError && <p role="alert" className="mb-3 text-sm text-danger-fg">{cardMutationError}</p>}
-        {current.cards.length > 0 ? (
-          <div className="border-t border-border-subtle">
-            {current.cards.map((card, index) => (
-              <FlashcardCardRow
-                key={card.id}
-                card={card}
-                index={index}
-                busy={cardActionBusy}
-                onSwitchFormat={setFormatCard}
-                onToggleSuspended={(target) =>
-                  toggleSuspended.mutate({ cardId: target.id, suspended: !target.suspended })
-                }
-                onRequestReset={(target) => setResetCard({ id: target.id, prompt: target.question })}
-                onRequestDelete={(target) => setDeleteCard({ id: target.id, prompt: target.question })}
+        {allCards.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="relative min-w-[12rem] flex-1 sm:max-w-xs">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-muted" aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search cards"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search question, answer, or topic…"
+                className="h-8 w-full rounded-lg border border-border-default bg-surface pl-8 pr-7 text-xs text-text-primary outline-hidden placeholder:text-text-muted focus:border-accent"
               />
-            ))}
+              {searchQuery && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <div role="group" aria-label="Filter cards by status" className="flex flex-wrap items-center gap-1">
+              {filterChips.map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  aria-pressed={statusFilter === chip.id}
+                  onClick={() => setStatusFilter(chip.id)}
+                  className={cn(
+                    'inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors',
+                    statusFilter === chip.id
+                      ? 'border-accent/50 bg-accent-muted/45 text-accent'
+                      : 'border-border-subtle bg-surface text-text-secondary hover:border-border-default hover:text-text-primary',
+                  )}
+                >
+                  <span>{chip.label}</span>
+                  <span className="font-mono text-xxs opacity-75 tabular-nums">{chip.count}</span>
+                </button>
+              ))}
+            </div>
           </div>
+        )}
+        {cardMutationError && <p role="alert" className="mb-3 text-sm text-danger-fg">{cardMutationError}</p>}
+        {allCards.length > 0 ? (
+          filteredCards.length > 0 ? (
+            <VirtualizedDeckCards
+              cards={filteredCards}
+              busy={cardActionBusy}
+              onSwitchFormat={setFormatCard}
+              onToggleSuspended={(target) =>
+                toggleSuspended.mutate({ cardId: target.id, suspended: !target.suspended })
+              }
+              onRequestReset={(target) => setResetCard({ id: target.id, prompt: target.question })}
+              onRequestDelete={(target) => setDeleteCard({ id: target.id, prompt: target.question })}
+            />
+          ) : (
+            <div className="rounded-xl border border-dashed border-border-default p-6 text-center">
+              <p className="text-sm text-text-secondary">No cards match your filter.</p>
+              <Button variant="ghost" size="sm" className="mt-2" onClick={() => { setSearchQuery(''); setStatusFilter('all'); }}>
+                Clear filters
+              </Button>
+            </div>
+          )
         ) : (
           <div className="rounded-xl border border-dashed border-border-default p-6 text-center">
             <p className="text-sm text-text-secondary">No cards in this deck yet.</p>

@@ -7,9 +7,9 @@ import {
   ChevronDown,
   ChevronUp,
   Highlighter,
+  PenLine,
   PenTool,
   RotateCcw,
-  Sparkles,
   Undo2,
 } from 'lucide-react';
 
@@ -560,7 +560,7 @@ export function HandwrittenSynthesisTools({
                 disabled={!takeawayText.trim() || !onInsertSynthesis}
                 className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-action px-3 text-xs font-medium text-action-fg shadow-action transition-colors hover:bg-action-hover disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {attachedToast ? <Check size={13} /> : <Sparkles size={13} />}
+                {attachedToast ? <Check size={13} /> : <PenLine size={13} />}
                 {attachedToast ? 'Attached!' : 'Attach Takeaway to Note'}
               </button>
             </div>

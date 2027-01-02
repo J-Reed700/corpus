@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 
 import { X } from 'lucide-react';
 
@@ -14,7 +14,7 @@ import type { DraftFinding } from './findings';
  * Where the learner writes a comment: on the lines they selected in the code ("Lines 12–14 of api.py"), or the
  * sentences of an explanation ("Sentences 3–4"), or on none at all. Editing a comment puts its words and severity back here.
  */
-export function ReviewComposer({ material = 'code', selection, onClearSelection, editing, onSave, onCancel }: {
+export function ReviewComposer({ material = 'code', selection, onClearSelection, editing, onSave, onCancel, inputRef }: {
   material?: ReviewKind;
   /** "Lines 12–14 of api.py", or "Sentences 3–4", while some are selected. */
   selection: string | null;
@@ -23,6 +23,7 @@ export function ReviewComposer({ material = 'code', selection, onClearSelection,
   editing: DraftFinding | null;
   onSave: (input: { text: string; severity: CodeReviewSeverity | null }) => void;
   onCancel: () => void;
+  inputRef?: Ref<HTMLTextAreaElement>;
 }) {
   const [text, setText] = useState(editing?.text ?? '');
   const [severity, setSeverity] = useState<CodeReviewSeverity | null>(editing?.severity ?? null);
@@ -37,7 +38,10 @@ export function ReviewComposer({ material = 'code', selection, onClearSelection,
 
   return (
     <section aria-label={editing ? 'Edit comment' : 'Add a comment'} className="rounded-xl border border-border-subtle bg-surface p-3.5">
-      <h3 className="text-xs font-semibold text-text-primary">{editing ? 'Edit comment' : 'Add a comment'}</h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-xs font-semibold text-text-primary">{editing ? 'Edit comment' : 'Add a comment'}</h3>
+        <kbd aria-hidden="true" className="rounded border border-border-subtle bg-surface-sunken px-1 py-0.5 font-mono text-xxs text-text-muted">C</kbd>
+      </div>
       <div className="mt-1.5 flex min-h-6 items-center gap-2 text-xs text-text-secondary" aria-live="polite">
         {selection ? (
           <>
@@ -55,6 +59,7 @@ export function ReviewComposer({ material = 'code', selection, onClearSelection,
         )}
       </div>
       <textarea
+        ref={inputRef}
         aria-label="What is wrong, why it matters and what to do"
         rows={4}
         value={text}
@@ -66,7 +71,7 @@ export function ReviewComposer({ material = 'code', selection, onClearSelection,
             save();
           }
         }}
-        className="mt-2.5 w-full resize-y rounded-lg border border-border-default bg-surface-sunken px-3 py-2 text-sm leading-6 text-text-primary outline-hidden focus:border-accent focus:ring-2 focus:ring-ring/20"
+        className="mt-2.5 w-full resize-y rounded-lg border border-border-default bg-surface-sunken px-3 py-2 text-sm leading-6 text-text-primary outline-hidden focus:border-accent"
       />
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
         <select

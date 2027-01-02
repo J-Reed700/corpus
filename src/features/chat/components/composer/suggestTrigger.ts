@@ -21,8 +21,12 @@ export interface SuggestTrigger {
 
 /** A `/` at the start of a word, with up to 24 more non-space characters. */
 const SLASH = /(?:^|\s)\/([^\s/]{0,24})$/;
-/** An `@` at the start of a word. File names have spaces; the query may not. */
-const MENTION = /(?:^|\s)@([^\s@]{0,48})$/;
+/**
+ * An `@` at the start of a word. Allows spaces inside multi-word document
+ * titles up to punctuation or newline; a leading space (`@ foo`) or double
+ * space closes the trigger cleanly.
+ */
+const MENTION = /(?:^|\s)@((?:[^\s@\n\r,.;:!?()[\]{}][^@\n\r,.;:!?()[\]{}]{0,63})?)$/;
 
 /**
  * The trigger the caret sits in, or null. A caret with a selection behind it
@@ -41,8 +45,10 @@ export function readTrigger(
 
   const mention = MENTION.exec(before);
   if (mention) {
-    const query = mention[1];
-    return { kind: 'mention', query, start: caret - query.length - 1, end: caret };
+    const query = mention[1] ?? '';
+    if (!query.includes('  ')) {
+      return { kind: 'mention', query, start: caret - query.length - 1, end: caret };
+    }
   }
 
   const slash = SLASH.exec(before);

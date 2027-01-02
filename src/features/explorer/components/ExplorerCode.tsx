@@ -57,6 +57,8 @@ export interface ExplorerCodeProps {
   onCannotEdit?: (_reason: string) => void;
   /** Puts the cursor in the folder's chat. Absent where there is none. */
   onAskInChat?: () => void;
+  /** Opens the selected line range in Git Review. */
+  onOpenInReviewer?: (_range: ExplorerLineRange) => void;
   /** Wrap long lines to the viewer's width instead of scrolling horizontally. */
   wrap?: boolean;
 }
@@ -72,7 +74,17 @@ export interface ExplorerCodeProps {
  * marks, the cards and the picked lines stay where they are; the lines they are
  * anchored to are those of what has been typed, so they follow the edits.
  */
-export function ExplorerCode({ root, path, text, language, editing = false, onCannotEdit, onAskInChat, wrap = false }: ExplorerCodeProps) {
+export function ExplorerCode({
+  root,
+  path,
+  text,
+  language,
+  editing = false,
+  onCannotEdit,
+  onAskInChat,
+  onOpenInReviewer,
+  wrap = false,
+}: ExplorerCodeProps) {
   const selection = useExplorerStore((state) => state.selection);
   const highlight = useExplorerStore((state) => state.highlight);
   const setSelection = useExplorerStore((state) => state.setSelection);
@@ -185,6 +197,30 @@ export function ExplorerCode({ root, path, text, language, editing = false, onCa
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lines, path, picked, root, setSelection, startAsking]);
 
+  const copyLink = useCallback(() => {
+    if (!selection) return;
+    const refText =
+      selection.endLine > selection.startLine
+        ? `${path}:L${selection.startLine}-L${selection.endLine}`
+        : `${path}:L${selection.startLine}`;
+    const clipboard = navigator.clipboard;
+    if (!clipboard) return;
+    void clipboard.writeText(refText).then(
+      () => toast.success('Copied link', { message: refText }),
+      () => toast.error("Couldn't copy link"),
+    );
+  }, [path, selection]);
+
+  const copySelectedLines = useCallback(() => {
+    if (!picked) return;
+    const clipboard = navigator.clipboard;
+    if (!clipboard) return;
+    void clipboard.writeText(picked.excerpt).then(
+      () => toast.success('Copied lines'),
+      () => toast.error("Couldn't copy lines"),
+    );
+  }, [picked]);
+
   const actions = picked && selection && (
     questionFor ? (
       <AskTangentPopover
@@ -203,6 +239,9 @@ export function ExplorerCode({ root, path, text, language, editing = false, onCa
         problem={problem}
         onAskTangent={startAsking}
         onAskInChat={onAskInChat}
+        onCopyLink={copyLink}
+        onCopyLines={copySelectedLines}
+        onOpenInReviewer={onOpenInReviewer ? () => onOpenInReviewer(selection) : undefined}
       />
     )
   );

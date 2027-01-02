@@ -57,30 +57,92 @@
   outline-offset: -2px;
 }
 
-/* One line, "4/6", inside the 28px rail. Three-digit counts tighten so
-   "120/240" still fits without wrapping. */
+/* Clean 11px stacked counter in compact rail (or 5-dot indicator for 100+ turns). */
 .conversation-navigator-position {
   display: flex;
   justify-content: center;
-  align-items: baseline;
+  align-items: center;
   flex-shrink: 0;
-  padding: 5px 0;
-  font-size: 10px;
-  line-height: 14px;
+  padding: 4px 0;
+  font-size: var(--text-xxs);
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  letter-spacing: -0.02em;
 }
-.conversation-navigator-position[data-long] {
-  font-size: 8.5px;
-  letter-spacing: -0.06em;
+.conversation-navigator-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.conversation-navigator-dots {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 0;
+}
+.conversation-navigator-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: hsl(var(--border-strong));
+}
+.conversation-navigator-dot[data-active='true'] {
+  width: 5px;
+  height: 5px;
+  background: hsl(var(--accent));
 }
 .conversation-navigator[data-expanded] .conversation-navigator-position {
   justify-content: flex-start;
   font-size: var(--text-xxs);
-  letter-spacing: normal;
-  padding: 2px 8px 8px;
+  padding: 2px 8px 6px;
   color: hsl(var(--text-muted));
+}
+
+.conversation-navigator-filter {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin: 0 2px 6px;
+  flex-shrink: 0;
+}
+.conversation-navigator-filter-icon {
+  position: absolute;
+  left: 8px;
+  color: hsl(var(--text-muted));
+  pointer-events: none;
+}
+.conversation-navigator-filter-input {
+  width: 100%;
+  height: 26px;
+  padding: 0 22px 0 24px;
+  border: 1px solid hsl(var(--border-subtle));
+  border-radius: 6px;
+  background: hsl(var(--surface));
+  font-size: var(--text-xxs);
+  color: hsl(var(--text-primary));
+  outline: none;
+}
+.conversation-navigator-filter-input::placeholder {
+  color: hsl(var(--text-muted));
+}
+.conversation-navigator-filter-input:focus {
+  border-color: hsl(var(--ring));
+}
+.conversation-navigator-filter-clear {
+  position: absolute;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  color: hsl(var(--text-muted));
+}
+.conversation-navigator-filter-clear:hover {
+  color: hsl(var(--text-primary));
 }
 
 .conversation-checkpoints {

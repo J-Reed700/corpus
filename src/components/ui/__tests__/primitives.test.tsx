@@ -2,8 +2,10 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
+import { ProgressBar } from '../display/ProgressBar';
 import { Input } from '../input';
 import { PageHeader } from '../layout/PageHeader';
+import { Badge } from '../primitives/badge';
 import { Button } from '../primitives/button';
 import { Card } from '../primitives/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../primitives/tabs';
@@ -133,5 +135,28 @@ describe('Card and PageHeader Option A styling', () => {
     expect(heading.className).toContain('font-sans');
     expect(heading.className).toContain('font-semibold');
     expect(heading.className).toContain('tracking-[-0.025em]');
+  });
+});
+
+describe('Badge and ProgressBar primitives', () => {
+  it('renders Badge as an inline span with muted semantic variants', () => {
+    render(<Badge variant="warning">Needs review</Badge>);
+    const badge = screen.getByText('Needs review');
+    expect(badge.tagName).toBe('SPAN');
+    expect(badge.className).toContain('bg-warning-muted');
+    expect(badge.className).toContain('text-warning-fg');
+    expect(badge.className).not.toContain('hover:opacity-90');
+  });
+
+  it('renders GPU-composited ProgressBar with scaleX transform and indeterminate state', () => {
+    const { container, rerender } = render(<ProgressBar value={40} ariaLabel="Indexing" />);
+    const bar = screen.getByRole('progressbar', { name: 'Indexing' });
+    expect(bar).toHaveAttribute('aria-valuenow', '40');
+    expect(bar).toHaveAttribute('aria-valuemax', '100');
+    const indicator = container.querySelector('[data-slot="progress-indicator"]') as HTMLElement;
+    expect(indicator.style.transform).toBe('scaleX(0.4)');
+
+    rerender(<ProgressBar value={null} ariaLabel="Indexing" />);
+    expect(screen.getByRole('progressbar', { name: 'Indexing' })).toHaveAttribute('data-state', 'indeterminate');
   });
 });

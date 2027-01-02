@@ -31,6 +31,15 @@ describe('KeyboardShortcutsModal', () => {
     render(<KeyboardShortcutsModal isOpen onClose={vi.fn()} />);
     expect(rowOf(section('Everywhere'), 'Edit mode')).toMatch(/(⌘⇧|CtrlShift)E$/);
     expect(rowOf(section('Everywhere'), 'Keyboard shortcuts')).toBe('Keyboard shortcuts?');
+    expect(rowOf(section('Everywhere'), 'Back')).toMatch(/(⌘|Ctrl)\[$/);
+    expect(rowOf(section('Everywhere'), 'Forward')).toMatch(/(⌘|Ctrl)\]$/);
+  });
+
+  it('includes Journal, Library, and Settings surface shortcuts', () => {
+    render(<KeyboardShortcutsModal isOpen onClose={vi.fn()} />);
+    expect(rowOf(section('Journal'), 'Hide or show the context rail')).toMatch(/(⌘|Ctrl)\.$/);
+    expect(rowOf(section('Library'), 'Hide or show the library sidebar')).toMatch(/(⌘|Ctrl)\\$/);
+    expect(rowOf(section('Settings'), 'Search settings')).toBe('Search settings/');
   });
 
   it('describes both highlighted code and picked lines for Explorer T', () => {

@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react';
 
 import type * as Wire from '@/lib/bindings';
 import { cn } from '@/lib/dom/utils';
+import { createObserveElementRect } from '@/utils/ui/virtualizerRect';
 
 import { useVirtualizedBlockReveal } from '../hooks/useVirtualizedBlockReveal';
 import { selectedRange } from '../model/anchors';
@@ -16,6 +17,7 @@ import type { DiffViewHandle, InlineBlock } from './DiffView';
 const NO_BLOCKS: readonly InlineBlock[] = [];
 const PAGE_OVERLAP_PX = 48;
 const INITIAL_VIRTUAL_RECT = { width: 760, height: 800 };
+const OBSERVE_VIRTUAL_RECT = createObserveElementRect(INITIAL_VIRTUAL_RECT);
 const VIRTUAL_OVERSCAN = 20;
 
 const escapeAttr = (value: string): string =>
@@ -114,21 +116,10 @@ export function ProseRedlineView({
       const measured = element.getBoundingClientRect().height;
       return measured > 0 ? measured : estimatedRowPx;
     },
-    observeElementRect: (instance, cb) => {
-      const el = instance.scrollElement;
-      if (!el) return;
-      const measure = () => {
-        const rect = el.getBoundingClientRect();
-        cb(rect.height > 0 ? { width: rect.width, height: rect.height } : INITIAL_VIRTUAL_RECT);
-      };
-      measure();
-      if (typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(measure);
-      observer.observe(el);
-      return () => observer.disconnect();
-    },
+    observeElementRect: OBSERVE_VIRTUAL_RECT,
     initialRect: INITIAL_VIRTUAL_RECT,
     overscan: VIRTUAL_OVERSCAN,
+    useAnimationFrameWithResizeObserver: true,
   });
 
   const virtualItems = virtualizer.getVirtualItems();

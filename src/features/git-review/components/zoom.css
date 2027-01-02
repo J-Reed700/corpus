@@ -10,11 +10,32 @@
   font-size: var(--review-code-px, 12.5px);
 }
 
-/* The diff's frame, which what floats against the lines is placed in. */
+/* The diff's frame, which what floats against the lines and the hunk overview ruler sit in. */
 .review-diff-frame {
   position: relative;
   height: 100%;
   min-height: 0;
+}
+
+.review-hunk-ruler {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 6px;
+  cursor: pointer;
+  background: hsl(var(--surface-sunken) / 0.55);
+  border-left: 1px solid hsl(var(--border-subtle));
+}
+
+.review-hunk-ruler:hover {
+  background: hsl(var(--surface-sunken) / 0.9);
+}
+
+.review-hunk-ruler:focus-visible {
+  outline: 1px solid hsl(var(--ring));
+  outline-offset: -1px;
 }
 
 /* Focus ------------------------------------------------------------------------ */
@@ -206,16 +227,23 @@
   list-style: none;
 }
 
+.review-map__row {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 10px;
+  list-style: none;
+  box-sizing: border-box;
+}
+
 .review-map__heading {
-  grid-column: 1 / -1;
-  padding: 14px 2px 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 2px 6px;
   color: hsl(var(--text-muted));
   font: 600 var(--text-xxs)/16px var(--font-mono);
   letter-spacing: 0.02em;
-}
-
-.review-map__heading:first-child {
-  padding-top: 0;
+  box-sizing: border-box;
 }
 
 .review-tile {
@@ -223,22 +251,18 @@
   border: 1px solid hsl(var(--border-subtle));
   border-radius: 10px;
   background: hsl(var(--surface));
-  content-visibility: auto;
-  contain-intrinsic-size: auto 124px;
-  transition:
-    border-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration-fast) var(--ease-out);
+  transition: border-color var(--duration-fast) var(--ease-out);
 }
 
 .review-tile:hover {
   border-color: hsl(var(--border-default));
-  box-shadow: var(--shadow-sm);
 }
 
 /* The file the reader is in. */
 .review-tile[data-lit] {
   border-color: hsl(var(--accent));
-  box-shadow: 0 0 0 1px hsl(var(--accent) / 0.5);
+  outline: 1px solid hsl(var(--accent));
+  outline-offset: -1px;
 }
 
 .review-tile__open {

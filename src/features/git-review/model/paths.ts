@@ -11,8 +11,16 @@ export const repositoryPath = (root: string): string => withParam('root', root);
 export const REVIEW_START_PATH = '/review';
 
 /** A review, open, with a file of it to show: what Explorer's switch to the Reviewer arrives as (design §12.12). */
-export function reviewAtPath(reviewId: string, path: string, line: string | null): string {
+export function reviewAtPath(
+  reviewId: string,
+  path: string,
+  line: string | null,
+  endLine: string | null = null,
+): string {
   const params = new URLSearchParams({ review: reviewId, path });
-  if (line !== null) params.set('line', line);
+  if (line !== null) {
+    params.set('line', line);
+    if (endLine !== null) params.set('endLine', endLine);
+  }
   return `/review?${params.toString()}`;
 }

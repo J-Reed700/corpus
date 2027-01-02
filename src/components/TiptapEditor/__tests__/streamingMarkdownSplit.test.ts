@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { splitStreamingMarkdown } from '../streamingMarkdownSplit';
+import {
+  splitStreamingMarkdown,
+  splitStreamingMarkdownIncremental,
+  type IncrementalMarkdownSplitState,
+} from '../streamingMarkdownSplit';
 
 describe('splitStreamingMarkdown', () => {
   it('keeps single-block content in the tail without splitting', () => {
@@ -109,5 +113,29 @@ describe('splitStreamingMarkdown', () => {
       before = settled;
     }
     expect(before).toEqual([]);
+  });
+
+  it('produces identical results incrementally with offset cursor and preserves settled array identity', () => {
+    const answer = [
+      '# Title',
+      'First paragraph with details.',
+      '```ts\nconst x = 1;\n\nconst y = 2;\n```',
+      '- item 1',
+      '  ```py\n  a = 1\n\n  b = 2\n  ```',
+      'Closing paragraph.',
+    ].join('\n\n');
+
+    let state: IncrementalMarkdownSplitState | null = null;
+    for (let end = 1; end <= answer.length; end += 1) {
+      const slice = answer.slice(0, end);
+      const prevSettled = state?.settled ?? null;
+      state = splitStreamingMarkdownIncremental(slice, state);
+      const full = splitStreamingMarkdown(slice);
+      expect(state.settled).toEqual(full.settled);
+      expect(state.tail).toBe(full.tail);
+      if (prevSettled?.length === state.settled.length && state.settled.length > 0) {
+        expect(state.settled).toBe(prevSettled);
+      }
+    }
   });
 });

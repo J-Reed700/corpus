@@ -8,7 +8,7 @@ import { conversationKeys } from '@/shared/conversations/conversationKeys';
 import { parseSources } from '@/shared/conversations/sourceMetadata';
 import { conversationDraftKey, readDraft, setDraft } from '@/shared/drafts/drafts';
 import type {
-  ChatImage, Conversation, ConversationMessage, OptimisticMessage, SourceWithMetadata,
+  ChatImage, Conversation, ConversationMessage, OptimisticMessage, RetrievalTrace, SourceWithMetadata, TurnStep,
 } from '@/types/domain/conversation';
 import { RetrievalTraceSchema, TurnModelSchema, TurnStepSchema } from '@/types/domain/conversation';
 import { ChatStreamStatus } from '@/types/runtime/events';
@@ -136,12 +136,14 @@ export function applyTurnStreamPayload(params: {
   ownsTurn: () => boolean;
   queryClient: QueryClient;
   enqueuePart: (part: ReplyPiece) => void;
+  enqueueStep?: (step: TurnStep) => void;
+  enqueueRetrieval?: (retrieval: RetrievalTrace) => void;
   resetParts?: () => void;
   stopListening: () => void;
 }): void {
   const {
     payload, requestId, requestConversationId, assistantTempId,
-    streamState, ownsTurn, queryClient, enqueuePart, resetParts, stopListening,
+    streamState, ownsTurn, queryClient, enqueuePart, enqueueStep, enqueueRetrieval, resetParts, stopListening,
   } = params;
 
   // Matched on the request alone: a turn that created its conversation
@@ -236,14 +238,18 @@ export function applyTurnStreamPayload(params: {
   if (payload.status === 'step' && payload.step) {
     const parsed = TurnStepSchema.safeParse(payload.step);
     if (parsed.success) {
-      conversationUiStore.setState(current => {
-        const liveSteps = new Map(current.liveSteps);
-        liveSteps.set(
-          requestConversationId,
-          mergeStep(liveSteps.get(requestConversationId), parsed.data)
-        );
-        return { liveSteps };
-      });
+      if (enqueueStep) {
+        enqueueStep(parsed.data);
+      } else {
+        conversationUiStore.setState(current => {
+          const liveSteps = new Map(current.liveSteps);
+          liveSteps.set(
+            requestConversationId,
+            mergeStep(liveSteps.get(requestConversationId), parsed.data)
+          );
+          return { liveSteps };
+        });
+      }
     }
     return;
   }
@@ -252,11 +258,15 @@ export function applyTurnStreamPayload(params: {
   if (payload.status === 'retrieval' && payload.retrieval) {
     const parsed = RetrievalTraceSchema.safeParse(payload.retrieval);
     if (parsed.success) {
-      conversationUiStore.setState(current => {
-        const liveRetrieval = new Map(current.liveRetrieval);
-        liveRetrieval.set(requestConversationId, parsed.data);
-        return { liveRetrieval };
-      });
+      if (enqueueRetrieval) {
+        enqueueRetrieval(parsed.data);
+      } else {
+        conversationUiStore.setState(current => {
+          const liveRetrieval = new Map(current.liveRetrieval);
+          liveRetrieval.set(requestConversationId, parsed.data);
+          return { liveRetrieval };
+        });
+      }
     }
     return;
   }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { Brain, CheckCircle2, CircleSlash, GraduationCap, Heart, RotateCcw, Sparkles } from 'lucide-react';
+import { Brain, CheckCircle2, CircleSlash, GraduationCap, Heart, Layers, RotateCcw } from 'lucide-react';
 
 import { ExternalLink } from '@/components/ui/ExternalLink';
 import { Badge } from '@/components/ui/primitives/badge';
@@ -168,7 +168,7 @@ export function RetentionFrameworksModal({
 
           <TabsContent value="frameworks" className="space-y-4 pt-3">
             <div className="rounded-lg border border-border-subtle bg-surface-raised p-3.5 text-xs text-text-secondary flex items-start gap-3">
-              <Sparkles className="size-5 shrink-0 text-accent mt-0.5" />
+              <Layers className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden="true" />
               <div>
                 <p className="font-medium text-text-primary">The two strongest: recall it, and come back to it</p>
                 <p className="mt-0.5 text-text-secondary">

@@ -46,9 +46,10 @@ describe('CaseResults', () => {
   it('shows input, expected and actual for a failing case, and only the category for a hidden one', () => {
     render(<CaseResults cases={cases} />);
     const failing = screen.getByText('an input with duplicates').closest('li') as HTMLElement;
-    expect(within(failing).getByText('[1, 1]', { selector: 'code' })).toBeInTheDocument();
-    expect(within(failing).getByText('[1]', { selector: 'code' })).toBeInTheDocument();
-    expect(within(failing).getByText('[1, 1, 1]', { selector: 'code' })).toBeInTheDocument();
+    const codeTexts = [...failing.querySelectorAll('code')].map((element) => element.textContent);
+    expect(codeTexts).toEqual(['[1, 1]', '[1]', '[1, 1, 1]']);
+    // Highlights inline divergence inside Got vs Expected
+    expect(failing.querySelectorAll('mark').length).toBeGreaterThan(0);
     const hidden = screen.getByText('a hidden edge').closest('li') as HTMLElement;
     expect(within(hidden).getByText(/kept back/i)).toBeInTheDocument();
     expect(within(hidden).queryByText(/Expected/)).not.toBeInTheDocument();

@@ -108,7 +108,7 @@ export function EntryHeader({
     <header className="journal-page-header mb-7">
       {/* Top workspace bar: date on the left, formatting pill centered, save & context on the right.
           A tighter sheet gives up the exact centring; a narrow one puts the pill on its own line. */}
-      <div className="sticky top-0 z-10 grid min-h-12 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 @max-[52rem]:grid-cols-[minmax(0,1fr)_auto_auto] @max-[42rem]:grid-cols-[minmax(0,1fr)_auto] border-b border-border-subtle bg-bg/85 px-6 py-2 text-xs text-text-muted backdrop-blur-md lg:px-8">
+      <div className="sticky top-0 z-10 grid min-h-12 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 @max-[52rem]:grid-cols-[minmax(0,1fr)_auto_auto] @max-[42rem]:grid-cols-[minmax(0,1fr)_auto] border-b border-border-subtle bg-bg px-6 py-2 text-xs text-text-muted lg:px-8">
         <span className="min-w-0 truncate font-medium tracking-[-0.005em] text-text-tertiary" title={journalName}>{subline}</span>
         {/* Equal sides keep the toolbar over the writing column, whatever the status beside it says. */}
         <div className="flex min-w-0 items-center justify-center @max-[42rem]:order-last @max-[42rem]:col-span-2 @max-[42rem]:justify-start">{toolbar}</div>

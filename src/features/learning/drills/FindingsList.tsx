@@ -12,10 +12,11 @@ import type { ReviewKind } from './drillOptions';
  * The learner's comments in the order they will be handed in. Leading with the most severe issue counts in the score,
  * so the order is the learner's to change.
  */
-export function FindingsList({ findings, material = 'code', editingId, onShow, onEdit, onRemove, onMove }: {
+export function FindingsList({ findings, material = 'code', editingId, activeId, onShow, onEdit, onRemove, onMove }: {
   findings: readonly DraftFinding[];
   material?: ReviewKind;
   editingId: string | null;
+  activeId?: string | null;
   onShow: (finding: DraftFinding) => void;
   onEdit: (finding: DraftFinding) => void;
   onRemove: (finding: DraftFinding) => void;
@@ -23,9 +24,14 @@ export function FindingsList({ findings, material = 'code', editingId, onShow, o
 }) {
   return (
     <section aria-labelledby="drill-findings-title">
-      <h3 id="drill-findings-title" className="text-sm font-medium text-text-primary">
-        Your comments <span className="font-normal text-text-muted">({findings.length})</span>
-      </h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 id="drill-findings-title" className="text-sm font-medium text-text-primary">
+          Your comments <span className="font-normal text-text-muted">({findings.length})</span>
+        </h3>
+        {findings.length > 0 && (
+          <span className="font-mono text-xxs text-text-muted" aria-hidden="true">J/K navigate</span>
+        )}
+      </div>
       <p className="mt-1 text-xs leading-5 text-text-secondary">
         {material === 'passage'
           ? 'Put what you would fix first at the top: leading with the most severe error counts.'
@@ -42,8 +48,13 @@ export function FindingsList({ findings, material = 'code', editingId, onShow, o
           {findings.map((finding, index) => (
             <li
               key={finding.id}
+              data-finding-id={finding.id}
+              aria-current={finding.id === activeId ? 'true' : undefined}
               aria-label={`Comment ${index + 1}`}
-              className={cn('rounded-xl border bg-surface p-3', finding.id === editingId ? 'border-accent' : 'border-border')}
+              className={cn(
+                'rounded-xl border bg-surface p-3 transition-colors duration-150',
+                finding.id === editingId || finding.id === activeId ? 'border-accent' : 'border-border',
+              )}
             >
               <div className="flex items-start justify-between gap-2">
                 {finding.span ? (

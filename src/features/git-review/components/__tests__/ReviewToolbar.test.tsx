@@ -175,19 +175,27 @@ describe('the switch between Explorer and Reviewer', () => {
     expect(screen.getByTestId('where').textContent).not.toContain('line=');
   });
 
-  it('carries the first line picked in the new version of that file, and none picked in the old version', async () => {
+  it('carries the full line range picked in the new version of that file, and none picked in the old version', async () => {
     const { user, unmount } = toolbar({ list: files });
     act(() => {
       useReviewViewStore.getState().setFocusedPath('src/a.rs');
       useReviewViewStore.getState().setSelection({ path: 'src/a.rs', side: 'head', startLine: 12, lineCount: 3 });
     });
     await user.click(screen.getByRole('tab', { name: 'Explorer' }));
-    expect(screen.getByTestId('where')).toHaveTextContent('&path=src%2Fa.rs&line=12');
+    expect(screen.getByTestId('where')).toHaveTextContent('&path=src%2Fa.rs&line=12&endLine=14');
     unmount();
     const second = toolbar({ list: files });
     act(() => useReviewViewStore.getState().setSelection({ path: 'src/a.rs', side: 'base', startLine: 4, lineCount: 1 }));
     await second.user.click(screen.getByRole('tab', { name: 'Explorer' }));
     expect(screen.getByTestId('where').textContent).not.toContain('line=');
+  });
+
+  it('shows exact shown/total counts when the review file list is truncated', () => {
+    toolbar({
+      review: reviewFixture({ filesChanged: 500, snapshot: { ...reviewFixture().snapshot, truncated: true } }),
+      list: listFixture([fileFixture('src/a.rs'), fileFixture('src/b.rs')], { truncated: true }),
+    });
+    expect(screen.getByRole('img', { name: 'Showing 2 of 500 changed files' })).toHaveTextContent('2/500');
   });
 
   it('carries no file for one the change deleted, and no folder for a review that has none', async () => {

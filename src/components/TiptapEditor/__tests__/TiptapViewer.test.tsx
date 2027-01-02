@@ -57,4 +57,21 @@ describe('TiptapViewer lifecycle', () => {
     await waitFor(() => expect(view.container.querySelector('[data-claim="0"]')).not.toBeNull());
     expect(view.container.querySelector('[data-claim="0"]')?.getAttribute('tabindex')).toBe(tabIndex);
   });
+
+  it('keeps settled blocks mounted without tear-down when streaming transitions from true to false', async () => {
+    const content = 'First settled paragraph.\n\nSecond settled paragraph.\n\nStreaming tail text';
+    const view = render(<TiptapViewer content={content} streaming />);
+
+    await waitFor(() => expect(view.container).toHaveTextContent('First settled paragraph.'));
+    const settledParagraphsBefore = Array.from(view.container.querySelectorAll('.tiptap-viewer-stream .ProseMirror p'));
+    expect(settledParagraphsBefore.length).toBeGreaterThanOrEqual(2);
+    const firstParagraphNode = settledParagraphsBefore[0]!;
+    expect(firstParagraphNode.textContent).toBe('First settled paragraph.');
+
+    view.rerender(<TiptapViewer content={content} streaming={false} />);
+
+    await waitFor(() => expect(view.container).toHaveTextContent('Streaming tail text'));
+    const settledParagraphsAfter = Array.from(view.container.querySelectorAll('.tiptap-viewer-stream .ProseMirror p'));
+    expect(settledParagraphsAfter[0]).toBe(firstParagraphNode);
+  });
 });

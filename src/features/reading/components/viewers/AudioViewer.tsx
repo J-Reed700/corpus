@@ -8,6 +8,8 @@
 
 import { type FC, useCallback, useEffect, useRef, useState } from 'react';
 
+import { useVirtualizer } from '@tanstack/react-virtual';
+
 import { useApi } from '@/contexts/ApiContext';
 import {
   hasTauriAssetProtocol,
@@ -18,6 +20,7 @@ import { cn } from '@/lib/dom/utils';
 import type { CorpusSourceRef } from '@/types/domain/corpus';
 import { assetUrl } from '@/utils/files/assetUrl';
 import { isRemoteFileSource, resolveLocalPathFromViewerSource } from '@/utils/files/fileSources';
+import { createObserveElementRect } from '@/utils/ui/virtualizerRect';
 
 /** One transcript passage, positioned in the recording. */
 export interface AudioSegment {
@@ -37,6 +40,7 @@ interface AudioViewerProps {
 
 /** How often the playhead updates the highlighted row (4 Hz). */
 const HIGHLIGHT_INTERVAL_MS = 250;
+const OBSERVE_TRANSCRIPT_RECT = createObserveElementRect({ width: 480, height: 600 });
 
 /** `"12:40"` or `"1:02:40"`. Mirrors the backend's `format_timestamp`. */
 export function formatTimestamp(ms: number): string {
@@ -126,6 +130,7 @@ export function audioViewerPropsFromSource(source: {
 export const AudioViewer: FC<AudioViewerProps> = ({ filePath, corpusRef, mimeType, segments, seekToMs }) => {
   const api = useApi();
   const audioRef = useRef<HTMLAudioElement>(null);
+  const transcriptScrollRef = useRef<HTMLDivElement>(null);
   const lastHighlightAt = useRef(0);
   const loadIdRef = useRef(0);
   const ownedObjectUrlRef = useRef<string | null>(null);
@@ -256,7 +261,21 @@ export const AudioViewer: FC<AudioViewerProps> = ({ filePath, corpusRef, mimeTyp
     setCurrentMs(ms);
   }, []);
 
-  const hasSegments = (segments?.length ?? 0) > 0;
+  const segmentList = segments ?? [];
+  const hasSegments = segmentList.length > 0;
+  const segmentVirtualizer = useVirtualizer({
+    count: segmentList.length,
+    getScrollElement: () => transcriptScrollRef.current,
+    estimateSize: () => 56,
+    getItemKey: (index) => {
+      const segment = segmentList[index];
+      return segment ? (segment.chunkId ?? `${segment.startMs}-${segment.endMs}-${index}`) : index;
+    },
+    initialRect: { width: 480, height: 600 },
+    observeElementRect: OBSERVE_TRANSCRIPT_RECT,
+    overscan: 6,
+    useAnimationFrameWithResizeObserver: true,
+  });
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 p-4">
@@ -282,39 +301,64 @@ export const AudioViewer: FC<AudioViewerProps> = ({ filePath, corpusRef, mimeTyp
       {hasSegments && (
         <div className="flex min-h-0 flex-1 flex-col gap-2">
           <h3 className="shrink-0 text-sm font-medium text-text-primary">Transcript</h3>
-          <ul className="min-h-0 flex-1 divide-y divide-border-subtle overflow-y-auto border-t border-border-subtle">
-            {segments?.map((segment) => {
-              const isPlaying = currentMs >= segment.startMs && currentMs < segment.endMs;
-              const isCited =
-                seekToMs !== undefined &&
-                seekToMs >= segment.startMs &&
-                seekToMs < Math.max(segment.endMs, segment.startMs + 1);
+          <div
+            ref={transcriptScrollRef}
+            className="min-h-0 flex-1 overflow-y-auto border-t border-border-subtle"
+          >
+            <ul
+              style={{
+                height: `${segmentVirtualizer.getTotalSize()}px`,
+                position: 'relative',
+                width: '100%',
+              }}
+            >
+              {segmentVirtualizer.getVirtualItems().map((virtualRow) => {
+                const segment = segmentList[virtualRow.index];
+                if (!segment) return null;
+                const isPlaying = currentMs >= segment.startMs && currentMs < segment.endMs;
+                const isCited =
+                  seekToMs !== undefined &&
+                  seekToMs >= segment.startMs &&
+                  seekToMs < Math.max(segment.endMs, segment.startMs + 1);
 
-              return (
-                <li key={segment.chunkId ?? `${segment.startMs}-${segment.endMs}`}>
-                  <button
-                    type="button"
-                    onClick={() => seekTo(segment.startMs)}
-                    title={segment.text}
-                    className={cn(
-                      'flex w-full items-start gap-3 px-2 py-2 text-left transition-colors duration-fast hover:bg-surface-raised',
-                      isPlaying && 'bg-surface-raised'
-                    )}
+                return (
+                  <li
+                    key={virtualRow.key}
+                    data-index={virtualRow.index}
+                    ref={segmentVirtualizer.measureElement}
+                    className="border-b border-border-subtle"
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      width: '100%',
+                      transform: `translateY(${virtualRow.start}px)`,
+                    }}
                   >
-                    <span
+                    <button
+                      type="button"
+                      onClick={() => seekTo(segment.startMs)}
+                      title={segment.text}
                       className={cn(
-                        'shrink-0 font-mono text-xs tabular-nums text-text-tertiary',
-                        isCited && 'text-accent'
+                        'flex w-full items-start gap-3 px-2 py-2 text-left transition-colors duration-fast hover:bg-surface-raised',
+                        isPlaying && 'bg-surface-raised'
                       )}
                     >
-                      {formatTimestamp(segment.startMs)}
-                    </span>
-                    <span className="line-clamp-2 text-sm text-text-secondary">{segment.text}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                      <span
+                        className={cn(
+                          'shrink-0 font-mono text-xs tabular-nums text-text-tertiary',
+                          isCited && 'text-accent'
+                        )}
+                      >
+                        {formatTimestamp(segment.startMs)}
+                      </span>
+                      <span className="line-clamp-2 text-sm text-text-secondary">{segment.text}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         </div>
       )}
     </div>

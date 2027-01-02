@@ -103,6 +103,7 @@
 }
 
 .review-column__viewed {
+  position: relative;
   -webkit-appearance: none;
   appearance: none;
   flex: none;
@@ -112,9 +113,6 @@
   border-radius: 4px;
   border: 1px solid hsl(var(--border-strong));
   background-color: hsl(var(--surface));
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: 11px 11px;
   cursor: pointer;
   transition:
     background-color var(--duration-fast) var(--ease-out),
@@ -128,11 +126,21 @@
 .review-column__viewed:checked {
   border-color: hsl(var(--accent));
   background-color: hsl(var(--accent));
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23faf8f5' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
 }
 
-:is(.dark, [data-theme='dark']) .review-column__viewed:checked {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23181715' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
+.review-column__viewed:checked::after {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  background-color: hsl(var(--accent-fg));
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: 11px 11px;
+  mask-size: 11px 11px;
 }
 
 .review-column__title {
@@ -261,30 +269,14 @@
 
 .review-diff {
   --code-bg: hsl(var(--bg));
-  /* What a change is tinted with: the line, and the words changed inside it. The word's tint lies over the line's,
-     and code has to stay readable on both, so it is light and an underline says the rest. The tints are tuned per
-     theme, since the same alpha reads weaker on the dark ground than on the light one. */
+  /* What a change is tinted with: the line, and the words changed inside it. Syntax highlighting
+     tokens come directly from src/lib/code/code.css (single source of truth). */
   --review-add-line: hsl(var(--success) / 0.1);
   --review-add-word: hsl(var(--success) / 0.13);
   --review-add-mark: hsl(var(--success) / 0.75);
   --review-del-line: hsl(var(--danger) / 0.08);
   --review-del-word: hsl(var(--danger) / 0.13);
   --review-del-mark: hsl(var(--danger) / 0.6);
-  /* The code palette is tuned for the page's own ground. These are its colours that fell under 4.5:1 on a changed
-     word, moved only as far as it takes to clear it on both tints. */
-  --code-keyword: #7140b6;
-  --code-type: #136751;
-  --code-property: #0b6374;
-  --code-tag: #a42d5d;
-  --code-string: #95421f;
-  --code-number: #893f82;
-  --code-regexp: #a92e28;
-  --code-escape: #0b6374;
-  --code-meta: #665b00;
-  --code-comment: #5f5a56;
-  --code-punctuation: #4e5c6f;
-  --code-inserted: hsl(152 62% 24%);
-  --code-invalid: #ab2016;
   height: 100%;
   min-height: 0;
 }
@@ -294,21 +286,6 @@
   --review-add-word: hsl(var(--success) / 0.17);
   --review-del-line: hsl(var(--danger) / 0.14);
   --review-del-word: hsl(var(--danger) / 0.18);
-  /* The page's dark palette already clears 4.5:1 on these, except its comments. */
-  --code-keyword: #c9a5ff;
-  --code-type: #86d6b8;
-  --code-property: #74c7d8;
-  --code-tag: #f29bb5;
-  --code-string: #f3b27d;
-  --code-number: #e6a8dc;
-  --code-regexp: #ff9e8f;
-  --code-escape: #74c7d8;
-  --code-meta: #d6c86a;
-  --code-comment: #b2aeaa;
-  --code-punctuation: #a5b4c3;
-  --code-inserted: hsl(var(--success-fg));
-  --code-deleted: hsl(0 78% 77%);
-  --code-invalid: #ff918b;
 }
 
 .review-diff .cm-editor {

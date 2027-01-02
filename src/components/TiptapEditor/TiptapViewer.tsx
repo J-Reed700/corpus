@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useEditor, EditorContent, type Editor } from '@tiptap/react';
 import { Markdown } from 'tiptap-markdown';
@@ -16,7 +16,11 @@ import { Diagrams, diagramsKey } from './extensions/codeBlockView';
 import { CodeRefMarks, codeRefMarksKey } from './extensions/codeRefMarks';
 import { ViewerMath } from './extensions/math';
 import { SourceLines } from './extensions/sourceLines';
-import { splitStreamingMarkdown } from './streamingMarkdownSplit';
+import { canRenderLightweightTail, StreamingTailBlock } from './streaming/StreamingTailBlock';
+import {
+  splitStreamingMarkdownIncremental,
+  type IncrementalMarkdownSplitState,
+} from './streamingMarkdownSplit';
 
 import './tiptap.css';
 
@@ -107,7 +111,9 @@ function TiptapViewerCore({
   const figuresRef = useRef<readonly ChatFigure[]>(images ?? NO_FIGURES);
   const streamingRef = useRef(streaming);
   const onOpenFigureRef = useRef(onOpenFigure);
-  onOpenFigureRef.current = onOpenFigure;
+  useLayoutEffect(() => {
+    onOpenFigureRef.current = onOpenFigure;
+  }, [onOpenFigure]);
   const [chatImages] = useState<ChatImageHost | undefined>(() => images === undefined ? undefined : {
     figures: () => figuresRef.current,
     pending: () => streamingRef.current,
@@ -240,6 +246,7 @@ function TiptapViewerCore({
 const SettledTiptapBlock = memo(TiptapViewerCore, (prev, next) => (
   prev.content === next.content &&
   prev.className === next.className &&
+  prev.claims === next.claims &&
   prev.claimsActivatable === next.claimsActivatable &&
   prev.showEvidence === next.showEvidence &&
   prev.codeRefs === next.codeRefs &&
@@ -273,20 +280,47 @@ export function TiptapViewer(props: TiptapViewerProps) {
     images,
   } = props;
   const [openFigure, setOpenFigure] = useState<ChatFigure | null>(null);
-  const streamingBlocks = useMemo(
-    () => (streaming && !sourceLines ? splitStreamingMarkdown(content) : null),
-    [content, sourceLines, streaming],
+  // Once a viewer enters split-streaming mode, keep its settled blocks mounted
+  // across the `streaming: true → false` transition so completed blocks never
+  // unmount or re-parse at end-of-stream.
+  const [wasSplitStreamed, setWasSplitStreamed] = useState(() => streaming && !sourceLines);
+  if (streaming && !sourceLines && !wasSplitStreamed) {
+    setWasSplitStreamed(true);
+  }
+  const useSplitLayout = (streaming || wasSplitStreamed) && !sourceLines;
+
+  const [splitCache, setSplitCache] = useState<IncrementalMarkdownSplitState | null>(() => (
+    useSplitLayout ? splitStreamingMarkdownIncremental(content, null) : null
+  ));
+  const streamingBlocks = useSplitLayout
+    ? (splitCache?.lastContent === content
+      ? splitCache
+      : splitStreamingMarkdownIncremental(content, splitCache))
+    : null;
+  if (streamingBlocks && streamingBlocks !== splitCache) {
+    setSplitCache(streamingBlocks);
+  }
+
+  const settledCount = streamingBlocks?.settled.length ?? 0;
+  const tailContent = streamingBlocks?.tail ?? '';
+  const hasTail = tailContent.length > 0;
+  const useLightweightTail = Boolean(
+    streaming
+    && hasTail
+    && canRenderLightweightTail(tailContent, {
+      codeRefs,
+      hasClaims: Boolean(claims?.length),
+      diagrams,
+    }),
   );
-  const useSplitStreaming = Boolean(streamingBlocks && streamingBlocks.settled.length > 0);
 
   return (
     <>
-      {useSplitStreaming && streamingBlocks ? (
+      {useSplitLayout && streamingBlocks ? (
         <div className="tiptap-viewer-stream">
           {streamingBlocks.settled.map((block, index) => {
-            const hasTail = Boolean(streamingBlocks.tail);
             const isFirst = index === 0;
-            const isLast = !hasTail && index === streamingBlocks.settled.length - 1;
+            const isLast = !hasTail && index === settledCount - 1;
             const blockClassName = [
               className,
               !isFirst && 'tiptap-viewer-mid-top',
@@ -294,12 +328,13 @@ export function TiptapViewer(props: TiptapViewerProps) {
             ].filter(Boolean).join(' ');
             return (
               <SettledTiptapBlock
-                key={index}
+                key={`block-${index}`}
                 content={block}
                 className={blockClassName}
                 onWikilinkClick={onWikilinkClick}
                 citationNumbers={citationNumbers}
                 marks={marks}
+                claims={claims}
                 claimsActivatable={claimsActivatable}
                 showEvidence={showEvidence}
                 codeRefs={codeRefs}
@@ -311,23 +346,35 @@ export function TiptapViewer(props: TiptapViewerProps) {
               />
             );
           })}
-          {streamingBlocks.tail && (
-            <TiptapViewerCore
-              content={streamingBlocks.tail}
-              className={[className, 'tiptap-viewer-mid-top'].filter(Boolean).join(' ')}
-              onWikilinkClick={onWikilinkClick}
-              citationNumbers={citationNumbers}
-              marks={marks}
-              claims={claims}
-              claimsActivatable={claimsActivatable}
-              showEvidence={showEvidence}
-              codeRefs={codeRefs}
-              files={files}
-              streaming
-              diagrams={diagrams}
-              images={images}
-              onOpenFigure={setOpenFigure}
-            />
+          {hasTail && (
+            useLightweightTail ? (
+              <StreamingTailBlock
+                key={`tail-${settledCount}`}
+                content={tailContent}
+                className={[className, settledCount > 0 && 'tiptap-viewer-mid-top'].filter(Boolean).join(' ')}
+                citationNumbers={citationNumbers}
+                marks={marks}
+                showEvidence={showEvidence}
+              />
+            ) : (
+              <SettledTiptapBlock
+                key={`block-${settledCount}`}
+                content={tailContent}
+                className={[className, settledCount > 0 && 'tiptap-viewer-mid-top'].filter(Boolean).join(' ')}
+                onWikilinkClick={onWikilinkClick}
+                citationNumbers={citationNumbers}
+                marks={marks}
+                claims={claims}
+                claimsActivatable={claimsActivatable}
+                showEvidence={showEvidence}
+                codeRefs={codeRefs}
+                files={files}
+                streaming={streaming}
+                diagrams={diagrams}
+                images={images}
+                onOpenFigure={setOpenFigure}
+              />
+            )
           )}
         </div>
       ) : (

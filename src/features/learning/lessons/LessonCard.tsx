@@ -188,7 +188,7 @@ export function LessonCard({ lesson, moduleId, outlineEvidence, onOpenOutlineCit
             <div className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-accent/30 bg-accent/5 p-4">
                 <p className="max-w-xl text-sm leading-6 text-text-secondary">{reviewState === 'stopped' ? 'Preparation stopped with a cause to fix. The review shows it and lets you retry.' : hold === 'claims' ? 'Some statements could not be verified. The review shows each one with its evidence, one at a time.' : hold === 'resolved' ? 'Every statement is resolved. Resume verification from the review to publish the lesson.' : 'No statement needs you; the independent check has not finished. The review shows why.'}</p>
-                {onReview && <Button variant="outline" type="button" onClick={openReview} className="studio-button studio-button-primary">{hold === 'claims' && waiting ? `Review ${claimsCount(waiting)}` : 'Open the review'}</Button>}
+                {onReview && <Button type="button" onClick={openReview}>{hold === 'claims' && waiting ? `Review ${claimsCount(waiting)}` : 'Open the review'}</Button>}
               </div>
               {lesson.blocks.length > 0 && <div aria-label="Draft sections" className="studio-lesson-sections">
                 {lesson.blocks.map((block, index) => <section key={`${lesson.id}-draft-${index}`} className="studio-lesson-section"><div className="studio-section-label">Draft · {blockLabels[block.kind]}</div><h4>{block.title}</h4><div className="studio-lesson-prose"><MarkdownViewer content={block.body} /></div></section>)}
@@ -200,7 +200,7 @@ export function LessonCard({ lesson, moduleId, outlineEvidence, onOpenOutlineCit
               <div className="flex flex-wrap items-center justify-between gap-4">
               <div><h4 className="font-medium text-text-primary">{queuedThis ? 'Waiting its turn' : failedThis ? 'Preparation stopped' : 'Ready when you are'}</h4><p className="mt-1 text-sm text-text-secondary">{queuedThis ? 'It starts when the lessons ahead of it finish. Pause it from the lesson list.' : 'This prepares this lesson only. The accepted outline stays in place if preparation fails.'}</p></div>
               {!queuedThis && <div className="flex flex-col items-start gap-1.5 sm:items-end">
-                <Button variant="outline" type="button" disabled={pending || preparingThis || !courseActive || Boolean(waitsForIndex)} aria-describedby={heldByIndex ? indexWaitId : undefined} onClick={onPrepare} className="studio-button studio-button-primary disabled:opacity-50">{!courseActive ? 'Accept the course to begin' : pending || preparingThis ? 'Preparing…' : failedThis ? 'Retry lesson' : 'Prepare lesson'}</Button>
+                <Button type="button" disabled={pending || preparingThis || !courseActive || Boolean(waitsForIndex)} aria-describedby={heldByIndex ? indexWaitId : undefined} onClick={onPrepare}>{!courseActive ? 'Accept the course to begin' : pending || preparingThis ? 'Preparing…' : failedThis ? 'Retry lesson' : 'Prepare lesson'}</Button>
                 {heldByIndex && <p id={indexWaitId} className="text-xs tabular-nums text-text-secondary">{heldByIndex}</p>}
               </div>}
               </div>
@@ -235,7 +235,7 @@ export function LessonCard({ lesson, moduleId, outlineEvidence, onOpenOutlineCit
                 <SectionTangentBar moduleId={moduleId} lessonId={lesson.id} sectionIndex={null} sectionTitle={lesson.title} sectionText={`${lesson.title}\n\n${lesson.objective}`} label="Start a tangent on this lesson" />
               </div>
               {quizCallout}
-              <div className="studio-lesson-actions"><Button variant="outline" type="button" onClick={onPractice} className="studio-button studio-button-primary">Practice this lesson <ArrowRight size={15} /></Button><div><p>Reading the lesson does not count as completion.</p><Button variant="outline" type="button" disabled={lesson.completed || pending} onClick={onComplete} className="studio-button disabled:opacity-45">{lesson.completed ? <><CheckCircle2 size={15} /> Marked complete</> : pending ? 'Saving…' : <>Mark lesson complete <Check size={15} /></>}</Button></div></div>
+              <div className="studio-lesson-actions"><Button type="button" onClick={onPractice}>Practice this lesson <ArrowRight size={15} /></Button><div><p>Reading the lesson does not count as completion.</p><Button variant="outline" type="button" disabled={lesson.completed || pending} onClick={onComplete}>{lesson.completed ? <><CheckCircle2 size={15} /> Marked complete</> : pending ? 'Saving…' : <>Mark lesson complete <Check size={15} /></>}</Button></div></div>
             </>
           )}
         </div>

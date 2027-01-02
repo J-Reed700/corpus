@@ -1,7 +1,13 @@
 import { Suspense, forwardRef, lazy, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 
 import { hasUnsupportedCanvasImage } from '@/features/learning/canvas/canvasPaste';
-import { canvasTextOutline, parseCanvasScene, serializeCanvasScene } from '@/features/learning/canvas/canvasScene';
+import {
+  canvasTextOutline,
+  parseCanvasScene,
+  registerExcalidrawSerializer,
+  serializeCanvasScene,
+  serializeCanvasSceneSync,
+} from '@/features/learning/canvas/canvasScene';
 
 import type { ExcalidrawElement , Theme } from '@excalidraw/excalidraw/element/types';
 import type { AppState, BinaryFiles, ExcalidrawImperativeAPI, ExcalidrawInitialDataState } from '@excalidraw/excalidraw/types';
@@ -124,9 +130,69 @@ const loadEditor = async () => {
     });
   }
   const [module] = await Promise.all([import('@excalidraw/excalidraw'), stylesReady]);
+  registerExcalidrawSerializer(module.serializeAsJSON);
   return { default: module.Excalidraw };
 };
 const LazyExcalidraw = lazy(loadEditor);
+
+const EXCALIDRAW_THEME_BRIDGE_CSS = `
+.learning-canvas-surface .collab-button,
+.learning-canvas-surface .main-menu-trigger,
+.learning-canvas-surface .library-button,
+.learning-canvas-surface .ai-button {
+  display: none !important;
+}
+.learning-canvas-surface .excalidraw,
+.learning-canvas-surface .excalidraw.theme--dark {
+  --default-bg-color: var(--color-surface);
+  --island-bg-color: var(--color-surface-raised);
+  --color-surface-low: var(--color-surface-sunken);
+  --color-surface-mid: var(--color-surface-raised);
+  --color-surface-high: var(--color-surface-overlay);
+  --color-surface-lowest: var(--color-bg);
+  --text-primary-color: var(--color-text-primary);
+  --color-on-surface: var(--color-text-primary);
+  --icon-fill-color: var(--color-text-secondary);
+  --button-hover-bg: var(--color-surface-overlay);
+  --button-active-bg: var(--color-accent-muted);
+  --button-active-border: var(--color-accent);
+  --color-primary: var(--color-accent);
+  --color-primary-darker: var(--color-accent-hover);
+  --color-primary-darkest: var(--color-accent-hover);
+  --color-primary-light: var(--color-accent-muted);
+  --color-primary-light-darker: var(--color-accent-muted);
+  --color-surface-primary-container: var(--color-accent-muted);
+  --color-on-primary-container: var(--color-accent);
+  --default-border-color: var(--color-border-subtle);
+  --color-border-outline: var(--color-border-default);
+  --color-border-outline-variant: var(--color-border-subtle);
+  --popup-bg-color: var(--color-surface-overlay);
+  --popup-secondary-bg-color: var(--color-surface-raised);
+  --popup-text-color: var(--color-text-primary);
+}
+`;
+
+function CanvasFrameSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Opening your canvas…"
+      className="flex h-full min-h-[540px] flex-col bg-surface p-4"
+    >
+      <div className="mx-auto flex h-9 w-72 items-center justify-center gap-2 rounded-lg border border-border-subtle bg-surface-raised px-3">
+        <span className="h-4 w-4 rounded bg-surface-sunken" />
+        <span className="h-4 w-4 rounded bg-surface-sunken" />
+        <span className="h-4 w-4 rounded bg-surface-sunken" />
+        <span className="h-4 w-4 rounded bg-surface-sunken" />
+        <span className="h-4 w-4 rounded bg-surface-sunken" />
+        <span className="h-4 w-4 rounded bg-surface-sunken" />
+      </div>
+      <div className="mt-4 grid flex-1 place-items-center rounded-lg border border-dashed border-border-subtle bg-surface-sunken/35">
+        <span className="text-xs text-text-muted">Opening your canvas…</span>
+      </div>
+    </div>
+  );
+}
 
 const CanvasSurface = forwardRef<CanvasSurfaceHandle, Props>(({ sceneJson, theme, onSceneChange, onImageBlocked, onSceneError }, ref) => {
   const apiRef = useRef<ExcalidrawImperativeAPI | null>(null);
@@ -165,7 +231,7 @@ const CanvasSurface = forwardRef<CanvasSurfaceHandle, Props>(({ sceneJson, theme
     if (!pending) return null;
     pendingSnapshotRef.current = null;
     try {
-      const nextScene = serializeCanvasScene(pending.elements, pending.appState, {});
+      const nextScene = serializeCanvasSceneSync(pending.elements, pending.appState, {});
       const safeElements = pending.elements.filter((element) => !element.isDeleted);
       const change: SceneChange = {
         sceneJson: nextScene,
@@ -206,7 +272,7 @@ const CanvasSurface = forwardRef<CanvasSurfaceHandle, Props>(({ sceneJson, theme
       const files = api.getFiles();
       if (Object.keys(files).length || elements.some((element) => element.type === 'image')) throw new Error('Images cannot be exported from this canvas yet.');
       const state = api.getAppState();
-      if (kind === 'json') return new Blob([serializeCanvasScene(elements, state, {})], { type: 'application/json' });
+      if (kind === 'json') return new Blob([await serializeCanvasScene(elements, state, {})], { type: 'application/json' });
       if (kind === 'svg') {
         const svg = await exportToSvg({ elements, appState: state, files: {}, exportPadding: 24 });
         return new Blob([new XMLSerializer().serializeToString(svg)], { type: 'image/svg+xml' });
@@ -250,13 +316,13 @@ const CanvasSurface = forwardRef<CanvasSurfaceHandle, Props>(({ sceneJson, theme
     return !hasImage;
   }, [onImageBlocked]);
 
-  if (parsedScene.error || !parsedScene.scene) return <div role="alert" className="grid h-full min-h-[460px] place-items-center bg-surface p-6 text-sm text-danger-fg">{parsedScene.error || 'This canvas could not be opened.'}</div>;
+  if (parsedScene.error || !parsedScene.scene) return <div role="alert" className="grid h-full min-h-[540px] place-items-center bg-surface p-6 text-sm text-danger-fg">{parsedScene.error || 'This canvas could not be opened.'}</div>;
 
-  return <div className="learning-canvas-surface relative isolate h-[min(72vh,720px)] min-h-[460px] overflow-hidden rounded-xl border border-border-subtle" onDropCapture={(event) => {
+  return <div className="learning-canvas-surface relative isolate h-[calc(100dvh-11rem)] min-h-[540px] overflow-hidden rounded-xl border border-border-subtle bg-surface" onDropCapture={(event) => {
     if ([...event.dataTransfer.files].some((file) => file.type.startsWith('image/'))) { event.preventDefault(); event.stopPropagation(); onImageBlocked(); }
   }}>
-    <style>{'.learning-canvas-surface .collab-button,.learning-canvas-surface .main-menu-trigger,.learning-canvas-surface .library-button,.learning-canvas-surface .ai-button{display:none!important}.learning-canvas-surface .excalidraw{--color-primary:hsl(var(--accent))}'}</style>
-    <Suspense fallback={<div role="status" className="grid h-full min-h-[460px] place-items-center bg-surface-sunken text-sm text-text-muted">Opening your canvas…</div>}>
+    <style>{EXCALIDRAW_THEME_BRIDGE_CSS}</style>
+    <Suspense fallback={<CanvasFrameSkeleton />}>
       <LazyExcalidraw initialData={initialData} theme={theme} name="Learning Studio Canvas" excalidrawAPI={setExcalidrawApi} onChange={onChange} onPaste={handlePaste} validateEmbeddable={false} aiEnabled={false} UIOptions={uiOptions} renderTopRightUI={renderTopRightUI} />
     </Suspense>
   </div>;

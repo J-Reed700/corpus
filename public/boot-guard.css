@@ -5,23 +5,98 @@
   --boot-border: hsl(30 18% 18% / 0.15);
   --boot-border-subtle: hsl(30 18% 18% / 0.09);
   --boot-text-primary: hsl(30 12% 10%);
-  --boot-text-secondary: hsl(30 8% 26%);
-  --boot-text-muted: hsl(30 5% 41%);
+  --boot-text-secondary: hsl(30 8% 23%);
+  --boot-text-muted: hsl(30 5% 38%);
   --boot-ring: hsl(12 52% 40% / 0.9);
-  --boot-shadow-control: 0 1px 1px rgb(40 28 16 / 0.05), inset 0 1px 0 rgb(255 255 255 / 0.6);
+  --boot-shadow-control: 0 1px 2px hsl(30 43% 11% / 0.05), inset 0 1px 0 hsl(0 0% 100% / 0.75);
 }
 html[data-theme='dark'],
 html.dark {
   --boot-bg: hsl(30 5% 10.5%);
   --boot-surface: hsl(30 5% 13%);
-  --boot-surface-raised: hsl(30 5% 16.5%);
+  --boot-surface-raised: hsl(30 5% 16%);
   --boot-border: hsl(36 30% 92% / 0.12);
   --boot-border-subtle: hsl(36 30% 92% / 0.07);
-  --boot-text-primary: hsl(36 18% 91%);
-  --boot-text-secondary: hsl(35 9% 74%);
-  --boot-text-muted: hsl(32 5% 57%);
+  --boot-text-primary: hsl(36 18% 92%);
+  --boot-text-secondary: hsl(35 10% 78%);
+  --boot-text-muted: hsl(32 5% 62%);
   --boot-ring: hsl(22 58% 72% / 0.9);
-  --boot-shadow-control: inset 0 1px 0 rgb(255 245 230 / 0.05), 0 1px 2px rgb(0 0 0 / 0.3);
+  --boot-shadow-control: inset 0 1px 0 hsl(36 100% 95% / 0.055), 0 1px 2px hsl(30 20% 2% / 0.32);
+}
+html[data-preset='obsidian'] {
+  --boot-bg: hsl(230 22% 97.5%);
+  --boot-surface: hsl(230 25% 99.6%);
+  --boot-surface-raised: hsl(230 16% 93.5%);
+  --boot-border: hsl(232 20% 16% / 0.145);
+  --boot-border-subtle: hsl(232 20% 16% / 0.085);
+  --boot-text-primary: hsl(232 18% 10%);
+  --boot-text-secondary: hsl(232 12% 23%);
+  --boot-text-muted: hsl(232 8% 38%);
+  --boot-ring: hsl(243 62% 55% / 0.9);
+  --boot-shadow-control: 0 1px 2px hsl(234 26% 10% / 0.05), inset 0 1px 0 hsl(0 0% 100% / 0.75);
+}
+html[data-theme='dark'][data-preset='obsidian'],
+html.dark[data-preset='obsidian'] {
+  --boot-bg: hsl(234 13% 9.2%);
+  --boot-surface: hsl(234 12% 11.8%);
+  --boot-surface-raised: hsl(234 12% 15%);
+  --boot-border: hsl(230 25% 94% / 0.13);
+  --boot-border-subtle: hsl(230 25% 94% / 0.075);
+  --boot-text-primary: hsl(230 16% 93%);
+  --boot-text-secondary: hsl(230 11% 78%);
+  --boot-text-muted: hsl(230 8% 62%);
+  --boot-ring: hsl(242 84% 76% / 0.9);
+  --boot-shadow-control: inset 0 1px 0 hsl(232 65% 96% / 0.055), 0 1px 2px hsl(234 25% 2% / 0.32);
+}
+html[data-preset='nordic'] {
+  --boot-bg: hsl(204 26% 97.2%);
+  --boot-surface: hsl(204 35% 99.4%);
+  --boot-surface-raised: hsl(204 18% 93.2%);
+  --boot-border: hsl(206 24% 16% / 0.145);
+  --boot-border-subtle: hsl(206 24% 16% / 0.085);
+  --boot-text-primary: hsl(206 22% 10%);
+  --boot-text-secondary: hsl(206 14% 23%);
+  --boot-text-muted: hsl(206 9% 38%);
+  --boot-ring: hsl(189 64% 30.5% / 0.9);
+  --boot-shadow-control: 0 1px 2px hsl(206 30% 10% / 0.05), inset 0 1px 0 hsl(0 0% 100% / 0.75);
+}
+html[data-theme='dark'][data-preset='nordic'],
+html.dark[data-preset='nordic'] {
+  --boot-bg: hsl(206 16% 10%);
+  --boot-surface: hsl(206 15% 12.8%);
+  --boot-surface-raised: hsl(206 15% 15.8%);
+  --boot-border: hsl(200 28% 94% / 0.13);
+  --boot-border-subtle: hsl(200 28% 94% / 0.075);
+  --boot-text-primary: hsl(200 18% 92%);
+  --boot-text-secondary: hsl(202 12% 78%);
+  --boot-text-muted: hsl(204 8% 62%);
+  --boot-ring: hsl(186 50% 62% / 0.9);
+  --boot-shadow-control: inset 0 1px 0 hsl(200 70% 96% / 0.055), 0 1px 2px hsl(206 25% 2% / 0.32);
+}
+html[data-preset='rosewood'] {
+  --boot-bg: hsl(355 20% 97.2%);
+  --boot-surface: hsl(355 30% 99.4%);
+  --boot-surface-raised: hsl(355 14% 93.2%);
+  --boot-border: hsl(352 18% 16% / 0.145);
+  --boot-border-subtle: hsl(352 18% 16% / 0.085);
+  --boot-text-primary: hsl(352 16% 10%);
+  --boot-text-secondary: hsl(352 11% 23%);
+  --boot-text-muted: hsl(352 7% 38%);
+  --boot-ring: hsl(350 45% 42% / 0.9);
+  --boot-shadow-control: 0 1px 2px hsl(352 24% 11% / 0.05), inset 0 1px 0 hsl(0 0% 100% / 0.75);
+}
+html[data-theme='dark'][data-preset='rosewood'],
+html.dark[data-preset='rosewood'] {
+  --boot-bg: hsl(350 9% 10%);
+  --boot-surface: hsl(350 9% 12.8%);
+  --boot-surface-raised: hsl(350 9% 15.8%);
+  --boot-border: hsl(352 24% 94% / 0.13);
+  --boot-border-subtle: hsl(352 24% 94% / 0.075);
+  --boot-text-primary: hsl(355 16% 92%);
+  --boot-text-secondary: hsl(352 10% 78%);
+  --boot-text-muted: hsl(352 7% 62%);
+  --boot-ring: hsl(352 48% 74% / 0.9);
+  --boot-shadow-control: inset 0 1px 0 hsl(354 60% 96% / 0.055), 0 1px 2px hsl(350 20% 2% / 0.32);
 }
 @layer base {
   html,

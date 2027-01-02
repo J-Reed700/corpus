@@ -18,7 +18,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-8 w-full items-center justify-between gap-2 whitespace-nowrap rounded-lg border border-border-default bg-surface px-2.5 text-ui text-text-primary shadow-control transition-[border-color,background-color] duration-fast hover:border-border-strong data-placeholder:text-text-muted data-[state=open]:border-border-strong focus:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
+      "flex h-8 w-full items-center justify-between gap-2 whitespace-nowrap rounded-lg border border-border-default bg-surface px-2.5 text-ui text-text-primary shadow-control transition-[border-color,background-color] duration-fast hover:border-border-strong data-placeholder:text-text-muted data-[state=open]:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
       className
     )}
     {...props}
@@ -74,7 +74,7 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "surface-pop relative z-50 max-h-(--radix-select-content-available-height) min-w-32 overflow-y-auto overflow-x-hidden rounded-xl bg-surface-overlay text-text-primary shadow-lg",
+        "surface-pop relative z-[var(--z-popover)] max-h-(--radix-select-content-available-height) min-w-32 overflow-y-auto overflow-x-hidden rounded-xl bg-surface-overlay text-text-primary shadow-lg",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
         className
@@ -104,7 +104,7 @@ const SelectLabel = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SelectPrimitive.Label
     ref={ref}
-    className={cn("px-2 py-1.5 text-sm font-semibold text-[hsl(var(--text-secondary))]", className)}
+    className={cn("px-2 py-1.5 text-xs font-medium text-text-muted", className)}
     {...props}
   />
 ))

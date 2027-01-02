@@ -200,8 +200,8 @@ export function LessonPreparationControlCenter({
                 className="h-1.5 overflow-hidden rounded-full bg-surface-sunken"
               >
                 <div
-                  className="h-full rounded-full bg-accent transition-[width] motion-reduce:transition-none"
-                  style={{ width: `${readinessPercent}%` }}
+                  className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-200 ease-out motion-reduce:transition-none"
+                  style={{ transform: `scaleX(${Math.max(0, Math.min(1, readinessPercent / 100))})` }}
                 />
               </div>
             </div>

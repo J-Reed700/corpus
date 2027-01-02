@@ -190,6 +190,41 @@ describe('SearchInterface workbench facets and quick preview', () => {
     expect(screen.getByTestId('location-echo')).toHaveTextContent('/chat?new=1&documentId=doc-botany');
   });
 
+  it('decouples single-click inspect from double-click/Enter open and supports arrow key navigation', async () => {
+    mockWideScreen(true);
+    renderWorkbench();
+
+    const preview = await screen.findByRole('complementary', { name: 'Quick preview' });
+    expect(within(preview).getByRole('heading', { name: 'Plant biology notes.md' })).toBeInTheDocument();
+
+    // Single-click selects into Quick Preview without opening full reader.
+    const botanyTitle = screen.getByText('History of botany.pdf');
+    const botanyButton = botanyTitle.closest('button') as HTMLButtonElement;
+    fireEvent.click(botanyButton);
+    expect(within(preview).getByRole('heading', { name: 'History of botany.pdf' })).toBeInTheDocument();
+    expect(h.openFileById).not.toHaveBeenCalled();
+
+    // Double-click opens full reader.
+    fireEvent.doubleClick(botanyButton);
+    await waitFor(() => {
+      expect(h.openFileById).toHaveBeenCalledWith('doc-botany');
+    });
+
+    h.openFileById.mockClear();
+
+    // ArrowUp moves selection up, ArrowDown moves down, Enter opens selected result.
+    fireEvent.keyDown(window, { key: 'ArrowUp' });
+    expect(within(preview).getByRole('heading', { name: 'Light reactions overview' })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'ArrowUp' });
+    expect(within(preview).getByRole('heading', { name: 'Plant biology notes.md' })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Enter' });
+    await waitFor(() => {
+      expect(h.openFileById).toHaveBeenCalledWith('doc-plants');
+    });
+  });
+
   it('preserves all matched highlights past 3 in the Quick Preview pane', async () => {
     mockWideScreen(true);
     h.searchHybrid.mockResolvedValue({

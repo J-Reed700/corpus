@@ -74,11 +74,31 @@ describe('useThreadScroll', () => {
     expect(result.current.freshMessageKeys.size).toBe(0);
   });
 
-  it('records which message is in view, for which conversation', () => {
+  it('records which message is in view, for which conversation, without churning state when unchanged', () => {
     const { result } = setup({ activeConversationId: 'c1', messages: msgs('a', 'b'), prefersReducedMotion: false });
     expect(result.current.visibleMessage).toEqual({ conversationId: null, index: 0 });
     act(() => result.current.handleVisibleMessage(1));
-    expect(result.current.visibleMessage).toEqual({ conversationId: 'c1', index: 1 });
+    const first = result.current.visibleMessage;
+    expect(first).toEqual({ conversationId: 'c1', index: 1 });
+    act(() => result.current.handleVisibleMessage(1));
+    expect(result.current.visibleMessage).toBe(first);
+  });
+
+  it('snaps scrollTop directly during streaming growth in a laid-out scroll container without calling scrollToIndex', () => {
+    const { result, rerender, scrollToIndex } = setup({ activeConversationId: 'c1', messages: msgs('a', 'b'), prefersReducedMotion: false });
+    const container = result.current.scrollContainerRef.current!;
+    Object.defineProperty(container, 'scrollHeight', { configurable: true, get: () => 2400 });
+    Object.defineProperty(container, 'clientHeight', { configurable: true, get: () => 600 });
+
+    // Initial load calls scrollToIndex.
+    rerender({ activeConversationId: 'c1', messages: msgs('a', 'b'), prefersReducedMotion: false });
+    expect(scrollToIndex).toHaveBeenCalledTimes(1);
+    scrollToIndex.mockClear();
+
+    // Streaming token update (same message count) snaps scrollTop directly instead of scrollToIndex.
+    rerender({ activeConversationId: 'c1', messages: msgs('a', 'b'), prefersReducedMotion: false });
+    expect(scrollToIndex).not.toHaveBeenCalled();
+    expect(container.scrollTop).toBe(2400);
   });
 
   it('does nothing before the thread is mounted', () => {

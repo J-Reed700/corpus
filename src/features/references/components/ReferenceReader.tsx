@@ -21,6 +21,7 @@ interface ReferenceReaderProps {
   space: ConversationSpaceDto | null;
   capture: CapturedChatReference | null;
   payload: BookmarkPayload | null;
+  isResolving?: boolean;
   resolutionFailed: boolean;
   captureDestination: CaptureDestination | null;
   onSaveAnnotations: (next: {
@@ -45,6 +46,7 @@ export function ReferenceReader({
   space,
   capture,
   payload,
+  isResolving = false,
   resolutionFailed,
   captureDestination,
   onSaveAnnotations,
@@ -96,6 +98,7 @@ export function ReferenceReader({
         <ReferenceBody
           bookmark={bookmark}
           payload={enrichedPayload}
+          isResolving={isResolving}
           resolutionFailed={resolutionFailed}
           onViewSource={onViewSource}
         />

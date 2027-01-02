@@ -1,3 +1,4 @@
+import { waitFor } from '@testing-library/react';
 import { Editor } from '@tiptap/core';
 import { Markdown } from 'tiptap-markdown';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -95,9 +96,9 @@ describe('math in the viewer', () => {
     expect(editor.getText()).toContain('$$\nE = mc^2\n$$');
   });
 
-  it('draws a formula with KaTeX and shows LaTeX it cannot read as its source', () => {
+  it('draws a formula with KaTeX and shows LaTeX it cannot read as its source', async () => {
     const dom = viewer('Good $\\frac{a}{b}$, bad $\\frac{a$.\n\n$$\n\\begin{x}\n$$').view.dom;
-    expect(dom.querySelector('[data-type="inline-math"] .katex')).not.toBeNull();
+    await waitFor(() => expect(dom.querySelector('[data-type="inline-math"] .katex')).not.toBeNull());
     expect(dom.querySelector('.inline-math-error')?.textContent).toBe('\\frac{a');
     expect(dom.querySelector('.block-math-error')?.textContent).toBe('\n\\begin{x}\n');
   });
@@ -126,15 +127,19 @@ describe('math in the viewer', () => {
     expect(editor.state.doc.textBetween(mark!.from, mark!.to)).toBe('Precision is  over every retrieved passage');
   });
 
-  it('reads rendered formulas back as their source for text taken from the page', () => {
+  it('reads rendered formulas back as their source for text taken from the page', async () => {
     const editor = viewer('Area is $\\pi r^2$.\n\n$$\nx\n$$');
     const dom = editor.view.dom;
     expect(textWithFormulas(dom)).toBe('Area is $\\pi r^2$.\n\n$$\nx\n$$\n');
     expect(textWithFormulas(viewer('No math here.').view.dom)).toBeNull();
 
-    const katex = dom.querySelector('[data-type="inline-math"] .katex-html');
+    const katex = await waitFor(() => {
+      const el = dom.querySelector('[data-type="inline-math"] .katex-html');
+      expect(el).not.toBeNull();
+      return el!;
+    });
     const range = document.createRange();
-    range.selectNodeContents(katex!);
+    range.selectNodeContents(katex);
     expect(selectedTextWithFormulas(range)).toBe('$\\pi r^2$');
   });
 });

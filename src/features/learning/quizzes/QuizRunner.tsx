@@ -1,16 +1,18 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { ArrowLeft, ArrowRight, CirclePause, Eye, RotateCcw, Send } from 'lucide-react';
 
 import { TiptapViewer } from '@/components/TiptapEditor';
+import { Button } from '@/components/ui/primitives/button';
 import { itemRegistry } from '@/features/learning/quizzes/items/itemRegistry';
 import { isAnswered, type FormItem, type ItemDraft } from '@/features/learning/quizzes/items/itemResponse';
 import { coverageWords, formScopeKind, points, scopeHeadline, scopeKindLabel } from '@/features/learning/quizzes/quizCopy';
 import { QuizSourceLine } from '@/features/learning/quizzes/QuizSourceLine';
-import { BackLink, ConfirmDialog, eyebrow, parchmentBand, primaryPill, QuestionRail, quietPill, SaveStatus } from '@/features/learning/quizzes/RunnerParts';
+import { BackLink, ConfirmDialog, eyebrow, parchmentBand, QuestionRail, SaveStatus } from '@/features/learning/quizzes/RunnerParts';
 import { useQuizAutosave } from '@/features/learning/quizzes/useQuizAutosave';
 import { useInterruptQuiz, useOperationIds, useSubmitQuiz } from '@/features/learning/quizzes/useQuizzes';
 import type { LearningAssessmentFormDto, LearningQuizCoverageDto, LearningSourceDto } from '@/lib/bindings';
+import { coveringModal } from '@/lib/dom/modalDialog';
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong. Your answers are still here.';
@@ -35,7 +37,11 @@ function RunnerItem({ item, index, draft, practice, disabled, sources, onChange,
       <div className={eyebrow}>Feedback · practice</div>
       <div className="mt-3"><Review item={item} draft={draft} reveal={item.keyReveal} result={null} /></div>
     </section>}
-    {practice && !item.keyReveal && isAnswered(item, draft) && item.format !== 'explanation' && <button type="button" onClick={onCheck} className={`${quietPill} mt-5`}><Eye size={14} aria-hidden="true" /> Check my answer</button>}
+    {practice && !item.keyReveal && isAnswered(item, draft) && item.format !== 'explanation' && (
+      <Button type="button" variant="outline" size="sm" onClick={onCheck} className="mt-5">
+        <Eye size={14} aria-hidden="true" /> Check my answer
+      </Button>
+    )}
     {practice && item.format === 'explanation' && <p className="mt-4 rounded-xl bg-surface-sunken px-4 py-2.5 text-xs leading-5 text-text-secondary">Written answers are graded when you finish the round, all together, so this one has no feedback until then.</p>}
     <QuizSourceLine citations={item.sourceCitations} sources={sources} />
   </article>;
@@ -53,6 +59,7 @@ export function QuizRunner({ form, sources, coverage, onExit, onSubmitted, reloa
   const submit = useSubmitQuiz();
   const interrupt = useInterruptQuiz();
   const operations = useOperationIds();
+  const rootRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(() => Math.max(0, form.items.findIndex((item) => !isAnswered(item, autosave.drafts[item.id]))));
   const [confirm, setConfirm] = useState<'submit' | 'pause' | null>(null);
   // The failed action, so "Try again" repeats it: a failed pause must not submit.
@@ -92,7 +99,78 @@ export function QuizRunner({ form, sources, coverage, onExit, onSubmitted, reloa
   };
   const go = (next: number) => setIndex(Math.max(0, Math.min(total - 1, next)));
 
-  return <div className="space-y-3">
+  // Keyboard ergonomics: A-D selects choice options, Left/Right steps questions, Enter checks or advances.
+  const keyHandlerRef = useRef<(event: KeyboardEvent) => void>(() => undefined);
+  useLayoutEffect(() => {
+    keyHandlerRef.current = (event: KeyboardEvent) => {
+      if (busy || confirm || !item) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const inRoving = target?.closest('[data-roving]');
+      if (event.key === 'ArrowLeft' && !inRoving) {
+        if (index > 0) {
+          event.preventDefault();
+          go(index - 1);
+        }
+        return;
+      }
+      if (event.key === 'ArrowRight' && !inRoving) {
+        if (index < total - 1) {
+          event.preventDefault();
+          go(index + 1);
+        }
+        return;
+      }
+      const lower = event.key.toLowerCase();
+      if (lower.length === 1 && lower >= 'a' && lower <= 'z') {
+        const optionIndex = lower.charCodeAt(0) - 97;
+        if (item.format === 'single_choice' || item.format === 'true_false') {
+          const optionCount = item.format === 'true_false' ? 2 : item.options.length;
+          if (optionIndex >= 0 && optionIndex < optionCount) {
+            event.preventDefault();
+            autosave.update(item.id, { selectedIndices: [optionIndex] });
+          }
+          return;
+        }
+        if (item.format === 'multi_select' && optionIndex >= 0 && optionIndex < item.options.length) {
+          event.preventDefault();
+          const current = autosave.drafts[item.id]?.selectedIndices ?? [];
+          const next = current.includes(optionIndex)
+            ? current.filter((v) => v !== optionIndex)
+            : [...current, optionIndex];
+          autosave.update(item.id, { selectedIndices: next });
+          return;
+        }
+      }
+      if (event.key === 'Enter' && !target?.closest('button, a, [role="radio"], [role="checkbox"]')) {
+        const currentDraft = autosave.drafts[item.id];
+        if (practice && !item.keyReveal && currentDraft && isAnswered(item, currentDraft) && item.format !== 'explanation') {
+          event.preventDefault();
+          void autosave.flush();
+        } else if (index < total - 1) {
+          event.preventDefault();
+          go(index + 1);
+        } else if (answered === total) {
+          event.preventDefault();
+          setConfirm('submit');
+        }
+      }
+    };
+  });
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (coveringModal(rootRef.current)) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('textarea, select, [contenteditable="true"], input:not([type="checkbox"]):not([type="radio"]):not([type="button"])')) return;
+      keyHandlerRef.current(event);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  return <div ref={rootRef} className="space-y-3">
     <BackLink label="Quizzes" onClick={() => void leave()} />
     <section className="overflow-hidden rounded-xl border border-border-subtle bg-surface shadow-sm" aria-label={`${scopeKindLabel[kind]}: ${form.title}`}>
       <header className={`${parchmentBand} border-b px-5 py-4 sm:px-8`}>
@@ -121,21 +199,31 @@ export function QuizRunner({ form, sources, coverage, onExit, onSubmitted, reloa
       </div>
       <footer className="border-t border-border-subtle px-5 py-4 sm:px-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <button type="button" disabled={index === 0} onClick={() => go(index - 1)} className={quietPill}><ArrowLeft size={14} aria-hidden="true" /> Previous</button>
+          <Button type="button" variant="outline" size="sm" disabled={index === 0} onClick={() => go(index - 1)} aria-label="Previous">
+            <ArrowLeft size={14} aria-hidden="true" /> Previous
+            <kbd aria-hidden="true" className="ml-0.5 rounded border border-border-subtle bg-surface-sunken px-1 font-mono text-xxs text-text-muted">←</kbd>
+          </Button>
           <div className="flex flex-wrap gap-2">
-            {index < total - 1 && <button type="button" onClick={() => go(index + 1)} className={quietPill}>Next <ArrowRight size={14} aria-hidden="true" /></button>}
-            <button type="button" disabled={busy || answered !== total} onClick={() => setConfirm('submit')} className={primaryPill}><Send size={14} aria-hidden="true" /> {practice ? 'Finish practice' : 'Submit answers'}</button>
+            {index < total - 1 && (
+              <Button type="button" variant="outline" size="sm" onClick={() => go(index + 1)} aria-label="Next">
+                Next <ArrowRight size={14} aria-hidden="true" />
+                <kbd aria-hidden="true" className="ml-0.5 rounded border border-border-subtle bg-surface-sunken px-1 font-mono text-xxs text-text-muted">→</kbd>
+              </Button>
+            )}
+            <Button type="button" size="sm" disabled={busy || answered !== total} onClick={() => setConfirm('submit')}>
+              <Send size={14} aria-hidden="true" /> {practice ? 'Finish practice' : 'Submit answers'}
+            </Button>
           </div>
         </div>
         <p className="mt-2 flex flex-wrap items-center justify-end gap-x-2 text-xs text-text-muted">
           {answered !== total && <span>Answer all {total} questions before submitting ·</span>}
-          <button type="button" onClick={() => setConfirm('pause')} className="inline-flex h-7 items-center rounded-md px-2 font-medium text-text-secondary underline-offset-2 transition-colors hover:bg-surface-raised hover:text-text-primary hover:underline">Pause</button>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setConfirm('pause')} className="h-7 px-2 text-xs text-text-secondary">Pause</Button>
         </p>
         {(autosave.saveError || actionError) && <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/30 bg-danger-muted px-4 py-3 text-sm text-danger-fg">
           <span>{actionError?.message ?? autosave.saveError}</span>
           {autosave.conflict
-            ? <button type="button" onClick={() => void autosave.reloadKeepingAnswers()} className={quietPill}>Reload · keep my answers</button>
-            : <button type="button" onClick={() => void (actionError?.action === 'pause' ? pause() : actionError ? doSubmit() : autosave.retry())} className={quietPill}><RotateCcw size={14} aria-hidden="true" /> Try again</button>}
+            ? <Button type="button" variant="outline" size="sm" onClick={() => void autosave.reloadKeepingAnswers()}>Reload · keep my answers</Button>
+            : <Button type="button" variant="outline" size="sm" onClick={() => void (actionError?.action === 'pause' ? pause() : actionError ? doSubmit() : autosave.retry())}><RotateCcw size={14} aria-hidden="true" /> Try again</Button>}
         </div>}
       </footer>
     </section>

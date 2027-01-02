@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
 
-import { CheckCheck, EyeOff, MessagesSquare, PanelLeft, RefreshCw, Sparkles, TriangleAlert } from 'lucide-react';
+import { CheckCheck, EyeOff, MessagesSquare, PanelLeft, RefreshCw, ScanSearch, TriangleAlert } from 'lucide-react';
 
 import { SurfaceSwitch } from '@/components/SurfaceSwitch/SurfaceSwitch';
 import { IconButton } from '@/components/ui/controls/IconButton';
@@ -69,7 +69,22 @@ export interface ReviewToolbarProps {
 const ICON_ONLY_NARROW = '@max-5xl:w-7 @max-5xl:px-0';
 const LABEL_NARROW = '@max-5xl:sr-only';
 
-function Totals({ review, truncated }: { review: Wire.GitReviewDto; truncated: boolean }) {
+function Totals({
+  review,
+  shownCount,
+  truncated,
+}: {
+  review: Wire.GitReviewDto;
+  shownCount: number;
+  truncated: boolean;
+}) {
+  const totalCount = review.filesChanged;
+  const hiddenFromLimit = Math.max(0, totalCount - shownCount);
+  const truncationSummary =
+    shownCount > 0 && hiddenFromLimit > 0
+      ? `Showing ${shownCount.toLocaleString()} of ${totalCount.toLocaleString()} changed files (${hiddenFromLimit.toLocaleString()} not listed). Use filters to narrow the change set.`
+      : `Showing ${shownCount.toLocaleString()} of ${totalCount.toLocaleString()} changed files. Use filters to narrow the change set.`;
+
   return (
     <p className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-text-secondary">
       <span className="text-success-fg">+{review.added.toLocaleString()}</span>
@@ -94,15 +109,16 @@ function Totals({ review, truncated }: { review: Wire.GitReviewDto; truncated: b
             <span
               tabIndex={0}
               role="img"
-              aria-label="Not every changed file is listed"
-              className="inline-flex rounded-sm text-warning-fg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={`Showing ${shownCount.toLocaleString()} of ${totalCount.toLocaleString()} changed files`}
+              className="inline-flex items-center gap-1 rounded-sm text-warning-fg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="font-mono text-xxs tabular-nums">
+                {shownCount.toLocaleString()}/{totalCount.toLocaleString()}
+              </span>
             </span>
           </TooltipTrigger>
-          <TooltipContent side="bottom">
-            Review lists a limited number of files and this change set has more. Filters narrow the list.
-          </TooltipContent>
+          <TooltipContent side="bottom">{truncationSummary}</TooltipContent>
         </Tooltip>
       )}
     </p>
@@ -158,7 +174,12 @@ export function ReviewToolbar({
   const selection = useReviewViewStore((state) => state.selection);
   const focusedFile = files.find((file) => file.path === focusedPath);
   const flipPath = focusedFile && focusedFile.status !== 'deleted' ? focusedFile.path : null;
-  const flipLine = flipPath !== null && selection?.path === flipPath && selection.side === 'head' ? selection.startLine : null;
+  const flipHeadSelection = flipPath !== null && selection?.path === flipPath && selection.side === 'head' ? selection : null;
+  const flipLine = flipHeadSelection ? flipHeadSelection.startLine : null;
+  const flipEndLine =
+    flipHeadSelection && flipHeadSelection.lineCount > 1
+      ? flipHeadSelection.startLine + flipHeadSelection.lineCount - 1
+      : null;
   const hiddenBy = list?.hiddenBy ?? [];
   // A language rule would narrow its own choices to the languages it leaves. With one in force they come from the
   // files the other rules leave; without one, that is the list shown, which is read already.
@@ -230,7 +251,7 @@ export function ReviewToolbar({
             /
           </span>
           <ComparisonTrigger review={review} />
-          <Totals review={review} truncated={review.snapshot.truncated || (list?.truncated ?? false)} />
+          <Totals review={review} shownCount={files.length} truncated={review.snapshot.truncated || (list?.truncated ?? false)} />
         </>
       ) : (
         <>
@@ -253,7 +274,7 @@ export function ReviewToolbar({
               {plural(review.filesChanged, 'document', 'documents')}
             </p>
           ) : (
-            <Totals review={review} truncated={review.snapshot.truncated || (list?.truncated ?? false)} />
+            <Totals review={review} shownCount={files.length} truncated={review.snapshot.truncated || (list?.truncated ?? false)} />
           )}
         </>
       )}
@@ -303,7 +324,7 @@ export function ReviewToolbar({
                 onClick={onReviewWithAi}
                 className={ICON_ONLY_NARROW}
               >
-                <Sparkles aria-hidden="true" />
+                <ScanSearch aria-hidden="true" />
                 <span className={LABEL_NARROW}>Review with AI</span>
               </Button>
             )}
@@ -329,7 +350,10 @@ export function ReviewToolbar({
         </Button>
         {divider}
         {(gitSource || review.root !== null) && (
-          <SurfaceSwitch current="reviewer" target={{ root: review.root, path: flipPath, line: flipLine }} />
+          <SurfaceSwitch
+            current="reviewer"
+            target={{ root: review.root, path: flipPath, line: flipLine, endLine: flipEndLine }}
+          />
         )}
         {onToggleEdit && <EditToggle editing={editing} onToggle={onToggleEdit} disabledReason={editBlocked} dirty={editDirty} />}
         {/* Kept together, so the menu never wraps onto a line by itself. */}

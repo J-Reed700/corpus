@@ -3,6 +3,7 @@ import {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useReducer,
   useRef,
   type ReactNode,
@@ -31,12 +32,12 @@ function VirtualizedMessageListImpl<T>(
   ref: React.ForwardedRef<VirtualizedMessageListHandle>
 ) {
   const itemsRef = useRef(items);
-  const getKeyRef = useRef(getKey);
   const getMessageIdRef = useRef(getMessageId);
-  itemsRef.current = items;
-  getKeyRef.current = getKey;
-  getMessageIdRef.current = getMessageId;
-  const getItemKey = useCallback((index: number) => getKeyRef.current(itemsRef.current[index]), []);
+  useLayoutEffect(() => {
+    itemsRef.current = items;
+    getMessageIdRef.current = getMessageId;
+  }, [items, getMessageId]);
+  const getItemKey = useCallback((index: number) => getKey(items[index]), [items, getKey]);
   const virtualizer = useVirtualizer({
     count: items.length,
     getScrollElement: () => scrollElementRef.current,

@@ -8,14 +8,52 @@
 
 import { Check, CircleCheck, Download, Loader2, Play, RotateCw, TriangleAlert } from 'lucide-react';
 
-import { Button } from '@/components/ui';
+import { Button, ProgressBar } from '@/components/ui';
 import { fitLabel, fitUsage, type ModelDownloadSummary, SeesImagesMark, type ShownFit } from '@/features/model';
+import type { FitVerdictDto } from '@/lib/bindings';
 import { cn } from '@/lib/dom/utils';
-import type { ModelRecommendation } from '@/types/models/modelCatalog';
+import type { ModelMetadata, ModelRecommendation } from '@/types/models/modelCatalog';
 import { VISION_CAPABILITY } from '@/utils/ui/visionGeometry';
 
 import { embeddingBlockReason, formatCompact, formatSize, modelMetaLine } from './catalogUtils';
 import { hasModelVersions, modelQuantization } from './quantization';
+
+const GIB = 1_073_741_824;
+
+function formatFitGb(bytes: number): string {
+  const rounded = Math.round((bytes / GIB) * 10) / 10;
+  return Number.isInteger(rounded) ? rounded.toString() : rounded.toFixed(1);
+}
+
+/**
+ * Coarse local throughput range derived from the model's size, performance
+ * tier, and device kind when it fits on this machine. Shown as an estimate
+ * (`~N tok/s`) directly on the row rather than hidden in a tooltip.
+ */
+function estimateTokensPerSecond(
+  metadata: ModelMetadata,
+  verdict: FitVerdictDto | null,
+): string | null {
+  if (metadata.category !== 'LLM') return null;
+  if (verdict?.kind === 'too_large') return null;
+  const tier = metadata.performance_tier.toLowerCase();
+  const size = metadata.size_gb;
+  const cpuOnly = verdict?.device.kind === 'processor';
+  const scale = cpuOnly ? 0.35 : 1;
+
+  let base: number | null = null;
+  if (size > 0 && size <= 3) base = 85;
+  else if (size > 0 && size <= 6.5) base = 52;
+  else if (size > 0 && size <= 12) base = 32;
+  else if (size > 12) base = 18;
+  else if (tier === 'fast') base = 75;
+  else if (tier === 'balanced') base = 42;
+  else if (tier === 'quality' || tier === 'thorough') base = 22;
+
+  if (base == null) return null;
+  const est = Math.max(4, Math.round(base * scale));
+  return `~${est} tok/s`;
+}
 
 
 interface ModelRowProps {
@@ -64,6 +102,19 @@ export function ModelRow({
   const FitIcon = verdict?.kind === 'fits' ? CircleCheck : TriangleAlert;
   const downloads = formatCompact(model.popularity_downloads);
   const compactMeta = [formatSize(metadata.size_gb), downloads ? `${downloads} downloads` : null].filter(Boolean).join(' · ');
+  const fitRatio =
+    verdict && verdict.device.totalBytes > 0
+      ? Math.min(100, Math.round((verdict.needsBytes / verdict.device.totalBytes) * 100))
+      : null;
+  const fitTone =
+    verdict?.kind === 'fits'
+      ? 'success'
+      : verdict?.kind === 'too_large'
+        ? 'danger'
+        : verdict?.kind === 'tight'
+          ? 'warning'
+          : 'neutral';
+  const estTokPerSec = estimateTokensPerSecond(metadata, verdict);
 
   const renderAction = () => {
     if (isDownloaded || activeDownload?.state === 'Completed') {
@@ -223,8 +274,28 @@ export function ModelRow({
               </span>
           ) : null}
           {metadata.capabilities.includes(VISION_CAPABILITY) ? <SeesImagesMark /> : null}
+          {estTokPerSec ? (
+            <span className="font-mono text-xxs tabular-nums text-text-tertiary">
+              {estTokPerSec}
+            </span>
+          ) : null}
           <span>{compact ? compactMeta : modelMetaLine(metadata, model.popularity_downloads)}</span>
         </div>
+        {!compact && verdict && fitRatio !== null ? (
+          <div className="mt-2 flex max-w-xs items-center gap-2">
+            <ProgressBar
+              value={fitRatio}
+              tone={fitTone}
+              size="xs"
+              ariaLabel={`${metadata.name} memory fit`}
+              ariaValueText={fitUsage(verdict)}
+              className="w-24 shrink-0"
+            />
+            <span className="truncate font-mono text-xxs tabular-nums text-text-muted">
+              {formatFitGb(verdict.needsBytes)} / {formatFitGb(verdict.device.totalBytes)} GB
+            </span>
+          </div>
+        ) : null}
         {!compact && detailLine ? <p className="mt-1 text-xs text-text-muted">{detailLine}</p> : null}
       </button>
       <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">

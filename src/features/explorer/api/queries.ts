@@ -379,13 +379,31 @@ export function useExplorerLocateQuery(root: string, path: string) {
 }
 
 /** Text matches in the folder; idle until `enabled`. */
-export function useExplorerSearchQuery(root: string, query: string, enabled: boolean, maxResults = 200) {
+export function useExplorerSearchQuery(
+  root: string,
+  query: string,
+  enabled: boolean,
+  maxResults = 200,
+  options?: { regex?: boolean; pathPrefix?: string | null },
+) {
   const api = useApi();
+  const regex = options?.regex ?? false;
+  const pathPrefix = options?.pathPrefix ?? null;
   return useQuery({
-    queryKey: ['explorer', 'search', root, query, maxResults],
-    queryFn: async () => unwrapApiResult(await api.explorerSearch(root, query, { maxResults })),
+    queryKey: ['explorer', 'search', root, query, maxResults, regex, pathPrefix],
+    queryFn: async () => {
+      const searchOptions: { maxResults: number; regex?: boolean; pathPrefix?: string | null } = { maxResults };
+      if (regex) searchOptions.regex = true;
+      if (pathPrefix) searchOptions.pathPrefix = pathPrefix;
+      return unwrapApiResult(await api.explorerSearch(root, query, searchOptions));
+    },
     placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[2] === root && previousQuery?.queryKey[3] === query ? previousData : undefined,
+      previousQuery?.queryKey[2] === root &&
+      previousQuery?.queryKey[3] === query &&
+      previousQuery?.queryKey[5] === regex &&
+      previousQuery?.queryKey[6] === pathPrefix
+        ? previousData
+        : undefined,
     enabled,
     staleTime: 5_000,
   });

@@ -1,3 +1,5 @@
+@import '../../lib/code/code.css';
+
 /*
  * Tiptap editor & viewer prose styles.
  *
@@ -612,17 +614,17 @@
 }
 
 /* ------------------------------------------------------------------ *
- * 6. Syntax highlighting (lowlight / highlight.js classes)
- *    Refined editorial multi-hue palette tuned separately for light and dark
- *    modes so code blocks stay legible and calm without neon glare.
+ * 6. Syntax highlighting (unified onto the shared --code-* tokens in
+ *    src/lib/code/code.css so chat code blocks, Explorer, and Review
+ *    share one consistent palette in both light and dark modes).
  * ------------------------------------------------------------------ */
 
 .tiptap-editor pre .hljs-keyword,
 .tiptap-viewer pre .hljs-keyword,
 .tiptap-editor pre .hljs-selector-tag,
 .tiptap-viewer pre .hljs-selector-tag {
-  color: hsl(14 58% 42%);
-  font-weight: 500;
+  color: var(--code-keyword);
+  font-weight: var(--code-keyword-weight, 500);
 }
 
 .tiptap-editor pre .hljs-built_in,
@@ -631,16 +633,19 @@
 .tiptap-viewer pre .hljs-type,
 .tiptap-editor pre .hljs-title.class_,
 .tiptap-viewer pre .hljs-title.class_ {
-  color: hsl(34 72% 34%);
+  color: var(--code-type);
 }
 
 .tiptap-editor pre .hljs-string,
 .tiptap-viewer pre .hljs-string,
-.tiptap-editor pre .hljs-regexp,
-.tiptap-viewer pre .hljs-regexp,
 .tiptap-editor pre .hljs-template-string,
 .tiptap-viewer pre .hljs-template-string {
-  color: hsl(152 54% 31%);
+  color: var(--code-string);
+}
+
+.tiptap-editor pre .hljs-regexp,
+.tiptap-viewer pre .hljs-regexp {
+  color: var(--code-regexp);
 }
 
 .tiptap-editor pre .hljs-number,
@@ -649,14 +654,14 @@
 .tiptap-viewer pre .hljs-literal,
 .tiptap-editor pre .hljs-symbol,
 .tiptap-viewer pre .hljs-symbol {
-  color: hsl(282 44% 42%);
+  color: var(--code-number);
 }
 
 .tiptap-editor pre .hljs-comment,
 .tiptap-viewer pre .hljs-comment,
 .tiptap-editor pre .hljs-quote,
 .tiptap-viewer pre .hljs-quote {
-  color: hsl(var(--text-muted));
+  color: var(--code-comment);
   font-style: italic;
 }
 
@@ -668,7 +673,7 @@
 .tiptap-viewer pre .hljs-name,
 .tiptap-editor pre .hljs-section,
 .tiptap-viewer pre .hljs-section {
-  color: hsl(212 58% 38%);
+  color: var(--code-function);
 }
 
 .tiptap-editor pre .hljs-attr,
@@ -676,81 +681,42 @@
 .tiptap-editor pre .hljs-attribute,
 .tiptap-viewer pre .hljs-attribute,
 .tiptap-editor pre .hljs-property,
-.tiptap-viewer pre .hljs-property,
+.tiptap-viewer pre .hljs-property {
+  color: var(--code-property);
+}
+
 .tiptap-editor pre .hljs-meta,
 .tiptap-viewer pre .hljs-meta {
-  color: hsl(var(--text-secondary));
+  color: var(--code-meta);
+}
+
+.tiptap-editor pre .hljs-tag,
+.tiptap-viewer pre .hljs-tag {
+  color: var(--code-tag);
 }
 
 .tiptap-editor pre .hljs-variable,
 .tiptap-viewer pre .hljs-variable,
 .tiptap-editor pre .hljs-params,
-.tiptap-viewer pre .hljs-params,
-.tiptap-editor pre .hljs-tag,
-.tiptap-viewer pre .hljs-tag {
-  color: hsl(var(--text-primary));
+.tiptap-viewer pre .hljs-params {
+  color: var(--code-identifier);
 }
 
 .tiptap-editor pre .hljs-punctuation,
 .tiptap-viewer pre .hljs-punctuation,
 .tiptap-editor pre .hljs-operator,
 .tiptap-viewer pre .hljs-operator {
-  color: hsl(var(--text-tertiary));
+  color: var(--code-punctuation);
 }
 
 .tiptap-editor pre .hljs-deletion,
 .tiptap-viewer pre .hljs-deletion {
-  color: hsl(var(--danger-fg));
+  color: var(--code-deleted);
 }
 
 .tiptap-editor pre .hljs-addition,
 .tiptap-viewer pre .hljs-addition {
-  color: hsl(var(--success-fg));
-}
-
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-keyword,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-keyword,
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-selector-tag,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-selector-tag {
-  color: hsl(20 68% 72%);
-}
-
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-built_in,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-built_in,
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-type,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-type,
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-title.class_,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-title.class_ {
-  color: hsl(42 74% 72%);
-}
-
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-string,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-string,
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-regexp,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-regexp,
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-template-string,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-template-string {
-  color: hsl(152 46% 68%);
-}
-
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-number,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-number,
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-literal,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-literal,
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-symbol,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-symbol {
-  color: hsl(286 52% 76%);
-}
-
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-function,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-function,
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-title,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-title,
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-name,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-name,
-:is(.dark, [data-theme="dark"]) .tiptap-editor pre .hljs-section,
-:is(.dark, [data-theme="dark"]) .tiptap-viewer pre .hljs-section {
-  color: hsl(208 66% 74%);
+  color: var(--code-inserted);
 }
 
 /* ------------------------------------------------------------------ *

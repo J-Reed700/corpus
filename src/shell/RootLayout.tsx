@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Pencil, PenLine } from 'lucide-react';
 import { Outlet, useLocation } from 'react-router';
 
+import { isMacOS } from '@/config/shortcuts';
 import { useDeepResearchJobs } from '@/features/chat/shell';
 import { useJournalSyntheses, useSynthesisPanel } from '@/features/journal/shell';
 import { CommandPalette } from '@/features/palette';
@@ -150,13 +151,41 @@ export function RootLayout() {
         category: 'global' as const,
         handler: () => {
           const here = location.pathname;
-          if (here.startsWith('/chat') || here.startsWith('/journals')) {
+          if (here.startsWith('/chat') || here.startsWith('/journals') || here.startsWith('/memory')) {
             window.dispatchEvent(new CustomEvent(NEW_ITEM_EVENT, { detail: { pathname: here } }));
             return;
           }
-          navigate(here.startsWith('/studio') ? '/studio?new=1' : '/chat?new=1');
+          if (here.startsWith('/studio')) {
+            navigate('/studio?new=1');
+            return;
+          }
+          if (here.startsWith('/files')) {
+            navigate('/ingest?tab=files');
+            return;
+          }
+          navigate('/chat?new=1');
         },
         global: true,
+      },
+      {
+        id: 'navigation.back',
+        keys: 'Mod+[',
+        description: 'Back',
+        category: 'navigation' as const,
+        handler: (event?: KeyboardEvent) => {
+          if (event?.defaultPrevented || location.pathname.startsWith('/explorer')) return;
+          navigate(-1);
+        },
+      },
+      {
+        id: 'navigation.forward',
+        keys: 'Mod+]',
+        description: 'Forward',
+        category: 'navigation' as const,
+        handler: (event?: KeyboardEvent) => {
+          if (event?.defaultPrevented || location.pathname.startsWith('/explorer')) return;
+          navigate(1);
+        },
       },
       { id: 'global.quickCapture', keys: 'Mod+Shift+N', description: 'Quick capture', category: 'global' as const, handler: openCapture, global: true },
       { id: 'global.settings', keys: 'Mod+,', description: 'Settings', category: 'global' as const, handler: () => navigate('/settings'), global: true },
@@ -171,13 +200,14 @@ export function RootLayout() {
       { id: 'navigation.review', keys: 'Mod+8', description: 'Review', category: 'navigation' as const, handler: () => navigate('/review'), global: true },
       { id: 'navigation.memory', keys: 'Mod+9', description: 'Memory', category: 'navigation' as const, handler: () => navigate('/memory'), global: true },
       { id: 'global.editMode', keys: 'Mod+Shift+E', description: 'Edit mode', category: 'global' as const, handler: toggleEditMode, global: true },
-      { id: 'navigation.import', keys: 'Mod+I', description: 'Import', category: 'navigation' as const, handler: () => navigate('/ingest') },
+      { id: 'navigation.import', keys: 'Mod+I', description: 'Import', category: 'navigation' as const, handler: () => navigate('/ingest'), global: true },
     ],
     [location.pathname, navigate, openCapture, toggleEditMode],
   );
 
   useKeyboardShortcuts(globalShortcuts, { enabled: !isDatabaseRestoredRestartRequired });
 
+  const modShift = isMacOS() ? '⌘⇧' : 'Ctrl+Shift+';
   const paletteCommands = useMemo<PaletteCommand[]>(
     () => [
       {
@@ -185,7 +215,7 @@ export function RootLayout() {
         label: 'Quick capture',
         group: 'Vault',
         icon: PenLine,
-        shortcut: '⌘⇧N',
+        shortcut: `${modShift}N`,
         run: openCapture,
       },
       {
@@ -193,11 +223,11 @@ export function RootLayout() {
         label: 'Edit mode',
         group: 'Learning',
         icon: Pencil,
-        shortcut: '⌘⇧E',
+        shortcut: `${modShift}E`,
         run: toggleEditMode,
       },
     ],
-    [openCapture, toggleEditMode],
+    [modShift, openCapture, toggleEditMode],
   );
   useRegisterPaletteCommands(paletteCommands);
 
@@ -252,7 +282,7 @@ export function RootLayout() {
               e.preventDefault();
             }
           }}
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-overlay p-6 focus:outline-hidden"
+          className="fixed inset-0 z-[var(--z-system,100)] flex items-center justify-center bg-overlay p-6 focus:outline-hidden"
         >
           <div className="w-full max-w-sm rounded-2xl border border-border-default bg-surface-overlay p-6 shadow-lg">
             <h2 id="restore-lockout-title" className="text-base font-medium text-text-primary">

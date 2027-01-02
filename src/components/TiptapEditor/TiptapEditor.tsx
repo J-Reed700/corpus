@@ -7,9 +7,16 @@ import { findNoteMarks } from '@/utils/chat/noteCitations';
 
 import { createExtensions } from './extensions';
 import { CitationMarks, citationMarksKey } from './extensions/citationMarks';
+import { WikilinkSuggest } from './extensions/wikilink';
 import { getMarkdownFromEditor } from './markdownStorage';
 import { BubbleMenuBar, type SelectionAction } from './menus/BubbleMenuBar';
 import { SlashMenu, type SlashHandlers } from './menus/SlashMenu';
+import { TableMenuBar } from './menus/TableMenuBar';
+import {
+  WikilinkMenu,
+  type WikilinkHandlers,
+  type WikilinkSuggestionItem,
+} from './menus/WikilinkMenu';
 
 import type { Editor } from '@tiptap/react';
 
@@ -33,6 +40,8 @@ export interface TiptapEditorProps {
   onCitationLeave?: () => void;
   /** Called with the live TipTap editor when mounted, and `null` on unmount/destroy. */
   onEditorReady?: (editor: Editor | null) => void;
+  /** Optional explicit `[[` wikilink suggestions override (defaults to cached workspace notes + library docs). */
+  wikilinkSuggestions?: WikilinkSuggestionItem[];
 }
 
 /**
@@ -53,27 +62,43 @@ export function TiptapEditor({
   onCitationHover,
   onCitationLeave,
   onEditorReady,
+  wikilinkSuggestions,
 }: TiptapEditorProps) {
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
   const onEditorReadyRef = useRef(onEditorReady);
-  onEditorReadyRef.current = onEditorReady;
   const citationNumbersRef = useRef<readonly number[]>(citationNumbers);
-  citationNumbersRef.current = citationNumbers;
   const onWikilinkClickRef = useRef(onWikilinkClick);
-  onWikilinkClickRef.current = onWikilinkClick;
   const onCitationClickRef = useRef(onCitationClick);
-  onCitationClickRef.current = onCitationClick;
   const onCitationHoverRef = useRef(onCitationHover);
-  onCitationHoverRef.current = onCitationHover;
   const onCitationLeaveRef = useRef(onCitationLeave);
-  onCitationLeaveRef.current = onCitationLeave;
   const citationSignature = citationNumbers.join(',');
 
-  // The slash extension needs its callbacks at `createExtensions` time, and
-  // `useEditor` must not be re-created on every keystroke — so the plugin talks
-  // to a stable ref that `SlashMenu` fills in.
+  useEffect(() => {
+    onChangeRef.current = onChange;
+    onEditorReadyRef.current = onEditorReady;
+    citationNumbersRef.current = citationNumbers;
+    onWikilinkClickRef.current = onWikilinkClick;
+    onCitationClickRef.current = onCitationClick;
+    onCitationHoverRef.current = onCitationHover;
+    onCitationLeaveRef.current = onCitationLeave;
+  }, [
+    citationNumbers,
+    onChange,
+    onCitationClick,
+    onCitationHover,
+    onCitationLeave,
+    onEditorReady,
+    onWikilinkClick,
+  ]);
+
+  // The slash and wikilink suggestion extensions need stable callbacks at
+  // `createExtensions` time, and `useEditor` must not be re-created on every
+  // keystroke — so the plugins talk to stable refs filled in by their menus.
   const slashHandlers = useRef<SlashHandlers>({
+    onStateChange: () => {},
+    onKeyDown: () => false,
+  });
+  const wikilinkHandlers = useRef<WikilinkHandlers>({
     onStateChange: () => {},
     onKeyDown: () => false,
   });
@@ -97,6 +122,10 @@ export function TiptapEditor({
           onStateChange: (state) => slashHandlers.current.onStateChange(state),
           onKeyDown: (key) => slashHandlers.current.onKeyDown(key),
         },
+      }),
+      WikilinkSuggest.configure({
+        onStateChange: (state) => wikilinkHandlers.current.onStateChange(state),
+        onKeyDown: (key) => wikilinkHandlers.current.onKeyDown(key),
       }),
       CitationMarks.configure({
         isCitation: (number) => citationNumbersRef.current.includes(number),
@@ -158,7 +187,13 @@ export function TiptapEditor({
     <>
       <EditorContent editor={editor} />
       <BubbleMenuBar editor={editor} selectionActions={selectionActions} />
+      <TableMenuBar editor={editor} />
       <SlashMenu editor={editor} handlersRef={slashHandlers} />
+      <WikilinkMenu
+        editor={editor}
+        handlersRef={wikilinkHandlers}
+        suggestions={wikilinkSuggestions}
+      />
     </>
   );
 }

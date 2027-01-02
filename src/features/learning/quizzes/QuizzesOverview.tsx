@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { GraduationCap, LoaderCircle, Settings2, Sparkles } from 'lucide-react';
+import { GraduationCap, LoaderCircle, Play, Settings2 } from 'lucide-react';
 
 import { EvidenceTimeline } from '@/features/learning/quizzes/evidence/EvidenceTimeline';
 import { FollowUps } from '@/features/learning/quizzes/evidence/FollowUps';
@@ -30,10 +30,10 @@ function OverviewHeader({ overview, onSettings, onPrepareAll, preparable, prepar
       <div className="w-full md:w-64">
         <div className="flex items-baseline justify-between text-xs"><span className="text-text-secondary">Lesson quizzes passed</span>
           <span className="font-semibold tabular-nums text-text-primary">{quizzesPassed}<span className="font-normal text-text-muted"> / {quizzesTotal}</span></span></div>
-        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-sunken"><div className="h-full rounded-full bg-accent transition-all" style={{ width: `${quizzesTotal ? (quizzesPassed / quizzesTotal) * 100 : 0}%` }} /></div>
+        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-sunken"><div className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-200 ease-out motion-reduce:transition-none" style={{ transform: `scaleX(${quizzesTotal ? Math.min(1, quizzesPassed / quizzesTotal) : 0})` }} /></div>
         <div className="mt-3 flex flex-wrap gap-1.5 md:flex-nowrap md:justify-end">
           <button type="button" onClick={onSettings} className={headerButton}><Settings2 size={14} aria-hidden="true" /> Settings</button>
-          {preparable > 0 && <button type="button" disabled={preparingAll} onClick={onPrepareAll} className={headerButton}><Sparkles size={14} aria-hidden="true" /> {preparingAll ? 'Preparing all…' : 'Prepare all'}</button>}
+          {preparable > 0 && <button type="button" disabled={preparingAll} onClick={onPrepareAll} className={headerButton}><Play size={14} aria-hidden="true" /> {preparingAll ? 'Preparing all…' : 'Prepare all'}</button>}
         </div>
       </div>
     </div>

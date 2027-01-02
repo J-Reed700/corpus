@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { AlertTriangle } from 'lucide-react';
+
+import { isMacOS } from '@/config/shortcuts';
+
 /**
  * Inline editor for a user turn.
  *
- * Two ways out, and the consequence of the default one is stated rather than
- * discovered: sending replaces the turns after this message, branching leaves
- * the original thread untouched.
+ * Branching is the default-safe path (`⌘↵` / `Ctrl+↵` leaves the original
+ * thread intact). Replacing later turns requires explicit confirmation so a
+ * single keypress never wipes a long conversation by surprise.
  */
 
 export interface MessageEditorProps {
@@ -24,7 +28,9 @@ export function MessageEditor({
   onSendAsBranch,
 }: MessageEditorProps) {
   const [value, setValue] = useState(initialValue);
+  const [confirmReplace, setConfirmReplace] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const mod = isMacOS() ? '⌘' : 'Ctrl+';
 
   useEffect(() => {
     const textarea = textareaRef.current;
@@ -46,12 +52,26 @@ export function MessageEditor({
   const handleKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault();
-      onCancel();
+      if (confirmReplace) {
+        setConfirmReplace(false);
+      } else {
+        onCancel();
+      }
+      return;
+    }
+    if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      if (canSend) void onSendAsBranch(trimmed);
       return;
     }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
-      if (canSend) void onSend(trimmed);
+      if (!canSend) return;
+      if (confirmReplace) {
+        void onSend(trimmed);
+      } else {
+        setConfirmReplace(true);
+      }
     }
   };
 
@@ -60,15 +80,30 @@ export function MessageEditor({
       <textarea
         ref={textareaRef}
         value={value}
-        onChange={(event) => setValue(event.target.value)}
+        onChange={(event) => {
+          setValue(event.target.value);
+          if (confirmReplace) setConfirmReplace(false);
+        }}
         onKeyDown={handleKeyDown}
         rows={1}
         aria-label="Edit this message"
         className="w-full resize-none rounded-md border border-border-default bg-surface px-4 py-3 font-sans text-base text-[hsl(var(--text-primary))] outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       />
+      {confirmReplace && (
+        <div
+          role="alert"
+          className="mt-2 flex items-center gap-2 rounded-md border border-warning/30 bg-warning-muted px-3 py-2 text-xs text-warning-fg"
+        >
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            Replacing this message will remove every turn after it. Choose <strong>Send as branch</strong> to keep the original thread.
+          </span>
+        </div>
+      )}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-text-muted">
-          Sending replaces the turns after this one.
+          <kbd className="kbd mr-1">{mod}↵</kbd>
+          Send as branch (keeps later turns) · Replace discards later turns
         </span>
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <button
@@ -82,18 +117,29 @@ export function MessageEditor({
             type="button"
             onClick={() => void onSendAsBranch(trimmed)}
             disabled={!canSend}
-            className="inline-flex h-7 items-center rounded-md border border-border-default bg-surface px-2.5 font-medium text-text-primary shadow-control transition-colors duration-fast hover:border-border-strong hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            className="pressable inline-flex h-7 items-center rounded-md bg-action px-2.5 font-medium text-action-fg shadow-action transition-colors duration-fast hover:bg-action-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
           >
             Send as branch
           </button>
-          <button
-            type="button"
-            onClick={() => void onSend(trimmed)}
-            disabled={!canSend}
-            className="pressable inline-flex h-7 items-center rounded-md bg-action px-2.5 font-medium text-action-fg shadow-action transition-colors duration-fast hover:bg-action-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Send
-          </button>
+          {confirmReplace ? (
+            <button
+              type="button"
+              onClick={() => void onSend(trimmed)}
+              disabled={!canSend}
+              className="pressable inline-flex h-7 items-center rounded-md bg-danger px-2.5 font-medium text-danger-on-solid transition-colors duration-fast hover:opacity-90 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Confirm replace
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmReplace(true)}
+              disabled={!canSend}
+              className="inline-flex h-7 items-center rounded-md border border-border-default bg-surface px-2.5 font-medium text-text-secondary transition-colors duration-fast hover:border-border-strong hover:bg-surface-raised hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Replace &amp; send
+            </button>
+          )}
         </div>
       </div>
     </div>

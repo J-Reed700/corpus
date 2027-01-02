@@ -13,6 +13,7 @@ export interface FlipInProps {
   /** The file Explorer was showing, relative to the repository. */
   path: string;
   line: string | null;
+  endLine?: string | null;
 }
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
@@ -45,7 +46,7 @@ export function repoRelativePath(canonicalRoot: string, explorerRoot: string, pa
  * one if not. When there is nothing to review it leaves no review behind and
  * shows the start screen with the repository chosen, which says the rest.
  */
-export function FlipIn({ root, path, line }: FlipInProps) {
+export function FlipIn({ root, path, line, endLine = null }: FlipInProps) {
   const navigate = useAppNavigate();
   const repository = useRepository(root);
   const canonical = repository.data?.root ?? null;
@@ -66,14 +67,14 @@ export function FlipIn({ root, path, line }: FlipInProps) {
     const targetPath = repoRelativePath(canonical, root, path);
     const open = reviews.data.find((review) => review.state === 'open' && review.comparison.mode === 'uncommitted');
     if (open) {
-      navigate(reviewAtPath(open.id, targetPath, line), { replace: true });
+      navigate(reviewAtPath(open.id, targetPath, line, endLine), { replace: true });
       return;
     }
     void (async () => {
       try {
         const review = await create({ root: canonical, comparison: { mode: 'uncommitted', untracked: true } });
         if (review.filesChanged > 0) {
-          navigate(reviewAtPath(review.id, targetPath, line), { replace: true });
+          navigate(reviewAtPath(review.id, targetPath, line, endLine), { replace: true });
           return;
         }
         // Nothing to look at: no empty review is kept for it.
@@ -84,7 +85,7 @@ export function FlipIn({ root, path, line }: FlipInProps) {
       }
       navigate(repositoryPath(canonical), { replace: true });
     })();
-  }, [canonical, create, line, navigate, path, remove, repository.isError, reviews.data, root]);
+  }, [canonical, create, endLine, line, navigate, path, remove, repository.isError, reviews.data, root]);
 
   return <SectionLoading message="Opening the changes…" />;
 }

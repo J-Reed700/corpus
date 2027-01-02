@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/primitives/dialog';
+import { isMacOS } from '@/config/shortcuts';
 import { useShortcutSheetStore, type SheetGroup } from '@/shared/commands/shortcutSheetStore';
 
 interface KeyboardShortcutsModalProps {
@@ -15,7 +16,7 @@ interface KeyboardShortcutsModalProps {
  * keys work only on its own page (Review) adds its group while it is mounted.
  */
 export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsModalProps) {
-  const isMac = typeof navigator !== 'undefined' && navigator.platform.toUpperCase().includes('MAC');
+  const isMac = isMacOS();
   const cmd = isMac ? '⌘' : 'Ctrl';
   const shift = isMac ? '⇧' : 'Shift';
   const registered = useShortcutSheetStore((state) => state.groups);
@@ -28,6 +29,8 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
         { keys: [cmd, 'N'], description: 'New conversation or entry' },
         { keys: [cmd, shift, 'N'], description: 'Quick capture' },
         { keys: [cmd, shift, 'E'], description: 'Edit mode' },
+        { keys: [cmd, '['], description: 'Back' },
+        { keys: [cmd, ']'], description: 'Forward' },
         { keys: [cmd, ','], description: 'Settings' },
         { keys: ['?'], description: 'Keyboard shortcuts' },
         { keys: ['Esc'], description: 'Close' },
@@ -59,6 +62,18 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
       ],
     },
     {
+      title: 'Journal',
+      shortcuts: [
+        { keys: [cmd, '.'], description: 'Hide or show the context rail' },
+      ],
+    },
+    {
+      title: 'Library',
+      shortcuts: [
+        { keys: [cmd, '\\'], description: 'Hide or show the library sidebar' },
+      ],
+    },
+    {
       title: 'Explorer',
       shortcuts: [
         { keys: [cmd, 'F'], description: 'Find in the open file' },
@@ -70,6 +85,12 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
         { keys: ['T'], description: 'Ask a tangent about highlighted code or picked lines' },
       ],
     },
+    {
+      title: 'Settings',
+      shortcuts: [
+        { keys: ['/'], description: 'Search settings' },
+      ],
+    },
     ...registered.values(),
   ];
 
@@ -78,8 +99,8 @@ export function KeyboardShortcutsModal({ isOpen, onClose }: KeyboardShortcutsMod
       <DialogContent
         hideClose
         aria-describedby={undefined}
-        overlayClassName="z-9998"
-        className="z-9999 block max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border-default bg-surface-overlay p-0 shadow-lg"
+        overlayClassName="z-[calc(var(--z-palette,80)-1)]"
+        className="z-[var(--z-palette,80)] block max-h-[80vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-border-default bg-surface-overlay p-0 shadow-lg"
       >
         <div className="flex items-center justify-between border-b border-border-subtle px-5 py-3.5">
           <DialogTitle asChild>

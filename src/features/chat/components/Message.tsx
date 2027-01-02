@@ -1,6 +1,7 @@
 import { memo, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { GitBranch, Paperclip } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 
 import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { ContextualHint } from '@/components/Discoverability/ContextualHint';
@@ -44,6 +45,16 @@ const lookupConversation = (s: ConversationsState, id: string | undefined) => (
 );
 
 const NO_SOURCES: SourceWithMetadata[] = [];
+const EMPTY_RESOLVED_LOCATIONS = new Map<string, string>();
+const MESSAGE_TIME_FORMAT = new Intl.DateTimeFormat(undefined, {
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+function formatMessageTime(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? '' : MESSAGE_TIME_FORMAT.format(date);
+}
 
 /** The answer as the reader sees it, each formula as its source. */
 function readAnswer(answer: HTMLElement | null): string {
@@ -83,75 +94,63 @@ export const Message = memo(({
   const isUser = message.role === 'user';
   const isPending = message.status === 'pending';
   const isFailed = message.status === 'failed';
-  const { errorMessage, isCancelled } = useMemo(() => {
-    let parsedError: string | undefined;
-    let cancelled = false;
-    if ('metadata' in message && message.metadata) {
-      try {
-        const parsed: unknown = JSON.parse(message.metadata);
-        if (parsed && typeof parsed === 'object') {
-          if ('error' in parsed && typeof parsed.error === 'string') {
-            const trimmed = parsed.error.trim();
-            if (trimmed) parsedError = trimmed;
-          }
-          if ('cancelled' in parsed && parsed.cancelled === true) {
-            cancelled = true;
-          }
-        }
-      } catch {
-        // Malformed historical metadata
-      }
-    }
-    const directError = 'error' in message && typeof message.error === 'string' && message.error.trim()
-      ? message.error.trim()
-      : undefined;
-    return {
-      errorMessage: directError ?? (isFailed ? parsedError : undefined),
-      isCancelled: cancelled,
-    };
-  }, [isFailed, message]);
+  const {
+    attachmentNames,
+    pictures,
+    picturesSeen,
+    continuedFrom,
+    errorMessage,
+    isCancelled,
+  } = useMessageMetadata(message, isUser, isFailed);
 
   const messageId = 'id' in message ? message.id : undefined;
   const conversationId = 'conversationId' in message ? message.conversationId : undefined;
 
-  const activeConversationId = useConversationsStore((s) => s.activeConversationId);
-  const messageBookmark = useConversationsStore((s) =>
-    messageId ? s.messageBookmarkMap.get(messageId) : undefined,
+  const {
+    activeConversationId,
+    messageBookmark,
+    verificationSummary,
+    dismissFailedMessage,
+    retryFailedMessage,
+    storedSources,
+    persistedRetrieval,
+    liveRetrievalForTurn,
+    liveStepsForTurn,
+    liveModelForTurn,
+    turnRecord,
+    answeredBy,
+    isBusy,
+    selectConversation,
+    conversationTitle,
+    conversationSpaceId,
+    explorerRoot,
+    reviewId,
+  } = useConversationsStore(
+    useShallow((s) => {
+      const conversation = lookupConversation(s, conversationId);
+      return {
+        activeConversationId: s.activeConversationId,
+        messageBookmark: messageId ? s.messageBookmarkMap.get(messageId) : undefined,
+        verificationSummary: messageId ? s.messageVerification.get(messageId) : undefined,
+        dismissFailedMessage: s.dismissFailedMessage,
+        retryFailedMessage: s.retryFailedMessage,
+        storedSources: messageId ? s.lastMessageSources.get(messageId) : undefined,
+        persistedRetrieval: !isUser && !isPending && messageId ? s.messageRetrieval.get(messageId) ?? null : null,
+        liveRetrievalForTurn: !isUser && isPending && conversationId ? s.liveRetrieval.get(conversationId) ?? null : null,
+        liveStepsForTurn: isPending && conversationId ? s.liveSteps.get(conversationId) ?? null : null,
+        liveModelForTurn: isPending && conversationId ? s.liveModel.get(conversationId) ?? null : null,
+        turnRecord: messageId ? s.messageTurn.get(messageId) ?? null : null,
+        answeredBy: isUser && nextMessageId ? s.messageTurn.get(nextMessageId)?.model?.name ?? null : null,
+        isBusy: Boolean(conversationId && s.inFlightGenerations.has(conversationId)),
+        selectConversation: s.selectConversation,
+        conversationTitle: conversation?.title ?? null,
+        conversationSpaceId: conversation?.spaceId ?? null,
+        explorerRoot: conversation?.explorerRoot ?? null,
+        reviewId: conversation?.reviewId ?? null,
+      };
+    }),
   );
-  const verificationSummary = useConversationsStore((s) =>
-    messageId ? s.messageVerification.get(messageId) : undefined,
-  );
-  const dismissFailedMessage = useConversationsStore((s) => s.dismissFailedMessage);
-  const retryFailedMessage = useConversationsStore((s) => s.retryFailedMessage);
-  const storedSources = useConversationsStore((s) =>
-    messageId ? s.lastMessageSources.get(messageId) : undefined,
-  );
-  const persistedRetrieval = useConversationsStore((s) =>
-    !isUser && !isPending && messageId ? s.messageRetrieval.get(messageId) ?? null : null,
-  );
-  const liveRetrievalForTurn = useConversationsStore((s) =>
-    !isUser && isPending && conversationId ? s.liveRetrieval.get(conversationId) ?? null : null,
-  );
-  const liveStepsForTurn = useConversationsStore((s) =>
-    isPending && conversationId ? s.liveSteps.get(conversationId) ?? null : null,
-  );
-  const liveModelForTurn = useConversationsStore((s) =>
-    isPending && conversationId ? s.liveModel.get(conversationId) ?? null : null,
-  );
-  const turnRecord = useConversationsStore((s) =>
-    messageId ? s.messageTurn.get(messageId) ?? null : null,
-  );
-  const answeredBy = useConversationsStore((s) =>
-    isUser && nextMessageId ? s.messageTurn.get(nextMessageId)?.model?.name ?? null : null,
-  );
-  const isBusy = useConversationsStore((s) =>
-    Boolean(conversationId && s.inFlightGenerations.has(conversationId)),
-  );
-  const selectConversation = useConversationsStore((s) => s.selectConversation);
 
-  // One reader serves the whole thread. A message hands it a citation to show
-  // and reads back where the viewer found it.
-  const resolvedLocations = useReaderStore((s) => s.resolvedLocations);
   const showCitations = useCitationDisplayStore((s) => s.visible);
 
   const isMessageBookmarked = Boolean(messageBookmark);
@@ -172,23 +171,9 @@ export const Message = memo(({
   );
 
   const isAssistantWithSources = !isUser && sources.length > 0;
-
-  const { attachmentNames, pictures, picturesSeen, continuedFrom } = useMessageMetadata(message, isUser);
-
-  const conversationTitle = useConversationsStore(
-    (s) => lookupConversation(s, conversationId)?.title ?? null,
-  );
-  const conversationSpaceId = useConversationsStore(
-    (s) => lookupConversation(s, conversationId)?.spaceId ?? null,
-  );
-  // An Explorer thread: its answers' line references open the folder's files.
-  const explorerRoot = useConversationsStore(
-    (s) => lookupConversation(s, conversationId)?.explorerRoot ?? null,
-  );
-  // A review's thread is bound to its repository's folder as well, so it shows
-  // the same chips; they open in the review, which the folder's surface isn't showing.
-  const reviewId = useConversationsStore(
-    (s) => lookupConversation(s, conversationId)?.reviewId ?? null,
+  // Scoped so uncited and user messages never re-render when a citation resolves.
+  const resolvedLocations = useReaderStore((s) =>
+    isAssistantWithSources ? s.resolvedLocations : EMPTY_RESOLVED_LOCATIONS,
   );
   const showsCodeRefs = !isUser && Boolean(explorerRoot || reviewId);
 
@@ -309,10 +294,7 @@ export const Message = memo(({
     );
   }, [showCitations, isAssistantWithSources, citationMap, provenanceBySource, resolvedLocations, openCitation]);
 
-  const timestamp = new Date(message.createdAt).toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const timestamp = useMemo(() => formatMessageTime(message.createdAt), [message.createdAt]);
 
   const tangentSource = !isUser && !isPending && !isFailed && message.status !== 'processing' && conversationId && messageId
     ? {
@@ -543,16 +525,18 @@ export const Message = memo(({
           onClose={() => setClaimActions(null)}
         />
       )}
-      <ConfirmDialog
-        isOpen={isDeleteDialogOpen}
-        variant="danger"
-        title="Delete message?"
-        message="Delete this message? This can’t be undone."
-        confirmLabel="Delete"
-        confirmDisabled={isBusy}
-        onConfirm={confirmDeleteMessage}
-        onCancel={cancelDeleteMessage}
-      />
+      {isDeleteDialogOpen && (
+        <ConfirmDialog
+          isOpen
+          variant="danger"
+          title="Delete message?"
+          message="Delete this message? This can’t be undone."
+          confirmLabel="Delete"
+          confirmDisabled={isBusy}
+          onConfirm={confirmDeleteMessage}
+          onCancel={cancelDeleteMessage}
+        />
+      )}
     </>
   );
 });

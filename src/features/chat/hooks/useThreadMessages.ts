@@ -35,6 +35,7 @@ export function useThreadMessages(
         (message.conversationId === activeConversationId || message.conversationId === 'temp') &&
         !(message.role === 'user' && message.requestId && persistedIds.has(message.requestId))
     );
+    if (optimisticForConversation.length === 0) return realMessages;
     return [...realMessages, ...optimisticForConversation];
   }, [activeConversationId, realMessages, optimisticMessages]);
 

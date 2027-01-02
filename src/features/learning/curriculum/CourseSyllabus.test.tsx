@@ -120,6 +120,26 @@ describe('course journey navigation', () => {
     expect(onSelectModule).toHaveBeenCalledWith(active.modules[1]);
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
+
+  it('renders an SVG prerequisite DAG progression map reflecting mastered, in-progress, ready, and locked states', async () => {
+    const user = userEvent.setup();
+    const dagProgram = {
+      summary: { id: 'dag', title: 'Systems', status: 'draft' },
+      modules: [
+        { id: 'm1', title: 'Basics', summary: 'First.', outcomes: [], prerequisiteModuleIds: [], project: null, lessons: [lesson('l1', 'Intro', true)] },
+        { id: 'm2', title: 'Core', summary: 'Second.', outcomes: [], prerequisiteModuleIds: ['m1'], project: null, lessons: [lesson('l2', 'Part 1', true), lesson('l3', 'Part 2', false)] },
+        { id: 'm3', title: 'Advanced', summary: 'Third.', outcomes: [], prerequisiteModuleIds: ['m2'], project: null, lessons: [lesson('l4', 'Deep dive', false)] },
+      ],
+    } as unknown as LearningProgramDto;
+    const { onSelectModule } = renderJourney({ program: dagProgram });
+    expect(screen.getByText('Module progression map')).toBeVisible();
+    expect(screen.getByRole('button', { name: /Jump to module 1: Basics \(mastered\)/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Jump to module 2: Core \(in-progress\)/ })).toBeVisible();
+    const locked = screen.getByRole('button', { name: /Jump to module 3: Advanced \(locked\)/ });
+    expect(locked).toBeVisible();
+    await user.click(locked);
+    expect(onSelectModule).toHaveBeenCalledWith(dagProgram.modules[2]);
+  });
 });
 
 describe('course syllabus edit mode', () => {

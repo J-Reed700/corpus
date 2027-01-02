@@ -69,13 +69,13 @@ describe('ScopeBar', () => {
     expect(screen.getByTestId('where')).not.toHaveTextContent('path=');
   });
 
-  it('carries the open file and the first line picked across the flip', async () => {
+  it('carries the open file and full line range picked across the flip', async () => {
     const user = userEvent.setup();
     useExplorerStore.setState({ openPath: 'src/main.rs', selection: { startLine: 4, endLine: 9 } });
     render(inRouter(<ScopeBar root={{ root: ROOT, name: 'project' }} onClose={vi.fn()} />));
     await user.click(screen.getByRole('tab', { name: 'Reviewer' }));
     expect(screen.getByTestId('where')).toHaveTextContent(
-      `/review?root=${encodeURIComponent(ROOT)}&path=${encodeURIComponent('src/main.rs')}&line=4`,
+      `/review?root=${encodeURIComponent(ROOT)}&path=${encodeURIComponent('src/main.rs')}&line=4&endLine=9`,
     );
   });
 

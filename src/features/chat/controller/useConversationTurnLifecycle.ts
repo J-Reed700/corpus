@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 
-import { listen } from '@tauri-apps/api/event';
+import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 
 import { useApi } from '@/contexts/ApiContext';
 import { useStagedPicturesStore } from '@/features/chat/images/stagedPictures';
@@ -14,13 +14,13 @@ import { conversationDraftKey, readDraft, setDraft } from '@/shared/drafts/draft
 import type { ApiResult } from '@/types';
 import { ErrorCode } from '@/types/api/errorCodes';
 import type {
-  ChatImage, Conversation, ConversationMessage, OptimisticMessage, ToolPreferences,
+  ChatImage, Conversation, ConversationMessage, OptimisticMessage, RetrievalTrace, ToolPreferences, TurnStep,
 } from '@/types/domain/conversation';
 import { extendReply, writtenOf, type ReplyPiece } from '@/utils/chat/replyPieces';
 import { createFrameBatcher } from '@/utils/ui/frameBatcher';
 
 import { isScopedConversation, setUiError } from './conversationActionHelpers';
-import { markVerificationInterrupted, VERIFICATION_WAIT_MS } from './messageMetadata';
+import { markVerificationInterrupted, mergeStep, VERIFICATION_WAIT_MS } from './messageMetadata';
 import { prepareOptimisticMessages } from './optimisticMessages';
 import { withSurfaceFocus } from './turnFocus';
 import {
@@ -37,7 +37,71 @@ import {
 import type { ConversationCleanupReason, ConversationLifecycleRegistry } from './lifecycleRegistry';
 import type { QueryClient } from '@tanstack/react-query';
 
-const STREAM_COMMIT_INTERVAL_MS = 70;
+/** Native animation-frame coalescing (0ms artificial throttle) for 60/120fps streaming. */
+const STREAM_COMMIT_INTERVAL_MS = 0;
+
+type LlmStreamSubscriber = (payload: ChatStreamEventDto) => void;
+
+const llmStreamSubscribers = new Map<string, LlmStreamSubscriber>();
+let llmStreamListening: Promise<UnlistenFn> | null = null;
+let llmStreamResolvedUnlisten: UnlistenFn | null = null;
+
+/**
+ * Multiplexes all active LLM stream turns through ONE singleton `'llm-stream'`
+ * window listener routed in O(1) by `requestId`. Attaches on first active turn
+ * and detaches synchronously when the last subscriber leaves.
+ */
+async function subscribeLlmStream(
+  requestId: string,
+  handler: LlmStreamSubscriber,
+): Promise<() => void> {
+  llmStreamSubscribers.set(requestId, handler);
+  if (!llmStreamListening) {
+    const promise = listen<ChatStreamEventDto>('llm-stream', (event) => {
+      const target = llmStreamSubscribers.get(event.payload.requestId);
+      target?.(event.payload);
+    }).then((unlistenFn) => {
+      if (llmStreamListening === promise) {
+        llmStreamResolvedUnlisten = unlistenFn;
+      } else {
+        unlistenFn();
+      }
+      return unlistenFn;
+    }).catch((err: unknown) => {
+      if (llmStreamListening === promise) {
+        llmStreamListening = null;
+        llmStreamResolvedUnlisten = null;
+      }
+      throw err;
+    });
+    llmStreamListening = promise;
+  }
+
+  try {
+    await llmStreamListening;
+  } catch (err) {
+    llmStreamSubscribers.delete(requestId);
+    throw err;
+  }
+
+  let active = true;
+  return () => {
+    if (!active) return;
+    active = false;
+    llmStreamSubscribers.delete(requestId);
+    if (llmStreamSubscribers.size > 0) return;
+    if (llmStreamResolvedUnlisten) {
+      const fn = llmStreamResolvedUnlisten;
+      llmStreamResolvedUnlisten = null;
+      llmStreamListening = null;
+      fn();
+    } else if (llmStreamListening) {
+      const pending = llmStreamListening;
+      llmStreamListening = null;
+      void pending.then((fn) => fn()).catch(() => {});
+    }
+  };
+}
 
 function getCachedConversations(queryClient: QueryClient): Conversation[] {
   const { selectedSpaceId, filterMode, searchQuery } = conversationUiStore.getState();
@@ -193,23 +257,50 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
 
     let unlisten: (() => void) | undefined;
     let pendingStreamParts: ReplyPiece[] = [];
-    const flushStreamContent = () => {
+    let pendingSteps: TurnStep[] = [];
+    let pendingRetrieval: RetrievalTrace | null = null;
+    const flushStreamUpdates = () => {
       const parts = pendingStreamParts;
+      const steps = pendingSteps;
+      const retrieval = pendingRetrieval;
       pendingStreamParts = [];
-      if (parts.length === 0 || lifecycleCancelled) return;
+      pendingSteps = [];
+      pendingRetrieval = null;
+      if ((parts.length === 0 && steps.length === 0 && retrieval === null) || lifecycleCancelled) return;
       conversationUiStore.setState(current => {
-        const optimisticMessages = new Map(current.optimisticMessages);
-        const existing = optimisticMessages.get(assistantTempId);
-        if (!existing) return current;
-        optimisticMessages.set(assistantTempId, {
-          ...existing,
-          content: existing.content + parts.map(writtenOf).join(''),
-          reply: extendReply(existing.reply ?? [], parts),
-        });
-        return { optimisticMessages };
+        const patch: Partial<typeof current> = {};
+        if (parts.length > 0) {
+          const existing = current.optimisticMessages.get(assistantTempId);
+          if (existing) {
+            const optimisticMessages = new Map(current.optimisticMessages);
+            optimisticMessages.set(assistantTempId, {
+              ...existing,
+              content: existing.content + parts.map(writtenOf).join(''),
+              reply: extendReply(existing.reply ?? [], parts),
+            });
+            patch.optimisticMessages = optimisticMessages;
+          }
+        }
+        if (steps.length > 0) {
+          const liveSteps = new Map(current.liveSteps);
+          let nextSteps = liveSteps.get(requestConversationId);
+          for (const step of steps) {
+            nextSteps = mergeStep(nextSteps, step);
+          }
+          if (nextSteps) {
+            liveSteps.set(requestConversationId, nextSteps);
+            patch.liveSteps = liveSteps;
+          }
+        }
+        if (retrieval !== null) {
+          const liveRetrieval = new Map(current.liveRetrieval);
+          liveRetrieval.set(requestConversationId, retrieval);
+          patch.liveRetrieval = liveRetrieval;
+        }
+        return Object.keys(patch).length > 0 ? patch : current;
       });
     };
-    const streamBatcher = createFrameBatcher(flushStreamContent, 100, STREAM_COMMIT_INTERVAL_MS);
+    const streamBatcher = createFrameBatcher(flushStreamUpdates, 100, STREAM_COMMIT_INTERVAL_MS);
     // The answer returns before its cited pages are captured and before its
     // grounding check finishes; both arrive on this same channel afterwards.
     // The listener stays up for them after the turn settles, and only for them.
@@ -227,6 +318,8 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
     const disposeResources = () => {
       disposed = true;
       pendingStreamParts = [];
+      pendingSteps = [];
+      pendingRetrieval = null;
       streamBatcher.cancel();
       if (verificationTimer) clearTimeout(verificationTimer);
       unlisten?.();
@@ -244,10 +337,10 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
     };
     unregisterLifecycle = lifecycle.register(requestConversationId, cancelLifecycle);
     try {
-      unlisten = await listen<ChatStreamEventDto>('llm-stream', event => {
+      unlisten = await subscribeLlmStream(requestId, payload => {
         if (disposed) return;
         applyTurnStreamPayload({
-          payload: event.payload,
+          payload,
           requestId,
           requestConversationId,
           assistantTempId,
@@ -258,9 +351,16 @@ export function useConversationTurnLifecycle({ queryClient, invalidateLists, add
             pendingStreamParts.push(part);
             streamBatcher.schedule();
           },
+          enqueueStep: step => {
+            pendingSteps.push(step);
+            streamBatcher.schedule();
+          },
+          enqueueRetrieval: retrieval => {
+            pendingRetrieval = retrieval;
+            streamBatcher.schedule();
+          },
           resetParts: () => {
             pendingStreamParts = [];
-            streamBatcher.cancel();
           },
           stopListening,
         });

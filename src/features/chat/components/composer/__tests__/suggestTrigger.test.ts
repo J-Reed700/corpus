@@ -22,13 +22,22 @@ describe('the composer trigger', () => {
     expect(readTrigger('/deep learning', 14)).toBeNull();
   });
 
-  it('opens on an at-sign and reads the file name being typed', () => {
+  it('opens on an at-sign and reads multi-word document titles up to punctuation', () => {
     expect(readTrigger('Compare @halv', 13)).toEqual({
       kind: 'mention',
       query: 'halv',
       start: 8,
       end: 13,
     });
+    expect(readTrigger('Compare @Annual Report 2026', 27)).toEqual({
+      kind: 'mention',
+      query: 'Annual Report 2026',
+      start: 8,
+      end: 27,
+    });
+    expect(readTrigger('Compare @Annual Report,', 23)).toBeNull();
+    expect(readTrigger('Compare @ foo', 13)).toBeNull();
+    expect(readTrigger('Compare @Annual  next', 21)).toBeNull();
   });
 
   it('answers for the caret, not for the end of the text', () => {

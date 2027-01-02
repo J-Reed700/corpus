@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 
 import { anchoredCardDetails, CitationCard, isWebSource } from '@/features/reading/citations';
@@ -43,7 +42,6 @@ export function SourceCitations({
   onViewSource,
 }: SourceCitationsProps) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const prefersReducedMotion = useReducedMotion();
 
   const groupedSources = useMemo<GroupedSourceEntry[]>(() => {
     const normalizeExcerpt = (value?: string): string | null => {
@@ -186,16 +184,14 @@ export function SourceCitations({
         <span>{summaryText}</span>
       </button>
 
-      <AnimatePresence initial={false}>
+      <div
+        className={`grid transition-[grid-template-rows,opacity] duration-base ease-out motion-reduce:transition-none ${
+          isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+        }`}
+        aria-hidden={!isExpanded}
+      >
+        <div className="min-h-0 overflow-hidden">
       {isExpanded && (
-        <motion.div
-          key="source-citations-expand"
-          initial={prefersReducedMotion ? false : { height: 0, opacity: 0 }}
-          animate={{ height: 'auto', opacity: 1 }}
-          exit={prefersReducedMotion ? undefined : { height: 0, opacity: 0 }}
-          transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-          style={{ overflow: 'hidden' }}
-        >
         <ul className="mt-3 space-y-4">
           {groupedSources.map((group, idx) => {
             const source = group.primarySource;
@@ -316,9 +312,9 @@ export function SourceCitations({
             );
           })}
         </ul>
-        </motion.div>
       )}
-      </AnimatePresence>
+        </div>
+      </div>
     </div>
   );
 }

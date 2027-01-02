@@ -92,9 +92,27 @@ describe('the file list', () => {
     expect(screen.getByRole('button', { name: 'src/main.rs, modified, viewed' })).toBeInTheDocument();
   });
 
-  it('shows a file at the top level by its name alone', () => {
+  it('shows a file at the top level by its name alone (with micro-stats when non-zero)', () => {
     render(railOf({ files: FILES, focusedPath: null, onSelect: vi.fn() }));
-    expect(screen.getByRole('button', { name: /README\.md/ })).toHaveTextContent(/^D?README\.md$/);
+    const readme = screen.getByRole('button', { name: /README\.md/ });
+    expect(readme).toHaveTextContent('README.md');
+    expect(readme).not.toHaveTextContent(/\//);
+  });
+
+  it('switches between flat list and collapsible directory tree, and supports roving ArrowUp/ArrowDown nav', async () => {
+    const user = userEvent.setup();
+    render(railOf({ files: FILES, focusedPath: 'src/main.rs', onSelect: vi.fn() }));
+    const mainBtn = screen.getByRole('button', { name: /src\/main\.rs/ });
+    mainBtn.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('button', { name: /src\/new\.rs/ })).toHaveFocus();
+
+    await user.click(screen.getByRole('tab', { name: 'Directory tree' }));
+    const srcFolder = screen.getByRole('treeitem', { name: /src/ });
+    expect(srcFolder).toHaveAttribute('aria-expanded', 'true');
+    await user.click(srcFolder);
+    expect(srcFolder).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: /src\/main\.rs/ })).toBeNull();
   });
 
   it('marks the focused file, and only it', () => {
@@ -131,9 +149,10 @@ describe('discussions in the file list', () => {
     expect(screen.getByRole('button', { name: 'src/c.rs, modified, 1 open discussion' })).toHaveTextContent('1');
   });
 
-  it('shows no count for a file with none open', () => {
+  it('shows no discussion count for a file with none open', () => {
     render(railOf({ files, focusedPath: null, onSelect: vi.fn() }));
-    expect(screen.getByRole('button', { name: 'src/b.rs, modified' })).not.toHaveTextContent(/\d/);
+    const b = screen.getByRole('button', { name: 'src/b.rs, modified' });
+    expect(within(b).queryByTitle(/open discussion/)).toBeNull();
   });
 
   it('puts the count with the file’s other marks', () => {

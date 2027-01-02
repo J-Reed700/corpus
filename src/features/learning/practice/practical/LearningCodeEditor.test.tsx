@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { LearningCodeEditor } from '@/features/learning/practice/practical/LearningCodeEditor';
+import { diagnosticsForFile, parseStderrDiagnostics } from '@/features/learning/practice/practical/stderrDiagnostics';
 
 function editorElement() {
   return document.querySelector<HTMLElement>('.cm-content[contenteditable="true"]');
@@ -147,12 +148,61 @@ describe('LearningCodeEditor', () => {
     render(<LearningCodeEditor path="lesson.cs" value='Console.WriteLine("hello");' onChange={onChange} onRunShortcut={onRunShortcut} />);
 
     await user.click(screen.getByRole('button', { name: 'Find in code' }));
-    expect(screen.getByRole('textbox', { name: 'Find' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Find/i })).toBeInTheDocument();
     expect(screen.getByText('C#')).toBeInTheDocument();
 
     editorElement()?.focus();
     await user.keyboard('{Control>}{Enter}{/Control}');
     expect(onRunShortcut).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders @codemirror/lint diagnostics and clickable jump-to-line error pills', async () => {
+    const user = userEvent.setup();
+    const stderr = `Traceback (most recent call last):
+  File "main.py", line 2, in <module>
+    x = 1 / 0
+ZeroDivisionError: division by zero`;
+    const parsed = parseStderrDiagnostics(stderr);
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]).toMatchObject({ file: 'main.py', line: 2, severity: 'error', source: 'python' });
+
+    render(
+      <LearningCodeEditor
+        path="src/main.py"
+        value={'def run():\n    return 1 / 0\n'}
+        onChange={vi.fn()}
+        diagnostics={parsed}
+      />,
+    );
+
+    const pill = screen.getByRole('button', { name: /L2.*ZeroDivisionError: division by zero/ });
+    expect(pill).toBeVisible();
+    await user.click(pill);
+    const editor = editorElement();
+    expect(editor).toBeInTheDocument();
+    const view = EditorView.findFromDOM(editor!);
+    expect(view?.state.doc.lineAt(view.state.selection.main.head).number).toBe(2);
+  });
+});
+
+describe('stderrDiagnostics parser', () => {
+  it('parses Python, Node/TypeScript, and Rust compiler tracebacks', () => {
+    const rust = `error[E0382]: borrow of moved value: \`x\`
+ --> src/main.rs:14:9
+  |
+14 |     println!("{}", x);`;
+    expect(parseStderrDiagnostics(rust)).toEqual([
+      expect.objectContaining({ file: 'src/main.rs', line: 14, column: 9, severity: 'error', source: 'rust' }),
+    ]);
+
+    const node = `TypeError: Cannot read properties of undefined (reading 'id')
+    at handler (/workspace/app.js:8:12)`;
+    expect(parseStderrDiagnostics(node)).toEqual([
+      expect.objectContaining({ file: '/workspace/app.js', line: 8, column: 12, severity: 'error', source: 'node' }),
+    ]);
+
+    const matched = diagnosticsForFile(parseStderrDiagnostics(node), 'app.js');
+    expect(matched).toHaveLength(1);
   });
 });
 

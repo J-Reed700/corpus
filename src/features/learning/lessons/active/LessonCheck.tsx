@@ -66,7 +66,7 @@ export function LessonCheck({ programId, lessonId, lessonTitle, section, section
         />
         {!revealed && (
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <Button variant="outline" type="button" disabled={!answer.trim()} onClick={reveal} className="studio-button studio-button-primary disabled:opacity-50">
+            <Button type="button" disabled={!answer.trim()} onClick={reveal}>
               <Eye size={14} /> Check my thinking
             </Button>
             <button type="button" onClick={reveal} className="text-xs text-text-secondary underline underline-offset-2 hover:text-text-primary">

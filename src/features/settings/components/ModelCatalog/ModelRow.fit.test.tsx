@@ -70,4 +70,10 @@ describe('ModelRow fit label', () => {
     expect(screen.queryByText('Memory estimate unavailable')).not.toBeInTheDocument();
   });
 
+  it('surfaces the RAM fit bar and estimated tok/s directly on the row', () => {
+    render(<ModelRow model={row(verdict('fits'))} {...rowProps} />);
+    expect(screen.getByRole('progressbar', { name: 'Qwen 3.5 9B memory fit' })).toHaveAttribute('aria-valuenow', '70');
+    expect(screen.getByText('11.2 / 16 GB')).toBeInTheDocument();
+    expect(screen.getByText(/~\d+ tok\/s/)).toBeInTheDocument();
+  });
 });

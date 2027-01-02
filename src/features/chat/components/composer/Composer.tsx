@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 
 import * as Popover from '@radix-ui/react-popover';
-import { ArrowUp, ChevronDown, Library, Loader2, Paperclip, Settings2, Square } from 'lucide-react';
+import { ArrowUp, ChevronDown, Clock, Library, Loader2, Paperclip, Settings2, Square, X } from 'lucide-react';
 
 import { ChatDropStaging } from '@/features/chat/components/ChatDropStaging';
 import { ChatModelNotice, type ChatModelNoticeProps } from '@/features/chat/components/ChatModelNotice';
@@ -13,7 +13,7 @@ import { ComposerControls } from '@/features/chat/components/ComposerControls';
 import type { AttachmentImport } from '@/features/chat/hooks/useAttachmentImport';
 import type { ComposerState } from '@/features/chat/hooks/useComposer';
 import { SpacePickerPopover } from '@/features/spaces';
-import { useVoiceConversation, VOICE_STATUS, VoiceButton } from '@/features/voice';
+import { useVoiceConversation, VOICE_STATUS, VoiceButton, VoiceTranscriptPill } from '@/features/voice';
 import { isUnavailableChatModel } from '@/utils/chat/chatModelSelection';
 import { handleAsyncEvent } from '@/utils/ui/promiseHandlers';
 
@@ -30,6 +30,8 @@ interface ComposerProps {
   chips?: ReactNode;
   /** The space this chat searches, shown when there is a choice to make. */
   space: { id: string | null; name: string | null; onChange: (_spaceId: string, _spaceName: string) => void } | null;
+  /** Optional ref to open the space picker from `/space`. */
+  spaceTriggerRef?: RefObject<HTMLButtonElement | null>;
   /** This chat's model: what answers it, and the picker that changes it for this chat only. */
   model: ChatModelButtonProps;
   isSending: boolean;
@@ -53,6 +55,7 @@ export function Composer({
   notice,
   chips,
   space,
+  spaceTriggerRef,
   model,
   isSending,
   isCompacting,
@@ -81,6 +84,7 @@ export function Composer({
     ? answering.label
     : null;
   const isAttaching = Boolean(composer.isImportingAttachments || attachments.isImporting);
+  const queuedMessages = composer.queuedMessages ?? [];
   const hasActiveStatus = voice.phase !== 'off' || isAttaching || isSending || isCompacting;
 
   return (
@@ -100,10 +104,63 @@ export function Composer({
       <ChatModelNotice {...modelNotice} />
       {notice}
 
+      {queuedMessages.length > 0 && (
+        <div
+          aria-label="Queued follow-up messages"
+          className="chat-column mx-auto w-full px-3 pb-1.5 @md:px-6"
+        >
+          <div className="flex flex-col gap-1 rounded-xl border border-border-subtle bg-surface-sunken/70 px-3 py-2 text-xs">
+            <div className="flex items-center justify-between gap-2 text-xxs text-text-muted">
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <Clock className="h-3 w-3 text-accent" aria-hidden="true" />
+                <span>
+                  {queuedMessages.length === 1
+                    ? 'Queued follow-up · sends when reply finishes'
+                    : `${queuedMessages.length} queued follow-ups`}
+                </span>
+              </span>
+              {queuedMessages.length > 1 && composer.clearQueuedMessages && (
+                <button
+                  type="button"
+                  onClick={composer.clearQueuedMessages}
+                  className="text-text-muted transition-colors duration-fast hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Clear all
+                </button>
+              )}
+            </div>
+            {queuedMessages.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-2 rounded-md border border-border-subtle bg-surface px-2.5 py-1 text-text-primary"
+              >
+                <span className="min-w-0 flex-1 truncate">{item.text}</span>
+                {composer.removeQueuedMessage && (
+                  <button
+                    type="button"
+                    onClick={() => composer.removeQueuedMessage(item.id)}
+                    aria-label={`Cancel queued message: ${item.text}`}
+                    title="Cancel queued message"
+                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-text-muted transition-colors duration-fast hover:bg-surface-raised hover:text-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <form onSubmit={handleAsyncEvent(composer.handleSubmit)} className="chat-column mx-auto w-full px-3 pb-3 pt-1 @md:px-6 @md:pb-5">
         {/* One object: the page you write on, with its tools along the bottom edge. */}
-        <div className="rounded-[18px] border border-border-default bg-surface shadow-md transition-[border-color,box-shadow] duration-base focus-within:border-accent/50 focus-within:shadow-[0_0_0_3px_hsl(var(--accent)/0.10),var(--shadow-md)]">
+        <div className="rounded-[18px] border border-border-default bg-surface shadow-sm transition-[border-color] duration-base focus-within:border-ring focus-within:outline focus-within:outline-1 focus-within:outline-ring">
           {chips}
+          <VoiceTranscriptPill
+            phase={voice.phase}
+            audioLevel={voice.audioLevel}
+            transcript={voice.interimTranscript}
+          />
           <FocusChips
             documents={focusDocuments}
             onRemove={(documentId) =>
@@ -122,12 +179,13 @@ export function Composer({
                 setInput(e.target.value);
                 suggest.syncCaret(e.target);
               }}
+              onPaste={(e) => composer.handlePaste?.(e)}
               onKeyDown={composer.handleKeyDown}
               onKeyUp={(e) => suggest.syncCaret(e.currentTarget)}
               onClick={(e) => suggest.syncCaret(e.currentTarget)}
               onFocus={() => suggest.setFocused(true)}
               onBlur={() => suggest.setFocused(false)}
-              disabled={isAttaching}
+              aria-busy={isAttaching || undefined}
               placeholder={placeholder}
               rows={1}
               aria-label="Message composer"
@@ -137,7 +195,7 @@ export function Composer({
               aria-activedescendant={
                 suggest.isOpen ? `${SUGGEST_LIST_ID}-${suggest.activeIndex}` : undefined
               }
-              className="block w-full resize-none bg-transparent px-4 pb-1 pt-3.5 font-sans text-md leading-[1.55] text-[hsl(var(--text-primary))] placeholder:text-[hsl(var(--text-muted))] focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50"
+              className="block w-full resize-none bg-transparent px-4 pb-1 pt-3.5 font-sans text-md leading-[1.55] text-[hsl(var(--text-primary))] placeholder:text-[hsl(var(--text-muted))] focus:outline-hidden"
               style={{ minHeight: '44px', maxHeight: '240px' }}
             />
 
@@ -230,6 +288,7 @@ export function Composer({
                 onSelect={space.onChange}
               >
                 <button
+                  ref={spaceTriggerRef}
                   type="button"
                   title="The documents this chat searches"
                   aria-label={`${focusLabel ?? `Searching ${space.name}`}. Change space`}
@@ -289,20 +348,33 @@ export function Composer({
                         : ''}
             </span>
 
-            <VoiceButton phase={voice.phase} onToggle={voice.toggle} />
+            <VoiceButton phase={voice.phase} audioLevel={voice.audioLevel} onToggle={voice.toggle} />
 
-            {/* Send / Stop */}
+            {/* Send / Queue / Stop */}
             {isSending ? (
-              <button
-                key="stop"
-                type="button"
-                onClick={onCancel}
-                aria-label="Stop generating response"
-                title="Stop"
-                className="pressable inline-flex h-8 w-8 items-center justify-center rounded-full bg-action text-action-fg shadow-action transition-[background-color,scale,opacity] duration-fast hover:bg-action-hover"
-              >
-                <Square className="h-3 w-3 fill-current" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                {input.trim() && !isChatUnavailable && !isCompacting && (
+                  <button
+                    key="queue"
+                    type="submit"
+                    aria-label="Queue follow-up message"
+                    title="Queue follow-up · Enter"
+                    className="pressable inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-default bg-surface text-text-primary transition-[background-color,border-color,scale] duration-fast hover:border-border-strong hover:bg-surface-raised"
+                  >
+                    <ArrowUp className="h-4 w-4" strokeWidth={2.2} />
+                  </button>
+                )}
+                <button
+                  key="stop"
+                  type="button"
+                  onClick={onCancel}
+                  aria-label="Stop generating response"
+                  title="Stop"
+                  className="pressable inline-flex h-8 w-8 items-center justify-center rounded-full bg-action text-action-fg shadow-action transition-[background-color,scale,opacity] duration-fast hover:bg-action-hover"
+                >
+                  <Square className="h-3 w-3 fill-current" />
+                </button>
+              </div>
             ) : isAttaching ? (
               <button
                 key="cancel-attaching"

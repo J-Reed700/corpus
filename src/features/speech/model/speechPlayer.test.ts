@@ -28,6 +28,9 @@ class FakeOutput {
   suspend = vi.fn(async () => {
     this.state = 'suspended';
   });
+  close = vi.fn(async () => {
+    this.state = 'closed';
+  });
   createBuffer(_channels: number, length: number, sampleRate: number) {
     return { duration: length / sampleRate, copyToChannel: vi.fn() } as unknown as AudioBuffer;
   }
@@ -263,5 +266,49 @@ describe('decodeClip', () => {
     expect(output.resume).not.toHaveBeenCalled();
     expect(output.nodes[0].disconnect).toHaveBeenCalledTimes(1);
     expect(output.nodes[0].buffer).toBeNull();
+  });
+
+  it('closes the AudioContext after the idle period and recreates it on the next play', async () => {
+    vi.useFakeTimers();
+    try {
+      const outputs: FakeOutput[] = [];
+      const player = new SpeechPlayer(() => {
+        const next = new FakeOutput();
+        outputs.push(next);
+        return next as unknown as AudioOutput;
+      }, 1000);
+
+      await player.play('first', ['one'], async () => clip(1));
+      outputs[0]!.nodes[0]!.onended?.();
+      expect(outputs[0]!.close).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(1000);
+      expect(outputs[0]!.close).toHaveBeenCalledTimes(1);
+
+      await player.play('second', ['two'], async () => clip(1));
+      expect(outputs).toHaveLength(2);
+      expect(outputs[1]!.resume).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('aborts the lead-buffer wait immediately when stop() is called', async () => {
+    vi.useFakeTimers();
+    try {
+      const { player } = setup();
+      const synthesize = vi.fn(async () => clip(25));
+      const playing = player.play('long', ['first', 'second'], synthesize);
+
+      // Wait for first clip (25s > LEAD_SECONDS=20s) to enter the sleep loop.
+      await vi.waitFor(() => expect(synthesize).toHaveBeenCalledTimes(1));
+
+      // Stopping must settle `playing` immediately without advancing the 500ms timer.
+      player.stop('long');
+      await expect(playing).resolves.toBeUndefined();
+      expect(synthesize).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

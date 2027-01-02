@@ -449,4 +449,28 @@ describe('MemoryWorkspace', () => {
       'Accepted 2 proposals from your devices', { message: expect.stringContaining('1 proposal could not be accepted') },
     ));
   });
+
+  it('supports j and k keyboard navigation across visible memories', async () => {
+    const items = [
+      memory({ id: 'm1', label: 'First fact' }),
+      memory({ id: 'm2', label: 'Second fact' }),
+    ];
+    const { api } = renderWorkspace({
+      memoryListCatalog: catalogOf(items),
+      memoryGetDetail: vi.fn(async (id: string) => ({
+        ok: true as const,
+        data: { item: items.find((item) => item.id === id) ?? items[0], revisions: [] },
+      })) as never,
+    });
+    await screen.findByText('First fact');
+
+    fireEvent.keyDown(window, { key: 'j' });
+    await waitFor(() => expect(api.memoryGetDetail).toHaveBeenCalledWith('m1'));
+
+    fireEvent.keyDown(window, { key: 'j' });
+    await waitFor(() => expect(api.memoryGetDetail).toHaveBeenCalledWith('m2'));
+
+    fireEvent.keyDown(window, { key: 'k' });
+    await waitFor(() => expect(api.memoryGetDetail).toHaveBeenLastCalledWith('m1'));
+  });
 });

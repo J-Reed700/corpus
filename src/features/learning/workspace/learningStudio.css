@@ -33,7 +33,7 @@
 }
 .studio-library-header h1 {
   font-family: var(--font-sans);
-  font-size: clamp(24px, 2.4vw, 30px);
+  font-size: var(--text-2xl);
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.025em;
@@ -369,9 +369,9 @@
   box-shadow: var(--shadow-control);
 }
 .studio-course-title-input:focus {
-  outline: none;
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
   border-color: hsl(var(--accent));
-  box-shadow: 0 0 0 2px hsl(var(--ring) / 0.2);
 }
 .studio-course-progress {
   display: inline-flex;
@@ -658,9 +658,9 @@
 }
 .studio-lesson-heading {
   font-family: var(--font-serif);
-  font-size: clamp(24px, 2.4vw, 32px);
+  font-size: 1.75rem;
   font-weight: 500;
-  line-height: 1.18;
+  line-height: 1.2;
   letter-spacing: -0.02em;
   color: hsl(var(--text-primary));
   max-width: 780px;
@@ -830,9 +830,9 @@
   resize: vertical;
 }
 .studio-margin-notebook textarea:focus {
-  outline: none;
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
   border-color: hsl(var(--accent) / 0.6);
-  box-shadow: 0 0 0 2px hsl(var(--ring) / 0.2);
 }
 .studio-margin-notebook textarea::placeholder { color: hsl(var(--text-muted)); }
 .studio-note-status {
@@ -945,4 +945,81 @@
   .studio-lesson-reading { padding-right: 0; }
   .studio-lesson-margin { padding: 20px 0; border: 0; }
   .studio-margin-sticky { position: static; }
+}
+
+/* Tactile 150ms compositor-only causal transitions for retrieval practice */
+@keyframes studioCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes studioCardReveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes studioEdgeDanger {
+  0% {
+    opacity: 0.72;
+    transform: translateX(-8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.studio-card-stage {
+  animation: studioCardEnter 150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+}
+
+.studio-card-reveal {
+  animation: studioCardReveal 150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+}
+
+.studio-edge-pulse-danger {
+  animation: studioEdgeDanger 150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+}
+
+.studio-edge-pulse-success {
+  animation: studioCardEnter 150ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1)) both;
+}
+
+/* CodeContrast @codemirror/merge side-by-side styling */
+.studio-code-contrast__merge .cm-mergeView,
+.studio-code-contrast__merge .cm-mergeViewEditors {
+  height: 100%;
+}
+
+.studio-code-contrast__merge .cm-mergeViewEditor {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+}
+
+.studio-code-contrast__merge .cm-mergeViewEditor .cm-editor {
+  flex: 1;
+  min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-card-stage,
+  .studio-card-reveal,
+  .studio-edge-pulse-danger,
+  .studio-edge-pulse-success {
+    animation: none;
+  }
 }

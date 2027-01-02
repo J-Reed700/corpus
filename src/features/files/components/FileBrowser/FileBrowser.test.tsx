@@ -4,7 +4,9 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 
+import { ApiProvider } from '@/contexts/ApiContext';
 import VaultAPI from '@/lib/api/api';
+import { createTestApi } from '@/tests/helpers/apiClient';
 import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import { FileBrowser } from './FileBrowser';
@@ -27,6 +29,10 @@ const h = vi.hoisted(() => ({
   savedSearchDialog: {} as Record<string, any>,
   paletteArgs: {} as Props,
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
+  nativeFileDrop: null as null | {
+    onDraggingChange: (dragging: boolean) => void;
+    onPathsDropped: (paths: string[]) => void;
+  },
   corpusSources: {
     data: { sources: [] as unknown[], providerErrors: [] as Array<{ provider: string; message: string }> } as
       | { sources: unknown[]; providerErrors: Array<{ provider: string; message: string }> }
@@ -60,6 +66,14 @@ vi.mock('@/features/corpus', async (importOriginal) => {
 });
 vi.mock('./CorpusBrowserView', () => ({ CorpusBrowserView: stub('CorpusBrowserView') }));
 vi.mock('@/features/files/hooks/useLibraryDocumentsQuery', () => ({ useLibraryDocumentsQuery: () => h.query }));
+vi.mock('@/features/files/hooks/useNativeFileDrop', () => ({
+  useNativeFileDrop: (opts: {
+    onDraggingChange: (dragging: boolean) => void;
+    onPathsDropped: (paths: string[]) => void;
+  }) => {
+    h.nativeFileDrop = opts;
+  },
+}));
 vi.mock('@/features/files/stores/fileBrowserStore', () => ({
   useFileBrowserStore: (selector: (state: unknown) => unknown) => selector(h.store),
 }));
@@ -153,6 +167,7 @@ describe('FileBrowser', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     h.props = {};
+    h.nativeFileDrop = null;
     h.query = {
       documents: docs,
       filteredDocuments: docs,
@@ -225,11 +240,47 @@ describe('FileBrowser', () => {
     await waitFor(() => expect(h.query.refreshFiles).toHaveBeenCalled());
   });
 
-  it('hides and shows the rail', () => {
+  it('hides and shows the rail via button and Cmd/Ctrl+\\ shortcut', () => {
     render(<FileBrowser />);
     expect(screen.getByTestId('LibraryRail')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Toggle rail' }));
     expect(screen.queryByTestId('LibraryRail')).not.toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: '\\', metaKey: true });
+    expect(screen.getByTestId('LibraryRail')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: '\\', ctrlKey: true });
+    expect(screen.queryByTestId('LibraryRail')).not.toBeInTheDocument();
+  });
+
+  it('shows a drop overlay on native drag and imports dropped files', async () => {
+    const batchFileImport = vi.fn().mockResolvedValue({ ok: true, data: 'job-1' });
+    render(
+      <ApiProvider client={createTestApi({ batchFileImport })}>
+        <FileBrowser />
+      </ApiProvider>,
+    );
+    expect(h.nativeFileDrop).not.toBeNull();
+
+    act(() => {
+      h.nativeFileDrop?.onDraggingChange(true);
+    });
+    expect(screen.getByText('Drop files to add to Library')).toBeInTheDocument();
+
+    act(() => {
+      h.nativeFileDrop?.onDraggingChange(false);
+    });
+    expect(screen.queryByText('Drop files to add to Library')).not.toBeInTheDocument();
+
+    await act(async () => {
+      h.nativeFileDrop?.onPathsDropped(['/Users/ada/notes/paper.pdf']);
+    });
+    expect(batchFileImport).toHaveBeenCalledWith(['/Users/ada/notes/paper.pdf']);
+    await waitFor(() => {
+      expect(h.toast.success).toHaveBeenCalledWith(
+        'Importing 1 file',
+        expect.objectContaining({ message: expect.any(String) }),
+      );
+    });
   });
 
   it('reports collections that failed to load and retries', () => {

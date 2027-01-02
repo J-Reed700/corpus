@@ -21,7 +21,14 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/primitives/dialog';
+import { Input } from '@/components/ui/input';
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from '@/components/ui/primitives/alert-dialog';
+import { Button } from '@/components/ui/primitives/button';
 import { sanitizeFileName } from '@/utils/formatting/sanitize';
 import { handleAsyncEvent, voidAsync } from '@/utils/ui/promiseHandlers';
 
@@ -136,20 +143,19 @@ export function ConfirmDialog({
     return () => window.removeEventListener('keydown', listener);
   }, [isOpen]);
 
-  const confirmButtonClass =
+  const confirmVariant =
     variant === 'danger'
-      ? 'bg-danger text-accent-fg shadow-action hover:opacity-90'
+      ? 'destructive'
       : variant === 'warning'
-        ? 'bg-warning text-accent-fg shadow-action hover:opacity-90'
-        : 'bg-action text-action-fg shadow-action hover:bg-action-hover';
+        ? 'warning'
+        : 'default';
 
   return (
-    <Dialog
+    <AlertDialog
       open={isOpen}
       onOpenChange={(open) => { if (!open && (!pendingRef.current || allowCancelWhileLoading)) onCancel(); }}
     >
-      <DialogContent
-        hideClose
+      <AlertDialogContent
         className="block w-full max-w-sm rounded-2xl border border-border-default bg-surface-overlay p-5 shadow-lg"
         // Focus the cancel button by default (safer).
         onOpenAutoFocus={(event) => { event.preventDefault(); cancelButtonRef.current?.focus(); }}
@@ -163,12 +169,12 @@ export function ConfirmDialog({
         }}
         onEscapeKeyDown={(event) => event.preventDefault()}
       >
-        <DialogTitle asChild>
+        <AlertDialogTitle asChild>
           <h2 className="font-sans text-base font-semibold tracking-[-0.015em] text-text-primary">{title}</h2>
-        </DialogTitle>
-        <DialogDescription asChild>
+        </AlertDialogTitle>
+        <AlertDialogDescription asChild>
           <p className="mt-2 text-sm text-text-secondary">{message}</p>
-        </DialogDescription>
+        </AlertDialogDescription>
         {error && <p role="alert" className="mt-2 text-sm text-danger-fg">{error}</p>}
         {details && <p className="mt-1 text-xs text-text-muted">{details}</p>}
 
@@ -177,12 +183,12 @@ export function ConfirmDialog({
             <label htmlFor="confirm-text" className="block text-xs text-text-secondary">
               Type <span className="font-mono text-text-primary">{requireConfirmation}</span> to confirm
             </label>
-            <input
+            <Input
               id="confirm-text"
               type="text"
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
-              className="mt-1.5 h-8 w-full rounded-sm border border-border-default bg-bg px-2.5 text-sm text-text-primary outline-hidden transition-colors duration-fast focus:border-accent"
+              className="mt-1.5 bg-bg"
               placeholder={requireConfirmation}
               disabled={isLoading}
               autoComplete="off"
@@ -191,21 +197,21 @@ export function ConfirmDialog({
         )}
 
         <div className="mt-6 flex items-center justify-end gap-2">
-          <button
+          <Button
             ref={cancelButtonRef}
             type="button"
+            variant="ghost"
             onClick={onCancel}
             disabled={isLoading && !allowCancelWhileLoading}
-            className="inline-flex h-8 items-center rounded-md px-3 text-sm text-text-secondary transition-colors duration-fast hover:bg-surface hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50"
           >
             {cancelLabel}
-          </button>
-          <button
+          </Button>
+          <Button
             ref={confirmButtonRef}
             type="button"
+            variant={confirmVariant}
             onClick={handleAsyncEvent(handleConfirm)}
             disabled={!canConfirm}
-            className={`inline-flex h-8 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors duration-fast disabled:cursor-not-allowed disabled:opacity-50 ${confirmButtonClass}`}
           >
             {isLoading ? (
               <ButtonLoading>{confirmLabel}</ButtonLoading>
@@ -215,10 +221,10 @@ export function ConfirmDialog({
                 {!requireConfirmation && <kbd className="font-mono text-xxs font-normal">⌘↵</kbd>}
               </>
             )}
-          </button>
+          </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 

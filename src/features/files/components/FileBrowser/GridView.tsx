@@ -89,9 +89,18 @@ export const GridView = memo(({ onFileOpen, onContextMenu, onAddFolder }: GridVi
 
   const rowCount = Math.ceil(documents.length / columns);
 
+  const getItemKey = useCallback(
+    (index: number) => {
+      const firstDoc = documents[index * columns];
+      return firstDoc ? `row:${columns}:${firstDoc.id}` : `row:${columns}:${index}`;
+    },
+    [documents, columns],
+  );
+
   const rowVirtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => parentRef.current,
+    getItemKey,
     estimateSize: () => ROW_HEIGHT,
     overscan: 3,
   });

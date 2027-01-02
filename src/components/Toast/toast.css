@@ -22,9 +22,10 @@
   animation: toast-slide-in 200ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 }
 
-/* Sonner-style stacked depth: background toasts nest softly behind the front
-   card at rest and fan out smoothly on hover or keyboard focus. */
+/* Sonner-style stacked depth: background toasts collapse softly behind the
+   front card at rest and fan out smoothly on hover or keyboard focus. */
 .toast-stack {
+  z-index: var(--z-toast, 90);
   width: min(384px, calc(100vw - 32px));
 }
 
@@ -37,19 +38,47 @@
   transform-origin: center top;
 }
 
-.toast-stack[data-stacked="true"]:not(:hover):not(:focus-within) .toast-stack-item[data-toast-index="1"] {
-  transform: scale(0.96) translateY(-6px);
-  opacity: 0.9;
+.toast-stack[data-anchor='bottom'] .toast-stack-item {
+  transform-origin: center bottom;
 }
 
-.toast-stack[data-stacked="true"]:not(:hover):not(:focus-within) .toast-stack-item[data-toast-index="2"] {
-  transform: scale(0.92) translateY(-12px);
-  opacity: 0.78;
+/* Collapsed stacking for top-anchored stacks */
+.toast-stack[data-stacked="true"][data-anchor="top"]:not(:hover):not(:focus-within) .toast-stack-item[data-toast-index="1"] {
+  margin-top: -38px;
+  transform: scale(0.95);
+  opacity: 0.92;
 }
 
-.toast-stack[data-stacked="true"]:not(:hover):not(:focus-within) .toast-stack-item[data-toast-index="3"],
-.toast-stack[data-stacked="true"]:not(:hover):not(:focus-within) .toast-stack-item[data-toast-index="4"] {
-  transform: scale(0.88) translateY(-16px);
+.toast-stack[data-stacked="true"][data-anchor="top"]:not(:hover):not(:focus-within) .toast-stack-item[data-toast-index="2"] {
+  margin-top: -42px;
+  transform: scale(0.9);
+  opacity: 0.8;
+}
+
+.toast-stack[data-stacked="true"][data-anchor="top"]:not(:hover):not(:focus-within) .toast-stack-item[data-toast-index="3"],
+.toast-stack[data-stacked="true"][data-anchor="top"]:not(:hover):not(:focus-within) .toast-stack-item[data-toast-index="4"] {
+  margin-top: -46px;
+  transform: scale(0.85);
+  opacity: 0.62;
+}
+
+/* Collapsed stacking for bottom-anchored stacks */
+.toast-stack[data-stacked="true"][data-anchor="bottom"]:not(:hover):not(:focus-within) .toast-stack-item[data-toast-index="1"] {
+  margin-bottom: -38px;
+  transform: scale(0.95);
+  opacity: 0.92;
+}
+
+.toast-stack[data-stacked="true"][data-anchor="bottom"]:not(:hover):not(:focus-within) .toast-stack-item[data-toast-index="2"] {
+  margin-bottom: -42px;
+  transform: scale(0.9);
+  opacity: 0.8;
+}
+
+.toast-stack[data-stacked="true"][data-anchor="bottom"]:not(:hover):not(:focus-within) .toast-stack-item[data-toast-index="3"],
+.toast-stack[data-stacked="true"][data-anchor="bottom"]:not(:hover):not(:focus-within) .toast-stack-item[data-toast-index="4"] {
+  margin-bottom: -46px;
+  transform: scale(0.85);
   opacity: 0.62;
 }
 
@@ -63,7 +92,8 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-slide-in,
   .toast-progress-bar,
-  .toast-stack-item {
+  .toast-stack-item,
+  .toast-item {
     animation: none;
     transition: none;
   }

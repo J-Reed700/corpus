@@ -158,24 +158,24 @@ export function InlineSpinner({ className = '' }: { className?: string }) {
 export function SkeletonCard() {
   return (
     <div
-      className="bg-[hsl(var(--surface-raised))] rounded-lg border border-[hsl(var(--border-subtle))] p-6 animate-pulse"
+      className="rounded-lg border border-border-subtle bg-surface p-6 animate-pulse"
       aria-hidden="true"
     >
       <div className="space-y-4">
         {/* Title */}
-        <div className="h-6 bg-[hsl(var(--surface-raised))] rounded w-3/4" />
+        <div className="h-6 w-3/4 rounded bg-surface-raised" />
 
         {/* Content lines */}
         <div className="space-y-2">
-          <div className="h-4 bg-[hsl(var(--surface-raised))] rounded w-full" />
-          <div className="h-4 bg-[hsl(var(--surface-raised))] rounded w-5/6" />
-          <div className="h-4 bg-[hsl(var(--surface-raised))] rounded w-4/5" />
+          <div className="h-4 w-full rounded bg-surface-raised" />
+          <div className="h-4 w-5/6 rounded bg-surface-raised" />
+          <div className="h-4 w-4/5 rounded bg-surface-raised" />
         </div>
 
         {/* Footer */}
         <div className="flex gap-3 pt-2">
-          <div className="h-8 bg-[hsl(var(--surface-raised))] rounded w-20" />
-          <div className="h-8 bg-[hsl(var(--surface-raised))] rounded w-20" />
+          <div className="h-8 w-20 rounded bg-surface-raised" />
+          <div className="h-8 w-20 rounded bg-surface-raised" />
         </div>
       </div>
     </div>
@@ -191,15 +191,15 @@ export function SkeletonList({ count = 5 }: { count?: number }) {
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="flex items-center gap-4 p-4 bg-[hsl(var(--surface-raised))] rounded-lg border border-[hsl(var(--border-subtle))] animate-pulse"
+          className="flex items-center gap-4 rounded-lg border border-border-subtle bg-surface p-4 animate-pulse"
         >
           {/* Icon */}
-          <div className="w-10 h-10 bg-[hsl(var(--surface-raised))] rounded" />
+          <div className="h-10 w-10 rounded bg-surface-raised" />
 
           {/* Content */}
           <div className="flex-1 space-y-2">
-            <div className="h-4 bg-[hsl(var(--surface-raised))] rounded w-3/4" />
-            <div className="h-3 bg-[hsl(var(--surface-raised))] rounded w-1/2" />
+            <div className="h-4 w-3/4 rounded bg-surface-raised" />
+            <div className="h-3 w-1/2 rounded bg-surface-raised" />
           </div>
         </div>
       ))}

@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { PenLine } from 'lucide-react';
 
 import { Button } from '@/components/ui/primitives/button';
 import { useLessonAnswerCritique } from '@/features/learning/lessons/active/LessonAnswer';
@@ -13,7 +13,7 @@ export function LessonCritiqueAction() {
   if (!critique) return null;
   return (
     <Button type="button" variant="ghost" size="sm" disabled={!critique.canRequest} onClick={critique.request}>
-      <Sparkles className="text-accent" aria-hidden="true" />
+      <PenLine className="text-accent" aria-hidden="true" />
       {critique.label}
     </Button>
   );

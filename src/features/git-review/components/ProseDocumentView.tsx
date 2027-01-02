@@ -7,6 +7,7 @@ import { TiptapViewer } from '@/components/TiptapEditor';
 import type { ChatFigure } from '@/components/TiptapEditor/extensions/chatImage';
 import { NavigationTabs } from '@/components/ui/controls/NavigationTabs';
 import { cn } from '@/lib/dom/utils';
+import { createObserveElementRect } from '@/utils/ui/virtualizerRect';
 
 import { useVirtualizedBlockReveal } from '../hooks/useVirtualizedBlockReveal';
 import { selectedRange, textLines } from '../model/anchors';
@@ -27,6 +28,7 @@ const NO_BLOCKS: readonly InlineBlock[] = [];
 const NO_PICTURES: readonly ChatFigure[] = [];
 const PAGE_OVERLAP_PX = 48;
 const INITIAL_VIRTUAL_RECT = { width: 760, height: 800 };
+const OBSERVE_VIRTUAL_RECT = createObserveElementRect(INITIAL_VIRTUAL_RECT);
 const VIRTUAL_OVERSCAN = 20;
 
 export interface ProseDocumentViewProps {
@@ -92,29 +94,20 @@ export function ProseDocumentView({
   const fontSizePx = Math.max(13, codePx + 2.5);
   const estimatedRowPx = Math.round(fontSizePx * 1.65);
 
+  const getItemKey = useCallback((index: number) => `${path}:${index + 1}`, [path]);
   const virtualizer = useVirtualizer({
     count: displayMode === 'lines' ? lines.length : 0,
     getScrollElement: () => scrollerRef.current,
+    getItemKey,
     estimateSize: () => estimatedRowPx,
     measureElement: (element) => {
       const measured = element.getBoundingClientRect().height;
       return measured > 0 ? measured : estimatedRowPx;
     },
-    observeElementRect: (instance, cb) => {
-      const el = instance.scrollElement;
-      if (!el) return;
-      const measure = () => {
-        const rect = el.getBoundingClientRect();
-        cb(rect.height > 0 ? { width: rect.width, height: rect.height } : INITIAL_VIRTUAL_RECT);
-      };
-      measure();
-      if (typeof ResizeObserver === 'undefined') return;
-      const observer = new ResizeObserver(measure);
-      observer.observe(el);
-      return () => observer.disconnect();
-    },
+    observeElementRect: OBSERVE_VIRTUAL_RECT,
     initialRect: INITIAL_VIRTUAL_RECT,
     overscan: VIRTUAL_OVERSCAN,
+    useAnimationFrameWithResizeObserver: true,
   });
 
   const virtualItems = virtualizer.getVirtualItems();

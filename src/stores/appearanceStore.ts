@@ -10,34 +10,78 @@ export interface ThemePresetMeta {
   swatchLight: { bg: string; rail: string; surface: string; accent: string };
 }
 
+/**
+ * Preset swatches mirror the canonical OKLCH-calibrated HSL tokens in
+ * `src/index.css` so theme preview cards never drift from the live stylesheet.
+ */
 export const THEME_PRESETS: readonly ThemePresetMeta[] = [
   {
     id: 'copper',
     label: 'Copper',
     description: 'Warm stone with brushed copper accent.',
-    swatchDark: { bg: '#1c1b19', rail: '#141312', surface: '#23211f', accent: '#e1ad8e' },
-    swatchLight: { bg: '#f8f7f4', rail: '#efede8', surface: '#fdfcfa', accent: '#9b4631' },
+    swatchDark: {
+      bg: 'hsl(30 5% 10.5%)',
+      rail: 'hsl(30 6% 7.5%)',
+      surface: 'hsl(30 5% 13%)',
+      accent: 'hsl(22 58% 72%)',
+    },
+    swatchLight: {
+      bg: 'hsl(40 26% 96.5%)',
+      rail: 'hsl(38 18% 92.5%)',
+      surface: 'hsl(42 45% 98.6%)',
+      accent: 'hsl(12 52% 40%)',
+    },
   },
   {
     id: 'obsidian',
     label: 'Obsidian',
     description: 'Deep graphite with precision indigo accent.',
-    swatchDark: { bg: '#121318', rail: '#0d0e12', surface: '#181a21', accent: '#8e8ef6' },
-    swatchLight: { bg: '#f7f8fb', rail: '#edeef3', surface: '#ffffff', accent: '#4d47d6' },
+    swatchDark: {
+      bg: 'hsl(234 13% 9.2%)',
+      rail: 'hsl(234 14% 6.5%)',
+      surface: 'hsl(234 12% 11.8%)',
+      accent: 'hsl(242 84% 76%)',
+    },
+    swatchLight: {
+      bg: 'hsl(230 22% 97.5%)',
+      rail: 'hsl(230 18% 93.5%)',
+      surface: 'hsl(230 25% 99.6%)',
+      accent: 'hsl(243 62% 55%)',
+    },
   },
   {
     id: 'nordic',
     label: 'Nordic',
     description: 'Cool slate mist with glacier teal accent.',
-    swatchDark: { bg: '#151a1e', rail: '#101417', surface: '#1c2328', accent: '#6ec4cc' },
-    swatchLight: { bg: '#f5f8fa', rail: '#e9eff3', surface: '#fcfdfe', accent: '#1e7684' },
+    swatchDark: {
+      bg: 'hsl(206 16% 10%)',
+      rail: 'hsl(206 18% 7.2%)',
+      surface: 'hsl(206 15% 12.8%)',
+      accent: 'hsl(186 50% 62%)',
+    },
+    swatchLight: {
+      bg: 'hsl(204 26% 97.2%)',
+      rail: 'hsl(204 20% 93%)',
+      surface: 'hsl(204 35% 99.4%)',
+      accent: 'hsl(189 64% 30.5%)',
+    },
   },
   {
     id: 'rosewood',
     label: 'Rosewood',
     description: 'Muted espresso with editorial rosewood accent.',
-    swatchDark: { bg: '#1a1617', rail: '#131011', surface: '#221d1f', accent: '#dfa0a6' },
-    swatchLight: { bg: '#f9f6f6', rail: '#f0eaea', surface: '#fefcfc', accent: '#9a3b48' },
+    swatchDark: {
+      bg: 'hsl(350 9% 10%)',
+      rail: 'hsl(350 10% 7.2%)',
+      surface: 'hsl(350 9% 12.8%)',
+      accent: 'hsl(352 48% 74%)',
+    },
+    swatchLight: {
+      bg: 'hsl(355 20% 97.2%)',
+      rail: 'hsl(355 14% 93%)',
+      surface: 'hsl(355 30% 99.4%)',
+      accent: 'hsl(350 45% 42%)',
+    },
   },
 ];
 

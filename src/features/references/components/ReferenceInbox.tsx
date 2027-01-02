@@ -100,6 +100,50 @@ export function ReferenceInbox() {
     return () => window.removeEventListener('keydown', onKey);
   }, [setSidebarCollapsed]);
 
+  // Keyboard triage across references via j/k and ArrowDown/ArrowUp
+  const { filteredItems, setSelectedId } = state;
+  useEffect(() => {
+    if (previewSource !== null || filteredItems.length === 0) return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          target.closest('[role="dialog"], [role="menu"], [role="listbox"]'))
+      ) {
+        return;
+      }
+
+      const isNext = event.key === 'j' || event.key === 'ArrowDown';
+      const isPrev = event.key === 'k' || event.key === 'ArrowUp';
+      if (!isNext && !isPrev) return;
+
+      event.preventDefault();
+      const currentIndex = selectedId
+        ? filteredItems.findIndex((item) => item.id === selectedId)
+        : -1;
+      const nextIndex = isNext
+        ? currentIndex < 0
+          ? 0
+          : Math.min(currentIndex + 1, filteredItems.length - 1)
+        : currentIndex <= 0
+          ? 0
+          : currentIndex - 1;
+      const nextItem = filteredItems[nextIndex];
+      if (nextItem && nextItem.id !== selectedId) {
+        setSelectedId(nextItem.id);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [filteredItems, previewSource, selectedId, setSelectedId]);
+
   const openBookmarkInChat = useCallback(
     (bookmark: ConversationMessageBookmarkDto) => {
       const params = new URLSearchParams({
@@ -302,9 +346,6 @@ export function ReferenceInbox() {
 
   // Show payload as null while resolving if cache empty to keep preview fallback clean.
   const effectivePayload = selectedPayload;
-  // isResolvingSelected: not currently surfaced to reader body visually
-  // because the body already falls back to preview; reserved for future indicator.
-  void isResolvingSelected;
 
   return (
     <div className="relative flex h-full w-full min-w-0 overflow-hidden bg-bg text-text-primary">
@@ -350,6 +391,7 @@ export function ReferenceInbox() {
         space={selectedSpace}
         capture={selectedCapture}
         payload={effectivePayload}
+        isResolving={isResolvingSelected}
         resolutionFailed={resolutionFailed}
         captureDestination={selectedDestination}
         onSaveAnnotations={async (next) => {

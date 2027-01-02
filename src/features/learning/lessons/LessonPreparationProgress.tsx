@@ -240,7 +240,7 @@ export function LessonPreparationStatus({
       </div>
     </div>
     {!active && waitsForIndex && <p id={indexWaitId} className="mt-1 text-xs tabular-nums text-text-secondary">{waitsForIndex}</p>}
-    {currentChecks && bar && <div role="progressbar" aria-label={bar.label} aria-valuenow={bar.value} aria-valuemin={0} aria-valuemax={bar.max} aria-valuetext={`${bar.text}${calls ? `; ${calls}` : ''}; ${activity.checksReused} saved checks reused`} className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-sunken"><div className="h-full rounded-full bg-accent transition-[width] motion-reduce:transition-none" style={{ width: `${Math.min(100, bar.value / bar.max * 100)}%` }} /></div>}
+    {currentChecks && bar && <div role="progressbar" aria-label={bar.label} aria-valuenow={bar.value} aria-valuemin={0} aria-valuemax={bar.max} aria-valuetext={`${bar.text}${calls ? `; ${calls}` : ''}; ${activity.checksReused} saved checks reused`} className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-sunken"><div className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-200 ease-out motion-reduce:transition-none" style={{ transform: `scaleX(${Math.min(1, Math.max(0, bar.value / bar.max))})` }} /></div>}
     {actionError && <p role="alert" className="mt-1.5 text-xs text-danger-fg">{actionError.message}</p>}
     {reconnecting && effectiveJob?.error && <WaitingNotice code={effectiveJob.errorCode} raw={effectiveJob.error} />}
     {!active && !paused && (effectiveJob?.error

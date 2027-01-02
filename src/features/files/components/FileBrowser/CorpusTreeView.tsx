@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useQueries } from '@tanstack/react-query';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { ChevronDown, ChevronRight, Folder, FolderTree, Loader2, MoreHorizontal } from 'lucide-react';
 
 import { EmptyState } from '@/components/EmptyState/EmptyState';
 import { FileBrowserSkeleton } from '@/components/Skeleton';
+import { useApi } from '@/contexts/ApiContext';
 import {
+  CORPUS_DIRECTORY_PAGE_SIZE,
+  corpusKeys,
   useCorpusDirectoryQuery,
   type CorpusEntryDto,
+  type CorpusEntryPageDto,
   type CorpusSourceDto,
 } from '@/features/corpus';
+import { unwrapApiResult } from '@/types/api/result';
 import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 import { formatFileSize } from '@/utils/files/files';
 
@@ -79,75 +85,12 @@ function entryToIconFile(entry: CorpusEntryDto): DocumentMetadata {
   } as DocumentMetadata;
 }
 
-/**
- * Headless loader mounted only for currently expanded directories so
- * large corpora pay O(expanded directories) instead of loading every node.
- */
-function DirectoryLevelLoader({
-  sourceId,
-  parentPath,
-  onUpdate,
-}: {
-  sourceId: string;
-  parentPath: string;
-  onUpdate: (_parentPath: string, _state: DirectoryState) => void;
-}) {
-  const query = useCorpusDirectoryQuery(sourceId, parentPath);
-  const {
-    data,
-    isPending,
-    isFetching,
-    isRefetching,
-    isError,
-    error,
-    hasNextPage,
-    isFetchingNextPage,
-    isFetchNextPageError,
-    fetchNextPage,
-    refetch,
-  } = query;
-
-  const entries = useMemo(
-    () => data?.pages.flatMap((page) => page.entries) ?? [],
-    [data],
-  );
-
-  useEffect(() => {
-    onUpdate(parentPath, {
-      entries,
-      isLoading: isPending,
-      isFetching,
-      isRefetching,
-      error: isError ? (error instanceof Error ? error.message : 'Failed to load directory') : null,
-      hasNextPage: Boolean(hasNextPage),
-      isFetchingNextPage,
-      isFetchNextPageError,
-      fetchNextPage: () => {
-        if (isFetching) return;
-        void fetchNextPage({ cancelRefetch: false });
-      },
-      refetch: () => {
-        if (isFetching) return;
-        void refetch();
-      },
-    });
-  }, [
-    entries,
-    error,
-    fetchNextPage,
-    hasNextPage,
-    isError,
-    isFetchNextPageError,
-    isFetching,
-    isFetchingNextPage,
-    isPending,
-    isRefetching,
-    onUpdate,
-    parentPath,
-    refetch,
-  ]);
-
-  return null;
+interface DirContinuation {
+  baseDataUpdatedAt: number;
+  entries: CorpusEntryDto[];
+  nextCursor: string | null;
+  isFetching: boolean;
+  error: string | null;
 }
 
 function flattenDirectory(
@@ -231,14 +174,17 @@ export function CorpusTreeView({
   onEntryContextMenu,
   onOpenInExplorer,
 }: CorpusTreeViewProps) {
+  const api = useApi();
   const parentRef = useRef<HTMLDivElement>(null);
+  const activeSourceIdRef = useRef(source.id);
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
-  const [dirStates, setDirStates] = useState<Map<string, DirectoryState>>(() => new Map());
+  const [dirContinuations, setDirContinuations] = useState<Record<string, DirContinuation>>({});
 
   // Reset expansion state when switching to a different corpus source.
   useEffect(() => {
+    activeSourceIdRef.current = source.id;
     setExpanded(new Set());
-    setDirStates(new Map());
+    setDirContinuations({});
   }, [source.id]);
 
   const rootQuery = useCorpusDirectoryQuery(source.id, '');
@@ -260,13 +206,110 @@ export function CorpusTreeView({
     [rootData],
   );
 
-  const handleDirUpdate = useCallback((parentPath: string, state: DirectoryState) => {
-    setDirStates((previous) => {
-      const next = new Map(previous);
-      next.set(parentPath, state);
-      return next;
-    });
-  }, []);
+  const expandedList = useMemo(() => Array.from(expanded), [expanded]);
+
+  const expandedQueries = useQueries({
+    queries: expandedList.map((parentPath) => ({
+      queryKey: corpusKeys.dir(source.id, parentPath),
+      queryFn: async (): Promise<CorpusEntryPageDto> =>
+        unwrapApiResult(
+          await api.corpusListEntries({
+            sourceId: source.id,
+            parentPath,
+            mode: 'directory',
+            query: null,
+            extension: null,
+            cursor: null,
+            pageSize: CORPUS_DIRECTORY_PAGE_SIZE,
+          }),
+        ),
+    })),
+  });
+
+  const loadMoreDirectory = useCallback(
+    (parentPath: string, cursor: string | null, baseDataUpdatedAt: number) => {
+      if (!cursor) return;
+      const requestSourceId = source.id;
+      setDirContinuations((prev) => {
+        const existing =
+          prev[parentPath]?.baseDataUpdatedAt === baseDataUpdatedAt ? prev[parentPath] : undefined;
+        if (existing?.isFetching) return prev;
+        return {
+          ...prev,
+          [parentPath]: {
+            baseDataUpdatedAt,
+            entries: existing?.entries ?? [],
+            nextCursor: cursor,
+            isFetching: true,
+            error: null,
+          },
+        };
+      });
+
+      void api
+        .corpusListEntries({
+          sourceId: requestSourceId,
+          parentPath,
+          mode: 'directory',
+          query: null,
+          extension: null,
+          cursor,
+          pageSize: CORPUS_DIRECTORY_PAGE_SIZE,
+        })
+        .then((result) => {
+          if (activeSourceIdRef.current !== requestSourceId) return;
+          if (!result.ok) {
+            setDirContinuations((prev) => {
+              const current = prev[parentPath];
+              if (!current) return prev;
+              if (current.baseDataUpdatedAt !== baseDataUpdatedAt) return prev;
+              return {
+                ...prev,
+                [parentPath]: {
+                  ...current,
+                  isFetching: false,
+                  error: result.error,
+                },
+              };
+            });
+            return;
+          }
+          setDirContinuations((prev) => {
+            const current = prev[parentPath];
+            if (!current) return prev;
+            if (current.baseDataUpdatedAt !== baseDataUpdatedAt) return prev;
+            return {
+              ...prev,
+              [parentPath]: {
+                baseDataUpdatedAt,
+                entries: [...current.entries, ...result.data.entries],
+                nextCursor: result.data.nextCursor ?? null,
+                isFetching: false,
+                error: null,
+              },
+            };
+          });
+        })
+        .catch((err: unknown) => {
+          if (activeSourceIdRef.current !== requestSourceId) return;
+          const message = err instanceof Error ? err.message : 'Could not load more items.';
+          setDirContinuations((prev) => {
+            const current = prev[parentPath];
+            if (!current) return prev;
+            if (current.baseDataUpdatedAt !== baseDataUpdatedAt) return prev;
+            return {
+              ...prev,
+              [parentPath]: {
+                ...current,
+                isFetching: false,
+                error: message,
+              },
+            };
+          });
+        });
+    },
+    [api, source.id],
+  );
 
   const toggleDirectory = useCallback((path: string) => {
     setExpanded((previous) => {
@@ -281,7 +324,7 @@ export function CorpusTreeView({
   }, []);
 
   const combinedDirStates = useMemo(() => {
-    const next = new Map(dirStates);
+    const next = new Map<string, DirectoryState>();
     next.set('', {
       entries: rootEntries,
       isLoading: rootIsPending,
@@ -304,9 +347,62 @@ export function CorpusTreeView({
         void rootRefetch();
       },
     });
+
+    for (let i = 0; i < expandedList.length; i += 1) {
+      const dirPath = expandedList[i]!;
+      const query = expandedQueries[i];
+      if (!query) continue;
+
+      const baseEntries = query.data?.entries ?? [];
+      const continuation =
+        dirContinuations[dirPath]?.baseDataUpdatedAt === query.dataUpdatedAt
+          ? dirContinuations[dirPath]
+          : undefined;
+      const entries =
+        continuation && continuation.entries.length > 0
+          ? [...baseEntries, ...continuation.entries]
+          : baseEntries;
+      const activeCursor = continuation ? continuation.nextCursor : (query.data?.nextCursor ?? null);
+      const isFetchingNextPage = Boolean(continuation?.isFetching);
+      const isFetchNextPageError = Boolean(continuation?.error);
+      const combinedFetching = query.isFetching || isFetchingNextPage;
+
+      next.set(dirPath, {
+        entries,
+        isLoading: query.isPending,
+        isFetching: combinedFetching,
+        isRefetching: query.isRefetching,
+        error: query.isError
+          ? query.error instanceof Error
+            ? query.error.message
+            : 'Failed to load directory'
+          : null,
+        hasNextPage: Boolean(activeCursor),
+        isFetchingNextPage,
+        isFetchNextPageError,
+        fetchNextPage: () => {
+          if (combinedFetching || !activeCursor) return;
+          loadMoreDirectory(dirPath, activeCursor, query.dataUpdatedAt);
+        },
+        refetch: () => {
+          if (combinedFetching) return;
+          setDirContinuations((prev) => {
+            if (!(dirPath in prev)) return prev;
+            const copy = { ...prev };
+            delete copy[dirPath];
+            return copy;
+          });
+          void query.refetch();
+        },
+      });
+    }
+
     return next;
   }, [
-    dirStates,
+    dirContinuations,
+    expandedList,
+    expandedQueries,
+    loadMoreDirectory,
     rootEntries,
     rootError,
     rootFetchNextPage,
@@ -340,7 +436,6 @@ export function CorpusTreeView({
     overscan: 10,
   });
 
-  const expandedList = useMemo(() => Array.from(expanded), [expanded]);
   const [retryingRoot, setRetryingRoot] = useState<{
     sourceId: string;
     message: string;
@@ -411,16 +506,6 @@ export function CorpusTreeView({
   );
 
   return (
-    <>
-      {expandedList.map((dirPath) => (
-        <DirectoryLevelLoader
-          key={dirPath}
-          sourceId={source.id}
-          parentPath={dirPath}
-          onUpdate={handleDirUpdate}
-        />
-      ))}
-
       <div
         ref={parentRef}
         className="min-h-0 max-h-full overflow-y-auto rounded-xl border border-border-subtle bg-surface"
@@ -620,6 +705,5 @@ export function CorpusTreeView({
           })}
         </div>
       </div>
-    </>
   );
 }

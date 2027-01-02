@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useMutation } from "@tanstack/react-query";
 import { Beaker, CircleHelp, LoaderCircle, Plus } from "lucide-react";
@@ -9,11 +9,13 @@ import { ActivityComposer } from "@/features/learning/practice/practical/Activit
 import { ActivityShelf } from "@/features/learning/practice/practical/ActivityShelf";
 import { ArtifactEditor } from "@/features/learning/practice/practical/ArtifactEditor";
 import { InterviewDrill } from "@/features/learning/practice/practical/InterviewDrill";
+import type { LearningCodeEditorJumpTarget } from "@/features/learning/practice/practical/LearningCodeEditor";
 import { isSimulationKind } from "@/features/learning/practice/practical/practicalWorkbenchHelpers";
 import { RunHistory } from "@/features/learning/practice/practical/RunHistory";
 import { RunOutput } from "@/features/learning/practice/practical/RunOutput";
 import { RuntimeSetupPanel } from "@/features/learning/practice/practical/RuntimeSetupPanel";
 import { SimulationPanel } from "@/features/learning/practice/practical/SimulationPanel";
+import { parseStderrDiagnostics, type CodeDiagnostic } from "@/features/learning/practice/practical/stderrDiagnostics";
 import { useLearningLabDraft } from "@/features/learning/practice/practical/useLearningLabDraft";
 import { usePracticalGeneration } from "@/features/learning/practice/practical/usePracticalGeneration";
 import { usePracticalWorkspace } from "@/features/learning/practice/practical/usePracticalWorkspace";
@@ -80,6 +82,7 @@ export function PracticalWorkbenchPanel({
   const newActivityRef = useRef<HTMLButtonElement>(null);
   const [runtimeSetupRequest, setRuntimeSetupRequest] = useState(0);
   const [selectedFilePath, setSelectedFilePath] = useState<string | null>(null);
+  const [jumpTarget, setJumpTarget] = useState<LearningCodeEditorJumpTarget | null>(null);
   const [startingRun, setStartingRun] = useState(false);
   const startingRunRef = useRef(false);
   const [simulation, setSimulation] =
@@ -166,6 +169,10 @@ export function PracticalWorkbenchPanel({
     runs.find((item) => item.id === activeRun?.id) ??
     runs.find((item) => item.id === selectedRunId) ??
     runs[0];
+  const stderrDiagnostics = useMemo(
+    () => parseStderrDiagnostics(selectedRun?.stderr),
+    [selectedRun?.stderr],
+  );
   const profile = profiles.find(
     (item) => item.id === activeActivity?.runtimeProfileId,
   );
@@ -295,6 +302,25 @@ export function PracticalWorkbenchPanel({
   };
 
   const output = selectedRun;
+  const handleJumpToError = (diag: CodeDiagnostic) => {
+    if (diag.file) {
+      const normalized = diag.file.replace(/\\/g, '/').replace(/^\.\//, '');
+      const base = normalized.slice(normalized.lastIndexOf('/') + 1);
+      const match = editorFiles.find(
+        (file) =>
+          file.path === normalized
+          || file.path.endsWith(`/${normalized}`)
+          || normalized.endsWith(`/${file.path}`)
+          || file.path.slice(file.path.lastIndexOf('/') + 1) === base,
+      );
+      if (match) setSelectedFilePath(match.path);
+    }
+    setJumpTarget((prev) => ({
+      line: diag.line,
+      column: diag.column,
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
+  };
 
   return (
     <div className="space-y-5" data-testid="practical-workbench-panel">
@@ -401,6 +427,8 @@ export function PracticalWorkbenchPanel({
                   beginRun={beginRun}
                   builtinRuntime={builtinRuntime}
                   capability={capability}
+                  diagnostics={stderrDiagnostics}
+                  jumpToLine={jumpTarget}
                 />
               )}
 
@@ -423,6 +451,7 @@ export function PracticalWorkbenchPanel({
                 <RunOutput
                   output={output}
                   cancelling={cancelRun.isPending}
+                  onJumpToError={handleJumpToError}
                   onCancel={() => {
                     const request =
                       cancelRequestRef.current?.runId === output.id

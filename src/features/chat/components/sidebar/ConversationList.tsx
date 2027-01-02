@@ -18,7 +18,6 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
-import { flushSync } from 'react-dom';
 
 import { IconButton } from '@/components/ui/controls/IconButton';
 import { InlineTitleEditor } from '@/components/ui/controls/InlineTitleEditor';
@@ -227,15 +226,14 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
   };
 
   const navRef = useRef<HTMLElement>(null);
-  const VIRTUALIZATION_THRESHOLD = 50;
-  const shouldVirtualize = conversations.length > VIRTUALIZATION_THRESHOLD;
+  const hasConversations = conversations.length > 0;
 
   type VirtualSidebarRow =
     | { kind: 'header'; key: string; label: string }
     | { kind: 'item'; key: string; conversation: (typeof conversations)[number] };
 
   const flattenedRows = useMemo<VirtualSidebarRow[]>(() => {
-    if (!shouldVirtualize) return [];
+    if (!hasConversations) return [];
     const rows: VirtualSidebarRow[] = [];
     for (const group of journalConversationGroups) {
       if (group.label) {
@@ -246,7 +244,7 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
       }
     }
     return rows;
-  }, [journalConversationGroups, shouldVirtualize]);
+  }, [journalConversationGroups, hasConversations]);
 
   const estimateRowSize = (index: number) =>
     flattenedRows[index]?.kind === 'header' ? 36 : 72;
@@ -255,13 +253,16 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
   useLayoutEffect(() => {
     const nav = navRef.current;
     const scroller = scrollElementOf(nav);
-    if (!shouldVirtualize || !nav || !scroller) return;
-    const offset = () =>
+    if (!hasConversations || !nav || !scroller) return;
+    const measureOffset = () =>
       nav.getBoundingClientRect().top - scroller.getBoundingClientRect().top - scroller.clientTop + scroller.scrollTop;
-    setListOffset(offset());
+    const updateOffset = () => {
+      const next = measureOffset();
+      setListOffset((prev) => (Math.abs(prev - next) < 0.5 ? prev : next));
+    };
+    updateOffset();
     if (typeof ResizeObserver === 'undefined') return;
-    const remeasure = () => flushSync(() => setListOffset(offset()));
-    const sizes = new ResizeObserver(remeasure);
+    const sizes = new ResizeObserver(updateOffset);
     const observeContentAbove = () => {
       sizes.disconnect();
       for (const child of scroller.children) {
@@ -272,7 +273,7 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
     };
     const children = new MutationObserver(() => {
       observeContentAbove();
-      remeasure();
+      updateOffset();
     });
     observeContentAbove();
     children.observe(scroller, { childList: true });
@@ -280,7 +281,7 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
       children.disconnect();
       sizes.disconnect();
     };
-  }, [shouldVirtualize]);
+  }, [hasConversations]);
 
   const rowVirtualizer = useVirtualizer({
     count: flattenedRows.length,
@@ -296,6 +297,7 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
     },
     initialRect: { width: 280, height: 800 },
     overscan: 10,
+    useAnimationFrameWithResizeObserver: true,
   });
 
   const renderConversationRow = (conversation: (typeof conversations)[number]) => {
@@ -581,7 +583,7 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
       <p className="px-4 py-6 text-sm text-text-secondary">
         {isJournalScope ? 'No entries yet.' : 'No conversations yet.'}
       </p>
-    ) : shouldVirtualize ? (
+    ) : (
       <nav ref={navRef} className="pb-2" role="navigation" aria-label="Conversations">
         <div
           style={{
@@ -617,21 +619,6 @@ export function ConversationList({ isJournalScope, isSelectionMode, selectedConv
             );
           })}
         </div>
-      </nav>
-    ) : (
-      <nav ref={navRef} className="pb-2" role="navigation" aria-label="Conversations">
-        {journalConversationGroups.map((group) => (
-          <section key={group.key}>
-            {group.label && (
-              <p className="px-4 pb-1 pt-4 text-xs font-medium text-text-muted">
-                {group.label}
-              </p>
-            )}
-            <div>
-              {group.items.map((conversation) => renderConversationRow(conversation))}
-            </div>
-          </section>
-        ))}
       </nav>
     )}
 

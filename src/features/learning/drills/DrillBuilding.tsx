@@ -42,7 +42,7 @@ export function DrillBuilding({ building, onStop }: { building: Building | null;
           aria-valuenow={share}
           className="mt-4 h-1.5 overflow-hidden rounded-full bg-surface-sunken"
         >
-          <div className="h-full rounded-full bg-accent transition-[width]" style={{ width: `${share}%` }} />
+          <div className="h-full w-full origin-left rounded-full bg-accent transition-transform duration-200 ease-out motion-reduce:transition-none" style={{ transform: `scaleX(${Math.max(0, Math.min(1, share / 100))})` }} />
         </div>
       )}
       <p className="mt-3.5 text-xs leading-5 text-text-muted">After the first, the app keeps the next drill of this kind ready for the course, so later starts are usually instant.</p>

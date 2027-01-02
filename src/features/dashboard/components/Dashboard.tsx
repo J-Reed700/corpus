@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 
 import { RollingNumber } from '@/components/ui/display/RollingNumber';
+import { isMacOS } from '@/config/shortcuts';
 import { useApi } from '@/contexts/ApiContext';
 import { useCorpusShapeQuery } from '@/features/corpus-shape';
 import { useDashboardQuery } from '@/features/dashboard/hooks/useDashboardQuery';
@@ -220,54 +221,57 @@ export const Dashboard = () => {
 
   const typeTotal = fileTypes.reduce((sum, entry) => sum + entry.count, 0);
 
+  const mod = isMacOS() ? '⌘' : 'Ctrl+';
+
   const actions = [
-    { label: 'Search', detail: 'Library & notes', icon: Search, shortcut: '⌘1', run: () => navigate('/search') },
-    { label: 'Write', detail: todayEntry ? 'Continue today\u2019s entry' : 'Start today\u2019s entry', icon: NotebookPen, shortcut: '⌘3', run: goToJournal },
-    { label: 'Ask', detail: 'New conversation', icon: MessageSquare, shortcut: '⌘N', run: () => navigate('/chat?new=1') },
-    { label: 'Studio', detail: 'Courses & lessons', icon: BookOpenCheck, shortcut: '⌘7', run: () => navigate('/studio') },
-    { label: 'Add', detail: 'Files, folders, links', icon: Plus, shortcut: '⌘I', run: () => navigate('/ingest') },
+    { label: 'Search', detail: 'Library & notes', icon: Search, shortcut: `${mod}1`, run: () => navigate('/search') },
+    { label: 'Write', detail: todayEntry ? 'Continue today\u2019s entry' : 'Start today\u2019s entry', icon: NotebookPen, shortcut: `${mod}3`, run: goToJournal },
+    { label: 'Ask', detail: 'New conversation', icon: MessageSquare, shortcut: `${mod}N`, run: () => navigate('/chat?new=1') },
+    { label: 'Studio', detail: 'Courses & lessons', icon: BookOpenCheck, shortcut: `${mod}7`, run: () => navigate('/studio') },
+    { label: 'Add', detail: 'Files, folders, links', icon: Plus, shortcut: `${mod}I`, run: () => navigate('/ingest') },
   ];
 
   return (
     <main className="relative h-full overflow-y-auto bg-bg">
-      <div className="mx-auto w-full max-w-[1080px] px-8 pt-8 pb-16">
-        <header className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-border-subtle pb-5">
+      <div className="mx-auto w-full max-w-[1080px] px-8 pt-6 pb-16">
+        <header className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-border-subtle pb-4">
           <div className="min-w-0">
             <p className="text-xxs font-medium uppercase tracking-[0.08em] text-text-muted tabular-nums">
               {formatTodayLabel()}
             </p>
-            <h1 className="editorial-display mt-1 font-serif text-[32px] font-medium leading-[1.12] tracking-[-0.022em] text-text-primary">
+            <h1 className="mt-1 font-sans text-2xl font-semibold leading-tight tracking-[-0.02em] text-text-primary">
               {greeting()}
             </h1>
           </div>
-          {stats ? (
-            <div className="flex items-center gap-2 text-xs tabular-nums text-text-muted">
-              <span className="h-1.5 w-1.5 rounded-full bg-success-fg" aria-hidden="true" />
-              <span>
-                {numberFormat.format(stats.documentCount)} {stats.documentCount === 1 ? 'document' : 'documents'} indexed
-              </span>
-            </div>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-3">
+            {stats ? (
+              <div className="flex items-center gap-2 text-xs tabular-nums text-text-muted">
+                <span className="h-1.5 w-1.5 rounded-full bg-success-fg" aria-hidden="true" />
+                <span>
+                  {numberFormat.format(stats.documentCount)} {stats.documentCount === 1 ? 'document' : 'documents'} indexed
+                </span>
+              </div>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
+              aria-label="Find a document, an idea, or a command"
+              className="group inline-flex h-8 items-center gap-2 rounded-lg border border-border-subtle bg-surface px-2.5 text-left transition-[border-color,background-color] duration-fast hover:border-border-default hover:bg-surface-raised/45 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Search className="h-3.5 w-3.5 text-text-tertiary transition-colors duration-fast group-hover:text-accent" strokeWidth={1.7} />
+              <span className="text-xs text-text-muted">Find anything</span>
+              <kbd className="kbd">{mod}K</kbd>
+            </button>
+          </div>
         </header>
 
-        {/* The palette is the universal front door. */}
-        <button
-          type="button"
-          onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE_EVENT))}
-          className="group mb-3.5 flex h-11 w-full items-center gap-3 rounded-xl border border-border-default bg-surface px-4 text-left shadow-sm transition-[border-color,background-color] duration-fast hover:border-border-strong hover:bg-surface-raised/45 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Search className="h-4 w-4 text-text-tertiary transition-colors duration-fast group-hover:text-accent" strokeWidth={1.7} />
-          <span className="flex-1 text-sm text-text-muted">Find a document, an idea, a connection…</span>
-          <kbd className="kbd">⌘K</kbd>
-        </button>
-
-        <div className="mb-8 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="mb-7 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
           {actions.map(({ label, detail, icon: Icon, shortcut, run }) => (
             <button
               key={label}
               type="button"
               onClick={run}
-              className="pressable group flex items-center gap-2.5 rounded-xl border border-border-subtle bg-surface px-3.5 py-3 text-left shadow-sm transition-[border-color,background-color,scale] duration-fast hover:border-border-default hover:bg-surface-raised/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+              className="pressable group flex items-center gap-2.5 rounded-lg border border-border-subtle bg-surface px-3 py-2.5 text-left transition-[border-color,background-color,scale] duration-fast hover:border-border-default hover:bg-surface-raised/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-surface-sunken text-text-secondary ring-1 ring-inset ring-border-subtle transition-colors duration-fast group-hover:text-text-primary">
                 <Icon className="h-3.5 w-3.5" strokeWidth={1.65} />
@@ -302,10 +306,10 @@ export const Dashboard = () => {
                 <button
                   type="button"
                   onClick={goToJournal}
-                  className="pressable matte-grain group w-full rounded-xl border border-border-default bg-surface p-5 text-left shadow-md transition-[border-color,background-color,box-shadow,scale] duration-fast hover:border-border-strong hover:bg-surface-raised/45 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  className="pressable group w-full rounded-xl border border-border-default bg-surface p-4 text-left transition-[border-color,background-color,scale] duration-fast hover:border-border-strong hover:bg-surface-raised/45 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <div className="flex items-baseline justify-between gap-3">
-                    <div className="editorial-display truncate font-serif text-xl font-medium tracking-[-0.015em] text-text-primary">
+                    <div className="truncate font-sans text-lg font-semibold tracking-[-0.015em] text-text-primary">
                       {todayEntry.title || 'Untitled entry'}
                     </div>
                     <div className="shrink-0 text-xs tabular-nums text-text-muted">
@@ -336,7 +340,7 @@ export const Dashboard = () => {
             {showWeeklySynthesis ? (
               <section>
                 <SectionTitle>This week</SectionTitle>
-                <div className="rounded-xl border border-border-subtle bg-surface p-1.5 shadow-sm">
+                <div className="rounded-xl border border-border-subtle bg-surface p-1.5">
                   <button type="button" onClick={goToWeeklySynthesis} className={rowClass}>
                     <RowGlyph icon={Combine} accent />
                     <div className="min-w-0 flex-1">
@@ -417,7 +421,7 @@ export const Dashboard = () => {
             {/* Library readout */}
             <section>
               <SectionTitle action={{ label: 'Open library', run: () => navigate('/files') }}>Library</SectionTitle>
-              <div className="rounded-xl border border-border-subtle bg-surface p-5 shadow-sm">
+              <div className="rounded-xl border border-border-subtle bg-surface p-5">
                 <div className="grid grid-cols-2 gap-x-4 gap-y-4">
                   {tiles.map((tile) => (
                     <div key={tile.label}>

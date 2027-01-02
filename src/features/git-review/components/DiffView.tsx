@@ -33,6 +33,7 @@ import {
   type DiffViewMemory,
   type InlineBlock,
 } from './diffViewBuilder';
+import { HunkOverviewRuler } from './HunkOverviewRuler';
 import { NotePreview } from './NotePreview';
 import { useOptionalReviewColumnContext } from './ReviewColumnContext';
 import {
@@ -339,6 +340,20 @@ export function DiffView({
     for (const { view } of builtRef.current?.editors ?? []) view.requestMeasure();
   }, [codePx]);
 
+  const jumpToLine = useCallback((side: Side, startLine: number) => {
+    const built = builtRef.current;
+    if (!built) return;
+    const found = locateLine(built, side, startLine);
+    if (!found) return;
+    const { view, line } = found;
+    if (!built.wholeFile) {
+      const given = built.editors.map((other) => ({ view: other.view, lines: other.view === view ? [line] : [] }));
+      unfoldAround(given, COLLAPSE.margin, COLLAPSE.minSize);
+    }
+    const at = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines)).from;
+    view.dispatch({ effects: EditorView.scrollIntoView(at, { y: 'center' }) });
+  }, []);
+
   useImperativeHandle(ref, () => ({
     goToChange: (direction) => {
       const view = builtRef.current?.primary;
@@ -361,20 +376,7 @@ export function DiffView({
       const change = changeNear(diff, editing ? editing.lens.toRound(primary.state, line) : line, sided ?? 'head');
       return change && { path, ...change };
     },
-    revealLines: (side, startLine) => {
-      const built = builtRef.current;
-      if (!built) return;
-      const found = locateLine(built, side, startLine);
-      if (!found) return;
-      const { view, line } = found;
-      if (!built.wholeFile) {
-        // The panes of a split view fold the same runs, so every editor is given: the one with the line, and the others with none.
-        const given = built.editors.map((other) => ({ view: other.view, lines: other.view === view ? [line] : [] }));
-        unfoldAround(given, COLLAPSE.margin, COLLAPSE.minSize);
-      }
-      const at = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines)).from;
-      view.dispatch({ effects: EditorView.scrollIntoView(at, { y: 'center' }) });
-    },
+    revealLines: jumpToLine,
     text: () => builtRef.current?.editing?.text() ?? null,
     save: () => {
       const editing = builtRef.current?.editing;
@@ -395,6 +397,7 @@ export function DiffView({
     <>
       <div ref={frameRef} className="review-diff-frame">
         <div ref={hostRef} className={`review-diff review-diff--${effectiveMode} h-full min-h-0`} />
+        <HunkOverviewRuler diff={diff} counts={counts} blocks={blocks} onJumpToLine={jumpToLine} />
         {floating && place && (
           <div
             className="review-floating"

@@ -1,6 +1,6 @@
 # Sourcework Tokens — Specification
 
-**Status:** adopted. Token names and values below match `src/index.css` and `tailwind.config.js` as of 2026-10-02. Where the shipped values moved away from the first draft (warm neutrals, a copper accent, more surface, shadow and radius steps), the tables give the shipped value; §11–§12 keep the draft's reasoning as history.
+**Status:** adopted. Token names and values below match `src/index.css` as of 2027-01-02 (OKLCH-calibrated 4×2 preset matrix verified by `scripts/checks/check-contrast.mjs`). Where the shipped values moved away from the first draft (warm neutrals, copper/obsidian/nordic/rosewood presets, monotonic dark elevation ladder, semantic z-index scale, per-preset shadow/bevel tints), the tables give the shipped value; §11–§12 keep the draft's reasoning as history.
 **Supersedes:** the old shadcn block in `src/index.css`, `src/styles/themes.css` (deleted), and in `tailwind.config.js` the `brand.*` and `accent.{purple,pink,orange,emerald}` colors, fluid `fontSize`, `fluid-*` spacing, glow shadow, bounce easing, and shimmer/fadeIn/glow-pulse animations
 **Scope:** Token primitives only. No component styling, no motion choreography, no iconography.
 
@@ -24,16 +24,16 @@ Neutrals are in HSL hue `30` (warm gray). Contrast ratios below are measured aga
 
 The first draft cut this to three layers (`bg` / `surface` / `raised`). The shipped ladder has six rungs; elevation is lightness, each rung a little lighter and a little warm.
 
-| Token | HSL | Hex | Contrast vs `--bg` | Role |
-|---|---|---|---|---|
-| `--chrome` | `30 6% 7.5%` | `#141312` | 1.08:1 | Window chrome behind the rail and page (`bg-chrome`). Recedes. |
-| `--surface-sunken` | `30 6% 8.5%` | `#171614` | 1.05:1 | Wells set *below* the page. |
-| `--bg` | `30 5% 10.5%` | `#1c1b19` | — | App canvas. The dominant color. |
-| `--surface` | `30 5% 13%` | `#23211f` | 1.08:1 | Panels, sidebars, cards. One step above canvas. |
-| `--surface-overlay` | `30 5% 15.5%` | `#2a2826` | 1.17:1 | Tooltips and other floating content. |
-| `--surface-raised` | `30 5% 16.5%` | `#2c2a28` | 1.21:1 | Hover and selected fills, popovers, menus. |
+| Token | HSL | Role |
+|---|---|---|
+| `--chrome` | `30 6% 7.5%` | Window chrome behind the rail and page (`bg-chrome`). Dimmest rung. |
+| `--surface-sunken` | `30 6% 8.8%` | Wells set *below* the page. |
+| `--bg` | `30 5% 10.5%` | App canvas. The dominant color. |
+| `--surface` | `30 5% 13%` | Panels, sidebars, cards. One step above canvas. |
+| `--surface-raised` | `30 5% 16%` | Hover and selected fills, secondary wells. |
+| `--surface-overlay` | `30 5% 18.5%` | Highest rung: dialogs, popovers, menus, tooltips, toasts. |
 
-Delta between steps is ~2–3% L — visible as a tonal shift, not a contrast jump. Matches "depth is a whisper."
+Monotonic elevation invariant (enforced by `scripts/checks/check-contrast.mjs` across all 4 dark presets): `--chrome < --surface-sunken < --bg < --surface < --surface-raised < --surface-overlay`. Delta between steps is ~2–3% L — visible as a tonal shift, not a contrast jump. Matches "depth is a whisper."
 
 ### 1.2 Borders — 3 levels
 
@@ -51,15 +51,15 @@ Three tiers because "typography carries hierarchy, not borders" but borders stil
 
 Four peer registers (`primary / secondary / tertiary / muted`) plus `disabled` as a state-only level.
 
-| Token | HSL | Hex | Contrast vs `--bg` | Role |
-|---|---|---|---|---|
-| `--text-primary` | `36 18% 91%` | `#ece9e4` | **14.2:1** | Body, headings, primary content. AA+. |
-| `--text-secondary` | `35 9% 74%` | `#c3beb7` | **9.3:1** | Supporting copy, subheads, active metadata. AA+. |
-| `--text-tertiary` | `32 6% 59%` | `#9d9790` | **5.9:1** | Inline labels, captions, contextual descriptors. AA body. |
-| `--text-muted` | `32 5% 58%` | `#99948f` | 5.7:1 | Timestamps, hints, placeholder-ish info. Supplemental only, never load-bearing. |
-| `--text-disabled` | `30 5% 34%` | `#5b5752` | 2.4:1 | Disabled state only. Fails AA by design — never carries meaning. |
+| Token | HSL | Role |
+|---|---|---|
+| `--text-primary` | `36 18% 92%` | Body, headings, primary content. AA+ (~14.5:1 on `--bg`). |
+| `--text-secondary` | `35 10% 78%` | Supporting copy, subheads, active metadata. AA+ (~10.5:1 on `--bg`). |
+| `--text-tertiary` | `32 7% 69%` | Inline labels, captions, contextual descriptors. AA+ (~8.0:1 on `--bg`, ~6.2:1 on `--surface-overlay`). |
+| `--text-muted` | `32 5% 62%` | Timestamps, hints, supplemental info. Distinct from `tertiary`, clears WCAG AA ≥4.5:1 on every surface including `--surface-overlay`. |
+| `--text-disabled` | `30 5% 36%` | Disabled state only. Fails AA by design — never carries meaning. |
 
-Four peer registers because the app genuinely has four (see §11.2). The rule: each step is a visible jump, no fuzzy middle, and `muted` must not collapse into `tertiary`. As shipped the steps are **14.2 → 9.3 → 5.9 → 5.7 → 2.4**.
+Four peer registers because the app genuinely has four (see §11.2). Each step is a visible jump and every readable tier (`primary` through `muted`) clears WCAG AA ≥4.5:1 on all six surfaces across all 4×2 presets (`copper`, `obsidian`, `nordic`, `rosewood`), enforced by `scripts/checks/check-contrast.mjs`.
 
 **When to use each:**
 
@@ -156,13 +156,13 @@ Ink at low alpha, so a hairline reads the same on every rung.
 
 ### 2.3 Text
 
-| Token | HSL | Hex | Contrast vs `--bg` | Role |
-|---|---|---|---|---|
-| `--text-primary` | `30 12% 10%` | `#1d1a16` | **16.2:1** | Body, headings. AA+. |
-| `--text-secondary` | `30 8% 26%` | `#48423d` | **9.2:1** | Subheads, active metadata. AA+. |
-| `--text-tertiary` | `30 6% 39%` | `#69635d` | **5.5:1** | Captions, inline descriptors. AA body. |
-| `--text-muted` | `30 5% 40%` | `#6b6661` | 5.3:1 | Placeholder, dim timestamps. Supplemental. |
-| `--text-disabled` | `30 6% 68%` | `#b2ada9` | 2.1:1 | Disabled only. |
+| Token | HSL | Role |
+|---|---|---|
+| `--text-primary` | `30 12% 10%` | Body, headings. AA+ (~16.2:1 on `--bg`). |
+| `--text-secondary` | `30 8% 23%` | Subheads, active metadata. AA+ (~10.5:1 on `--bg`). |
+| `--text-tertiary` | `30 6% 31%` | Captions, inline descriptors. AA+ (~7.5:1 on `--bg`). |
+| `--text-muted` | `30 5% 38%` | Placeholder, dim timestamps. Distinct from `tertiary`, clears WCAG AA ≥4.5:1 on every surface including `--chrome` and `--surface-raised`. |
+| `--text-disabled` | `30 6% 62%` | Disabled only. |
 
 ### 2.4 Accent
 
@@ -181,18 +181,26 @@ Contrast `--accent-fg` on `--accent` (`#FBFAF8` on `#9B4631`): **6.1:1** — AA 
 
 ### 2.5 Semantic state
 
-| Token | Hex | | Token | Hex |
-|---|---|---|---|---|
-| `--success-muted` | `#e5f5ee` | | `--danger-muted` | `#fbe9e9` |
-| `--success-fg` | `#1b744a` | | `--danger-fg` | `#a82929` |
-| `--success` | `#209d63` | | `--danger` | `#c32c2c` |
-| `--warning-muted` | `#fbe8d0` | | `--ring` | `#9B4631` |
-| `--warning-fg` | `#8b4609` | | `--overlay` | `hsl(30 20% 8% / 0.32)` |
-| `--warning` | `#c46008` | | `--highlight` | `hsl(42 95% 62% / 0.38)` |
+All `-fg` on `-muted` pairs AND all solid CTA pairs (`--*-on-solid` / `--accent-fg` on `--success`, `--warning`, `--danger`) clear WCAG AA ≥4.5:1 in both light and dark modes (verified by `scripts/checks/check-contrast.mjs`):
 
-Warning in light mode is `28°` orange. `--warning-fg` (`#8b4609`) on `--warning-muted` (`#fbe8d0`): ~**5.9:1**, AA.
+- Light mode: `--success` (`152 68% 28%`), `--warning` (`36 90% 31%`), `--danger` (`0 65% 44%`) with `--*-on-solid: 40 30% 98%`.
+- Dark mode: `--success` (`152 55% 48%`), `--warning` (`44 86% 55%`), `--danger` (`0 72% 68%`) with `--*-on-solid: 30 8% 9%`.
 
-All `-fg` on `-muted` pairs meet AA (≥4.5:1). Verified.
+### 2.6 Z-Index Stacking Ladder
+
+Semantic stacking tokens in `src/index.css`:
+
+| Token | Value | Role |
+|---|---|---|
+| `--z-sticky` | `10` | Sticky section headers and toolbars |
+| `--z-dropdown` | `30` | Inline dropdowns and menus |
+| `--z-drawer` | `40` | Slide-over drawers and docked overlays |
+| `--z-modal` | `50` | Modal dialogs, alert dialogs, lightbox, reader sheets |
+| `--z-popover` | `60` | Popovers, selects, dropdown/context menus, hover cards |
+| `--z-tooltip` | `70` | Tooltips |
+| `--z-palette` | `80` | Command palette (`⌘K`) |
+| `--z-toast` | `90` | Toast notifications |
+| `--z-system` | `100` | Shutdown/quit blocker and system-level alerts |
 
 ---
 
@@ -288,7 +296,7 @@ Bento-card-class roundness reads as marketing. 12px is the visual ceiling in thi
 
 ## 6. Shadow / Elevation
 
-The first draft had two shadows plus none. The shipped set has six plus none; light-mode shadows are always two layers (contact + ambient), warm-tinted `rgb(40 28 16 / …)`. Full values live in `src/index.css`; Tailwind exposes each as `shadow-<name>`.
+The first draft had two shadows plus none. The shipped set has six plus none; shadows and top-edge bevels derive from per-preset `--shadow-tint` and `--bevel-tint` tokens so Copper gets warm shadows/bevels while cool presets (`obsidian`, `nordic`) get neutral/cool shadows/bevels. Full values live in `src/index.css`; Tailwind exposes each as `shadow-<name>`.
 
 | Token | Role |
 |---|---|

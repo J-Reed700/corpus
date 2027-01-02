@@ -741,16 +741,16 @@ describe('deleting a message', () => {
       expect(nativeConfirm).not.toHaveBeenCalled();
       expect(deleteMessage).not.toHaveBeenCalled();
 
-      const dialog = screen.getByRole('dialog');
+      const dialog = screen.getByRole('alertdialog');
       expect(within(dialog).getByText('Delete message?')).toBeInTheDocument();
 
       fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
       expect(deleteMessage).not.toHaveBeenCalled();
 
       act(() => { void latestOnDelete?.(); });
       await act(async () => {
-        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Delete/ }));
+        fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: /^Delete/ }));
       });
       expect(deleteMessage).toHaveBeenCalledWith('conversation', 'answer');
     } finally {

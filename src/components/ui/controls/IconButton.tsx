@@ -32,7 +32,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(
         aria-pressed={active || undefined}
         className={cn(
           'pressable inline-flex shrink-0 items-center justify-center transition-[background-color,color,scale] duration-fast',
-          'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
           'disabled:cursor-not-allowed disabled:opacity-50',
           size === 'sm' ? 'h-7 w-7 rounded-md [&>svg]:h-[15px] [&>svg]:w-[15px]' : 'h-8 w-8 rounded-lg [&>svg]:h-4 [&>svg]:w-4',
           active

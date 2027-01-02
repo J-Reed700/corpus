@@ -159,7 +159,7 @@ export function CommandPaletteStaticGroups({
       {registeredGroups.filter((group) => APP_WIDE_PALETTE_GROUPS.has(group.heading)).map(renderRegisteredGroup)}
 
       <Command.Group heading="More" className="command-group">
-        <CommandItem icon={Keyboard} label="Keyboard shortcuts" onSelect={onShowKeyboardShortcuts} />
+        <CommandItem icon={Keyboard} label="Keyboard shortcuts" shortcut="?" onSelect={onShowKeyboardShortcuts} />
         <CommandItem icon={Trash2} label="Clear search cache" onSelect={onClearCache} />
       </Command.Group>
     </>

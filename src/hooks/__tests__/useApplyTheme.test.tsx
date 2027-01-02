@@ -124,3 +124,8 @@ it('leaves the window see-through only where the system draws a material behind 
   renderHook(useApplyTheme);
   expect(document.documentElement).toHaveAttribute('data-window-material');
 });
+
+it('tracks fullscreen state via data-fullscreen on the document root', () => {
+  renderHook(useApplyTheme);
+  expect(document.documentElement).toHaveAttribute('data-fullscreen', 'false');
+});

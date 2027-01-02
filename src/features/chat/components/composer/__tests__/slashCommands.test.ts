@@ -22,8 +22,17 @@ describe('the slash commands', () => {
   });
 
   it('puts what the token starts with above what it merely mentions', () => {
-    // "followup" also has a w in it; it goes below the two names that open with one.
-    expect(tokensOf(matchSlashCommands('w', mode()))).toEqual(['web', 'wiki', 'followup']);
+    // "followup" and "new" also contain a w; they go below the two names that open with one.
+    expect(tokensOf(matchSlashCommands('w', mode()))).toEqual(['web', 'wiki', 'followup', 'new']);
+  });
+
+  it('offers /new, /model, and /space quick commands and parses them on submit', () => {
+    expect(tokensOf(matchSlashCommands('mo', mode()))).toContain('model');
+    expect(tokensOf(matchSlashCommands('sp', mode()))).toContain('space');
+    expect(parseSlashSubmission('/new')).toBe('new');
+    expect(parseSlashSubmission('/model')).toBe('model');
+    expect(parseSlashSubmission('/space')).toBe('space');
+    expect(tokensOf(matchSlashCommands('', mode({ canSwitchModel: false, canSwitchSpace: false })))).not.toContain('model');
   });
 
   it('finds a command by what it does, not only by its name', () => {

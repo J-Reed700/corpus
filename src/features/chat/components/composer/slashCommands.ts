@@ -1,4 +1,4 @@
-import { BookOpen, CornerDownRight, Database, Globe, Scissors, Search, ShieldCheck, Sparkles, Telescope } from 'lucide-react';
+import { BookOpen, CornerDownRight, Cpu, Database, Globe, Layers, MessageSquarePlus, Scissors, Search, ShieldCheck, Sparkles, Telescope } from 'lucide-react';
 
 import type { TurnMode } from '@/types';
 
@@ -22,7 +22,10 @@ export type SlashCommandId =
   | 'followup'
   | 'query'
   | 'auto'
-  | 'compact';
+  | 'compact'
+  | 'new'
+  | 'model'
+  | 'space';
 
 /** What the composer's switches are set to right now, for the rows' state column. */
 export interface ComposerModeState {
@@ -34,6 +37,10 @@ export interface ComposerModeState {
   deepResearch: boolean;
   /** There is nothing to fold up in a conversation with no older messages. */
   canCompact: boolean;
+  /** Whether switching the chat model is available on this surface. */
+  canSwitchModel?: boolean;
+  /** Whether switching the chat space is available on this surface. */
+  canSwitchSpace?: boolean;
 }
 
 export interface SlashCommand {
@@ -135,6 +142,33 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     description: 'Fold the older messages into a summary.',
     state: () => 'Runs now',
     available: (mode) => mode.canCompact,
+  },
+  {
+    id: 'new',
+    token: 'new',
+    aliases: ['new chat', 'new conversation', 'start fresh'],
+    icon: MessageSquarePlus,
+    description: 'Start a new conversation.',
+    state: () => 'Opens',
+    available: always,
+  },
+  {
+    id: 'model',
+    token: 'model',
+    aliases: ['change model', 'llm', 'pick model'],
+    icon: Cpu,
+    description: 'Choose the model answering this conversation.',
+    state: () => 'Picker',
+    available: (mode) => mode.canSwitchModel !== false,
+  },
+  {
+    id: 'space',
+    token: 'space',
+    aliases: ['change space', 'scope', 'pick space'],
+    icon: Layers,
+    description: 'Choose which space this conversation searches.',
+    state: () => 'Picker',
+    available: (mode) => mode.canSwitchSpace !== false,
   },
 ];
 

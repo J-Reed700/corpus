@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 
+import { ConfirmDialog } from '@/components/ConfirmDialog';
 import { EmptyState } from '@/components/EmptyState';
 import { Button, Input, Popover, PopoverContent, PopoverTrigger } from '@/components/ui';
 import { useOpenConversation } from '@/features/chat/shell';
@@ -42,6 +43,7 @@ import { useDebounce } from '@/hooks/ui/useDebounce';
 import type { MemoryCatalogItemDto, MemoryCatalogRequestDto } from '@/lib/bindings';
 import { cn } from '@/lib/dom/utils';
 import { ALL_MEMORY_KINDS, isMemoryReplaced, MEMORY_ORIGIN_LABELS } from '@/shared/memory/formatters';
+import { NEW_ITEM_EVENT } from '@/shared/navigation/newItemEvent';
 import { toast } from '@/stores/toastStore';
 
 import { MemoryComposerDialog } from './MemoryComposerDialog';
@@ -81,6 +83,7 @@ export function MemoryWorkspace() {
   const [checkedIds, setCheckedIds] = useState<Set<string>>(() => new Set());
   const [composerOpen, setComposerOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MemoryCatalogItemDto | null>(null);
+  const [pendingBulkMove, setPendingBulkMove] = useState<{ ids: string[]; scope: ScopeValue } | null>(null);
 
   const targetsQuery = useMemoryTargetsQuery();
   const countsQuery = useMemorySummaryCountsQuery();
@@ -267,6 +270,58 @@ export function MemoryWorkspace() {
   const activeFilterCount = kindFilter.length + originFilter.length;
   const isNarrowed = activeFilterCount > 0 || searchQuery !== '';
 
+  // Global `Mod+N` opens the Remember composer when on `/memory`.
+  useEffect(() => {
+    const onNewItem = () => {
+      setEditingItem(null);
+      setComposerOpen(true);
+    };
+    window.addEventListener(NEW_ITEM_EVENT, onNewItem);
+    return () => window.removeEventListener(NEW_ITEM_EVENT, onNewItem);
+  }, []);
+
+  // Keyboard navigation (`j` / `k`) across visible memories.
+  useEffect(() => {
+    if (view.kind === 'proposals' || items.length === 0) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (composerOpen || pendingBulkMove) return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""], [role="dialog"], [role="alertdialog"]')
+      ) {
+        return;
+      }
+      if (event.key === 'j') {
+        event.preventDefault();
+        setSelectedId((prev) => {
+          if (!prev) return items[0]?.id ?? null;
+          const idx = items.findIndex((item) => item.id === prev);
+          if (idx === -1) return items[0]?.id ?? null;
+          return items[Math.min(items.length - 1, idx + 1)]?.id ?? prev;
+        });
+      } else if (event.key === 'k') {
+        event.preventDefault();
+        setSelectedId((prev) => {
+          if (!prev) return items[items.length - 1]?.id ?? null;
+          const idx = items.findIndex((item) => item.id === prev);
+          if (idx === -1) return items[0]?.id ?? null;
+          return items[Math.max(0, idx - 1)]?.id ?? prev;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [composerOpen, items, pendingBulkMove, view.kind]);
+
+  const pendingBulkMoveLabel = useMemo(() => {
+    if (!pendingBulkMove) return '';
+    if (pendingBulkMove.scope === 'personal') return 'Personal';
+    if (pendingBulkMove.scope === 'conversation') return 'the chat each memory came from';
+    return targets.all.find((target) => target.value === pendingBulkMove.scope)?.name ?? 'the selected scope';
+  }, [pendingBulkMove, targets.all]);
+
   return (
     <div className="relative flex h-full min-w-0 bg-bg">
       <MemorySidebar
@@ -282,10 +337,10 @@ export function MemoryWorkspace() {
       />
 
       <main className="relative flex min-w-0 flex-1 flex-col">
-        {/* Clean editorial header */}
+        {/* Clean header */}
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-6 py-4">
           <div className="min-w-0">
-            <h1 className="font-serif text-xl font-semibold tracking-tight text-text-primary">
+            <h1 className="font-sans text-xl font-semibold tracking-[-0.015em] text-text-primary">
               {heading}
             </h1>
             {view.kind === 'folder' && (
@@ -544,9 +599,9 @@ export function MemoryWorkspace() {
               {heldIds.length > 0 && (
                 <div className="flex w-36 shrink-0">
                   <MemoryScopeSelect
-                    // Each choice is carried out at once, so none stays chosen.
+                    // Require explicit confirmation before moving memories in bulk.
                     value=""
-                    onChange={(scope) => void handleBulk('scope', heldIds, scope)}
+                    onChange={(scope) => setPendingBulkMove({ ids: heldIds, scope })}
                     targets={targets}
                     label="Move selected memories to"
                     placeholder={`${bulkLabel('Move', heldIds)} to…`}
@@ -599,6 +654,22 @@ export function MemoryWorkspace() {
         defaultScope={targets.offered.some((target) => target.value === viewScope) ? viewScope : null}
         editingItem={editingItem}
       />
+
+      {pendingBulkMove && (
+        <ConfirmDialog
+          isOpen
+          variant="warning"
+          title={`Move ${plural(pendingBulkMove.ids.length)}?`}
+          message={`Change who can read ${plural(pendingBulkMove.ids.length)} to ${pendingBulkMoveLabel}.`}
+          confirmLabel={`Move ${plural(pendingBulkMove.ids.length)}`}
+          onCancel={() => setPendingBulkMove(null)}
+          onConfirm={async () => {
+            const target = pendingBulkMove;
+            setPendingBulkMove(null);
+            await handleBulk('scope', target.ids, target.scope);
+          }}
+        />
+      )}
     </div>
   );
 }

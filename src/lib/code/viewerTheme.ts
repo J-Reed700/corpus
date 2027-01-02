@@ -1,14 +1,18 @@
-import { EditorView } from '@codemirror/view';
+import { codeFolding, foldGutter, foldKeymap } from '@codemirror/language';
+import { type Extension } from '@codemirror/state';
+import { EditorView, keymap } from '@codemirror/view';
+
+import { icon, icons } from './icons';
 
 import './code.css';
 
 /**
- * How a read-only code view looks, drawn from the shared `--code-*` palette
- * (code.css): the mono face at reading size, line numbers that are quiet and
- * clickable, bracket pairs that light while the reader is in the code, and the
- * surfaces and match colors of the find bar. The fold rules style the
- * `cm-fold-marker` element that a view's `foldGutter({ markerDOM })` draws; a
- * view without folding never matches them.
+ * How a code view looks, drawn from the shared `--code-*` palette (code.css):
+ * the mono face at reading size, line numbers that are quiet and clickable,
+ * bracket pairs that light while the reader is in the code, and the surfaces
+ * and match colors of the find bar. The fold rules style the `cm-fold-marker`
+ * element that `codeFoldingExtension()` draws; a view without folding never
+ * matches them.
  */
 export const viewerTheme = EditorView.theme({
   '&': {
@@ -19,11 +23,14 @@ export const viewerTheme = EditorView.theme({
     fontFamily: 'var(--font-mono, "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace)',
   },
   '.cm-scroller': { lineHeight: '1.65', fontFamily: 'inherit' },
-  '.cm-content': { padding: '10px 0 40vh' },
+  '.cm-content': { padding: '10px 0 40vh', caretColor: 'var(--code-caret)' },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--code-caret)', borderLeftWidth: '2px' },
   '.cm-line': { padding: '0 16px 0 10px' },
+  '.cm-activeLine': { backgroundColor: 'var(--code-active-line)' },
+  '.cm-activeLineGutter': { color: 'var(--code-gutter-active)', backgroundColor: 'var(--code-active-line)' },
   '.cm-gutters': {
     color: 'var(--code-gutter-fg)',
-    backgroundColor: 'var(--code-bg)',
+    backgroundColor: 'var(--code-gutter-bg, var(--code-bg))',
     border: 'none',
     cursor: 'pointer',
     userSelect: 'none',
@@ -70,3 +77,25 @@ export const viewerTheme = EditorView.theme({
     outline: '1.5px solid hsl(var(--warning))',
   },
 });
+
+function createFoldMarker(open: boolean): HTMLElement {
+  const marker = document.createElement('span');
+  marker.className = open ? 'cm-fold-marker' : 'cm-fold-marker cm-fold-marker-closed';
+  marker.title = open ? 'Fold' : 'Unfold';
+  marker.append(icon(open ? icons.chevronDown : icons.chevronRight, 12, 2.25));
+  return marker;
+}
+
+/** Shared structural folding with subtle chevrons beside the line numbers. */
+export function codeFoldingExtension(): Extension {
+  return [
+    codeFolding(),
+    foldGutter({ markerDOM: createFoldMarker }),
+    keymap.of(foldKeymap),
+  ];
+}
+
+/** Enables or disables contextual font ligatures (e.g. `=>`, `!==`, `->`) on the code surface. */
+export function ligaturesExtension(enabled: boolean): Extension {
+  return EditorView.editorAttributes.of({ class: enabled ? 'cm-ligatures' : 'cm-no-ligatures' });
+}

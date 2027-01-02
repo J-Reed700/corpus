@@ -1,58 +1,85 @@
 import { useMemo } from 'react';
 
-import { messageImages } from '@/features/chat/controller/messageMetadata';
-import type { DisplayMessage } from '@/types/domain/conversation';
+import { parseImages } from '@/features/chat/controller/messageMetadata';
+import type { ChatImage, DisplayMessage } from '@/types/domain/conversation';
+
+const EMPTY_ATTACHMENTS: string[] = [];
+const EMPTY_PICTURES: ChatImage[] = [];
+
+interface ParsedMessageMetadata {
+  attachments?: unknown;
+  continuedFrom?: { conversationId?: unknown; title?: unknown };
+  images?: unknown;
+  picturesSeen?: unknown;
+  error?: unknown;
+  cancelled?: unknown;
+}
 
 /**
- * What a message's metadata records: the files and pictures it brought in,
- * whether the model was shown those pictures, and the chat it continues.
+ * Parses `message.metadata` once per message and extracts attachments,
+ * pictures, continuation lineage, and failure/cancellation flags.
  */
-export function useMessageMetadata(message: DisplayMessage, isUser: boolean) {
+export function useMessageMetadata(
+  message: DisplayMessage,
+  isUser: boolean,
+  isFailed = false,
+) {
+  const rawMetadata = 'metadata' in message ? message.metadata : undefined;
+  const directImages = 'images' in message ? message.images : undefined;
+  const directError = 'error' in message ? message.error : undefined;
 
-  // The files this message brought into the conversation, stamped on it when
-  // it was sent. Absent metadata or a parse failure is "no attachments",
-  // never an error — older messages simply have no record.
-  const attachmentNames = useMemo(() => {
-    if (!isUser || !('metadata' in message) || !message.metadata) return [] as string[];
-    try {
-      const parsed: unknown = JSON.parse(message.metadata);
-      const names = (parsed as { attachments?: unknown })?.attachments;
-      if (!Array.isArray(names)) return [] as string[];
-      return names.filter((name): name is string => typeof name === 'string');
-    } catch {
-      return [] as string[];
+  return useMemo(() => {
+    let parsed: ParsedMessageMetadata | null = null;
+    if (rawMetadata) {
+      try {
+        const value: unknown = JSON.parse(rawMetadata);
+        if (value && typeof value === 'object') {
+          parsed = value as ParsedMessageMetadata;
+        }
+      } catch {
+        // Malformed historical metadata is ignored gracefully.
+      }
     }
-  }, [isUser, message]);
 
-  // A chat continued from another opens with a summary of it. That turn was
-  // written from the old thread, not in answer to anything here, so it says
-  // where it came from and links back.
-  const continuedFrom = useMemo(() => {
-    if (isUser || !('metadata' in message) || !message.metadata) return null;
-    try {
-      const parsed = (JSON.parse(message.metadata) as { continuedFrom?: { conversationId?: unknown; title?: unknown } })?.continuedFrom;
-      if (typeof parsed?.conversationId !== 'string') return null;
-      return { conversationId: parsed.conversationId, title: typeof parsed.title === 'string' ? parsed.title : 'the earlier chat' };
-    } catch {
-      return null;
-    }
-  }, [isUser, message]);
+    const attachmentNames =
+      isUser && Array.isArray(parsed?.attachments)
+        ? parsed.attachments.filter((name): name is string => typeof name === 'string')
+        : EMPTY_ATTACHMENTS;
 
-  // The pictures a user message carried. A pending bubble holds them itself;
-  // a saved one has them in its metadata.
-  const pictures = useMemo(() => (isUser ? messageImages(message) : []), [isUser, message]);
+    const continuedFrom =
+      !isUser && typeof parsed?.continuedFrom?.conversationId === 'string'
+        ? {
+            conversationId: parsed.continuedFrom.conversationId,
+            title:
+              typeof parsed.continuedFrom.title === 'string'
+                ? parsed.continuedFrom.title
+                : 'the earlier chat',
+          }
+        : null;
 
-  // `false` only when the turn told the model the pictures were there instead
-  // of showing them; unknown (older messages, a pending bubble) is `null`.
-  const picturesSeen = useMemo(() => {
-    if (!isUser || !('metadata' in message) || !message.metadata) return null;
-    try {
-      const seen = (JSON.parse(message.metadata) as { picturesSeen?: unknown })?.picturesSeen;
-      return typeof seen === 'boolean' ? seen : null;
-    } catch {
-      return null;
-    }
-  }, [isUser, message]);
+    const pictures = isUser
+      ? (directImages ?? (parsed?.images ? parseImages(parsed.images) : EMPTY_PICTURES))
+      : EMPTY_PICTURES;
 
-  return { attachmentNames, pictures, picturesSeen, continuedFrom };
+    const picturesSeen =
+      isUser && typeof parsed?.picturesSeen === 'boolean'
+        ? parsed.picturesSeen
+        : null;
+
+    const trimmedDirectError =
+      typeof directError === 'string' && directError.trim() ? directError.trim() : undefined;
+    const trimmedMetaError =
+      typeof parsed?.error === 'string' && parsed.error.trim() ? parsed.error.trim() : undefined;
+    const errorMessage = trimmedDirectError ?? (isFailed ? trimmedMetaError : undefined);
+    const isCancelled = parsed?.cancelled === true;
+
+    return {
+      attachmentNames,
+      pictures,
+      picturesSeen,
+      continuedFrom,
+      errorMessage,
+      isCancelled,
+    };
+  }, [rawMetadata, directImages, directError, isUser, isFailed]);
 }

@@ -49,7 +49,10 @@ export function useOpenAtFile({
   const [params, setParams] = useSearchParams();
   const path = params.get('path');
   const asked = Number.parseInt(params.get('line') ?? '', 10);
+  const askedEnd = Number.parseInt(params.get('endLine') ?? '', 10);
   const line = Number.isFinite(asked) && asked > 0 ? asked : null;
+  const lineCount =
+    line !== null && Number.isFinite(askedEnd) && askedEnd >= line ? askedEnd - line + 1 : 1;
   const refreshed = useRef(false);
 
   useEffect(() => {
@@ -66,8 +69,14 @@ export function useOpenAtFile({
     if (file) {
       useReviewViewStore.getState().setFocusedPath(path);
       const side = file.status === 'deleted' ? 'base' : 'head';
-      if (line === null) strip.current?.scrollToPath(path, false);
-      else strip.current?.revealLines(path, side, line, 1);
+      if (line === null) {
+        strip.current?.scrollToPath(path, false);
+      } else {
+        strip.current?.revealLines(path, side, line, lineCount);
+        if (lineCount > 1) {
+          useReviewViewStore.getState().setSelection({ path, side, startLine: line, lineCount });
+        }
+      }
     } else if (hiddenCount > 0) {
       toast.info(`${path} is not in the filtered changes`, {
         message: `${hiddenCount} changed ${hiddenCount === 1 ? 'file is' : 'files are'} hidden by the active filter.`,
@@ -81,9 +90,10 @@ export function useOpenAtFile({
         const next = new URLSearchParams(current);
         next.delete('path');
         next.delete('line');
+        next.delete('endLine');
         return next;
       },
       { replace: true },
     );
-  }, [files, hiddenCount, line, onClearFilter, path, readsDisk, ready, refresh, refreshing, setParams, stale, strip]);
+  }, [files, hiddenCount, line, lineCount, onClearFilter, path, readsDisk, ready, refresh, refreshing, setParams, stale, strip]);
 }

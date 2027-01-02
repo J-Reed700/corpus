@@ -6,14 +6,16 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/dom/utils"
 
 const buttonVariants = cva(
-  "pressable inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-ui font-medium transition-[background-color,border-color,color,box-shadow,scale] duration-fast ease-out focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-[15px] [&_svg]:shrink-0",
+  "pressable inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-ui font-medium transition-[background-color,border-color,color,box-shadow,scale] duration-fast ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-[15px] [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         default:
           "bg-action text-action-fg shadow-action hover:bg-action-hover",
         destructive:
-          "bg-danger text-accent-fg shadow-action hover:bg-danger/90",
+          "bg-danger text-danger-on-solid shadow-action hover:bg-danger/90",
+        warning:
+          "bg-warning text-warning-on-solid shadow-action hover:bg-warning/90",
         outline:
           "border border-border-default bg-surface text-text-primary shadow-control hover:border-border-strong hover:bg-surface-raised aria-pressed:border-accent/35 aria-pressed:bg-accent-muted aria-pressed:text-accent",
         secondary:

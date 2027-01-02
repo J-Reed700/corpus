@@ -1,8 +1,8 @@
 /**
  * SystemCapabilitiesCard
  *
- * This machine's RAM, CPU, GPU, and free disk, as four hairline rows. Used
- * in the model catalog so a user can judge what will fit.
+ * Compact single-line hardware capabilities strip (RAM, CPU, GPU, and free
+ * disk) used in the model catalog so a user can judge what will fit at a glance.
  */
 
 import { Skeleton } from '@/components/Skeleton';
@@ -22,12 +22,9 @@ export function SystemCapabilitiesCard() {
 
   if (loading) {
     return (
-      <div className="border-t border-border-subtle">
+      <div className="flex flex-wrap items-center gap-4 border-t border-border-subtle py-2.5">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="flex items-center justify-between border-b border-border-subtle py-2.5">
-            <Skeleton width="20%" height="0.875rem" />
-            <Skeleton width="30%" height="0.875rem" />
-          </div>
+          <Skeleton key={i} width="18%" height="0.875rem" />
         ))}
       </div>
     );
@@ -35,8 +32,8 @@ export function SystemCapabilitiesCard() {
 
   if (!capabilities) {
     return (
-      <div className="flex items-center gap-2 py-3">
-        <p className="text-sm text-text-muted">Couldn&apos;t read this machine&apos;s specs.</p>
+      <div className="flex items-center gap-2 border-t border-border-subtle py-2.5">
+        <p className="text-xs text-text-muted">Couldn&apos;t read this machine&apos;s specs.</p>
         <button
           type="button"
           onClick={() => void loadSystemCapabilities()}
@@ -55,7 +52,7 @@ export function SystemCapabilitiesCard() {
         }`
       : 'Not detected';
 
-  const rows: Array<[string, string]> = [
+  const stats: Array<[string, string]> = [
     ['Memory', `${capabilities.total_ram_gb.toFixed(1)} GB`],
     ['CPU', `${capabilities.cpu_cores} cores · ${capabilities.cpu_architecture}`],
     ['GPU', gpu],
@@ -63,11 +60,12 @@ export function SystemCapabilitiesCard() {
   ];
 
   return (
-    <div className="border-t border-border-subtle">
-      {rows.map(([label, value]) => (
-        <div key={label} className="flex items-center justify-between gap-6 border-b border-border-subtle py-2.5">
-          <span className="text-sm text-text-secondary">{label}</span>
-          <span className="text-sm tabular-nums text-text-primary">{value}</span>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-border-subtle py-2.5 text-xs">
+      {stats.map(([label, value], index) => (
+        <div key={label} className="inline-flex items-baseline gap-1.5">
+          {index > 0 && <span aria-hidden="true" className="mr-2.5 text-border-default">·</span>}
+          <span className="text-text-muted">{label}</span>
+          <span className="font-medium tabular-nums text-text-primary">{value}</span>
         </div>
       ))}
     </div>

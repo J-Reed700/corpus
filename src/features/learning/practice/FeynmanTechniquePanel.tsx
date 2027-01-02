@@ -8,9 +8,9 @@ import {
   HelpCircle,
   Lightbulb,
   Lock,
+  PenLine,
   PlusCircle,
   RotateCcw,
-  Sparkles,
   Unlock,
   Volume2,
 } from 'lucide-react';
@@ -133,7 +133,7 @@ function FeynmanWorkbench({ program, lesson, module }: FeynmanTechniquePanelProp
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
             <div className="flex items-center gap-2 text-xxs font-semibold uppercase tracking-wider text-accent">
-              <Sparkles size={14} aria-hidden="true" />
+              <PenLine size={14} aria-hidden="true" />
               <span>The Feynman Technique · Teach a Beginner</span>
             </div>
             <h3 className="mt-1 font-sans text-xl font-semibold tracking-tight text-text-primary">

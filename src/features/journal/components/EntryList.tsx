@@ -232,6 +232,7 @@ export function EntryList({
               setSelectedId(id);
               onOpenContext?.();
             }}
+            onCreateEntry={() => onNewEntry()}
           />
           <IconButton label="Hide sidebar" shortcut="⌘\" size="md" onClick={onToggleCollapse}>
             <PanelLeft />

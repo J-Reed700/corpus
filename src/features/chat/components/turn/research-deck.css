@@ -272,20 +272,20 @@
 .deck-page[data-state='reading'] .deck-page-link::after {
   content: '';
   position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    100deg,
-    transparent 30%,
-    hsl(var(--accent) / 0.16) 50%,
-    transparent 70%
-  );
+  left: 0;
+  bottom: 0;
+  width: 36%;
+  height: 2px;
+  border-radius: var(--radius-full);
+  background-color: hsl(var(--accent) / 0.65);
   transform: translateX(-100%);
-  animation: deck-sweep 1.5s var(--ease-in-out) infinite;
+  animation: deck-sweep 1.6s var(--ease-in-out) infinite;
   pointer-events: none;
 }
 
 @keyframes deck-sweep {
-  to { transform: translateX(100%); }
+  from { transform: translateX(-100%); }
+  to { transform: translateX(280%); }
 }
 
 .deck-query[data-failed='true'] {
@@ -469,17 +469,26 @@
 }
 
 .deck-orb {
+  position: relative;
   width: 0.4375rem;
   height: 0.4375rem;
   border-radius: var(--radius-full);
   background-color: hsl(var(--accent));
-  box-shadow: 0 0 0 0 hsl(var(--accent) / 0.5);
-  animation: deck-breathe 1.8s var(--ease-in-out) infinite;
+}
+
+.deck-orb::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid hsl(var(--accent));
+  animation: deck-breathe 1.8s var(--ease-out) infinite;
+  pointer-events: none;
 }
 
 @keyframes deck-breathe {
-  0%, 100% { box-shadow: 0 0 0 0 hsl(var(--accent) / 0.45); }
-  50% { box-shadow: 0 0 0 5px hsl(var(--accent) / 0); }
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(2.4); opacity: 0; }
 }
 
 /* Calm status text beside the breathing orb while the model thinks. */
@@ -530,7 +539,7 @@
   .deck-page,
   .deck-query,
   .deck-again,
-  .deck-orb,
+  .deck-orb::after,
   .deck-live::after,
   .deck-round[data-active='true'] .deck-card::before,
   .deck-query[data-running='true']::after,

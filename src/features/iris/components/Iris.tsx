@@ -95,8 +95,8 @@ function IrisPresence({ compact }: IrisProps) {
               aria-label={label}
               data-testid="iris"
               className={cn(
-                'group relative flex h-8 w-full items-center justify-center gap-2.5 rounded-lg px-2.5 transition-colors duration-fast',
-                !compact && 'xl:justify-start',
+                'group relative flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 transition-colors duration-fast',
+                compact ? 'justify-center' : 'justify-start',
                 'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
                 open ? 'bg-[hsl(var(--text-primary)/0.06)]' : 'hover:bg-[hsl(var(--text-primary)/0.04)]',
               )}
@@ -105,16 +105,20 @@ function IrisPresence({ compact }: IrisProps) {
               <span className="relative flex h-4 w-4 items-center justify-center">
                 <IrisOrb mood={reading.mood} tone={reading.tone} progress={reading.progress} size={16} />
               </span>
-              <span className={cn('relative hidden min-w-0 flex-1 items-baseline justify-between gap-2', !compact && 'xl:flex')}>
-                <span className="text-ui text-text-secondary group-hover:text-text-primary">Iris</span>
-                <span className="truncate text-xxs tabular-nums text-text-muted">{reading.short}</span>
-              </span>
+              {!compact ? (
+                <span className="relative flex min-w-0 flex-1 items-baseline justify-between gap-2">
+                  <span className="text-ui text-text-secondary group-hover:text-text-primary">Iris</span>
+                  <span className="truncate text-xxs tabular-nums text-text-muted">{reading.short}</span>
+                </span>
+              ) : null}
             </button>
           </PopoverTrigger>
         </TooltipTrigger>
-        <TooltipContent side="right" sideOffset={10} className={compact ? undefined : 'xl:hidden'}>
-          {reading.headline}
-        </TooltipContent>
+        {compact ? (
+          <TooltipContent side="right" sideOffset={10}>
+            {reading.headline}
+          </TooltipContent>
+        ) : null}
       </Tooltip>
       {/* How much is running, for a screen reader that is elsewhere. */}
       <span role="status" aria-live="polite" className="sr-only">

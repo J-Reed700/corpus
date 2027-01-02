@@ -72,11 +72,12 @@ describe('Learning Studio Canvas workspace', () => {
     const user = userEvent.setup();
     mount(workspace());
     await user.click(await screen.findByRole('button', { name: 'Create your first canvas' }));
-    await user.type(screen.getByLabelText('Canvas title'), 'A map of the argument');
-    await user.type(screen.getByLabelText('Describe your drawing or its meaning'), 'Claims connect to evidence.');
+    await user.type(screen.getByLabelText('New canvas title'), 'A map of the argument');
+    await user.type(screen.getByLabelText('New canvas description'), 'Claims connect to evidence.');
     await user.click(screen.getByRole('button', { name: /^Create$/ }));
     expect(await screen.findByTestId('mock-canvas')).toBeVisible();
     expect(api.createLearningCanvas).toHaveBeenCalledWith(expect.objectContaining({ title: 'A map of the argument', description: 'Claims connect to evidence.', lessonId: 'lesson-1' }));
+    await user.click(screen.getByRole('button', { name: 'Description' }));
     expect(screen.getByLabelText('Describe your drawing or its meaning')).toHaveValue('Claims connect to evidence.');
   });
 
@@ -105,8 +106,7 @@ describe('Learning Studio Canvas workspace', () => {
     await screen.findByTestId('mock-canvas');
     fireEvent.change(screen.getByLabelText('Canvas title'), { target: { value: 'First canvas renamed' } });
     await user.click(screen.getByRole('button', { name: 'Create canvas' }));
-    const titleInputs = screen.getAllByLabelText('Canvas title');
-    await user.type(titleInputs[0], 'New concept map');
+    await user.type(screen.getByLabelText('New canvas title'), 'New concept map');
     await user.click(screen.getByRole('button', { name: /^Create$/ }));
     await waitFor(() => expect(api.createLearningCanvas).toHaveBeenCalledTimes(1));
     expect(api.saveLearningCanvas).toHaveBeenCalledTimes(1);
@@ -172,6 +172,7 @@ describe('Learning Studio Canvas workspace', () => {
     await act(async () => { result = await flushPendingSaves(); });
     expect(result).toBe(false);
     expect(screen.getByRole('button', { name: 'Reload latest' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Description' }));
     fireEvent.change(screen.getByLabelText('Describe your drawing or its meaning'), { target: { value: 'New local description' } });
     await act(async () => { result = await flushPendingSaves(); });
     expect(result).toBe(false);
@@ -189,6 +190,7 @@ describe('Learning Studio Canvas workspace', () => {
     fireEvent.change(screen.getByLabelText('Canvas title'), { target: { value: 'Updated title' } });
     const flushing = flushPendingSaves();
     await waitFor(() => expect(api.saveLearningCanvas).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Description' }));
     fireEvent.change(screen.getByLabelText('Describe your drawing or its meaning'), { target: { value: 'New description during write' } });
     finishFirst(ok(workspace([canvas('canvas-1', { revision: 2, title: 'Updated title' })])));
     expect(await flushing).toBe(true);
@@ -218,6 +220,7 @@ describe('Learning Studio Canvas workspace', () => {
     mount(workspace([canvas(), canvas('canvas-2', { title: 'Second sketch' })]));
     await screen.findByTestId('mock-canvas');
     fireEvent.change(screen.getByLabelText('Canvas title'), { target: { value: 'Unsaved title' } });
+    await user.click(screen.getByRole('button', { name: 'Switch canvas' }));
     await user.click(screen.getByRole('button', { name: 'Canvas: Second sketch' }));
     expect(await screen.findByRole('button', { name: 'Reload latest' })).toBeVisible();
     expect(screen.getByLabelText('Canvas title')).toHaveValue('Unsaved title');
@@ -258,8 +261,10 @@ describe('Learning Studio Canvas workspace', () => {
     const user = userEvent.setup();
     mount(workspace([canvas()]));
     await screen.findByTestId('mock-canvas');
+    await user.click(screen.getByRole('button', { name: 'Export canvas' }));
     expect(screen.getByRole('button', { name: '.excalidraw' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Add text element' }));
+    await user.click(screen.getByRole('button', { name: 'Export canvas' }));
     await waitFor(() => expect(screen.getByRole('button', { name: '.excalidraw' })).toBeEnabled());
     api.exportScene.mockRejectedValueOnce(new Error('Export is unavailable'));
     await user.click(screen.getByRole('button', { name: '.excalidraw' }));

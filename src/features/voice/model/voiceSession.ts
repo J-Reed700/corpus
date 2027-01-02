@@ -27,6 +27,10 @@ export interface VoiceSessionDeps {
   isSpeaking: () => boolean;
   onPhase: (_phase: VoicePhase) => void;
   onFailure: (_title: string, _message: string) => void;
+  /** Optional normalized 0..1 live input level for UI waveform meter. */
+  onLevel?: (_level: number) => void;
+  /** Optional interim/recognized transcript preview shown in the composer tray. */
+  onTranscript?: (_text: string | null) => void;
 }
 
 interface Turn {
@@ -79,7 +83,17 @@ export class VoiceSession {
         return;
       }
       if (this.ended) return;
-      const mic = await this.deps.openMic({ onFrame: (frame) => this.hear(frame), onLost: () => this.lostMic() });
+      const mic = await this.deps.openMic({
+        onFrame: (frame) => this.hear(frame),
+        onLost: () => this.lostMic(),
+        onLevel: this.deps.onLevel
+          ? (level) => {
+              if (this.phase === 'listening' || this.phase === 'hearing') {
+                this.deps.onLevel?.(level);
+              }
+            }
+          : undefined,
+      });
       if (this.ended) {
         mic.stop();
         return;
@@ -96,6 +110,8 @@ export class VoiceSession {
   stop() {
     if (this.phase === 'off') return;
     this.enter('off');
+    this.deps.onLevel?.(0);
+    this.deps.onTranscript?.(null);
     this.mic?.stop();
     this.mic = null;
     this.detector.reset();
@@ -142,10 +158,14 @@ export class VoiceSession {
     }
     if (this.phase !== 'transcribing') return;
     if (NOTHING_SAID.test(text)) {
+      this.deps.onTranscript?.(null);
       this.listen();
       return;
     }
-    await this.answer(text.trim());
+    const cleaned = text.trim();
+    this.deps.onTranscript?.(cleaned);
+    this.deps.onLevel?.(0);
+    await this.answer(cleaned);
   }
 
   private async answer(text: string) {
@@ -177,6 +197,7 @@ export class VoiceSession {
       this.dropTurn();
     }
     this.turn = null;
+    this.deps.onTranscript?.(null);
     this.listen();
   }
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { FolderTree, Loader2, MoreHorizontal } from 'lucide-react';
@@ -25,6 +25,12 @@ interface CorpusListViewProps {
 }
 
 const PREFETCH_THRESHOLD = 25;
+
+const entryDateFormatter = new Intl.DateTimeFormat(undefined, {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+});
 
 function entryToIconFile(entry: CorpusEntryDto): DocumentMetadata {
   return {
@@ -53,11 +59,104 @@ function formatEntryMeta(entry: CorpusEntryDto): string {
   if (entry.modifiedAt) {
     const parsed = Date.parse(entry.modifiedAt);
     if (!Number.isNaN(parsed)) {
-      parts.push(new Date(parsed).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }));
+      parts.push(entryDateFormatter.format(parsed));
     }
   }
   return parts.join(' · ');
 }
+
+interface CorpusListRowProps {
+  entry: CorpusEntryDto;
+  canOpenInExplorer: boolean;
+  rootPath: string | null;
+  onEntryOpen: (_entry: CorpusEntryDto) => void;
+  onEntryContextMenu: (_event: React.MouseEvent, _entry: CorpusEntryDto) => void;
+  onOpenInExplorer?: (_rootPath: string, _entryPath?: string) => void;
+}
+
+const CorpusListRow = memo(({
+  entry,
+  canOpenInExplorer,
+  rootPath,
+  onEntryOpen,
+  onEntryContextMenu,
+  onOpenInExplorer,
+}: CorpusListRowProps) => {
+  const iconFile = useMemo(() => entryToIconFile(entry), [entry]);
+  const metaText = useMemo(() => formatEntryMeta(entry) || entry.path, [entry]);
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onEntryOpen(entry)}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        onEntryContextMenu(event, entry);
+      }}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onEntryOpen(entry);
+        }
+      }}
+      style={{ height: ROW_HEIGHT }}
+      className="row-hover group flex cursor-pointer items-center gap-3 px-3.5 transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
+      <FileIcon file={iconFile} size={16} className="shrink-0" />
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate font-sans text-ui font-semibold tracking-[-0.01em] text-text-primary">
+          {entry.name}
+        </span>
+        <span className="truncate text-xs tabular-nums text-text-muted" title={entry.path}>
+          {metaText}
+        </span>
+      </div>
+
+      {entry.language || entry.extension ? (
+        <span
+          aria-hidden="true"
+          className="hidden h-6 shrink-0 items-center rounded-full border border-border-subtle bg-surface-sunken px-2.5 text-xxs font-medium text-text-secondary sm:inline-flex"
+        >
+          {entry.language || entry.extension?.toUpperCase()}
+        </span>
+      ) : null}
+
+      {canOpenInExplorer ? (
+        <button
+          type="button"
+          aria-label={`Open ${entry.name} in Explorer`}
+          title="Open in Explorer"
+          onClick={(event) => {
+            event.stopPropagation();
+            if (rootPath) {
+              onOpenInExplorer?.(rootPath, entry.path);
+            }
+          }}
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-muted opacity-0 transition-[opacity,background-color,color] duration-fast hover:bg-surface-raised hover:text-text-primary group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <FolderTree className="h-3.5 w-3.5" strokeWidth={1.75} />
+        </button>
+      ) : null}
+
+      <button
+        type="button"
+        aria-label={`Actions for ${entry.name}`}
+        onClick={(event) => {
+          event.stopPropagation();
+          onEntryContextMenu(event, entry);
+        }}
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-muted opacity-60 transition-[opacity,background-color,color] duration-fast hover:bg-surface-raised hover:text-text-primary group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <MoreHorizontal className="h-4 w-4" />
+      </button>
+    </div>
+  );
+});
+
+CorpusListRow.displayName = 'CorpusListRow';
 
 /**
  * Infinite-cursor virtualized flat list for a `CorpusSource`.
@@ -89,9 +188,15 @@ export function CorpusListView({
   const showFooterRow = hasNextPage || isFetchNextPageError;
   const rowCount = entries.length + (showFooterRow ? 1 : 0);
 
+  const getItemKey = useCallback(
+    (index: number) => entries[index]?.path ?? `loader:${index}`,
+    [entries],
+  );
+
   const virtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => parentRef.current,
+    getItemKey,
     estimateSize: () => ROW_HEIGHT,
     overscan: 12,
   });
@@ -256,73 +361,14 @@ export function CorpusListView({
                   )}
                 </div>
               ) : entry ? (
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => onEntryOpen(entry)}
-                  onContextMenu={(event) => {
-                    event.preventDefault();
-                    onEntryContextMenu(event, entry);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.target !== event.currentTarget) return;
-                    if (event.key === 'Enter' || event.key === ' ') {
-                      event.preventDefault();
-                      onEntryOpen(entry);
-                    }
-                  }}
-                  style={{ height: ROW_HEIGHT }}
-                  className="row-hover group flex cursor-pointer items-center gap-3 px-3.5 transition-colors duration-fast focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                >
-                  <FileIcon file={entryToIconFile(entry)} size={16} className="shrink-0" />
-
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-sans text-ui font-semibold tracking-[-0.01em] text-text-primary">
-                      {entry.name}
-                    </span>
-                    <span className="truncate text-xs tabular-nums text-text-muted" title={entry.path}>
-                      {formatEntryMeta(entry) || entry.path}
-                    </span>
-                  </div>
-
-                  {entry.language || entry.extension ? (
-                    <span
-                      aria-hidden="true"
-                      className="hidden h-6 shrink-0 items-center rounded-full border border-border-subtle bg-surface-sunken px-2.5 text-xxs font-medium text-text-secondary sm:inline-flex"
-                    >
-                      {entry.language || entry.extension?.toUpperCase()}
-                    </span>
-                  ) : null}
-
-                  {canOpenInExplorer ? (
-                    <button
-                      type="button"
-                      aria-label={`Open ${entry.name} in Explorer`}
-                      title="Open in Explorer"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        if (source.rootPath) {
-                          onOpenInExplorer?.(source.rootPath, entry.path);
-                        }
-                      }}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-muted opacity-0 transition-[opacity,background-color,color] duration-fast hover:bg-surface-raised hover:text-text-primary group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <FolderTree className="h-3.5 w-3.5" strokeWidth={1.75} />
-                    </button>
-                  ) : null}
-
-                  <button
-                    type="button"
-                    aria-label={`Actions for ${entry.name}`}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onEntryContextMenu(event, entry);
-                    }}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-text-muted opacity-60 transition-[opacity,background-color,color] duration-fast hover:bg-surface-raised hover:text-text-primary group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <MoreHorizontal className="h-4 w-4" />
-                  </button>
-                </div>
+                <CorpusListRow
+                  entry={entry}
+                  canOpenInExplorer={canOpenInExplorer}
+                  rootPath={source.rootPath ?? null}
+                  onEntryOpen={onEntryOpen}
+                  onEntryContextMenu={onEntryContextMenu}
+                  onOpenInExplorer={onOpenInExplorer}
+                />
               ) : null}
             </div>
           );

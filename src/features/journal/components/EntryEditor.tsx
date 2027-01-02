@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
-import { PanelRight, PanelRightClose } from 'lucide-react';
+import { QueryClientContext, useQuery } from '@tanstack/react-query';
+import { FileText, Link2, PanelRight, PanelRightClose } from 'lucide-react';
 
 import { TiptapEditor, type SelectionAction } from '@/components/TiptapEditor';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui';
 import { useApi } from '@/contexts/ApiContext';
+import { workspaceNotesQueryOptions } from '@/features/journal/api/queries';
 import { EntryActionRail } from '@/features/journal/components/EntryActionRail';
 import { EntryFromConversation } from '@/features/journal/components/EntryFromConversation';
 import { EntryHeader } from '@/features/journal/components/EntryHeader';
@@ -25,14 +27,107 @@ import { useAppNavigate } from '@/hooks/app/useAppNavigate';
 import { useMediaQuery } from '@/hooks/ui/useMediaQuery';
 import { cn } from '@/lib/dom/utils';
 import { useLocalStorageFlag } from '@/shared/hooks/useLocalStorageFlag';
+import { LIBRARY_DOCUMENTS_QUERY_KEY } from '@/shared/queryKeys/libraryKeys';
 import { locatorFromSource } from '@/shared/sources/passageLocator';
+import type { WorkspaceNote } from '@/types/api/dailyNotes';
 import type { SourceWithMetadata } from '@/types/domain/conversation';
+import type { DocumentMetadata } from '@/types/domain/fileBrowser';
 
 import type { Editor } from '@tiptap/react';
 
 import './journal-editor.css';
 
 const CONTEXT_RAIL_KEY = 'journal.contextRail.open';
+
+const WIKILINK_PATTERN = /\[\[([^\]|#]+)(?:#[^\]|]+)?(?:\|[^\]]+)?\]\]/g;
+
+interface BacklinkEntry {
+  note: WorkspaceNote;
+  kind: 'wikilink' | 'citation';
+  snippet: string;
+}
+
+function findBacklinks(
+  activeNote: WorkspaceNote | null,
+  activeTitle: string | null,
+  allNotes: readonly WorkspaceNote[],
+): BacklinkEntry[] {
+  if (!activeNote || allNotes.length === 0) return [];
+
+  const titleCandidates = new Set(
+    [activeNote.title, activeTitle]
+      .map((value) => value?.trim().toLowerCase() ?? '')
+      .filter(Boolean),
+  );
+  const activeSourceKeys = new Set(
+    (activeNote.sources ?? [])
+      .map((source) => source.documentId || source.filePath || '')
+      .filter(Boolean),
+  );
+
+  const results: BacklinkEntry[] = [];
+  for (const candidate of allNotes) {
+    if (candidate.id === activeNote.id) continue;
+    const content = candidate.content ?? '';
+
+    let wikilinkSnippet: string | null = null;
+    if (titleCandidates.size > 0 && content.includes('[[')) {
+      WIKILINK_PATTERN.lastIndex = 0;
+      let match: RegExpExecArray | null;
+      while ((match = WIKILINK_PATTERN.exec(content)) !== null) {
+        const target = match[1]?.trim().toLowerCase() ?? '';
+        if (titleCandidates.has(target)) {
+          const start = Math.max(0, match.index - 45);
+          const end = Math.min(content.length, match.index + match[0].length + 55);
+          const rawSnippet = content.slice(start, end).replace(/\s+/g, ' ').trim();
+          wikilinkSnippet = `${start > 0 ? '…' : ''}${rawSnippet}${end < content.length ? '…' : ''}`;
+          break;
+        }
+      }
+    }
+
+    if (wikilinkSnippet) {
+      results.push({ note: candidate, kind: 'wikilink', snippet: wikilinkSnippet });
+      continue;
+    }
+
+    if (activeSourceKeys.size > 0 && candidate.sources?.length) {
+      const shared = candidate.sources.find((source) => {
+        const key = source.documentId || source.filePath || '';
+        return Boolean(key && activeSourceKeys.has(key));
+      });
+      if (shared) {
+        results.push({
+          note: candidate,
+          kind: 'citation',
+          snippet: `Shares citation: ${shared.fileName}`,
+        });
+      }
+    }
+  }
+
+  return results;
+}
+
+function BacklinksQueryLoader({
+  onNotesLoaded,
+}: {
+  onNotesLoaded: (_notes: WorkspaceNote[]) => void;
+}) {
+  const api = useApi();
+  const query = useQuery({
+    ...workspaceNotesQueryOptions(undefined, api),
+    staleTime: 30_000,
+  });
+
+  useEffect(() => {
+    if (query.data) {
+      onNotesLoaded(query.data);
+    }
+  }, [onNotesLoaded, query.data]);
+
+  return null;
+}
 
 function countWords(markdown: string): number {
   if (!markdown) return 0;
@@ -96,7 +191,9 @@ export function EntryEditor() {
     openContextRequest = 0,
   } = useJournalEditorContext();
   const api = useApi();
+  const queryClient = useContext(QueryClientContext);
   const navigate = useAppNavigate();
+  const [cachedNotes, setCachedNotes] = useState<WorkspaceNote[]>([]);
   const editorContainerRef = useRef<HTMLDivElement | null>(null);
   const [tiptapEditor, setTiptapEditor] = useState<Editor | null>(null);
   const isCompactLayout = useMediaQuery('(max-width: 1023px)');
@@ -173,10 +270,25 @@ export function EntryEditor() {
     const left = () => shownNoteId.current !== activeNote.id || latestWikilink.current !== click;
 
     void (async () => {
-      const notesResult = await api.listWorkspaceNotes();
+      let notes: WorkspaceNote[] | null = null;
+      if (queryClient) {
+        try {
+          notes = await queryClient.fetchQuery({
+            ...workspaceNotesQueryOptions(undefined, api),
+            staleTime: 30_000,
+          });
+        } catch {
+          notes = null;
+        }
+      } else {
+        const notesResult = await api.listWorkspaceNotes();
+        if (notesResult.ok) {
+          notes = notesResult.data.notes;
+        }
+      }
       if (left()) return;
-      if (notesResult.ok) {
-        const named = notesResult.data.notes.filter((note) => note.title.trim().toLowerCase() === needle);
+      if (notes) {
+        const named = notes.filter((note) => note.title.trim().toLowerCase() === needle);
         // Journals can hold pages of the same name: this one's own comes first.
         const matchedNote = named.find((note) => note.journalId === activeNote.journalId) ?? named[0];
         if (matchedNote) {
@@ -193,10 +305,30 @@ export function EntryEditor() {
         }
       }
 
-      const docsResult = await api.listAllDocuments();
+      let docs: DocumentMetadata[] | null = null;
+      if (queryClient) {
+        try {
+          docs = await queryClient.fetchQuery<DocumentMetadata[]>({
+            queryKey: LIBRARY_DOCUMENTS_QUERY_KEY,
+            queryFn: async () => {
+              const res = await api.listAllDocuments();
+              if (!res.ok) throw new Error(res.error);
+              return res.data;
+            },
+            staleTime: 30_000,
+          });
+        } catch {
+          docs = null;
+        }
+      } else {
+        const docsResult = await api.listAllDocuments();
+        if (docsResult.ok) {
+          docs = docsResult.data;
+        }
+      }
       if (left()) return;
-      if (docsResult.ok) {
-        const matchedDoc = docsResult.data.find((doc) => {
+      if (docs) {
+        const matchedDoc = docs.find((doc) => {
           const name = doc.fileName.trim().toLowerCase();
           const stem = name.replace(/\.[^.]+$/, '');
           return name === needle || stem === needle;
@@ -210,7 +342,7 @@ export function EntryEditor() {
 
       onNotify('info', `No note or document named “${target}” was found.`);
     })();
-  }, [activeNote, api, navigate, onNotify, onOpenPage, openReader]);
+  }, [activeNote, api, navigate, onNotify, onOpenPage, openReader, queryClient]);
   const openJournalSource = useCallback((clickedSource: SourceWithMetadata, _occurrence?: number | null, chunkId?: string) => {
     if (!activeNote) return;
     const source = noteSources.find((candidate) => candidate.citationId === clickedSource.citationId) ?? clickedSource;
@@ -298,11 +430,37 @@ export function EntryEditor() {
     [onAddHighlight],
   );
 
+  const backlinks = useMemo(
+    () => findBacklinks(activeNote, pageTitle, cachedNotes),
+    [activeNote, cachedNotes, pageTitle],
+  );
+
+  const openBacklinkNote = useCallback(
+    (targetNote: WorkspaceNote) => {
+      if (!activeNote) return;
+      if (targetNote.journalId === activeNote.journalId) {
+        onOpenPage(targetNote.id);
+        return;
+      }
+      const params = new URLSearchParams({ noteId: targetNote.id });
+      if (targetNote.journalId) {
+        params.set('journalSpaceId', targetNote.journalId);
+      }
+      navigate(`/journals?${params.toString()}`);
+    },
+    [activeNote, navigate, onOpenPage],
+  );
+
   const ready = !loadError && !isLoadingNote && Boolean(activeNote);
-  const contextItemCount = (activeNote?.highlights.length ?? 0) + noteSources.length + (selectedEntry ? 1 : 0);
+  const contextItemCount =
+    (activeNote?.highlights.length ?? 0) +
+    noteSources.length +
+    backlinks.length +
+    (selectedEntry ? 1 : 0);
 
   return (
     <main className="relative flex min-h-0 min-w-0 flex-1 bg-bg">
+      {queryClient && ready ? <BacklinksQueryLoader onNotesLoaded={setCachedNotes} /> : null}
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable]">
           <div className="journal-editorial-sheet flex w-full flex-1 flex-col pb-16">
@@ -408,6 +566,7 @@ export function EntryEditor() {
           selectedEntryId={selectedEntry?.id ?? null}
           highlightCount={activeNote.highlights.length}
           sourceCount={noteSources.length}
+          backlinkCount={backlinks.length}
           onClose={toggleRail}
           conversation={
             <EntryFromConversation
@@ -452,6 +611,46 @@ export function EntryEditor() {
                   sources={noteSources}
                   onViewSource={openJournalSource}
                 />
+              </section>
+            )
+          }
+          backlinks={
+            backlinks.length === 0 ? (
+              <div className="px-1 py-10 text-center">
+                <Link2 className="mx-auto mb-3 h-5 w-5 text-text-muted" strokeWidth={1.5} />
+                <p className="text-ui font-medium text-text-secondary">No backlinks yet</p>
+                <p className="mx-auto mt-1 max-w-[230px] text-xs leading-relaxed text-text-muted">
+                  Notes that reference this page via [[wikilinks]] or share cited sources will appear here.
+                </p>
+              </div>
+            ) : (
+              <section aria-label="Backlinks to this page">
+                <h3 className="mb-2 font-sans text-sm font-semibold text-text-primary">
+                  Linked mentions
+                </h3>
+                <ul className="space-y-2">
+                  {backlinks.map(({ note, kind, snippet }) => (
+                    <li key={note.id}>
+                      <button
+                        type="button"
+                        onClick={() => openBacklinkNote(note)}
+                        className="group flex w-full flex-col gap-1 rounded-lg border border-border-subtle bg-surface px-3 py-2.5 text-left transition-colors duration-fast hover:border-border-default hover:bg-surface-raised focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span className="flex items-center gap-1.5 text-xs font-semibold text-text-primary">
+                          {kind === 'wikilink' ? (
+                            <Link2 className="h-3 w-3 shrink-0 text-accent" strokeWidth={1.75} aria-hidden="true" />
+                          ) : (
+                            <FileText className="h-3 w-3 shrink-0 text-text-muted" strokeWidth={1.75} aria-hidden="true" />
+                          )}
+                          <span className="truncate">{note.title || 'Untitled page'}</span>
+                        </span>
+                        <span className="line-clamp-2 text-xs leading-relaxed text-text-secondary">
+                          {snippet}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </section>
             )
           }

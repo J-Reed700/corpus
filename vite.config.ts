@@ -111,6 +111,7 @@ export default defineConfig({
         // such a file at startup also loads every other module it names.
         moduleSideEffects: [
           { test: /\/src\/features\/[^/]+\/(index|shell|pages|viewers)\.ts$/, sideEffects: false },
+          { test: /\/src\/components\/ui\/index\.ts$/, sideEffects: false },
         ],
       },
       output: {

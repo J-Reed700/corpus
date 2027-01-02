@@ -1,47 +1,44 @@
-/* The lab editor's surface. The code palette is the app's shared one
-   (lib/code/code.css). */
+/* Learning Studio code editor chrome.
+   Editor typography, gutters, syntax palette, and find/replace panel are
+   inherited directly from Sourcework's shared `@/lib/code` (`code.css` + `viewerTheme`)
+   so switching between CodeViewer and LearningCodeEditor has zero visual jump. */
+
 .learning-code-editor {
-  --code-bg: hsl(var(--surface));
-  --code-gutter-bg: hsl(var(--surface-raised));
-  --code-keyword-weight: 600;
-  color: hsl(var(--text-primary));
+  color: var(--color-text-primary);
 }
 
 .learning-code-editor__dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   flex: 0 0 auto;
   border-radius: 999px;
-  background: hsl(var(--accent));
-  box-shadow: 0 0 0 3px hsl(var(--accent) / 0.12);
+  background: var(--color-accent);
 }
 
 .learning-code-editor__language {
-  color: hsl(var(--accent));
-  background: hsl(var(--accent) / 0.09);
+  color: var(--color-accent);
+  background: var(--color-accent-muted);
 }
 
 .learning-code-editor__readonly {
-  color: hsl(var(--text-muted));
+  color: var(--color-text-muted);
 }
 
+.learning-code-editor__control,
 .learning-code-editor__find {
-  color: hsl(var(--text-secondary));
-  background: hsl(var(--surface-raised));
+  color: var(--color-text-secondary);
+  background: var(--color-surface-raised);
 }
 
+.learning-code-editor__control:hover,
 .learning-code-editor__find:hover {
-  color: hsl(var(--text-primary));
-  background: hsl(var(--accent) / 0.1);
+  color: var(--color-text-primary);
+  background: var(--color-accent-muted);
 }
 
-.learning-code-editor__find:focus-visible {
-  outline-color: hsl(var(--accent));
-}
-
-.learning-code-editor__find kbd {
-  border-color: hsl(var(--border-subtle));
-  color: hsl(var(--text-muted));
+.learning-code-editor__control[aria-pressed='true'] {
+  color: var(--color-accent);
+  background: var(--color-accent-muted);
 }
 
 .learning-code-editor .cm-editor {
@@ -49,92 +46,50 @@
   outline: none;
 }
 
-.learning-code-editor .cm-editor.cm-focused .cm-cursor {
-  visibility: visible;
+/* Subtle @codemirror/lint diagnostics (gutter marker + wavy underline) */
+.learning-code-editor .cm-lintRange-error {
+  background-image: none;
+  text-decoration: underline wavy var(--color-danger-fg);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
 }
 
-.learning-code-editor .cm-search {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
+.learning-code-editor .cm-lintRange-warning {
+  background-image: none;
+  text-decoration: underline wavy var(--color-warning-fg);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.learning-code-editor .cm-gutter-lint {
+  width: 14px;
+}
+
+.learning-code-editor .cm-lint-marker {
+  width: 8px;
+  height: 8px;
+  margin-top: 4px;
+}
+
+.learning-code-editor .cm-tooltip-lint {
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-overlay);
+  color: var(--color-text-primary);
   font-size: var(--text-xs);
-  line-height: 1.4;
+  box-shadow: var(--shadow-md);
 }
 
-.learning-code-editor .cm-search br {
-  display: none;
+.learning-code-editor .cm-diagnostic-error {
+  border-left: 2px solid var(--color-danger-fg);
 }
 
-.learning-code-editor .cm-search .cm-textfield {
-  box-sizing: border-box;
-  width: auto;
-  min-width: min(100%, 176px);
-  min-height: 34px;
-  flex: 1 1 176px;
-  border: 1px solid hsl(var(--border-subtle));
-  border-radius: 7px;
-  padding: 6px 9px;
-  font: inherit;
-}
-
-.learning-code-editor .cm-search button {
-  min-height: 34px;
-  border: 1px solid hsl(var(--border-subtle));
-  border-radius: 7px;
-  padding: 5px 10px;
-  font: inherit;
-  color: var(--code-fg) !important;
-  background-color: var(--code-control) !important;
-  background-image: none !important;
-  cursor: pointer;
-}
-
-.learning-code-editor .cm-search button:hover {
-  border-color: hsl(var(--accent) / 0.5);
-  color: var(--code-fg) !important;
-  background-color: hsl(var(--accent) / 0.12) !important;
-  background-image: none !important;
-}
-
-.learning-code-editor .cm-search input:focus-visible,
-.learning-code-editor .cm-search button:focus-visible {
-  outline: 2px solid hsl(var(--accent));
-  outline-offset: 2px;
-}
-
-.learning-code-editor .cm-search label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 32px;
-  color: hsl(var(--text-secondary));
-  font-size: var(--text-xxs);
-  white-space: nowrap;
-}
-
-.learning-code-editor .cm-search input[type='checkbox'] {
-  width: 15px;
-  height: 15px;
-  margin: 0;
-  accent-color: hsl(var(--accent));
-}
-
-.learning-code-editor .cm-search [name='close'] {
-  min-width: 34px;
-  padding: 4px;
-  font-size: var(--text-lg);
-  line-height: 1;
-}
-
-@media (max-width: 640px) {
-  .learning-code-editor .cm-line {
-    overflow-wrap: anywhere;
-  }
+.learning-code-editor .cm-diagnostic-warning {
+  border-left: 2px solid var(--color-warning-fg);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .learning-code-editor__control,
   .learning-code-editor__find {
     transition: none;
   }

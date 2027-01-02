@@ -165,6 +165,133 @@ export function fromNow(at: number, now: number): string {
   return `in ${Math.round(hours / 24)} days`;
 }
 
+const DAY_MS = 86_400_000;
+const MINUTE_MS = 60_000;
+const FSRS_FACTOR = 19 / 81;
+const FSRS_DECAY = -0.5;
+const FSRS_INITIAL_STABILITY: Record<StudyRating, number> = {
+  again: 0.40255,
+  hard: 1.18385,
+  good: 3.173,
+  easy: 11.4,
+};
+// Standard FSRS stability growth constants (w8, w9, w10, w15 hard penalty, w16 easy bonus).
+const FSRS_W8 = 1.54575;
+const FSRS_W9 = 0.1192;
+const FSRS_W10 = 1.01925;
+const FSRS_W15 = 0.29;
+const FSRS_W16 = 2.61;
+
+/**
+ * FSRS retrievability decay: R(t, S) = (1 + (19/81) * t / S)^-0.5.
+ * Returns a fraction in (0, 1].
+ */
+export function fsrsRetrievability(elapsedDays: number, stabilityDays: number): number {
+  if (!Number.isFinite(stabilityDays) || stabilityDays <= 0) return 0;
+  const t = Math.max(0, elapsedDays);
+  return Math.pow(1 + (FSRS_FACTOR * t) / stabilityDays, FSRS_DECAY);
+}
+
+/** Compact interval label for rating previews (e.g. `<1m`, `10m`, `4d`, `11d`, `2mo`). */
+export function formatIntervalLabel(days: number): string {
+  if (!Number.isFinite(days) || days <= 1 / 1440) return '<1m';
+  const minutes = Math.round(days * 1440);
+  if (minutes < 60) return `${Math.max(1, minutes)}m`;
+  const hours = Math.round(days * 24);
+  if (hours < 24) return `${hours}h`;
+  const roundedDays = Math.max(1, Math.round(days));
+  if (roundedDays < 30) return `${roundedDays}d`;
+  if (roundedDays < 365) return `${Math.max(1, Math.round(roundedDays / 30))}mo`;
+  const years = roundedDays / 365;
+  return years >= 10 ? `${Math.round(years)}y` : `${years.toFixed(1).replace(/\.0$/, '')}y`;
+}
+
+export interface FsrsPreviewCard {
+  intervalDays: number;
+  reviewCount: number;
+  lapses: number;
+  dueAt: number;
+  stability?: number | null;
+}
+
+/**
+ * Computes live FSRS next-interval previews for each rating (`again`, `hard`,
+ * `good`, `easy`) from the card's current state, pulling intervals in when a
+ * deck target date is active (mirroring the Rust FSRS-6 scheduler).
+ */
+export function previewFsrsIntervals(
+  card: FsrsPreviewCard,
+  options?: { now?: number; targetAt?: number | null; inSessionRelearn?: boolean },
+): Record<StudyRating, { days: number; label: string }> {
+  const now = options?.now ?? Date.now();
+  const targetAt = options?.targetAt ?? null;
+  const inSessionRelearn = options?.inSessionRelearn ?? true;
+  const isNew = card.reviewCount === 0 && (card.stability == null || card.stability <= 0);
+
+  let rawDays: Record<StudyRating, number>;
+  if (isNew) {
+    rawDays = {
+      again: inSessionRelearn ? 0.0005 : 10 / 1440,
+      hard: 10 / 1440,
+      good: Math.round(FSRS_INITIAL_STABILITY.good + 0.5),
+      easy: Math.round(FSRS_INITIAL_STABILITY.easy),
+    };
+  } else {
+    const s = Math.max(0.5, card.stability ?? Math.max(1, card.intervalDays));
+    const approxLastReview = card.dueAt > 0 ? card.dueAt - Math.max(1, card.intervalDays) * DAY_MS : now - s * DAY_MS;
+    const elapsedDays = Math.max(0.25, (now - approxLastReview) / DAY_MS);
+    const r = fsrsRetrievability(elapsedDays, s);
+    const lapseRatio = card.lapses / Math.max(1, card.reviewCount);
+    const difficulty = Math.min(9.5, Math.max(2.5, 5 + lapseRatio * 4));
+    const growth = Math.exp(FSRS_W8) * (11 - difficulty) * Math.pow(s, -FSRS_W9) * (Math.exp(FSRS_W10 * (1 - r)) - 1);
+    const goodDays = Math.max(Math.round(s) + 1, Math.round(s * (1 + growth)));
+    const hardDays = Math.max(1, Math.min(goodDays - 1, Math.round(s * (1 + growth * FSRS_W15))));
+    const easyDays = Math.max(goodDays + 1, Math.round(s * (1 + growth * FSRS_W16)));
+    rawDays = {
+      again: inSessionRelearn ? 0.0005 : 10 / 1440,
+      hard: hardDays,
+      good: goodDays,
+      easy: easyDays,
+    };
+  }
+
+  // Mirror schedule.rs target-date compression when a target is ahead.
+  if (targetAt && targetAt > now) {
+    const leftMs = targetAt - now;
+    const finalWindowMs = 90 * MINUTE_MS;
+    if (leftMs > finalWindowMs) {
+      const capDays: Record<StudyRating, number> = {
+        again: inSessionRelearn ? 0.0005 : 10 / 1440,
+        hard: Math.max(30 * MINUTE_MS, leftMs / 4) / DAY_MS,
+        good: Math.max(60 * MINUTE_MS, leftMs / 2) / DAY_MS,
+        easy: Math.max(90 * MINUTE_MS, (leftMs * 3) / 4) / DAY_MS,
+      };
+      for (const rating of ['again', 'hard', 'good', 'easy'] as const) {
+        rawDays[rating] = Math.min(rawDays[rating], capDays[rating]);
+      }
+    }
+  }
+
+  return {
+    again: { days: rawDays.again, label: formatIntervalLabel(rawDays.again) },
+    hard: { days: rawDays.hard, label: formatIntervalLabel(rawDays.hard) },
+    good: { days: rawDays.good, label: formatIntervalLabel(rawDays.good) },
+    easy: { days: rawDays.easy, label: formatIntervalLabel(rawDays.easy) },
+  };
+}
+
+/** Human-readable elapsed session duration (e.g. `42s`, `3m 12s`, `1h 5m`). */
+export function formatSessionDuration(ms: number): string {
+  const totalSeconds = Math.max(1, Math.round(ms / 1000));
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (minutes < 60) return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  const remMinutes = minutes % 60;
+  return remMinutes > 0 ? `${hours}h ${remMinutes}m` : `${hours}h`;
+}
+
 export interface PlanStep {
   at: number;
   title: string;

@@ -197,4 +197,17 @@ describe('Menu', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
   });
+
+  it('supports typeahead focus and unifies pointer hover with keyboard focus', async () => {
+    const { user } = await open();
+    const rename = screen.getByRole('menuitem', { name: 'Rename' });
+    const remove = screen.getByRole('menuitem', { name: 'Delete' });
+    expect(rename).toHaveFocus();
+
+    await user.keyboard('d');
+    expect(remove).toHaveFocus();
+
+    await user.pointer({ target: rename });
+    expect(rename).toHaveFocus();
+  });
 });

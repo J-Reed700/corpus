@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 
-import { ArrowRight, Bot, Code2, FileSearch, Loader2, MessageSquare, Sparkles, Users, type LucideIcon } from 'lucide-react';
+import { ArrowRight, Bot, Code2, FileSearch, Layers, Loader2, MessageSquare, Users, type LucideIcon } from 'lucide-react';
 
 import { PROGRAM_KIND_ID } from '@/features/learning/practice/kinds';
 import { useCodingBuild, type CodingBuildChoice } from '@/features/learning/practice/kinds/program/useCodingBuild';
@@ -130,7 +130,7 @@ function Card({ id, programId, definition, promise, badge, onStart }: CardProps)
           </span>
           {badge && (
             <span className="inline-flex h-6 items-center gap-1 rounded-md bg-accent-muted px-2 text-xxs font-semibold text-accent">
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              <Layers className="h-3 w-3" aria-hidden="true" />
               {badge}
             </span>
           )}

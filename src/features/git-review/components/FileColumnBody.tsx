@@ -3,11 +3,13 @@ import type { ReactNode, Ref } from 'react';
 import type * as Wire from '@/lib/bindings';
 import { formatBytes } from '@/utils/formatting/formatters';
 
+import { BinaryImageDiff } from './BinaryImageDiff';
 import { NO_CHOICES, type ColumnChoices, type DiffViewHandle } from './columnTypes';
 import { DiffView, type DiffViewProps } from './DiffView';
 import { ProseDocumentView } from './ProseDocumentView';
 import { ProseRedlineView } from './ProseRedlineView';
 import { useReviewColumnContext } from './ReviewColumnContext';
+import { isImagePath } from '../hooks/useBinaryImageSrc';
 
 import type { DiffViewMemory } from './diffViewBuilder';
 import type { ColumnViewMode, LineSelection } from '../stores/reviewViewStore';
@@ -26,6 +28,28 @@ function Card({ title, children, action }: { title: string; children?: ReactNode
       <p className="text-sm text-text-secondary">{title}</p>
       {children}
       {action}
+    </div>
+  );
+}
+
+const SKELETON_LINE_WIDTHS = ['58%', '42%', '74%', '36%', '68%', '50%', '62%', '30%'] as const;
+
+function DiffLineSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-label="Loading diff"
+      className="flex h-full flex-col gap-2 px-4 py-3"
+    >
+      {SKELETON_LINE_WIDTHS.map((width, index) => (
+        <div key={index} className="flex items-center gap-3">
+          <span className="h-3 w-7 shrink-0 rounded-xs bg-[hsl(var(--text-primary)/0.06)]" />
+          <span
+            className="h-3 rounded-xs bg-[hsl(var(--text-primary)/0.07)]"
+            style={{ width }}
+          />
+        </div>
+      ))}
     </div>
   );
 }
@@ -113,7 +137,7 @@ export function FileColumnBody({
     );
   }
   if (isPending) {
-    return <p className="px-4 py-3 text-xs text-text-muted">Loading…</p>;
+    return <DiffLineSkeleton />;
   }
   if (errorMessage !== null) {
     return (
@@ -137,6 +161,9 @@ export function FileColumnBody({
   const sides = [base, head];
 
   if (sides.some((side) => side?.binary)) {
+    if (isImagePath(file.path)) {
+      return <BinaryImageDiff file={file} base={base} head={head} />;
+    }
     return (
       <Card title="Binary file">
         <Versions file={file} base={base} head={head} />

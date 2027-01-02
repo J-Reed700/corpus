@@ -5,32 +5,42 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/dom/utils"
 
 const badgeVariants = cva(
-  "inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold transition-colors duration-fast focus:outline-hidden focus-visible:ring-2 focus-visible:ring-[hsl(var(--ring))] focus-visible:ring-offset-2 focus-visible:ring-offset-[hsl(var(--bg))]",
+  "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium leading-tight focus:outline-hidden focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
   {
     variants: {
       variant: {
         default:
-          "border-transparent bg-[hsl(var(--accent))] text-[hsl(var(--accent-fg))] hover:opacity-90",
+          "border-transparent bg-accent-muted text-accent",
+        accent:
+          "border-transparent bg-accent-muted text-accent",
+        neutral:
+          "border-border-subtle bg-surface-raised text-text-secondary",
         secondary:
-          "border-transparent bg-[hsl(var(--surface-raised))] text-[hsl(var(--text-primary))] hover:bg-[hsl(var(--surface))]",
+          "border-transparent bg-surface-raised text-text-primary",
+        success:
+          "border-transparent bg-success-muted text-success-fg",
+        warning:
+          "border-transparent bg-warning-muted text-warning-fg",
+        danger:
+          "border-transparent bg-danger-muted text-danger-fg",
         destructive:
-          "border-transparent bg-[hsl(var(--danger))] text-[hsl(var(--accent-fg))] hover:opacity-90",
-        outline: "border-[hsl(var(--border-subtle))] text-[hsl(var(--text-secondary))]",
+          "border-transparent bg-danger-muted text-danger-fg",
+        outline: "border-border-subtle text-text-secondary",
       },
     },
     defaultVariants: {
-      variant: "default",
+      variant: "neutral",
     },
   }
 )
 
 export interface BadgeProps
-  extends React.HTMLAttributes<HTMLDivElement>,
+  extends React.HTMLAttributes<HTMLSpanElement>,
     VariantProps<typeof badgeVariants> {}
 
 function Badge({ className, variant, ...props }: BadgeProps) {
   return (
-    <div className={cn(badgeVariants({ variant }), className)} {...props} />
+    <span className={cn(badgeVariants({ variant }), className)} {...props} />
   )
 }
 

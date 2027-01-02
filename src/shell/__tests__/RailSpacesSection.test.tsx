@@ -330,4 +330,23 @@ describe('RailSpacesSection', () => {
     const onChatBtn = await screen.findByRole('button', { name: 'Space: Research' });
     expect(onChatBtn).toHaveClass('bg-[hsl(var(--text-primary)/0.07)]', 'text-text-primary');
   });
+
+  it('scopes the active space in place on Library, Search, Journal, and References without teleporting to Chat', async () => {
+    const user = userEvent.setup();
+    api.listConversationSpaces.mockResolvedValue({
+      ok: true,
+      data: [makeSpace(1, { id: 'sp-bio', name: 'Biology' })],
+    });
+
+    renderSpaces({ isOnChat: false, initialPath: '/files' });
+    const bioBtn = await screen.findByRole('button', { name: 'Space: Biology' });
+
+    await user.click(bioBtn);
+    expect(conversationUiStore.getState().selectedSpaceId).toBe('sp-bio');
+    expect(screen.getByRole('status', { name: 'location' })).toHaveTextContent('/files');
+
+    await user.click(bioBtn);
+    expect(conversationUiStore.getState().selectedSpaceId).toBeNull();
+    expect(screen.getByRole('status', { name: 'location' })).toHaveTextContent('/files');
+  });
 });

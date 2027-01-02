@@ -1,5 +1,3 @@
-import { serializeAsJSON } from '@excalidraw/excalidraw';
-
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { AppState, BinaryFiles } from '@excalidraw/excalidraw/types';
 
@@ -14,21 +12,98 @@ export type CanvasScene = {
 
 const PERSISTED_APP_STATE = ['viewBackgroundColor', 'theme', 'gridSize'] as const;
 
-/** Keep Excalidraw's supported element serialization while dropping view and selection state. */
-export function serializeCanvasScene(elements: readonly ExcalidrawElement[], appState: Partial<AppState>, files: BinaryFiles): string {
+type ExcalidrawSerializer = (
+  elements: readonly ExcalidrawElement[],
+  appState: Partial<AppState>,
+  files: BinaryFiles,
+  type: 'local' | 'database',
+) => string;
+
+let cachedSerializer: ExcalidrawSerializer | null = null;
+
+/** Registers the lazily-loaded Excalidraw serializer once `CanvasSurface` has loaded `@excalidraw/excalidraw`. */
+export function registerExcalidrawSerializer(serializer: ExcalidrawSerializer): void {
+  cachedSerializer = serializer;
+}
+
+/** Creates an empty Excalidraw scene payload without loading `@excalidraw/excalidraw`. */
+export function createEmptyCanvasScene(): string {
+  const scene: CanvasScene = {
+    type: 'excalidraw',
+    version: 2,
+    source: 'Sourcework Learning Studio',
+    elements: [],
+    appState: {},
+    files: {},
+  };
+  return JSON.stringify(scene);
+}
+
+function validateElementsForCanvas(elements: readonly ExcalidrawElement[], files: BinaryFiles): void {
   if (Object.keys(files).length > 0 || elements.some((element) => element.type === 'image')) {
     throw new Error('Images cannot be added to this canvas yet. You can still draw shapes, lines, and text.');
   }
   if (elements.some((element) => element.type === 'embeddable' || element.type === 'iframe')) {
     throw new Error('External embeds aren’t available on Canvas. You can still draw shapes, lines, and text.');
   }
-  const official = JSON.parse(serializeAsJSON(elements, appState, {}, 'database')) as CanvasScene;
-  const stableState = Object.fromEntries(PERSISTED_APP_STATE.flatMap((key) => appState[key] === undefined ? [] : [[key, appState[key]]]));
+}
+
+function buildStableSceneJson(
+  serializer: ExcalidrawSerializer,
+  elements: readonly ExcalidrawElement[],
+  appState: Partial<AppState>,
+): string {
+  const official = JSON.parse(serializer(elements, appState, {}, 'database')) as CanvasScene;
+  const stableState = Object.fromEntries(
+    PERSISTED_APP_STATE.flatMap((key) => (appState[key] === undefined ? [] : [[key, appState[key]]])),
+  );
   const scene: CanvasScene = {
     type: 'excalidraw',
     version: official.version,
     source: 'Sourcework Learning Studio',
     elements: official.elements.filter((element) => !element.isDeleted),
+    appState: stableState,
+    files: {},
+  };
+  return JSON.stringify(scene);
+}
+
+/**
+ * Dynamically imports `@excalidraw/excalidraw`'s `serializeAsJSON` on demand so
+ * empty Canvas panels never eagerly pull Excalidraw into the chunk graph.
+ */
+export async function serializeCanvasScene(
+  elements: readonly ExcalidrawElement[],
+  appState: Partial<AppState>,
+  files: BinaryFiles,
+): Promise<string> {
+  validateElementsForCanvas(elements, files);
+  const mod = await import('@excalidraw/excalidraw');
+  cachedSerializer = mod.serializeAsJSON;
+  return buildStableSceneJson(mod.serializeAsJSON, elements, appState);
+}
+
+/**
+ * Synchronous serializer for already-mounted `CanvasSurface` flush calls (e.g.
+ * unmount/navigation flushes) after Excalidraw has been loaded.
+ */
+export function serializeCanvasSceneSync(
+  elements: readonly ExcalidrawElement[],
+  appState: Partial<AppState>,
+  files: BinaryFiles,
+): string {
+  validateElementsForCanvas(elements, files);
+  if (cachedSerializer) {
+    return buildStableSceneJson(cachedSerializer, elements, appState);
+  }
+  const stableState = Object.fromEntries(
+    PERSISTED_APP_STATE.flatMap((key) => (appState[key] === undefined ? [] : [[key, appState[key]]])),
+  );
+  const scene: CanvasScene = {
+    type: 'excalidraw',
+    version: 2,
+    source: 'Sourcework Learning Studio',
+    elements: elements.filter((element) => !element.isDeleted),
     appState: stableState,
     files: {},
   };

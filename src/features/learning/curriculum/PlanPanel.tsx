@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 
-import { ArrowUp, Check, MoreHorizontal, Plus, RefreshCw, RotateCcw, ShieldQuestion, SkipForward, Sparkles, X } from 'lucide-react';
+import { ArrowUp, Check, GitCompare, MoreHorizontal, Play, Plus, RefreshCw, RotateCcw, ShieldQuestion, SkipForward, X } from 'lucide-react';
 
 import { PlainError } from '@/components/PlainError/PlainError';
 import { TiptapViewer } from '@/components/TiptapEditor';
@@ -68,7 +68,7 @@ function DiagnosticCard({ plan, programId }: { plan: LearningPlanDto; programId:
   const skip = useSkipLearningDiagnostic();
   const busy = start.isPending || submit.isPending || skip.isPending;
   const expectedRevision = plan.programRevision;
-  if (!diagnostic) return <section className="rounded-xl border border-border-subtle bg-surface p-5"><div className="text-xxs font-semibold uppercase tracking-wider text-accent">Optional diagnostic</div><h3 className="mt-1 font-sans text-lg font-semibold tracking-tight text-text-primary">Find source coverage gaps</h3><p className="mt-1.5 max-w-2xl text-xs leading-5 text-text-secondary">A short diagnostic can identify which outcomes lack source coverage. It does not award a mastery score or replace assessments.</p><Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => start.mutate({ operationId: newId(), programId, expectedRevision })} className="mt-4"><Sparkles size={13} /> {start.isPending ? 'Starting…' : 'Start diagnostic'}</Button>{start.error && <p role="alert" className="mt-3 text-xs text-danger-fg">{message(start.error)} <button className="font-semibold underline" onClick={() => start.mutate({ operationId: newId(), programId, expectedRevision })}>Try again</button></p>}</section>;
+  if (!diagnostic) return <section className="rounded-xl border border-border-subtle bg-surface p-5"><div className="text-xxs font-semibold uppercase tracking-wider text-accent">Optional diagnostic</div><h3 className="mt-1 font-sans text-lg font-semibold tracking-tight text-text-primary">Find source coverage gaps</h3><p className="mt-1.5 max-w-2xl text-xs leading-5 text-text-secondary">A short diagnostic can identify which outcomes lack source coverage. It does not award a mastery score or replace assessments.</p><Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => start.mutate({ operationId: newId(), programId, expectedRevision })} className="mt-4"><Play size={13} aria-hidden="true" /> {start.isPending ? 'Starting…' : 'Start diagnostic'}</Button>{start.error && <p role="alert" className="mt-3 text-xs text-danger-fg">{message(start.error)} <button className="font-semibold underline" onClick={() => start.mutate({ operationId: newId(), programId, expectedRevision })}>Try again</button></p>}</section>;
   const submitted = diagnostic.status !== 'active';
   const run = (kind: 'submit' | 'skip') => {
     const requestBase = { operationId: newId(), programId, expectedRevision };
@@ -259,7 +259,7 @@ export function PlanPanel({ programId, onStartingPoint }: { programId: string; o
       </div>
     </div>
 
-    <section className="rounded-xl border border-border-subtle bg-surface p-5 sm:p-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><div className="text-xxs font-semibold uppercase tracking-wider text-accent">Revision editor</div><h3 className="mt-1 font-sans text-lg font-semibold tracking-tight text-text-primary sm:text-xl">Shape the next version</h3></div><div className="flex items-center gap-2" role="group" aria-label="Revision editor actions"><Button type="button" variant="outline" size="sm" disabled={!current?.modules.length || busy} onClick={openAddEditor}><Plus size={14} /> Add lesson</Button><Button type="button" size="sm" disabled={busy || operations.length === 0 || !reason.trim()} onClick={previewRequest}><Sparkles size={13} /> Preview changes</Button></div></div>
+    <section className="rounded-xl border border-border-subtle bg-surface p-5 sm:p-6"><div className="flex flex-wrap items-end justify-between gap-3"><div><div className="text-xxs font-semibold uppercase tracking-wider text-accent">Revision editor</div><h3 className="mt-1 font-sans text-lg font-semibold tracking-tight text-text-primary sm:text-xl">Shape the next version</h3></div><div className="flex items-center gap-2" role="group" aria-label="Revision editor actions"><Button type="button" variant="outline" size="sm" disabled={!current?.modules.length || busy} onClick={openAddEditor}><Plus size={14} /> Add lesson</Button><Button type="button" size="sm" disabled={busy || operations.length === 0 || !reason.trim()} onClick={previewRequest}><GitCompare size={13} aria-hidden="true" /> Preview changes</Button></div></div>
       <div className="mt-4">
         <Input label="Why revise this curriculum?" value={reason} onChange={(event) => setReason(event.target.value)} />
       </div>

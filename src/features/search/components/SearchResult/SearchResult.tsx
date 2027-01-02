@@ -117,8 +117,8 @@ export function RelevanceMeter({
             className="h-1.5 w-11 overflow-hidden rounded-full bg-[hsl(var(--text-primary)/0.09)]"
           >
             <span
-              className="block h-full rounded-full bg-accent transition-[width] duration-base"
-              style={{ width: `${Math.max(8, relevance * 100)}%` }}
+              className="block h-full w-full origin-left rounded-full bg-accent transition-transform duration-base"
+              style={{ transform: `scaleX(${Math.max(0.08, relevance)})` }}
             />
           </span>
           <span className="w-7 text-right text-xs tabular-nums text-text-secondary">
@@ -153,14 +153,26 @@ function SearchResultComponent({
   onSelect,
   onOpen,
 }: SearchResultProps) {
-  const handleClick = useCallback(() => {
+  const handleSelect = useCallback(() => {
+    onSelect?.(result);
+  }, [onSelect, result]);
+
+  const handleOpen = useCallback(() => {
     onSelect?.(result);
     onOpen?.(result);
   }, [onOpen, onSelect, result]);
 
-  const handleSelect = useCallback(() => {
-    onSelect?.(result);
-  }, [onSelect, result]);
+  const handleKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        event.stopPropagation();
+        onSelect?.(result);
+        onOpen?.(result);
+      }
+    },
+    [onOpen, onSelect, result],
+  );
 
   const highlightedExcerpts = useMemo(() => {
     const baseExcerpts = (result.highlights && result.highlights.length > 0)
@@ -189,8 +201,11 @@ function SearchResultComponent({
       <div className="flex items-start gap-1">
         <button
           type="button"
+          aria-current={isSelected ? 'true' : undefined}
           className="min-w-0 flex-1 px-4 py-3.5 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          onClick={handleClick}
+          onClick={handleSelect}
+          onDoubleClick={handleOpen}
+          onKeyDown={handleKeyDown}
           onFocus={handleSelect}
         >
           <div className="flex items-start gap-3">

@@ -222,7 +222,7 @@ describe('ToastContainer', () => {
     });
   });
 
-  it('should still dismiss toasts on Escape even when a dialog is open', async () => {
+  it('does not wipe toasts on Escape while a dialog is open, unless focus is inside the toast region', async () => {
     toast.success('Dialog toast');
     render(
       <>
@@ -234,6 +234,11 @@ describe('ToastContainer', () => {
     expect(screen.getByText('Dialog toast')).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByText('Dialog toast')).toBeInTheDocument();
+
+    const dismissButton = screen.getByLabelText('Dismiss notification');
+    dismissButton.focus();
+    fireEvent.keyDown(dismissButton, { key: 'Escape' });
 
     await waitFor(() => {
       expect(screen.queryByText('Dialog toast')).not.toBeInTheDocument();
@@ -490,6 +495,7 @@ describe('Accessibility', () => {
     expect(progressBar).toHaveAttribute('aria-label', 'Time remaining');
     expect(progressBar).toHaveAttribute('aria-valuemin', '0');
     expect(progressBar).toHaveAttribute('aria-valuemax', '100');
+    expect(progressBar).toHaveAttribute('aria-valuenow', '100');
   });
 });
 

@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowRight, BookOpen, Layers, Play, RotateCcw } from 'lucide-react';
 
 import { coverageWords, freshnessWords, quizStatusWords } from '@/features/learning/quizzes/quizCopy';
 import { VerdictChip } from '@/features/learning/quizzes/QuizVerdict';
@@ -74,7 +74,7 @@ export function QuizStatusRow({ status, launcher, number, lessonPrepared, onOpen
         {status.bankStatus === 'ready' && `${status.formSize} questions · about ${status.expectedMinutes} min`}
         {status.coverage && status.scope.kind !== 'lesson' && `${status.bankStatus === 'ready' ? ' · ' : ''}${coverageWords(status.coverage, status.scope.kind)}`}
       </p>
-      {fresh && <p className={`mt-0.5 text-xs leading-5 text-text-muted ${number ? 'pl-8' : ''}`}>{fresh}{topUp && <> <button type="button" onClick={() => void launcher.prepareBank(status, true)} className="inline-flex items-center gap-1 font-medium text-accent hover:underline"><Sparkles size={12} aria-hidden="true" />Prepare more questions</button></>}</p>}
+      {fresh && <p className={`mt-0.5 text-xs leading-5 text-text-muted ${number ? 'pl-8' : ''}`}>{fresh}{topUp && <> <button type="button" onClick={() => void launcher.prepareBank(status, true)} className="inline-flex items-center gap-1 font-medium text-accent hover:underline"><Layers size={12} aria-hidden="true" />Prepare more questions</button></>}</p>}
       {error && <p role="alert" className={`mt-1 text-xs text-danger-fg ${number ? 'pl-8' : ''}`}>{error}</p>}
     </div>
     <div className={`flex flex-wrap items-center gap-1.5 sm:justify-end ${number ? 'pl-8 sm:pl-0' : ''}`}>

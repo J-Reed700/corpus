@@ -46,6 +46,8 @@ export function useVoiceConversation({ conversationId, send, fill, reply: replyT
   const navigate = useNavigate();
   const speak = useSpeaker();
   const [phase, setPhase] = useState<VoicePhase>('off');
+  const [audioLevel, setAudioLevel] = useState(0);
+  const [interimTranscript, setInterimTranscript] = useState<string | null>(null);
   const cancelGeneration = useConversationsStore((state) => state.cancelGeneration);
   const replyStreaming = useConversationsStore((state) =>
     phase === 'off' ? '' : replyBeingWritten(state, conversationId));
@@ -133,13 +135,19 @@ export function useVoiceConversation({ conversationId, send, fill, reply: replyT
       isSpeaking: () => speechPlayer.getSnapshot().status !== 'idle',
       onPhase: (next) => {
         setPhase(next);
-        if (next === 'off') session.current = null;
+        if (next === 'off') {
+          session.current = null;
+          setAudioLevel(0);
+          setInterimTranscript(null);
+        }
       },
+      onLevel: (level) => setAudioLevel(level),
+      onTranscript: (text) => setInterimTranscript(text),
       onFailure: (title, message) => toast.error(title, { message }),
     };
     session.current = new VoiceSession(deps);
     void session.current.start();
   }, [api, cancelGeneration, navigate, queryClient]);
 
-  return { phase, toggle };
+  return { phase, audioLevel, interimTranscript, toggle };
 }
