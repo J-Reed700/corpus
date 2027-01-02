@@ -220,6 +220,16 @@ impl SyncServiceImpl {
                     ));
                 }
                 envelope.validate()?;
+                // A digest of the plaintext would let the server confirm a
+                // guess at it. Merges record the ciphertext digest as well.
+                if let Some(hash) = &change.content_hash
+                    && !constant_time_eq_str(hash, &sha256_hex(&envelope.ciphertext))
+                {
+                    return Err(AppError::Validation(
+                        "content_hash of an encrypted change must be the SHA-256 digest of its ciphertext"
+                            .to_string(),
+                    ));
+                }
             }
         }
 

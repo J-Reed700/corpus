@@ -233,6 +233,17 @@ impl SyncEventHub {
         self.publish(SyncHubEvent::DeviceRevoked { user_id, device_id });
     }
 
+    /// Ends every open subscription, for when events may have been missed. A
+    /// client that reconnects is authenticated again and catches up from its
+    /// last sequence, so neither a revocation nor a delta stays lost.
+    pub fn disconnect_all(&self) {
+        self.inner
+            .channels
+            .write()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clear();
+    }
+
     /// Signals all active SSE subscriptions to close cleanly for server shutdown.
     pub fn shutdown(&self) {
         let _ = self.inner.shutdown_tx.send(true);

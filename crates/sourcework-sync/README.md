@@ -33,6 +33,32 @@ real-time SSE wakeups.
 - Idempotent write key: `(user_id, device_id, client_op_id)`.
 - Per-user advisory lock `'sourcework-sync-push:' || user_id` serializing pushes and conflict resolutions.
 
+## Limitations
+
+- The desktop app does not call this service yet.
+- Only document content and titles in an `envelope` are hidden from the server.
+  It still sees paths, sizes, times and versions, and plaintext pushes are still
+  accepted. `content_hash` on an encrypted change is the digest of the
+  ciphertext.
+- `API_BEARER_TOKEN` maps to one server-configured tenant and can register and
+  act as any of its devices. Revoking a device does not stop a holder of that
+  token, so register devices for their owner rather than handing it out. Use an
+  identity provider with verified tenant claims before serving independent users.
+- Conflict detection compares base versions only. An update or delete must send
+  the `base_version` it was made against; a create may leave it out.
+- Resolving a conflict with the local or a merged version is refused with 409 if
+  the document has changed since; pull it and resolve again, passing its version
+  as `head_version`.
+- Pull leaves out a device's own changes, including conflicts it resolved.
+- Chunks are never deleted, and a push may name chunks that are not uploaded yet.
+- The outbox is only written; nothing publishes it yet.
+
+## Upgrading
+
+Stop every running instance before starting one with migration `0004`. Older
+versions take a different per-user lock and do not advance
+`user_sync_sequences`, so running both would hide or reorder changes.
+
 ## Local run
 
 1. Copy env file:

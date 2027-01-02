@@ -53,11 +53,18 @@ pub fn spawn_pg_notify_bridge(database: Database, hub: Arc<SyncEventHub>) -> Joi
                 continue;
             }
 
+            // PostgreSQL keeps nothing for a listener that is not connected.
+            hub.disconnect_all();
             debug!(channel = PG_NOTIFY_CHANNEL, "pg notify bridge listening");
 
             loop {
-                match listener.recv().await {
-                    Ok(notification) => {
+                // `recv()` would hide a lost connection and what it missed.
+                match listener.try_recv().await {
+                    Ok(None) => {
+                        warn!("pg notify listener reconnected; closing streams to catch up");
+                        hub.disconnect_all();
+                    }
+                    Ok(Some(notification)) => {
                         backoff = INITIAL_BACKOFF;
                         match serde_json::from_str::<PgNotifyEnvelope>(notification.payload()) {
                             Ok(envelope) => {

@@ -601,9 +601,14 @@ async fn pg_notify_emits_on_commit_and_bridges_cross_instance_hub(pool: PgPool) 
     raw_listener.listen(PG_NOTIFY_CHANNEL).await.unwrap();
 
     let remote_hub = Arc::new(SyncEventHub::new());
-    let mut hub_rx = remote_hub.subscribe(91);
+    // Once it listens, the bridge ends the streams that were open before.
+    let mut before_bridge = remote_hub.subscribe(91);
     let bridge = spawn_pg_notify_bridge(db, Arc::clone(&remote_hub));
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    let ended = tokio::time::timeout(Duration::from_secs(3), before_bridge.recv())
+        .await
+        .unwrap();
+    assert_eq!(ended, RecvOutcome::Closed);
+    let mut hub_rx = remote_hub.subscribe(91);
 
     let pushed = repo
         .push_changes(91, writer, vec![change("notify-me.md")])

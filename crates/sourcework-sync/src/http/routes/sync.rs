@@ -13,7 +13,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
-use crate::http::auth::{AuthenticatedPrincipal, ensure_principal_device};
+use crate::http::auth::{AuthenticatedPrincipal, ensure_principal_device, extract_bearer_token};
 use crate::http::state::AppState;
 use crate::sync::events::{RecvOutcome, SyncHubEvent, SyncSubscription};
 use crate::sync::service::MAX_ENCRYPTED_CHUNK_BYTES;
@@ -76,6 +76,17 @@ async fn register_device(
     Json(request): Json<RegisterDeviceRequest>,
 ) -> AppResult<Json<crate::sync::types::DeviceResponse>> {
     ensure_principal_device(principal, request.device_id)?;
+    // The server token is matched first, so a device using it could never be
+    // told apart or revoked.
+    if request
+        .device_token
+        .as_deref()
+        .is_some_and(|token| state.auth.matches_static_token(token))
+    {
+        return Err(AppError::Validation(
+            "device_token must differ from API_BEARER_TOKEN".to_string(),
+        ));
+    }
     let response = state
         .sync_service
         .register_device(principal.user_id, request)
@@ -329,10 +340,19 @@ async fn stream_deltas(
         (None, req_dev) => req_dev,
     };
 
-    // Subscribe BEFORE querying the high watermark so no commit or revocation
-    // between the read and subscription open can be missed.
+    // Subscribe BEFORE querying the high watermark so no commit between the
+    // read and subscription open can be missed.
     let event_hub = state.sync_service.event_hub();
     let sub = event_hub.subscribe(principal.user_id);
+    // The bearer check ran before the subscription, so a revocation in between
+    // reached neither.
+    if let Some(device_id) = principal.device_id {
+        let token = extract_bearer_token(&headers)?;
+        let device = state.sync_service.authenticate_device_token(token).await?;
+        if device.is_none_or(|device| device.device_id != device_id) {
+            return Err(AppError::Unauthorized);
+        }
+    }
     let current_watermark = state
         .sync_service
         .get_high_watermark(principal.user_id)
