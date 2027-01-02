@@ -32,8 +32,8 @@ export function ActiveSpacesSection({
 
   return (
     <section>
-      <div className="mb-2.5 flex items-baseline justify-between px-0.5">
-        <h2 className="text-ui font-medium tracking-[-0.01em] text-text-secondary">Spaces</h2>
+      <div className="mb-3 flex items-baseline justify-between border-b border-border-subtle pb-2">
+        <h2 className="font-mono text-[10.5px] font-medium uppercase tracking-[0.11em] text-text-tertiary">Spaces</h2>
         {spaces.length > 0 ? (
           <button
             type="button"

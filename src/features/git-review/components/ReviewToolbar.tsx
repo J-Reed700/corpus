@@ -355,7 +355,7 @@ export function ReviewToolbar({
   );
 
   const rowTwo = (
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-border-subtle px-3 py-1.5">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-t border-border-subtle bg-surface-sunken/45 px-3 py-1">
       {/* Room for Filter and Presets side by side: with less, the view controls take the next line. */}
       <div className="flex min-w-44 flex-1 flex-wrap items-center gap-1.5">
         <FilterBar
@@ -432,7 +432,7 @@ export function ReviewToolbar({
 
   return (
     <>
-      <header aria-label="Review toolbar" className="review-toolbar @container shrink-0 border-b border-border-subtle bg-surface">
+      <header aria-label="Review toolbar" className="review-toolbar @container shrink-0 border-b border-border-subtle bg-surface/90 backdrop-blur-sm">
         {rowOne}
         {toolbar === 'full' && rowTwo}
       </header>

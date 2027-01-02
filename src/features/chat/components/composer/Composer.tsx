@@ -103,7 +103,7 @@ export function Composer({
 
       <form onSubmit={handleAsyncEvent(composer.handleSubmit)} className="chat-column mx-auto w-full px-3 pb-3 pt-1 @md:px-6 @md:pb-5">
         {/* One object: the page you write on, with its tools along the bottom edge. */}
-        <div className="rounded-[18px] border border-border-default bg-surface shadow-md transition-[border-color,box-shadow] duration-base focus-within:border-accent/50 focus-within:shadow-[0_0_0_3px_hsl(var(--accent)/0.10),var(--shadow-md)]">
+        <div className="rounded-2xl border border-border-default bg-surface-overlay shadow-lg transition-[border-color,box-shadow] duration-base focus-within:border-accent/55 focus-within:shadow-[0_0_0_3px_hsl(var(--accent)/0.12),var(--shadow-lg)]">
           {chips}
           <FocusChips
             documents={focusDocuments}

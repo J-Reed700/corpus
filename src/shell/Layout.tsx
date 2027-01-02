@@ -197,12 +197,13 @@ export function Layout() {
         </button>
 
         <nav ref={navRef} aria-label="Main navigation" className="relative flex min-h-0 flex-1 flex-col">
-          {/* One pill, shared by every item: it slides to the route you pick without framer-motion. */}
+          {/* One pill, shared by every item: slides cleanly with an illuminated left copper indicator. */}
           <span
             aria-hidden="true"
             data-testid="rail-active-pill"
             className={cn(
               'pointer-events-none absolute left-0 top-0 z-0 rounded-lg bg-surface shadow-sm ring-1 ring-border-subtle dark:bg-surface-overlay',
+              'after:absolute after:left-0 after:top-2 after:bottom-2 after:w-[2.5px] after:rounded-r-full after:bg-accent',
               pill ? 'opacity-100' : 'opacity-0',
               pill?.animate && 'transition-[transform,height] duration-fast ease-out motion-reduce:transition-none',
             )}
@@ -218,10 +219,10 @@ export function Layout() {
             }
           />
           <div ref={scrollRef} className="rail-scroll-mask relative z-[1] flex min-h-0 flex-1 flex-col overflow-y-auto pt-1">
-            <div className="flex w-full flex-col gap-px">
+            <div className="flex w-full flex-col gap-0.5">
               <div
                 aria-hidden="true"
-                className={cn('hidden px-2.5 pb-1 text-[10px] font-medium uppercase tracking-[0.07em] text-text-muted', wide('xl:block'))}
+                className={cn('hidden px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.11em] text-text-muted', wide('xl:block'))}
               >
                 Workspace
               </div>
@@ -230,12 +231,12 @@ export function Layout() {
               ))}
             </div>
 
-            <div className="mx-2 my-2 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
+            <div className="mx-2 my-2.5 h-px shrink-0 bg-border-subtle" aria-hidden="true" />
 
-            <div className="flex w-full flex-col gap-px">
+            <div className="flex w-full flex-col gap-0.5">
               <div
                 aria-hidden="true"
-                className={cn('hidden px-2.5 pb-1 text-[10px] font-medium uppercase tracking-[0.07em] text-text-muted', wide('xl:block'))}
+                className={cn('hidden px-2.5 pb-1 font-mono text-[10px] font-medium uppercase tracking-[0.11em] text-text-muted', wide('xl:block'))}
               >
                 Knowledge &amp; Code
               </div>
@@ -326,8 +327,8 @@ export function Layout() {
         </nav>
       </aside>
 
-      {/* The page: one lit sheet set into the chrome. */}
-      <div className="workspace-sheet relative my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl shadow-sheet">
+      {/* The page: one lit architectural sheet set into the matte chrome. */}
+      <div className="workspace-sheet relative my-2 mr-2 flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl shadow-sheet">
         <div key={activeView} className="page-reveal flex min-h-0 min-w-0 flex-1 flex-col">
           <Outlet />
         </div>

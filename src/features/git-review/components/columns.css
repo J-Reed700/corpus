@@ -270,19 +270,19 @@
   --review-del-line: hsl(var(--danger) / 0.08);
   --review-del-word: hsl(var(--danger) / 0.13);
   --review-del-mark: hsl(var(--danger) / 0.6);
-  /* The code palette is tuned for the page's own ground. These are its colours that fell under 4.5:1 on a changed
-     word, moved only as far as it takes to clear it on both tints. */
-  --code-keyword: #7140b6;
-  --code-type: #136751;
-  --code-property: #0b6374;
-  --code-tag: #a42d5d;
-  --code-string: #95421f;
-  --code-number: #893f82;
-  --code-regexp: #a92e28;
-  --code-escape: #0b6374;
-  --code-meta: #665b00;
+  /* The Atelier code palette tuned for the page's own ground, clearing 4.5:1
+     on both plain lines and diff tints. */
+  --code-keyword: #953a20;
+  --code-type: #146354;
+  --code-property: #1d5b6a;
+  --code-tag: #962b54;
+  --code-string: #356338;
+  --code-number: #733d84;
+  --code-regexp: #a42c24;
+  --code-escape: #1d5b6a;
+  --code-meta: #665410;
   --code-comment: #5f5a56;
-  --code-punctuation: #4e5c6f;
+  --code-punctuation: #4e5661;
   --code-inserted: hsl(152 62% 24%);
   --code-invalid: #ab2016;
   height: 100%;
@@ -294,18 +294,18 @@
   --review-add-word: hsl(var(--success) / 0.17);
   --review-del-line: hsl(var(--danger) / 0.14);
   --review-del-word: hsl(var(--danger) / 0.18);
-  /* The page's dark palette already clears 4.5:1 on these, except its comments. */
-  --code-keyword: #c9a5ff;
-  --code-type: #86d6b8;
-  --code-property: #74c7d8;
-  --code-tag: #f29bb5;
-  --code-string: #f3b27d;
-  --code-number: #e6a8dc;
-  --code-regexp: #ff9e8f;
-  --code-escape: #74c7d8;
-  --code-meta: #d6c86a;
+  /* The Atelier dark palette clears 4.5:1 on diff tints, with brightened comments. */
+  --code-keyword: #e89c74;
+  --code-type: #7ed4b6;
+  --code-property: #80c9d8;
+  --code-tag: #f09bb2;
+  --code-string: #a3d69c;
+  --code-number: #d4a6e6;
+  --code-regexp: #f69d8a;
+  --code-escape: #80c9d8;
+  --code-meta: #dec975;
   --code-comment: #b2aeaa;
-  --code-punctuation: #a5b4c3;
+  --code-punctuation: #9ea6b2;
   --code-inserted: hsl(var(--success-fg));
   --code-deleted: hsl(0 78% 77%);
   --code-invalid: #ff918b;

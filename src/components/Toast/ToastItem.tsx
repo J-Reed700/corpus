@@ -144,8 +144,8 @@ export const ToastItem: React.FC<ToastItemProps> = ({
       aria-live="polite"
       aria-atomic="true"
       className={`
-        relative w-full max-w-sm overflow-hidden
-        rounded-xl border border-border-subtle bg-surface-overlay shadow-lg
+        liquid-glass relative w-full max-w-sm overflow-hidden
+        rounded-xl border border-border-default
         transition-opacity duration-base ease-out
         ${isExiting ? 'opacity-0' : 'opacity-100'}
         ${index > 0 ? 'mt-2' : ''}
